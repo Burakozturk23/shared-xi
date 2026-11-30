@@ -83,9 +83,9 @@ require("./boosts").usePrices(lbGetPrices);
 initializeApp();
 setGlobalOptions({maxInstances: 10});
 
-const apiKey = defineSecret("API_FOOTBALL_KEY");
+const apiKey = defineSecret("GOAL_API_KEY");
 
-// Günün maçları: the only API-Football caller (one key, shared daily budget, no overlap).
+// Günün maçları: the only GOAL API caller (one key, shared daily budget, no overlap).
 // Only today is requested: at 00:05, then every 30 minutes 13:00-23:30 while matches are open.
 async function lbFixtureSync(mode) {
   const {runSync, failed} = require("./daily_fixture_api");

@@ -20,8 +20,10 @@ const sourceClubs = require("./config/football_data_clubs.json");
 const apiClubs = require("./config/api_football_teams.json");
 function fixtureClub(m, side) {
   if (m.source === "football-data-snapshot") return sourceClubs[String(m[side + "SourceId"])];
-  const byId = apiClubs[String(m[side + "ApiId"])];
-  if (byId) return byId;
+  if (m.source !== "goal-api") {
+    const byId = apiClubs[String(m[side + "ApiId"])];
+    if (byId) return byId;
+  }
   return clubNames.get(norm(m[side + "Name"]));
 }
 module.exports = {norm, fixtureClub};

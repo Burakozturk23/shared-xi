@@ -1,5 +1,5 @@
 "use strict";
-// Günün maçları: tek kaynak API-Football, tek anahtar, ortak günlük bütçe.
+// Günün maçları: tek kaynak GOAL API (goal-api.com), tek anahtar (GOAL_API_KEY), ortak günlük bütçe.
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const F = require("../daily_fixture_api");
@@ -24,48 +24,88 @@ function fakeDb(seed = {}) {
     },
   })};
 }
-const fixture = (id, league, date, status = "NS", home = [40, "Liverpool"], away = [33, "Manchester United"]) => ({
-  fixture: {id, date: date + "T19:00:00+03:00", status: {short: status}},
-  league: {id: league},
-  teams: {home: {id: home[0], name: home[1]}, away: {id: away[0], name: away[1]}},
-  goals: {home: status === "FT" ? 2 : null, away: status === "FT" ? 1 : null},
+
+const goalFixture = (
+    id, leagueName, countryName, date, status = "NOT_STARTED",
+    home = [40, "Liverpool"], away = [33, "Manchester United"],
+) => ({
+  id: String(id),
+  kickoffUtc: date + "T16:00:00.000Z",
+  matchStatus: status,
+  homeTeam: {id: String(home[0]), name: home[1]},
+  awayTeam: {id: String(away[0]), name: away[1]},
+  homeScore: status === "FINISHED" ? 2 : null,
+  awayScore: status === "FINISHED" ? 1 : null,
+  league: {name: leagueName, country: countryName},
 });
-function api(byDate) {
+
+function api(byDate, pageSize = 100) {
   const calls = [];
   const request = async (url, init) => {
-    calls.push({url, key: init.headers["x-apisports-key"]});
-    const date = new URL(url).searchParams.get("date");
-    const response = byDate[date] || [];
-    return {ok: true, json: async () => ({results: response.length, paging: {current: 1, total: 1}, errors: [],
-      response})};
+    calls.push({url, auth: init.headers.Authorization});
+    const parsed = new URL(url);
+    const date = parsed.pathname.split("/").pop();
+    const offset = Number(parsed.searchParams.get("offset") || 0);
+    const all = byDate[date] || [];
+    const slice = all.slice(offset, offset + pageSize);
+    return {
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: slice,
+        pagination: {total: all.length, limit: pageSize, offset, hasMore: offset + slice.length < all.length},
+      }),
+    };
   };
   return {request, calls};
 }
+
 const NOW = Date.parse("2026-11-08T03:00:00Z"); // 06:00 İstanbul
 const TODAY = "2026-11-08";
 
-test("only the agreed leagues are kept (no Brazil, no Scotland)", async () => {
-  const {request} = api({[TODAY]: [fixture(1, 39, TODAY), fixture(2, 71, TODAY), fixture(3, 179, TODAY),
-    fixture(4, 203, TODAY, "NS", [611, "Fenerbahce"], [645, "Galatasaray"])]});
+test("only the agreed leagues are kept (no Brazil, Scotland, Women or 2. Bundesliga)", async () => {
+  const {request} = api({[TODAY]: [
+    goalFixture(1, "Premier League", "England", TODAY),
+    goalFixture(2, "Serie A", "Brazil", TODAY),
+    goalFixture(3, "Premiership", "Scotland", TODAY),
+    goalFixture(4, "Süper Lig", "Turkey", TODAY, "NOT_STARTED", [611, "Fenerbahce"], [645, "Galatasaray"]),
+    goalFixture(5, "UEFA Women's Champions League", "World", TODAY),
+    goalFixture(6, "2. Bundesliga", "Germany", TODAY),
+    goalFixture("cmt71pvtxsiy6t107s1ju9c92", "UEFA Champions League", "Europe", TODAY),
+  ]});
   const matches = await F.fetchDay(TODAY, "k", request);
-  assert.deepEqual(matches.map((m) => m.leagueId).sort((a, b) => a - b), [39, 203]);
+  assert.deepEqual(matches.map((m) => m.leagueId).sort((a, b) => a - b), [2, 39, 203]);
+  assert.ok(matches.every((m) => Number.isSafeInteger(m.fixtureId) && m.fixtureId > 0));
   assert.equal(F.LEAGUES[71], undefined);
   assert.equal(F.LEAGUES[179], undefined);
 });
 
-test("day run fetches only today, one request with one key", async () => {
+test("fetchDay paginates across multiple pages when hasMore is true", async () => {
+  const {request, calls} = api({[TODAY]: [
+    goalFixture(10, "Premier League", "England", TODAY),
+    goalFixture(11, "La Liga", "Spain", TODAY, "NOT_STARTED", [529, "Barcelona"], [541, "Real Madrid"]),
+    goalFixture(12, "Serie A", "Italy", TODAY, "FINISHED", [505, "Inter"], [489, "AC Milan"]),
+  ]}, 2);
+  const matches = await F.fetchDay(TODAY, "k", request);
+  assert.equal(calls.length, 2);
+  assert.equal(matches.length, 3);
+  assert.equal(matches.find((m) => m.fixtureId === 12).status, "FT");
+});
+
+test("day run fetches only today with Bearer auth", async () => {
   const db = fakeDb();
-  const {request, calls} = api({[TODAY]: [fixture(1, 39, TODAY)]});
+  const {request, calls} = api({[TODAY]: [goalFixture(1, "Premier League", "England", TODAY)]});
   const r = await F.runSync({db, apiKey: "k", mode: "day", now: NOW, request});
   assert.equal(r.state, "ok");
   assert.equal(calls.length, 1);
-  assert.equal(new URL(calls[0].url).searchParams.get("date"), TODAY);
-  assert.equal(calls[0].key, "k");
+  assert.ok(calls[0].url.includes(`/fixtures/date/${TODAY}`));
+  assert.equal(calls[0].auth, "Bearer k");
   assert.equal(db.data.daily_fixture_control.api.used, 1);
   const day = db.data.daily_fixtures[TODAY];
   assert.equal(day.matches.length, 1);
   assert.equal(day.topMatch.fixtureId, 1);
   assert.equal(day.sources.api.state, "ok");
+  assert.equal(day.sources.api.provider, "goal-api");
   assert.equal(day.sources.supplemental.state, "ok"); // installed apps read this field
   assert.equal(db.data.daily_fixtures["2026-11-09"], undefined);
 });
@@ -116,8 +156,8 @@ test("a failed request keeps the last good matches and marks the source", async 
 
 test("an API error body (suspended key, plan limit) is an error, never an empty day", async () => {
   const db = fakeDb();
-  const request = async () => ({ok: true, json: async () => ({errors: {access: "Your account is suspended"},
-    response: [], results: 0, paging: {current: 1, total: 1}})});
+  const request = async () => ({ok: true, json: async () => ({success: false,
+    error: {code: "QUOTA_EXCEEDED", message: "Daily quota exceeded"}})});
   const r = await F.runSync({db, apiKey: "k", mode: "live", now: NOW, request});
   assert.equal(r.state, "error");
   assert.equal(db.data.daily_fixtures?.[TODAY]?.matches, undefined);
@@ -139,11 +179,10 @@ test("two runs never overlap (job lease)", async () => {
 });
 
 test("the API's own error message reaches the result, and failures are detectable", async () => {
-  const errors = {plan: "Free plans do not have access to this date"};
-  const request = async () => ({ok: true, json: async () => ({errors, response: [], results: 0,
-    paging: {current: 1, total: 1}})});
+  const request = async () => ({ok: true, json: async () => ({success: false,
+    error: {message: "Invalid API key"}})});
   const r = await F.runSync({db: fakeDb(), apiKey: "secret-key", mode: "day", now: NOW, request});
-  assert.match(r.results[0].error, /Free plans do not have access/);
+  assert.match(r.results[0].error, /Invalid API key/);
   assert.ok(!JSON.stringify(r).includes("secret-key"));
   for (const state of ["error", "budget", "unconfigured"]) assert.equal(F.failed({state}), true);
   for (const state of ["ok", "busy"]) assert.equal(F.failed({state}), false);
@@ -162,11 +201,13 @@ test("readDay keeps the app contract and marks old data stale", () => {
   assert.deepEqual(F.readDay(null, TODAY, NOW).calendar, []);
 });
 
-test("teams map by API id first, then by name; unknown teams are reported", async () => {
+test("goal-api teams map by normalized name without colliding with API-Football IDs; unknown teams are reported", async () => {
   const db = fakeDb();
-  const {request} = api({[TODAY]: [fixture(9, 39, TODAY, "NS", [999001, "Totally Unknown FC"],
-      [33, "Manchester United"])]});
+  const {request} = api({[TODAY]: [
+    goalFixture(9, "Premier League", "England", TODAY, "NOT_STARTED",
+        [33, "Totally Unknown FC"], [999002, "Manchester United"]),
+  ]});
   await F.runSync({db, apiKey: "k", mode: "live", now: NOW, request});
-  assert.equal(db.data.daily_fixture_control.unmapped["999001"].name, "Totally Unknown FC");
-  assert.equal(db.data.daily_fixture_control.unmapped["33"], undefined);
+  assert.equal(db.data.daily_fixture_control.unmapped["33"].name, "Totally Unknown FC");
+  assert.equal(db.data.daily_fixture_control.unmapped["999002"], undefined);
 });

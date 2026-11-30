@@ -1,13 +1,17 @@
 "use strict";
-// Günün maçları — tek kaynak API-Football, tek anahtar (API_FOOTBALL_KEY), tek çağıran
-// (Cloud Functions). Bütün çalıştırmalar RTDB'deki ortak günlük bütçeyi paylaşır ve
-// birbirleriyle çakışmaz. Yazılan biçim `daily_fixtures/{YYYY-MM-DD}` uygulamanın
-// okuduğu sözleşmedir (matches, topMatch, sources).
-const {randomUUID} = require("node:crypto");
+// Günün maçları — tek kaynak GOAL API (goal-api.com), tek anahtar (GOAL_API_KEY),
+// tek çağıran (Cloud Functions). Bütün çalıştırmalar RTDB'deki ortak günlük bütçeyi
+// paylaşır ve birbirleriyle çakışmaz. Yazılan biçim `daily_fixtures/{YYYY-MM-DD}`
+// uygulamanın okuduğu sözleşmedir (matches, topMatch, sources).
+const {createHash, randomUUID} = require("node:crypto");
 const {dayKey} = require("./rewarded_ads");
 const {fixtureClub} = require("./fixture_clubs");
 
-// leagueId → [ad, ülke, önem]
+const GOAL_API_BASE = "https://api.goal-api.com/v1";
+const PAGE_LIMIT = 100;
+const MAX_PAGES = 10;
+
+// leagueId → [ad, ülke, önem] (uygulama sözleşmesiyle birebir uyumlu 12 lig)
 const LEAGUES = {
   2: ["Şampiyonlar Ligi", "World", 100], 3: ["Avrupa Ligi", "World", 70], 848: ["Konferans Ligi", "World", 50],
   203: ["Süper Lig", "Turkey", 55], 39: ["Premier League", "England", 45], 140: ["La Liga", "Spain", 45],
@@ -16,15 +20,85 @@ const LEAGUES = {
 };
 const DERBIES = new Set(["36-141", "114-141", "36-114", "131-418", "13-418", "281-985", "31-985",
   "29-31", "11-148", "5-46", "12-398", "16-27", "244-583", "294-720"]);
-const STATUSES = new Set(["TBD", "NS", "1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT",
-  "FT", "AET", "PEN", "PST", "CANC", "ABD", "AWD", "WO", "LIVE"]);
 const FINAL = new Set(["FT", "AET", "PEN", "CANC", "PST", "AWD", "WO", "ABD"]);
-// 100 istek/gün planında el ile kullanım ve yeniden deneme için 20 istek boşta kalır.
-const DAILY_LIMIT = 80;
+// GOAL API ücretsiz 1.000 istek/gün planında el ile kullanım ve yeniden deneme için 200 istek boşta kalır.
+const DAILY_LIMIT = 800;
 const LEASE_MS = 5 * 60000;
 const STALE_MS = 30 * 3600000;
 const CONTROL = "daily_fixture_control/api";
 const rows = (value) => Array.isArray(value) ? value : Object.values(value || {});
+
+const normText = (value) => String(value || "").toLocaleLowerCase("tr").replace(/ı/g, "i")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9. ]/g, " ")
+    .replace(/\s+/g, " ").trim();
+
+const EXCLUDE_LEAGUE = /\b(women|woman|frauen|feminine|femenina|femminile|kadin|u17|u18|u19|u20|u21|u23|youth|reserve|amateur|cup|kupa|super cup|supercopa|pokal|2\. bundesliga|liga 2|ligue 2|serie b|segunda)\b/;
+const UEFA_COUNTRIES = new Set(["", "world", "europe", "international", "uefa"]);
+
+/** Maps a GOAL API (leagueName, countryName) pair to one of our 12 canonical league IDs. */
+function matchLeagueId(leagueName, countryName) {
+  const name = normText(leagueName);
+  const country = normText(countryName);
+  if (!name || EXCLUDE_LEAGUE.test(name)) return null;
+  if (UEFA_COUNTRIES.has(country)) {
+    if (name.includes("champions league") && !name.includes("afc") && !name.includes("caf") &&
+        !name.includes("concacaf") && !name.includes("ofc")) return 2;
+    if (name.includes("europa conference league") || name.includes("conference league")) return 848;
+    if (name.includes("europa league")) return 3;
+  }
+  if ((country === "turkey" || country === "turkiye") && name.includes("super lig")) return 203;
+  if (country === "england" && name === "premier league") return 39;
+  if (country === "england" && (name === "championship" || name === "efl championship")) return 40;
+  if (country === "spain" && (name === "la liga" || name === "laliga" || name === "primera division")) return 140;
+  if (country === "italy" && name === "serie a") return 135;
+  if (country === "germany" && name === "bundesliga") return 78;
+  if (country === "france" && name === "ligue 1") return 61;
+  if (country === "netherlands" && name === "eredivisie") return 88;
+  if (country === "portugal" && (name === "primeira liga" || name === "liga portugal" ||
+      name === "liga portugal betclic")) return 94;
+  return null;
+}
+
+/** Normalizes GOAL API matchStatus / matchPeriod into the short status codes expected by the app. */
+function mapStatus(rawStatus, rawPeriod) {
+  const s = String(rawStatus || "").toUpperCase().trim();
+  const p = String(rawPeriod || "").toUpperCase().trim();
+  if (["FT", "FINISHED", "ENDED", "COMPLETE", "COMPLETED"].includes(s) || p === "FINISHED") return "FT";
+  if (["AET", "AFTER_EXTRA_TIME"].includes(s)) return "AET";
+  if (["PEN", "PENALTIES", "AFTER_PENALTIES"].includes(s) || p === "PENALTIES") return "PEN";
+  if (["HT", "HALF_TIME", "HALFTIME"].includes(s) || p === "HALF_TIME") return "HT";
+  if (["1H", "FIRST_HALF"].includes(s) || p === "FIRST_HALF") return "1H";
+  if (["2H", "SECOND_HALF"].includes(s) || p === "SECOND_HALF") return "2H";
+  if (["ET", "EXTRA_TIME"].includes(s) || p === "EXTRA_TIME") return "ET";
+  if (["LIVE", "IN_PLAY", "INPLAY"].includes(s)) return "LIVE";
+  if (["PST", "POSTPONED"].includes(s)) return "PST";
+  if (["CANC", "CANCELLED", "CANCELED"].includes(s)) return "CANC";
+  if (["ABD", "ABANDONED"].includes(s)) return "ABD";
+  if (["SUSP", "SUSPENDED"].includes(s)) return "SUSP";
+  if (["AWD", "AWARDED"].includes(s)) return "AWD";
+  if (["WO", "WALKOVER"].includes(s)) return "WO";
+  if (["TBD", "TO_BE_DETERMINED"].includes(s)) return "TBD";
+  if (["NS", "NOT_STARTED", "SCHEDULED", "TIMED", "UPCOMING", ""].includes(s)) return "NS";
+  return "NS";
+}
+
+/** Stable positive safe integer fixtureId derived from a GOAL API match ID (numeric or string). */
+function numericFixtureId(rawId) {
+  const text = String(rawId || "").trim();
+  if (!text) return 0;
+  if (/^\d+$/.test(text)) {
+    const n = Number(text);
+    if (Number.isSafeInteger(n) && n > 0) return n;
+  }
+  const hex = createHash("sha256").update("goal-api:" + text).digest("hex").slice(0, 12);
+  return parseInt(hex, 16) + 1;
+}
+
+function parseScore(raw) {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
 
 function assertDate(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -36,41 +110,65 @@ function decorate(m) {
   return {...m, isDerby, importance: (LEAGUES[m.leagueId]?.[2] || 10) + (isDerby ? 80 : 0)};
 }
 
-/** One date query covers every league; never one request per league or match. */
+/** Fetches all pages for one date from GOAL API and keeps only the 12 agreed leagues. */
 async function fetchDay(date, apiKey, request = fetch) {
   assertDate(date);
-  const query = new URLSearchParams({date, timezone: "Europe/Istanbul"});
-  const response = await request("https://v3.football.api-sports.io/fixtures?" + query,
-      {headers: {"x-apisports-key": apiKey}, signal: AbortSignal.timeout(15000)});
-  if (!response.ok) throw Error("Fixture HTTP " + response.status);
-  const body = await response.json();
-  // A suspended key or plan limit answers 200 with `errors`: that is a failure, not an empty day.
-  if (body.errors && Object.keys(body.errors).length) {
-    throw Error("Fixture request rejected: " + JSON.stringify(body.errors));
-  }
-  if (!Array.isArray(body.response) || body.paging?.total > 1 ||
-      body.results != null && body.results !== body.response.length) {
-    throw Error("Fixture response incomplete");
-  }
   const matches = [];
   const seen = new Set();
-  for (const item of body.response) {
-    const league = LEAGUES[item?.league?.id];
-    if (!league) continue;
-    const f = item.fixture; const h = item.teams?.home; const a = item.teams?.away;
-    if (!Number.isSafeInteger(f?.id) || f.id <= 0 || seen.has(f.id) || !Number.isFinite(Date.parse(f.date)) ||
-        !h?.name || !a?.name || !STATUSES.has(f.status?.short) || !Number.isSafeInteger(h.id) ||
-        !Number.isSafeInteger(a.id) || h.id === a.id ||
-        [item.goals?.home, item.goals?.away].some((s) => s != null && (!Number.isSafeInteger(s) || s < 0))) {
-      throw Error("Invalid fixture response");
+  let offset = 0;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const query = new URLSearchParams({limit: String(PAGE_LIMIT), offset: String(offset)});
+    const response = await request(`${GOAL_API_BASE}/fixtures/date/${date}?${query}`, {
+      headers: {Authorization: `Bearer ${apiKey}`},
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw Error("Fixture HTTP " + response.status);
+    const body = await response.json();
+    if (body?.success === false || body?.error) {
+      throw Error("Fixture request rejected: " + JSON.stringify(body.error || body));
     }
-    if (dayKey(Date.parse(f.date)) !== date) continue;
-    seen.add(f.id);
-    matches.push(decorate({fixtureId: f.id, sourceFixtureId: f.id, source: "api-football",
-      homeApiId: h.id, awayApiId: a.id, homeName: h.name, awayName: a.name,
-      leagueId: item.league.id, leagueName: league[0], leagueCountry: league[1], kickoff: f.date,
-      status: f.status.short, homeScore: item.goals?.home ?? null, awayScore: item.goals?.away ?? null}));
+    if (!Array.isArray(body?.data)) throw Error("Fixture response incomplete");
+
+    for (const item of body.data) {
+      const leagueName = item?.league?.name ?? item?.leagueName ?? "";
+      const countryName = item?.league?.country ?? item?.countryName ?? item?.country?.name ?? "";
+      const leagueId = matchLeagueId(leagueName, countryName);
+      if (!leagueId) continue;
+
+      const league = LEAGUES[leagueId];
+      const sourceFixtureId = String(item?.id ?? "").trim();
+      const fixtureId = numericFixtureId(sourceFixtureId);
+      const kickoff = item?.kickoffUtc ?? item?.kickoff ?? item?.date ?? "";
+      const homeName = String(item?.homeTeam?.name ?? item?.homeTeamName ?? "").trim();
+      const awayName = String(item?.awayTeam?.name ?? item?.awayTeamName ?? "").trim();
+      const homeApiId = numericFixtureId(item?.homeTeam?.id ?? item?.homeTeamId ?? homeName);
+      const awayApiId = numericFixtureId(item?.awayTeam?.id ?? item?.awayTeamId ?? awayName);
+
+      if (!fixtureId || seen.has(fixtureId) || !Number.isFinite(Date.parse(kickoff)) ||
+          !homeName || !awayName || homeName === awayName) {
+        throw Error("Invalid fixture response");
+      }
+      if (dayKey(Date.parse(kickoff)) !== date) continue;
+      seen.add(fixtureId);
+
+      const status = mapStatus(item?.matchStatus ?? item?.status, item?.matchPeriod);
+      const homeScore = parseScore(item?.homeScore ?? item?.homeTeamScore);
+      const awayScore = parseScore(item?.awayScore ?? item?.awayTeamScore);
+
+      matches.push(decorate({
+        fixtureId, sourceFixtureId, source: "goal-api",
+        homeApiId, awayApiId, homeName, awayName,
+        leagueId, leagueName: league[0], leagueCountry: league[1],
+        kickoff, status, homeScore, awayScore,
+      }));
+    }
+
+    const pag = body.pagination;
+    if (!pag || pag.hasMore !== true || body.data.length === 0) break;
+    offset += body.data.length;
   }
+
   return matches.sort((x, y) => y.importance - x.importance || x.fixtureId - y.fixtureId);
 }
 
@@ -102,7 +200,7 @@ async function release(db, token) {
 
 function sourceMeta(state, now, count, previous) {
   const meta = {state, attemptedAt: now, updatedAt: state === "ok" ? now : previous?.updatedAt || 0,
-    count, provider: "api-football", competitions: Object.values(LEAGUES).map((l) => l[0])};
+    count, provider: "goal-api", competitions: Object.values(LEAGUES).map((l) => l[0])};
   return meta;
 }
 async function writeDay(db, date, matches, now) {
@@ -184,4 +282,5 @@ function readDay(raw, date, now) {
     coverageStart: null, coverageEnd: null, competitions: Object.values(LEAGUES).map((l) => l[0])};
 }
 
-module.exports = {LEAGUES, DAILY_LIMIT, fetchDay, runSync, readDay, rows, failed};
+module.exports = {LEAGUES, DAILY_LIMIT, matchLeagueId, mapStatus, numericFixtureId,
+  fetchDay, runSync, readDay, rows, failed};
