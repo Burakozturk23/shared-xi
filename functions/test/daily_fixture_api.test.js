@@ -201,7 +201,7 @@ test("readDay keeps the app contract and marks old data stale", () => {
   assert.deepEqual(F.readDay(null, TODAY, NOW).calendar, []);
 });
 
-test("goal-api teams map by normalized name without colliding with API-Football IDs; unknown teams are reported", async () => {
+test("goal-api teams map by normalized name without API-Football ID collisions; unknowns reported", async () => {
   const db = fakeDb();
   const {request} = api({[TODAY]: [
     goalFixture(9, "Premier League", "England", TODAY, "NOT_STARTED",

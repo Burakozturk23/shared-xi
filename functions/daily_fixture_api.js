@@ -32,7 +32,12 @@ const normText = (value) => String(value || "").toLocaleLowerCase("tr").replace(
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9. ]/g, " ")
     .replace(/\s+/g, " ").trim();
 
-const EXCLUDE_LEAGUE = /\b(women|woman|frauen|feminine|femenina|femminile|kadin|u17|u18|u19|u20|u21|u23|youth|reserve|amateur|cup|kupa|super cup|supercopa|pokal|2\. bundesliga|liga 2|ligue 2|serie b|segunda)\b/;
+const EXCLUDE_LEAGUE = new RegExp("\\b(" + [
+  "women", "woman", "frauen", "feminine", "femenina", "femminile", "kadin",
+  "u17", "u18", "u19", "u20", "u21", "u23", "youth", "reserve", "amateur",
+  "cup", "kupa", "super cup", "supercopa", "pokal",
+  "2\\. bundesliga", "liga 2", "ligue 2", "serie b", "segunda",
+].join("|") + ")\\b");
 const UEFA_COUNTRIES = new Set(["", "world", "europe", "international", "uefa"]);
 
 /** Maps a GOAL API (leagueName, countryName) pair to one of our 12 canonical league IDs. */
