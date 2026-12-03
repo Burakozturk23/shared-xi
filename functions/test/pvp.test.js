@@ -1329,3 +1329,28 @@ test("ranked search alone: the bot joins at 20 s, plays, and settles without Elo
   }
   assert.equal(paid, 3);
 });
+test("pvpSignals tracks room entry and move revisions without leaking secret room state", async () => {
+  const h = boot();
+  let r = await enter(h, "alice", "grid_classic", "create");
+  const sigPath = `pvpSignals/grid_classic/${r.id}`;
+  const created = h.read(sigPath);
+  assert.equal(created.host, "alice");
+  assert.equal(created.guest, undefined);
+  assert.equal(created.status, "waiting");
+  assert.equal(created.rev, 0);
+  assert.deepEqual(Object.keys(created).sort(), ["at", "host", "rev", "status"]);
+  r = await enter(h, "bob", "grid_classic", "join", {code: r.id});
+  const joined = h.read(sigPath);
+  assert.equal(joined.host, "alice");
+  assert.equal(joined.guest, "bob");
+  assert.equal(joined.status, "ready");
+  assert.equal(joined.rev, r.revision);
+  r = await act(h, "alice", r, "ready");
+  r = await act(h, "bob", r, "ready");
+  const started = h.read(sigPath);
+  assert.equal(started.status, "countdown");
+  assert.equal(started.rev, r.revision);
+  assert.equal(started.puzzle, undefined);
+  assert.equal(started.seed, undefined);
+});
+

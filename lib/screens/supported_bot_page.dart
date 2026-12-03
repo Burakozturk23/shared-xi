@@ -345,14 +345,21 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   }
 
   Future<void> _load() => _work(() async {
+    final sw = Stopwatch()..start();
     if (widget.service == null && _owner == null) {
       final user = await AuthService.ensureGuestSignedIn();
       _owner = user.uid;
     }
     _accept(await _service.load(widget.mode, widget.mode));
+    TelemetryService.recordLatency(
+      'mode_open_ms',
+      sw.elapsedMilliseconds,
+      mode: widget.mode,
+    );
   });
   Future<void> _act(String action, [Map<String, dynamic> extra = const {}]) =>
       _work(() async {
+        final sw = Stopwatch()..start();
         final data = await _service.use({
           'mode': widget.mode,
           'targetId': widget.mode,
@@ -365,6 +372,11 @@ class _SupportedBotPageState extends State<SupportedBotPage>
             'clubId': widget.clubId,
           ...extra,
         });
+        TelemetryService.recordLatency(
+          'move_rtt_ms',
+          sw.elapsedMilliseconds,
+          mode: '${widget.mode}:$action',
+        );
         _accept(data, action);
         _searchEpoch++;
         _suggestions = [];
@@ -402,12 +414,18 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     }
     setState(() => _suggestions = []);
     _search = Timer(const Duration(milliseconds: 160), () async {
+      final sw = Stopwatch()..start();
       try {
         final result = await _service.finish('searchBotSupport', {
           'mode': widget.mode,
           'sessionId': _run['id'],
           'query': trimmed,
         });
+        TelemetryService.recordLatency(
+          'search_ms',
+          sw.elapsedMilliseconds,
+          mode: widget.mode,
+        );
         if (!mounted ||
             epoch != _searchEpoch ||
             revision != _run['revision'] ||

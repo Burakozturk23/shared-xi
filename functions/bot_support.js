@@ -843,14 +843,22 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
     if (!MODES.includes(input.mode)) fail("invalid-argument", "Geçersiz bot modu."); return input.mode;
   };
   const read = async (uid) => restored((await db.ref("economyState/" + uid + "/botSupport").get()).val());
-  async function change(uid, fn) {
+  const econKey = (e) => JSON.stringify([e.balances, e.claims, e.purchases, e.inventory, e.storeUses]);
+  async function change(uid, fn, forceProject = false) {
     const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val();
+    let econChanged = false;
     const tx = await ref.transaction((raw) => {
-      const e = normalize(structuredClone(raw ?? base)); const s = restored(e.botSupport);
-      reconcile(s, e, now()); fn(s, e); reconcile(s, e, now()); e.botSupport = s; return e;
+      const e = normalize(structuredClone(raw ?? base));
+      const beforeEcon = forceProject ? "" : econKey(e);
+      const s = restored(e.botSupport);
+      reconcile(s, e, now()); fn(s, e); reconcile(s, e, now()); e.botSupport = s;
+      if (!forceProject) econChanged = econKey(e) !== beforeEcon;
+      return e;
     });
     if (!tx.committed) fail("aborted", "Oyunu yenile.");
-    await project(db, uid, normalize(tx.snapshot.val())); return restored(tx.snapshot.val().botSupport);
+    const latest = normalize(tx.snapshot.val());
+    if (forceProject || econChanged) await project(db, uid, latest);
+    return restored(latest.botSupport);
   }
   const response = (s, m, enabled) => ({legacy: !enabled && !s.active[m], availability: enabled,
     session: view(s.sessions[s.active[m]], now()), records: s.records, assistedRecords: s.assistedRecords,
@@ -937,7 +945,7 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
         B.consume(e, r, input, "boost_basic", info.key, {text: info.text}, time); r.hints[info.key] = info.text;
       } else move(r, input, time);
       r.actions[input.requestId] = fp; r.revision++;
-    });
+    }, input.action === "hint");
     return response(s, m, policy?.readyModes?.[m] === true);
   }
   async function prepareHint(uid, placement, input) {
@@ -969,7 +977,7 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
         return;
       }
       if (!B.recoverAd(e, r, receipt, now(), "boost_basic", usable(r, receipt.context))) B.grantAd(r, receipt);
-    });
+    }, true);
   }
   return {status, search, act, prepareHint, settleHint};
 }

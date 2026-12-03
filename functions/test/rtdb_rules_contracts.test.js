@@ -293,3 +293,13 @@ test("multiplayer private referee state and pinned answer catalogs reject all cl
     assert.equal(rules[key][".write"], false);
   }
 });
+
+test("pvpSignals allows only room participants to read and forbids all client writes", () => {
+  const signal = rules.pvpSignals?.$mode?.$roomId;
+  assert.ok(signal, "pvpSignals/$mode/$roomId rule must exist");
+  assert.equal(signal[".write"], false);
+  assert.equal(typeof signal[".read"], "string");
+  assert.match(signal[".read"], /auth != null/);
+  assert.match(signal[".read"], /data\.child\("host"\)\.val\(\) == auth\.uid/);
+  assert.match(signal[".read"], /data\.child\("guest"\)\.val\(\) == auth\.uid/);
+});

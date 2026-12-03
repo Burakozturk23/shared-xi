@@ -337,4 +337,13 @@ test("random grid supports 1-step anchor guess with swap, matching Online 1v1 fl
   assert.equal(r.cols[1].id, pairCriteria[0]);
   assert.equal(r.turn, "bot");
 });
-
+test("ordinary Grid moves skip redundant wallet projection writes while hints still project", async () => {
+  const h = setup();
+  let r = await start(h, "solo_grid_classic");
+  assert.equal(h.read("walletBalances/alice"), null);
+  const w0 = raw(h, r).puzzle.witness[0];
+  r = await act(h, r, "guess", {target: 0, playerId: w0});
+  assert.equal(h.read("walletBalances/alice"), null, "normal guess must not rewrite wallet projection");
+  r = await act(h, r, "hint", {target: 1, ...pay});
+  assert.equal(h.read("walletBalances/alice/coins"), 975, "paid hint must project updated wallet");
+});

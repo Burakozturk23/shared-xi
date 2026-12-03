@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../widgets/grid_criterion_label.dart';
@@ -15,6 +17,7 @@ import '../app/game_audio.dart';
 import '../app/route_appearance.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/pvp_service.dart';
+import '../services/telemetry_service.dart';
 import '../services/warm_up.dart';
 import '../widgets/player_portrait.dart';
 import '../widgets/bot_arena.dart';
@@ -62,6 +65,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       joinedFromInvite = false,
       accountChanged = false;
   Timer? poller, ticker, typing, retryTimer;
+  StreamSubscription<DatabaseEvent>? _signalSub;
+  String? _signalRoomId;
+  int _pendingSignalRev = -1;
 
   /// Quiet retries after a brief connection drop; reset by any good reply.
   int linkMisses = 0;
@@ -201,10 +207,64 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     ticker?.cancel();
     typing?.cancel();
     retryTimer?.cancel();
+    unawaited(_signalSub?.cancel());
+    _signalSub = null;
+    _signalRoomId = null;
     _clockTick.dispose();
     code.dispose();
     query.dispose();
     super.dispose();
+  }
+
+  void _syncSignalSubscription() {
+    final roomId = room['id']?.toString();
+    final shouldListen =
+        widget.service == null &&
+        Firebase.apps.isNotEmpty &&
+        roomId != null &&
+        roomId.isNotEmpty &&
+        !accountChanged &&
+        (!done || room['playKind'] == 'friend');
+    if (!shouldListen) {
+      if (_signalSub != null) {
+        unawaited(_signalSub!.cancel());
+        _signalSub = null;
+        _signalRoomId = null;
+      }
+      _pendingSignalRev = -1;
+      return;
+    }
+    if (_signalRoomId == roomId && _signalSub != null) return;
+    unawaited(_signalSub?.cancel());
+    _signalRoomId = roomId;
+    _pendingSignalRev = -1;
+    try {
+      _signalSub = FirebaseDatabase.instance
+          .ref('pvpSignals/$mode/$roomId')
+          .onValue
+          .listen((event) {
+            if (!mounted || !foreground || !connected || accountChanged) return;
+            final raw = event.snapshot.value;
+            if (raw is! Map) return;
+            final rev = (raw['rev'] as num?)?.toInt() ?? -1;
+            final curRev = (room['revision'] as num?)?.toInt() ?? -1;
+            final sigStatus = raw['status']?.toString();
+            final sigNext = raw['nextRoom']?.toString();
+            final changed =
+                rev > curRev ||
+                (sigStatus != null && sigStatus != room['status']) ||
+                (sigNext != null && sigNext != room['nextRoom']?.toString());
+            if (!changed) return;
+            if (busy) {
+              _pendingSignalRev = math.max(_pendingSignalRev, math.max(rev, curRev + 1));
+              return;
+            }
+            unawaited(action('poll'));
+          }, onError: (_) {});
+    } catch (_) {
+      _signalSub = null;
+      _signalRoomId = null;
+    }
   }
 
   @override
@@ -217,8 +277,10 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   Future<void> run(
     Future<Map<String, dynamic>> Function() task, {
     bool userAction = false,
+    String? telemetryOp,
   }) async {
     if (busy || accountChanged) return;
+    final sw = telemetryOp == null ? null : (Stopwatch()..start());
     setState(() {
       busy = true;
       error = null;
@@ -227,6 +289,13 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     });
     try {
       final response = await task();
+      if (sw != null) {
+        TelemetryService.recordLatency(
+          telemetryOp!,
+          sw.elapsedMilliseconds,
+          mode: 'pvp_$mode',
+        );
+      }
       if (!mounted) return;
       final seen = {for (final f in rows(room['found'])) '${f['id']}'};
       final rivalFinds = room.isEmpty
@@ -431,7 +500,23 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(feedback!)));
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        _syncSignalSubscription();
+        TelemetryService.setGameContext(
+          mode: 'pvp_$mode',
+          sessionId: room['id']?.toString(),
+          revision: room['revision'],
+        );
+        final curRev = (room['revision'] as num?)?.toInt() ?? -1;
+        if (_pendingSignalRev > curRev &&
+            foreground &&
+            connected &&
+            !accountChanged) {
+          _pendingSignalRev = -1;
+          unawaited(action('poll'));
+        }
+      }
     }
   }
 
@@ -481,7 +566,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   bool get _inMatch =>
       room.isNotEmpty && !['waiting', 'ready'].contains(room['status']);
   Future<void> load() async {
-    await run(() => service.load(mode));
+    await run(() => service.load(mode), telemetryOp: 'mode_open_ms');
     if (mounted &&
         connected &&
         !joinedFromInvite &&
@@ -567,6 +652,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     return run(
       () => service.act(room, action, extra),
       userAction: action != 'poll',
+      telemetryOp: action == 'poll' ? null : 'move_rtt_ms',
     );
   }
 
@@ -606,9 +692,15 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     final text = query.text.trim();
     if (!connected || text.length < 2) return;
     final serial = ++searchSerial;
+    final sw = Stopwatch()..start();
     setState(() => searching = true);
     try {
       final found = await service.search(mode, text, roomId: room['id']);
+      TelemetryService.recordLatency(
+        'search_ms',
+        sw.elapsedMilliseconds,
+        mode: 'pvp_$mode',
+      );
       if (mounted && serial == searchSerial)
         setState(() {
           results = found;

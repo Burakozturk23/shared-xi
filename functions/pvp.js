@@ -64,6 +64,17 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
     if (!tx.committed) fail("aborted", "İşlem çakıştı; aynı isteği yeniden dene.");
     return tx.snapshot.val();
   }
+  async function signalRoom(r) {
+    if (!r?.id || !r?.mode) return;
+    await db.ref(`pvpSignals/${r.mode}/${r.id}`).set({
+      rev: r.revision || 0,
+      status: r.status || "waiting",
+      host: r.host || null,
+      guest: r.guest || null,
+      nextRoom: r.nextRoom || null,
+      at: now(),
+    }).catch(() => {});
+  }
   // The rematch or next series game: roles swap so the other side starts.
   function next(s, r, id, time, series, seed) {
     s.rooms[id] = E.hydrate({id, mode: r.mode, playKind: "friend", host: r.guest, guest: r.host,
@@ -209,6 +220,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
       }
     });
     const r = E.hydrate(s.rooms[s.requests[uid + "__" + input.actionId].id]);
+    await signalRoom(r);
     return {room: E.view(await pinned(r.dataRevision), r, uid, now())};
   }
   async function act(uid, input) {
@@ -238,7 +250,9 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
           s.rooms[room.id] = room;
         }
       });
-      return {room: E.view(catalog, E.hydrate(state.rooms[before.id]), uid, now()), receipt: null};
+      const cancelled = E.hydrate(state.rooms[before.id]);
+      await signalRoom(cancelled);
+      return {room: E.view(catalog, cancelled, uid, now()), receipt: null};
     }
     const p = await policy(input.mode);
     const event = input.action !== "poll";
@@ -362,6 +376,13 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
         s.rooms[r.id].settlement = result;
       });
       r = E.hydrate((await db.ref(`pvpV1/${input.mode}/rooms/${r.id}`).get()).val());
+    }
+    if (r.revision !== before.revision || r.status !== before.status ||
+        r.guest !== before.guest || r.nextRoom !== before.nextRoom) {
+      await signalRoom(r);
+      if (r.nextRoom && r.nextRoom !== before.nextRoom && s.rooms[r.nextRoom]) {
+        await signalRoom(E.hydrate(s.rooms[r.nextRoom]));
+      }
     }
     return {room: E.view(c, r, uid, now()), receipt: receipt || null};
   }

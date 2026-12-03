@@ -56,6 +56,18 @@ class TelemetryService {
         .catchError((Object _) {});
   }
 
+  /// Records closed-test latency timings (`mode_open_ms`, `search_ms`,
+  /// `move_rtt_ms`). Always prints in debug; when telemetry is enabled and
+  /// the call exceeds 1500 ms, attaches the slow operation to Crashlytics keys.
+  static void recordLatency(String op, int elapsedMs, {String? mode}) {
+    final tag = mode == null || mode.isEmpty ? op : '$op($mode)';
+    debugPrint('[Perf] $tag: ${elapsedMs}ms');
+    if (!_enabled || elapsedMs < 1500) return;
+    final crashlytics = FirebaseCrashlytics.instance;
+    crashlytics.setCustomKey('last_slow_op', tag).catchError((Object _) {});
+    crashlytics.setCustomKey('last_slow_ms', elapsedMs).catchError((Object _) {});
+  }
+
   static bool get _supportedPlatform =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 

@@ -368,6 +368,14 @@
     "pvpCatalogs": {
       ".read": false,
       ".write": false
+    },
+    "pvpSignals": {
+      "$mode": {
+        "$roomId": {
+          ".read": "auth != null && (data.child(\"host\").val() == auth.uid || data.child(\"guest\").val() == auth.uid)",
+          ".write": false
+        }
+      }
     }
   }
 }
