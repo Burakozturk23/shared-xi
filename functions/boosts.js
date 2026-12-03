@@ -49,9 +49,25 @@ let priceSource = async () => null;
 function usePrices(source) {
   priceSource = source;
 }
+let policyCacheTtlMs = 0;
+let policyCache = {db: null, value: null, expires: 0};
+function usePolicyCache(ttlMs) {
+  policyCacheTtlMs = Math.max(0, Number(ttlMs) || 0);
+  policyCache = {db: null, value: null, expires: 0};
+}
+async function readPolicy(db) {
+  if (policyCacheTtlMs > 0) {
+    const now = Date.now();
+    if (policyCache.db === db && now < policyCache.expires) return policyCache.value;
+    const val = (await db.ref("runtimeConfig/boosts").get()).val();
+    policyCache = {db, value: val, expires: now + policyCacheTtlMs};
+    return val;
+  }
+  return (await db.ref("runtimeConfig/boosts").get()).val();
+}
 async function policyFor(db, uid, linked) {
   if (!linked) return null;
-  const p = (await db.ref("runtimeConfig/boosts").get()).val();
+  const p = await readPolicy(db);
   if (!enabled(p, uid)) return null;
   let prices = null; let hintPrices = null;
   try {
@@ -221,5 +237,5 @@ const offers = specs.filter(([id]) => !["first_letter", "last_letter", "anagram"
       category, sortOrder: 200 + i * 2 + (units === 3 ? 1 : 0),
       modes: Object.keys(modes).filter((mode) => modes[mode].includes(id)),
     })));
-module.exports = {VERSION, products, modes, offers, enabled, policyFor, usePrices, pin, paid, view,
-  paymentFingerprint, consume, adBenefit, grantAd, recoverAd, recoverUnused};
+module.exports = {VERSION, products, modes, offers, enabled, policyFor, usePrices, usePolicyCache,
+  pin, paid, view, paymentFingerprint, consume, adBenefit, grantAd, recoverAd, recoverUnused};

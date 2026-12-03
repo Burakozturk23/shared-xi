@@ -34,10 +34,10 @@ function sliceBetween(startMarker, endMarker) {
   return source.slice(start, end);
 }
 
-test("API-Football key stays in Firebase Secret Manager", () => {
-  const secretDeclaration = /defineSecret\(["']API_FOOTBALL_KEY["']\)/;
+test("GOAL API key stays in Firebase Secret Manager", () => {
+  const secretDeclaration = /defineSecret\(["']GOAL_API_KEY["']\)/;
   const secretLiteral =
-      /API_FOOTBALL_KEY\s*=\s*["'][A-Za-z0-9_-]{12,}["']/;
+      /GOAL_API_KEY\s*=\s*["'][A-Za-z0-9_-]{12,}["']/;
 
   assert.match(source, secretDeclaration);
   assert.doesNotMatch(source, secretLiteral);

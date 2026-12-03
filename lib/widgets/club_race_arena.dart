@@ -170,20 +170,21 @@ class ClubRaceScoreCard extends StatelessWidget {
                         ? 'Başlamasına $shown saniye'
                         : 'Kalan süre $shown saniye',
                     excludeSemantics: true,
-                    child: SizedBox.square(
-                      dimension: 68,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CircularProgressIndicator(
-                            value: countdown != null
-                                ? 1
-                                : (left / (totalSeconds ?? 1).clamp(1, 9999))
-                                      .clamp(0.0, 1.0),
-                            strokeWidth: 5,
-                            backgroundColor: p.border,
-                            color: clock,
-                          ),
+                    child: RepaintBoundary(
+                      child: SizedBox.square(
+                        dimension: 68,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            CircularProgressIndicator(
+                              value: countdown != null
+                                  ? 1
+                                  : (left / (totalSeconds ?? 1).clamp(1, 9999))
+                                        .clamp(0.0, 1.0),
+                              strokeWidth: 5,
+                              backgroundColor: p.border,
+                              color: clock,
+                            ),
                           Padding(
                             padding: const EdgeInsets.all(12),
                             child: FittedBox(
@@ -209,6 +210,7 @@ class ClubRaceScoreCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
                     ),
                   ),
                 if (status != null)

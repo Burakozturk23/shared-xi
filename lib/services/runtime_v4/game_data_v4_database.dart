@@ -155,35 +155,12 @@ class GameDataV4Database {
         data.lengthInBytes,
       );
 
-      final bytes = Uint8List.fromList(gzip.decode(compressed));
-
-      if (bytes.length != expectedBytes) {
-        throw StateError(
-          'V4 asset size mismatch: '
-          '${bytes.length} != $expectedBytes',
-        );
-      }
-
-      final tmp = File(
-        '${target.path}.tmp',
-      );
-
-      if (await tmp.exists()) {
-        await tmp.delete();
-      }
-
-      await tmp.writeAsBytes(
-        bytes,
-        flush: true,
-      );
-
-      if (await target.exists()) {
-        await target.delete();
-      }
-
-      await tmp.rename(
-        target.path,
-      );
+      // Decompression and disk flush run on a background isolate so first launch never drops frames.
+      await compute(_installV4Database, <String, Object>{
+        'compressed': compressed,
+        'targetPath': target.path,
+        'expectedBytes': expectedBytes,
+      });
 
       copyWatch.stop();
       copyMs = copyWatch.elapsedMilliseconds;
@@ -202,6 +179,21 @@ class GameDataV4Database {
     );
 
     openWatch.stop();
+
+    // Remove obsolete V4 database files from older manifest hashes.
+    try {
+      await for (final entry in Directory(dbDir).list()) {
+        final name = entry.path.split(Platform.pathSeparator).last;
+        if (entry is File &&
+            entry.path != target.path &&
+            name.startsWith('linkball_game_data_v4_') &&
+            name.endsWith('.sqlite')) {
+          await entry.delete();
+        }
+      }
+    } on FileSystemException {
+      // Cleanup failure must not block an already open database.
+    }
 
     // -------------------------------------------------------
     // Metadata
@@ -303,4 +295,24 @@ class GameDataV4Database {
       await db.close();
     }
   }
+}
+
+void _installV4Database(Map<String, Object> args) {
+  final compressed = args['compressed'] as Uint8List;
+  final targetPath = args['targetPath'] as String;
+  final expectedBytes = args['expectedBytes'] as int;
+
+  final bytes = gzip.decode(compressed);
+  if (bytes.length != expectedBytes) {
+    throw StateError(
+      'V4 asset size mismatch: ${bytes.length} != $expectedBytes',
+    );
+  }
+
+  final target = File(targetPath);
+  final tmp = File('$targetPath.tmp');
+  if (tmp.existsSync()) tmp.deleteSync();
+  tmp.writeAsBytesSync(bytes, flush: true);
+  if (target.existsSync()) target.deleteSync();
+  tmp.renameSync(targetPath);
 }

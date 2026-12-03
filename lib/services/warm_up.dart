@@ -27,11 +27,34 @@ class WarmUp {
 
   static void functions(Iterable<String> names) {
     final time = now();
+    final pending = <String>[];
     for (final name in names) {
       final last = _last[name];
       if (last != null && time.difference(last) < window) continue;
       _last[name] = time;
-      unawaited(_call(name));
+      pending.add(name);
+    }
+    if (pending.isEmpty) return;
+    // Test hooks and small targeted warm-ups run immediately; large menu sweeps
+    // stagger in small waves so they never contend with the user's first tap.
+    if (caller != null || pending.length <= 3) {
+      for (final name in pending) {
+        unawaited(_call(name));
+      }
+      return;
+    }
+    for (var i = 0; i < pending.length; i++) {
+      final name = pending[i];
+      final wave = i ~/ 3;
+      if (wave == 0) {
+        unawaited(_call(name));
+      } else {
+        unawaited(
+          Future<void>.delayed(Duration(milliseconds: wave * 250)).then(
+            (_) => _call(name),
+          ),
+        );
+      }
     }
   }
 

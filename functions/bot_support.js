@@ -9,6 +9,9 @@ const {RewardError} = require("./rewarded_ads");
 // and 0 pass, Random Five free edits and five rounds) while the board, answers,
 // bot moves and paid support live in one account-owned session.
 const catalog = P.catalog;
+const playerSearchIndex = Object.values(catalog.players)
+    .sort((a, b) => a.rank - b.rank)
+    .map((p) => ({id: p.id, name: p.name, normNames: [p.name, ...(p.aliases || [])].map(P.norm)}));
 const VERSION = catalog.version + "-bot-v1";
 const MODES = ["bot_loto", "bot_team_race", "bot_cinko", "bot_random_five"];
 const fail = (code, message) => {
@@ -835,7 +838,7 @@ function move(r, input, time) {
   r.feedback = null;
   if (r.fiveRules >= 2) fiveReveal(r, time); else fiveAfter(r, "user", time);
 }
-function createService({db, normalize, project, isLinked, now = Date.now}) {
+function createService({db, normalize, project, isLinked, searchLinked = isLinked, now = Date.now}) {
   const mode = (input) => {
     if (!MODES.includes(input.mode)) fail("invalid-argument", "Geçersiz bot modu."); return input.mode;
   };
@@ -862,15 +865,21 @@ function createService({db, normalize, project, isLinked, now = Date.now}) {
   }
   async function search(uid, input) {
     const m = mode(input); const s = await read(uid); const r = s.sessions[s.active[m]];
-    if (!await isLinked(uid) || !r || r.finished || r.id !== input.sessionId || r.expiresAt <= now() ||
+    if (!await searchLinked(uid) || !r || r.finished || r.id !== input.sessionId || r.expiresAt <= now() ||
       kind(r) === "loto") fail("failed-precondition", "Aktif bot oyunu bulunamadı.");
     if (typeof input.query !== "string" || input.query.length > 80) fail("invalid-argument", "Arama geçersiz.");
     const q = P.norm(input.query); if (q.length < 2) return {players: []};
     // Search covers the whole catalog: it never narrows suggestions to correct answers.
     const used = kind(r) === "team_race" ? r.race.found : r.used;
-    return {players: Object.values(catalog.players).filter((p) => !used[p.id] &&
-      [p.name, ...p.aliases].some((s) => P.norm(s).includes(q))).sort((a, b) => a.rank - b.rank).slice(0, 20)
-        .map((p) => ({id: p.id, name: p.name}))};
+    const players = [];
+    for (const p of playerSearchIndex) {
+      if (used[p.id]) continue;
+      if (p.normNames.some((n) => n.includes(q))) {
+        players.push({id: p.id, name: p.name});
+        if (players.length >= 20) break;
+      }
+    }
+    return {players};
   }
   async function act(uid, input) {
     const m = mode(input);

@@ -67,6 +67,8 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   Timer? _poll, _search, _noticeTimer;
   StreamSubscription<dynamic>? _auth;
   int _searchEpoch = 0, _offset = 0;
+  final ValueNotifier<int> _clockTick = ValueNotifier<int>(0);
+  final Map<String, List<Map<String, dynamic>>> _searchCache = {};
 
   /// Background refresh: never shows the loading bar or locks input. A refresh
   /// that started before the player's own action never overwrites its result.
@@ -115,7 +117,13 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         }
       });
     _load();
-    if (widget.service == null) WarmUp.functions(['actBotSupport']);
+    if (widget.service == null) {
+      WarmUp.functions(
+        _kind == 'loto'
+            ? const ['actBotSupport']
+            : const ['actBotSupport', 'searchBotSupport'],
+      );
+    }
     _poll = Timer.periodic(Duration(milliseconds: _realtime ? 1000 : 750), (_) {
       // A server that sends `rules` also sends botAt: no fixed-rate poll needed.
       if (_kind == 'loto' || _kind == 'team_race' && _run['rules'] != null)
@@ -153,6 +161,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     _search?.cancel();
     _noticeTimer?.cancel();
     _auth?.cancel();
+    _clockTick.dispose();
     _answer.dispose();
     super.dispose();
   }
@@ -210,13 +219,18 @@ class _SupportedBotPageState extends State<SupportedBotPage>
             as num?;
     final botAt = _run['botAt'] as num?;
     final left = _seconds(_kind == 'loto' ? 'deadline' : 'endsAt');
+    final preCountdown = _kind == 'team_race' ? _seconds('startsAt') : 0;
     if (_kind == 'loto' && deadline != null && [5, 3, 1].contains(left)) {
       AppFeedback.sfx(
         Sfx.countdown,
         eventId: 'bot:${_run['id']}:cd:${_run['index']}:$left',
       );
     }
-    setState(() {});
+    if (left > 0 && preCountdown == 0) {
+      _clockTick.value++;
+    } else {
+      setState(() {});
+    }
     if (_busy || _error != null) return;
     if (deadline != null && _now >= deadline ||
         botAt != null && _now >= botAt ||
@@ -374,21 +388,37 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   void _find(String query) {
     final epoch = ++_searchEpoch;
     _search?.cancel();
+    final trimmed = query.trim();
+    if (trimmed.length < 2 || !_canPlay) {
+      setState(() => _suggestions = []);
+      return;
+    }
+    final revision = _run['revision'];
+    final cacheKey = '${_run['id']}:$revision:${trimmed.toLowerCase()}';
+    final cached = _searchCache[cacheKey];
+    if (cached != null) {
+      setState(() => _suggestions = cached);
+      return;
+    }
     setState(() => _suggestions = []);
-    if (query.trim().length < 2 || !_canPlay) return;
-    _search = Timer(const Duration(milliseconds: 250), () async {
+    _search = Timer(const Duration(milliseconds: 160), () async {
       try {
         final result = await _service.finish('searchBotSupport', {
           'mode': widget.mode,
           'sessionId': _run['id'],
-          'query': query.trim(),
+          'query': trimmed,
         });
-        if (!mounted || epoch != _searchEpoch || _accountChanged) return;
-        setState(
-          () => _suggestions = (result['players'] as List? ?? const [])
-              .map(rewardMap)
-              .toList(),
-        );
+        if (!mounted ||
+            epoch != _searchEpoch ||
+            revision != _run['revision'] ||
+            _accountChanged)
+          return;
+        final items = (result['players'] as List? ?? const [])
+            .map(rewardMap)
+            .toList();
+        if (_searchCache.length >= 40) _searchCache.clear();
+        _searchCache[cacheKey] = items;
+        setState(() => _suggestions = items);
       } catch (e) {
         if (mounted && epoch == _searchEpoch)
           setState(() => _error = _message(e));
@@ -482,10 +512,18 @@ class _SupportedBotPageState extends State<SupportedBotPage>
                           ),
                         ),
                       ),
-                    if (_run.isNotEmpty && _kind == 'loto') _lotoScore(),
+                    if (_run.isNotEmpty && _kind == 'loto')
+                      ValueListenableBuilder<int>(
+                        valueListenable: _clockTick,
+                        builder: (_, _, _) => _lotoScore(),
+                      ),
                     if (_run.isNotEmpty && _kind == 'cinko') _cinkoScore(),
                     if (_run.isNotEmpty && _kind == 'random_five') _fiveScore(),
-                    if (_run.isNotEmpty && _kind == 'team_race') _raceScore(),
+                    if (_run.isNotEmpty && _kind == 'team_race')
+                      ValueListenableBuilder<int>(
+                        valueListenable: _clockTick,
+                        builder: (_, _, _) => _raceScore(),
+                      ),
                     if (_run.isNotEmpty) ...[
                       if (![
                         'loto',

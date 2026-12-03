@@ -79,6 +79,7 @@ const lbGetPrices = economyConfig.createProvider({
   validate: priceConfig.validatePrices, initial: priceConfig.DEFAULT_PRICES,
 });
 require("./boosts").usePrices(lbGetPrices);
+if (typeof process !== "undefined" && process.env?.K_SERVICE) require("./boosts").usePolicyCache(30000);
 
 initializeApp();
 setGlobalOptions({maxInstances: 10});
@@ -10427,10 +10428,7 @@ exports.actFakeClub = lbFakeClubCallable("act");
 function lbGridSupportService() {
   const db = getDatabase();
   return require("./grid_support").createService({db, now: () => Date.now(), normalize: lbEconomyState,
-    project: lbEconomyProject, isLinked: async (uid) => {
-      const user = await getAuth().getUser(uid);
-      return !user.disabled && user.providerData.some((p) => p.providerId === "google.com");
-    }});
+    project: lbEconomyProject, isLinked: lbPvpIsLinked, searchLinked: lbFastSearchLinked});
 }
 // Isınma: the app wakes a cold game function ahead of play. Loading the service opens its
 // module and catalog; no account data is read or written.
@@ -10460,10 +10458,7 @@ exports.searchGridSupport = lbGridSupportCallable("search");
 function lbBotSupportService() {
   const db = getDatabase();
   return require("./bot_support").createService({db, now: () => Date.now(), normalize: lbEconomyState,
-    project: lbEconomyProject, isLinked: async (uid) => {
-      const user = await getAuth().getUser(uid);
-      return !user.disabled && user.providerData.some((p) => p.providerId === "google.com");
-    }});
+    project: lbEconomyProject, isLinked: lbPvpIsLinked, searchLinked: lbFastSearchLinked});
 }
 function lbBotSupportCallable(action) {
   return httpsV2.onCall({region: "europe-west1", maxInstances: 10, memory: "512MiB",
@@ -10848,13 +10843,24 @@ async function lbPvpIsLinked(uid) {
   if (linked) lbPvpLinked.set(uid, Date.now() + 60000); else lbPvpLinked.delete(uid);
   return linked;
 }
+function lbFastSearchLinked(uid) {
+  return (lbPvpLinked.get(uid) || 0) > Date.now() ? Promise.resolve(true) : lbPvpIsLinked(uid);
+}
+let lbPvpPolicyCache = {value: null, expires: 0};
+async function lbGetPvpPolicy(db) {
+  const now = Date.now();
+  if (now < lbPvpPolicyCache.expires && lbPvpPolicyCache.value) return lbPvpPolicyCache.value;
+  const val = (await db.ref("runtimeConfig/pvp").get()).val() || {};
+  lbPvpPolicyCache = {value: val, expires: now + 30000};
+  return val;
+}
 function lbPvpService() {
   const db = getDatabase();
   return require("./pvp").createService({db, now: () => Date.now(), isLinked: lbPvpIsLinked,
-    searchLinked: async (uid) => (lbPvpLinked.get(uid) || 0) > Date.now() || lbPvpIsLinked(uid),
+    searchLinked: lbFastSearchLinked,
     blocked: async (uid) => new Set(Object.keys((await db.ref("blocks/" + uid).get()).val() || {})),
     profile: async (uid) => (await db.ref("users/" + uid).get()).val() || {},
-    getPolicy: async () => (await db.ref("runtimeConfig/pvp").get()).val() || {}, settle: lbSettlePvp});
+    getPolicy: () => lbGetPvpPolicy(db), settle: lbSettlePvp});
 }
 function lbPvpCallable(action) {
   return httpsV2.onCall({region: "europe-west1", maxInstances: 20, memory: "512MiB",

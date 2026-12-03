@@ -69,6 +69,8 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   // A name search is in flight / the last finished search found nothing.
   bool searching = false, noMatch = false;
   final clock = Stopwatch();
+  final ValueNotifier<int> _clockTick = ValueNotifier<int>(0);
+  bool _hadRaceLock = false;
   int serverNow = 0, searchSerial = 0;
   bool get ranked => room.isNotEmpty
       ? room['playKind'] == 'ranked'
@@ -165,7 +167,22 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           setState(() {});
         }
       }
-      if (mounted && foreground && room.isNotEmpty && !done) setState(() {});
+      if (mounted && foreground && room.isNotEmpty && !done) {
+        final lock = raceLock;
+        final unlocked = _hadRaceLock && lock == 0;
+        _hadRaceLock = lock > 0;
+        final isolatedClock =
+            _arena &&
+            room['status'] == 'playing' &&
+            (gridMode || cinkoV2 || clubRace) &&
+            lock == 0 &&
+            !unlocked;
+        if (isolatedClock) {
+          _clockTick.value++;
+        } else {
+          setState(() {});
+        }
+      }
       if (mounted &&
           foreground &&
           connected &&
@@ -184,6 +201,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     ticker?.cancel();
     typing?.cancel();
     retryTimer?.cancel();
+    _clockTick.dispose();
     code.dispose();
     query.dispose();
     super.dispose();
@@ -555,7 +573,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   /// Suggestions follow the typing: a search starts once the name has rested
   /// for [typingPause]. It never waits for a poll or move in flight; only the
   /// newest search may show its result.
-  static const typingPause = Duration(milliseconds: 300);
+  static const typingPause = Duration(milliseconds: 180);
   void typed(String _) {
     typing?.cancel();
     searchSerial++;
@@ -3886,48 +3904,53 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-              ClubRaceScoreCard(
-                me: side(uid, 'Sen'),
-                rival: side(rival, 'Rakip'),
-                maxWrong:
-                    gridMode || cinkoV2 || manager || fiveRounds || lotoCalls
-                    ? null
-                    : (room['maxWrong'] as num? ?? 10).toInt(),
-                secondsLeft: seconds(room[clockKey]),
-                totalSeconds: total,
-                countdown: countdown ? seconds(room['startsAt']) : null,
-                status: countdown
-                    ? null
-                    : turnBased
-                    ? (myTurn ? 'SIRA SENDE' : 'RAKİPTE')
-                    : draftMode
-                    ? (room['phase'] == 'plan'
-                          ? (room['myPlan'] != null ? 'BEKLENİYOR' : 'PLAN SEÇ')
-                          : myTurn
-                          ? 'SIRA SENDE'
-                          : 'RAKİP SEÇİYOR')
-                    : manager
-                    ? (room['submitted'] == true ? 'KİLİTLENDİ' : 'KADRO KUR')
-                    : fiveRounds
-                    ? (room['roundClosed'] == true
-                          ? (room['nextRoundAt'] == null
-                                ? 'SON BEŞLİ'
-                                : 'YENİ BEŞLİ')
-                          : room['myAnswer'] != null
-                          ? 'BEKLENİYOR'
-                          : 'BEŞLİ ${(room['round'] as num? ?? 0).toInt() + 1}/${room['totalRounds'] ?? 5}')
-                    : lotoCalls
-                    ? (room['callClosed'] == true
-                          ? (room['nextCallAt'] == null
-                                ? 'SON OYUNCU'
-                                : 'SIRADAKİ')
-                          : room['myMove'] != null
-                          ? 'BEKLENİYOR'
-                          : 'OYUNCU ${(room['call'] as num? ?? 0).toInt() + 1}/${room['totalCalls'] ?? 16}')
-                    : null,
-                myTurn: turnBased || draftMode && room['phase'] == 'draft'
-                    ? myTurn
-                    : null,
+              ValueListenableBuilder<int>(
+                valueListenable: _clockTick,
+                builder: (_, _, _) => ClubRaceScoreCard(
+                  me: side(uid, 'Sen'),
+                  rival: side(rival, 'Rakip'),
+                  maxWrong:
+                      gridMode || cinkoV2 || manager || fiveRounds || lotoCalls
+                      ? null
+                      : (room['maxWrong'] as num? ?? 10).toInt(),
+                  secondsLeft: seconds(room[clockKey]),
+                  totalSeconds: total,
+                  countdown: countdown ? seconds(room['startsAt']) : null,
+                  status: countdown
+                      ? null
+                      : turnBased
+                      ? (myTurn ? 'SIRA SENDE' : 'RAKİPTE')
+                      : draftMode
+                      ? (room['phase'] == 'plan'
+                            ? (room['myPlan'] != null
+                                  ? 'BEKLENİYOR'
+                                  : 'PLAN SEÇ')
+                            : myTurn
+                            ? 'SIRA SENDE'
+                            : 'RAKİP SEÇİYOR')
+                      : manager
+                      ? (room['submitted'] == true ? 'KİLİTLENDİ' : 'KADRO KUR')
+                      : fiveRounds
+                      ? (room['roundClosed'] == true
+                            ? (room['nextRoundAt'] == null
+                                  ? 'SON BEŞLİ'
+                                  : 'YENİ BEŞLİ')
+                            : room['myAnswer'] != null
+                            ? 'BEKLENİYOR'
+                            : 'BEŞLİ ${(room['round'] as num? ?? 0).toInt() + 1}/${room['totalRounds'] ?? 5}')
+                      : lotoCalls
+                      ? (room['callClosed'] == true
+                            ? (room['nextCallAt'] == null
+                                  ? 'SON OYUNCU'
+                                  : 'SIRADAKİ')
+                            : room['myMove'] != null
+                            ? 'BEKLENİYOR'
+                            : 'OYUNCU ${(room['call'] as num? ?? 0).toInt() + 1}/${room['totalCalls'] ?? 16}')
+                      : null,
+                  myTurn: turnBased || draftMode && room['phase'] == 'draft'
+                      ? myTurn
+                      : null,
+                ),
               ),
               if (!connected)
                 Padding(

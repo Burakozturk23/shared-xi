@@ -67,31 +67,33 @@ class SharedGridClassicBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      label: semanticsLabel,
-      child: ArenaGrid(
-        top: [
-          for (var i = 0; i < 3; i++)
-            _axis(cols.elementAtOrNull(i), 'Sütun ${i + 1}'),
-        ],
-        left: [
-          for (var i = 0; i < 3; i++)
-            _axis(rows.elementAtOrNull(i), 'Satır ${i + 1}'),
-        ],
-        cell: (i) {
-          final data = cell(i);
-          return ArenaTile(
-            key: data.key,
-            minHeight: 92,
-            emptyPlus: data.emptyPlus,
-            semantics: data.semantics,
-            player: data.player,
-            state: data.state,
-            tag: data.tag,
-            onTap: data.onTap,
-          );
-        },
+    return RepaintBoundary(
+      child: Semantics(
+        container: true,
+        label: semanticsLabel,
+        child: ArenaGrid(
+          top: [
+            for (var i = 0; i < 3; i++)
+              _axis(cols.elementAtOrNull(i), 'Sütun ${i + 1}'),
+          ],
+          left: [
+            for (var i = 0; i < 3; i++)
+              _axis(rows.elementAtOrNull(i), 'Satır ${i + 1}'),
+          ],
+          cell: (i) {
+            final data = cell(i);
+            return ArenaTile(
+              key: data.key,
+              minHeight: 92,
+              emptyPlus: data.emptyPlus,
+              semantics: data.semantics,
+              player: data.player,
+              state: data.state,
+              tag: data.tag,
+              onTap: data.onTap,
+            );
+          },
+        ),
       ),
     );
   }
@@ -126,15 +128,17 @@ class SharedGridReverseBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      label: semanticsLabel,
-      child: ArenaGrid(
-        top: [for (var i = 3; i < 6; i++) _buildAxis(i)],
-        left: [for (var i = 0; i < 3; i++) _buildAxis(i)],
-        cell: (i) => ArenaTile(
-          minHeight: 84,
-          player: players.length > i ? players[i] : const {'name': '—'},
+    return RepaintBoundary(
+      child: Semantics(
+        container: true,
+        label: semanticsLabel,
+        child: ArenaGrid(
+          top: [for (var i = 3; i < 6; i++) _buildAxis(i)],
+          left: [for (var i = 0; i < 3; i++) _buildAxis(i)],
+          cell: (i) => ArenaTile(
+            minHeight: 84,
+            player: players.length > i ? players[i] : const {'name': '—'},
+          ),
         ),
       ),
     );
@@ -265,19 +269,24 @@ class SharedMatrixBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (minCellWidth == null) return _rows();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final narrow = constraints.maxWidth / size < minCellWidth! * scale;
-        final width = narrow
-            ? size * (scrollCellWidth ?? minCellWidth!) * scale
-            : constraints.maxWidth;
-        final grid = SizedBox(width: width, child: _rows());
-        return narrow
-            ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: grid)
-            : grid;
-      },
+    if (minCellWidth == null) return RepaintBoundary(child: _rows());
+    return RepaintBoundary(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final narrow = constraints.maxWidth / size < minCellWidth! * scale;
+          final width = narrow
+              ? size * (scrollCellWidth ?? minCellWidth!) * scale
+              : constraints.maxWidth;
+          final grid = SizedBox(width: width, child: _rows());
+          return narrow
+              ? SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: grid,
+                )
+              : grid;
+        },
+      ),
     );
   }
 }

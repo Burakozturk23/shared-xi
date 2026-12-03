@@ -8,6 +8,12 @@ const catalog = {...P.catalog, version: P.catalog.version + "-grid-v1", criteria
   ...Object.fromEntries(Object.entries({GK: "Kaleci", DEF: "Defans", MID: "Orta Saha", ATT: "Forvet"})
       .map(([v, label]) =>
         ["position:" + v, {id: "position:" + v, type: "position", value: v, label}]))}};
+const playerSearchIndex = Object.values(catalog.players).map((p) => ({
+  id: p.id, name: p.name, normNames: [p.name, ...(p.aliases || [])].map(P.norm),
+}));
+const reverseCriteriaIndex = Object.values(catalog.criteria)
+    .filter((k) => ["club", "country", "position", "coach"].includes(k.type))
+    .map((k) => ({id: k.id, label: k.label, type: k.type, normLabel: P.norm(k.label)}));
 const MODES = ["solo_grid_classic", "solo_grid_reverse", "solo_grid_random",
   "bot_grid_classic", "bot_grid_reverse", "bot_grid_random"];
 const fail = (code, message) => {
@@ -473,7 +479,7 @@ function view(r) {
     assisted: r.assisted, adGranted: r.adGranted,
     masteryEligible: false, leaderboardEligible: false, rewardCoins: 0, rewardXp: 0};
 }
-function createService({db, normalize, project, isLinked, now = Date.now}) {
+function createService({db, normalize, project, isLinked, searchLinked = isLinked, now = Date.now}) {
   const mode = (input) => {
     if (!MODES.includes(input.mode)) fail("invalid-argument", "Geçersiz Grid modu."); return input.mode;
   };
@@ -498,21 +504,32 @@ function createService({db, normalize, project, isLinked, now = Date.now}) {
   }
   async function search(uid, input) {
     const m = mode(input); const s = await read(uid); const r = s.sessions[s.active[m]];
-    if (!await isLinked(uid) || !r || r.finished || r.id !== input.sessionId || r.expiresAt <= now()) {
+    if (!await searchLinked(uid) || !r || r.finished || r.id !== input.sessionId || r.expiresAt <= now()) {
       fail("failed-precondition", "Aktif Grid bulunamadı.");
     }
     if (typeof input.query !== "string" || input.query.length > 80) fail("invalid-argument", "Arama geçersiz.");
     const q = P.norm(input.query); if (q.length < 2) return {players: []};
     if (kind(r) === "reverse") {
       // Reverse: clubs, countries and positions whose name contains the query, whatever the axis.
-      return {players: [], criteria: Object.values(catalog.criteria).filter((k) =>
-        ["club", "country", "position", "coach"].includes(k.type) && P.norm(k.label).includes(q))
-          .sort((a, b) => P.norm(a.label).indexOf(q) - P.norm(b.label).indexOf(q) || a.label.length - b.label.length)
-          .slice(0, 12).map((k) => ({id: k.id, label: k.label, type: k.type}))};
+      const hits = [];
+      for (const k of reverseCriteriaIndex) {
+        const idx = k.normLabel.indexOf(q);
+        if (idx !== -1) hits.push({k, idx});
+      }
+      hits.sort((a, b) => a.idx - b.idx || a.k.label.length - b.k.label.length);
+      return {players: [], criteria: hits.slice(0, 12)
+          .map(({k}) => ({id: k.id, label: k.label, type: k.type}))};
     }
     // Search is deliberately independent of the selected cell: it is not a free answer oracle.
-    return {players: Object.values(catalog.players).filter((p) => !r.used?.[p.id] &&
-      [p.name, ...p.aliases].some((s) => P.norm(s).includes(q))).slice(0, 20).map((p) => ({id: p.id, name: p.name}))};
+    const players = [];
+    for (const p of playerSearchIndex) {
+      if (r.used?.[p.id]) continue;
+      if (p.normNames.some((n) => n.includes(q))) {
+        players.push({id: p.id, name: p.name});
+        if (players.length >= 20) break;
+      }
+    }
+    return {players};
   }
   async function act(uid, input) {
     const m = mode(input);

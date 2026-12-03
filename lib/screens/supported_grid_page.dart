@@ -60,6 +60,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
   Timer? _botTimer, _search;
   StreamSubscription<dynamic>? _auth;
   int _searchEpoch = 0;
+  final Map<String, List<Map<String, dynamic>>> _searchCache = {};
   bool get _reverse => widget.mode.endsWith('reverse');
   bool get _random => widget.mode.endsWith('random');
   bool get _bot => widget.mode.startsWith('bot_');
@@ -81,7 +82,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
           loadCallable: 'getGridSupport',
           watchPlacement: 'grid_support_hint',
         );
-    if (widget.service == null) WarmUp.functions(['actGridSupport']);
+    if (widget.service == null) {
+      WarmUp.functions(const ['actGridSupport', 'searchGridSupport']);
+    }
     if (widget.service == null)
       _auth = AuthService.authStateChanges.listen((user) {
         if (_owner != null && user?.uid != _owner && mounted) {
@@ -305,31 +308,52 @@ class _SupportedGridPageState extends State<SupportedGridPage>
   void _find(String query) {
     final epoch = ++_searchEpoch;
     _search?.cancel();
-    final searchable = query.trim().length >= 2 && _canPlay;
+    final trimmed = query.trim();
+    final searchable = trimmed.length >= 2 && _canPlay;
+    if (!searchable) {
+      setState(() {
+        _suggestions = [];
+        _noMatch = false;
+        _searching = false;
+      });
+      return;
+    }
+    final revision = _run['revision'];
+    final cacheKey = '${_run['id']}:$revision:${trimmed.toLowerCase()}';
+    final cached = _searchCache[cacheKey];
+    if (cached != null) {
+      setState(() {
+        _suggestions = cached;
+        _searching = false;
+        _noMatch = cached.isEmpty;
+      });
+      return;
+    }
     setState(() {
       _suggestions = [];
       _noMatch = false;
-      _searching = searchable;
+      _searching = true;
     });
-    if (!searchable) return;
-    final revision = _run['revision'];
-    _search = Timer(const Duration(milliseconds: 250), () async {
+    _search = Timer(const Duration(milliseconds: 160), () async {
       try {
         final result = await _service.finish('searchGridSupport', {
           'mode': widget.mode,
           'sessionId': _run['id'],
-          'query': query.trim(),
+          'query': trimmed,
         });
         if (!mounted ||
             epoch != _searchEpoch ||
             revision != _run['revision'] ||
             _accountChanged)
           return;
+        final items =
+            (result[_reverse ? 'criteria' : 'players'] as List? ?? const [])
+                .map(rewardMap)
+                .toList();
+        if (_searchCache.length >= 40) _searchCache.clear();
+        _searchCache[cacheKey] = items;
         setState(() {
-          _suggestions =
-              (result[_reverse ? 'criteria' : 'players'] as List? ?? const [])
-                  .map(rewardMap)
-                  .toList();
+          _suggestions = items;
           _searching = false;
           _noMatch = _suggestions.isEmpty;
         });
