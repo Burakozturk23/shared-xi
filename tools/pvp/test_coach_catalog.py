@@ -40,6 +40,20 @@ class OverlapTests(unittest.TestCase):
     def test_spell_without_start_is_ignored(self):
         self.assertEqual(B.coach_members({'p1': [('141', '', '1998-01-01')]}, TEN, {}, '2026-11-08')['c1'], set())
 
+    def test_year_only_end_and_single_year_spells_match_without_summer_leak(self):
+        ten = {
+            'zidane': [{'clubId': '418', 'start': '2016-01-04', 'end': '2018-06-30'}],
+            'mou': [{'clubId': '418', 'start': '2010-05-31', 'end': '2013-06-30'}],
+        }
+        spells = {
+            'left_2016': [('418', '2014', '2016')],      # overlaps Zidane (2016-01-04 <= 2016-06-30)
+            'one_yr': [('418', '2016', '2016')],         # 1-year spell overlaps Zidane
+            'joined_2013': [('418', '2013', '2017')],    # joined summer 2013 -> must NOT match Mou
+        }
+        res = B.coach_members(spells, ten, {}, '2026-12-03')
+        self.assertEqual(res['zidane'], {'left_2016', 'one_yr', 'joined_2013'})
+        self.assertEqual(res['mou'], set())
+
 
 def catalog():
     with gzip.open(os.path.join(ROOT, 'functions', 'config', 'pvp_catalog.json.gz'), 'rt', encoding='utf-8') as f:
@@ -108,16 +122,30 @@ class CatalogTests(unittest.TestCase):
 
     def test_examples(self):
         players = self.c['players']
-        def find(name):
-            return [i for i, p in players.items() if p['name'] == name]
-        benfica = [k for k, v in self.c['criteria'].items() if v['type'] == 'club' and v['label'] == 'SL Benfica']
-        talisca = find('Talisca')
-        self.assertTrue(talisca and benfica)
-        self.assertIn('coach_269', players[talisca[0]]['coaches'])
-        self.assertIn(benfica[0][5:], players[talisca[0]]['clubs'])
-        hagi = find('Gheorghe Hagi')
-        if hagi and 'coach_171' not in players[hagi[0]].get('coaches', []):
-            self.skipTest('Gheorghe Hagi has no dated career_spells; Terim × Barcelona → Hagi needs them')
+        checks = [
+            ('56386', 'coach_783', '36', 'Volkan Sen: Ertuğrul Sağlam x Fenerbahce'),
+            ('56386', 'coach_117', '20', 'Volkan Sen: Vítor Pereira x Bursaspor'),
+            ('4673', 'wd_Q738962', '418', 'Wesley Sneijder: Mustafa Denizli x Real Madrid'),
+            ('4673', 'coach_27', '141', 'Wesley Sneijder: José Mourinho x Galatasaray'),
+            ('4000000002', 'coach_171', '131', 'Gheorghe Hagi: Fatih Terim x FC Barcelona'),
+            ('7607', 'coach_0', '131', 'Xavi: Pep Guardiola x FC Barcelona'),
+            ('7600', 'coach_0', '131', 'Andrés Iniesta: Pep Guardiola x FC Barcelona'),
+            ('3207', 'coach_portrait_arsene_wenger', '131', 'Thierry Henry: Arsène Wenger x FC Barcelona'),
+            ('4380', 'coach_portrait_arsene_wenger', '36', 'Robin van Persie: Arsène Wenger x Fenerbahce'),
+            ('4380', 'coach_117', '11', 'Robin van Persie: Vítor Pereira x Arsenal'),
+            ('33706', 'coach_117', '985', 'Nani: Vítor Pereira x Man Utd'),
+            ('4000000018', 'coach_52', '141', 'Arda Turan: Diego Simeone x Galatasaray'),
+            ('4000000017', 'coach_171', '36', 'Emre Belözoğlu: Fatih Terim x Fenerbahce'),
+            ('4000000001', 'coach_269', '36', 'Gökhan Gönül: Şenol Güneş x Fenerbahce'),
+            ('4000000019', 'coach_portrait_aykut_kocaman', '36', 'Volkan Demirel: Aykut Kocaman x Fenerbahce'),
+            ('4000000029', 'wd_Q76651', '418', 'Roberto Carlos: Christoph Daum x Real Madrid'),
+            ('4000000028', 'coach_8', '418', 'Kaká: Carlo Ancelotti x Real Madrid'),
+            ('22382', 'coach_portrait_aykut_kocaman', '1082', 'Moussa Sow: Aykut Kocaman x LOSC Lille'),
+        ]
+        for pid, coach_id, club_id, label in checks:
+            p = players[pid]
+            self.assertIn(coach_id, p['coaches'], f'missing coach for {label}')
+            self.assertIn(club_id, p['clubs'], f'missing club for {label}')
 
 
 if __name__ == '__main__':

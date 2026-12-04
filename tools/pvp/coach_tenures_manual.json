@@ -12,6 +12,11 @@
     "end": "1992-06-30"
    },
    {
+    "clubId": "924",
+    "start": "1992-07-01",
+    "end": "1993-06-30"
+   },
+   {
     "clubId": "449",
     "start": "1993-09-23",
     "end": "1997-02-03"
@@ -86,7 +91,7 @@
    {
     "clubId": "36",
     "start": "2000-07-01",
-    "end": "2001-06-30"
+    "end": "2001-12-24"
    },
    {
     "clubId": "1267",
@@ -94,9 +99,19 @@
     "end": "2004-06-30"
    },
    {
+    "clubId": "1000006079",
+    "start": "2006-08-17",
+    "end": "2007-06-30"
+   },
+   {
     "clubId": "114",
     "start": "2008-10-09",
     "end": "2010-06-02"
+   },
+   {
+    "clubId": "1000006079",
+    "start": "2011-12-23",
+    "end": "2012-06-22"
    },
    {
     "clubId": "126",
@@ -105,7 +120,7 @@
    },
    {
     "clubId": "141",
-    "start": "2015-07-01",
+    "start": "2015-11-26",
     "end": "2016-03-01"
    },
    {
@@ -216,6 +231,11 @@
     "clubId": "11282",
     "start": "2023-02-27",
     "end": "2023-04-19"
+   },
+   {
+    "clubId": "12382",
+    "start": "2024-06-07",
+    "end": "2024-11-04"
    }
   ],
   "coach_47": [
@@ -369,6 +389,11 @@
     "end": "2014-02-09"
    },
    {
+    "clubId": "3216",
+    "start": "2014-06-03",
+    "end": "2015-05-31"
+   },
+   {
     "clubId": "10484",
     "start": "2015-07-07",
     "end": "2016-09-16"
@@ -402,6 +427,11 @@
     "clubId": "7775",
     "start": "2024-09-08",
     "end": "2024-12-23"
+   },
+   {
+    "clubId": "2381",
+    "start": "2025-03-06",
+    "end": "2025-05-31"
    }
   ],
   "wd_Q334927": [
@@ -424,6 +454,16 @@
     "clubId": "3840",
     "start": "2014-07-01",
     "end": "2015-06-30"
+   },
+   {
+    "clubId": "6630",
+    "start": "2016-06-01",
+    "end": "2016-11-28"
+   },
+   {
+    "clubId": "1506",
+    "start": "2018-03-06",
+    "end": "2018-05-19"
    },
    {
     "clubId": "449",
@@ -689,9 +729,81 @@
     "end": "2024-05-31"
    },
    {
+    "clubId": "1000006079",
+    "start": "2025-01-24",
+    "end": "2025-07-04"
+   },
+   {
     "clubId": "36",
     "start": "2026-07-21",
     "end": "2026-10-27"
+   }
+  ],
+  "coach_117": [
+   {
+    "clubId": "2423",
+    "start": "2008-06-01",
+    "end": "2010-06-03"
+   },
+   {
+    "clubId": "720",
+    "start": "2011-06-22",
+    "end": "2013-06-07"
+   },
+   {
+    "clubId": "18487",
+    "start": "2013-07-01",
+    "end": "2014-05-04"
+   },
+   {
+    "clubId": "683",
+    "start": "2015-01-08",
+    "end": "2015-06-10"
+   },
+   {
+    "clubId": "36",
+    "start": "2015-06-11",
+    "end": "2016-08-15"
+   },
+   {
+    "clubId": "72",
+    "start": "2017-01-01",
+    "end": "2017-05-31"
+   },
+   {
+    "clubId": "27190",
+    "start": "2017-12-12",
+    "end": "2020-12-31"
+   },
+   {
+    "clubId": "36",
+    "start": "2021-07-02",
+    "end": "2021-12-20"
+   },
+   {
+    "clubId": "199",
+    "start": "2022-02-23",
+    "end": "2022-12-31"
+   },
+   {
+    "clubId": "614",
+    "start": "2023-01-01",
+    "end": "2023-04-11"
+   },
+   {
+    "clubId": "9840",
+    "start": "2024-02-04",
+    "end": "2024-12-19"
+   },
+   {
+    "clubId": "543",
+    "start": "2024-12-19",
+    "end": "2025-11-02"
+   },
+   {
+    "clubId": "703",
+    "start": "2026-02-15",
+    "end": "2026-07-02"
    }
   ]
  },
@@ -720,6 +832,41 @@
   "coach_portrait_aykut_kocaman": "en.wikipedia managerial statistics table",
   "coach_122": "en.wikipedia managerial statistics table",
   "coach_301": "en.wikipedia managerial statistics table",
-  "coach_52": "drop: Wikidata lists an open Napoli tenure from 2024 next to the open Atlético one"
+  "coach_52": "drop: Wikidata lists an open Napoli tenure from 2024 next to the open Atlético one",
+  "coach_117": "en.wikipedia managerial record table (includes Fenerbahce 2015-16, Olympiacos, Shanghai Port, Corinthians, Al-Shabab)",
+  "coach_297": "add: Manchester United from 2026-11-18 (en.wikipedia)",
+  "coach_100": "add: AS Roma interim 2011 (en.wikipedia)",
+  "wd_Q11958": "add: PSV caretaker 2012 (en.wikipedia)",
+  "wd_Q76651": "add: FK Austria Wien 2002-03 + Fenerbahce 2nd spell actual start 2009-06-02 (en.wikipedia)"
+ },
+ "add": {
+  "coach_297": [
+   {
+    "clubId": "985",
+    "start": "2026-11-18",
+    "end": null
+   }
+  ],
+  "coach_100": [
+   {
+    "clubId": "12",
+    "start": "2011-02-21",
+    "end": "2011-06-01"
+   }
+  ],
+  "wd_Q11958": [
+   {
+    "clubId": "383",
+    "start": "2012-03-12",
+    "end": "2012-07-02"
+   }
+  ],
+  "wd_Q76651": [
+   {
+    "clubId": "14",
+    "start": "2002-10-04",
+    "end": "2003-06-30"
+   }
+  ]
  }
 }

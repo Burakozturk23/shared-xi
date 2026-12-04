@@ -1,6 +1,6 @@
 {
   "year": 2026,
-  "version": "pvp-v1-a50359c8bc456375",
+  "version": "pvp-v1-45ff8a86bc384a05",
   "clubs": [
     {
       "id": 2,
@@ -79,6 +79,12 @@
       "name": "Borussia Mönchengladbach",
       "league": "Bundesliga",
       "country": "Germany"
+    },
+    {
+      "id": 20,
+      "name": "Bursaspor",
+      "league": "2.Lig Kirmizi",
+      "country": "Türkiye"
     },
     {
       "id": 22,
@@ -162,6 +168,12 @@
       "id": 41,
       "name": "Hamburger SV",
       "league": "Bundesliga",
+      "country": "Germany"
+    },
+    {
+      "id": 42,
+      "name": "Hannover 96",
+      "league": "2. Bundesliga",
       "country": "Germany"
     },
     {
@@ -249,18 +261,6 @@
       "country": "Germany"
     },
     {
-      "id": 91,
-      "name": "Preußen Münster",
-      "league": "2. Bundesliga",
-      "country": "Germany"
-    },
-    {
-      "id": 94,
-      "name": "FC Erzgebirge Aue",
-      "league": "3. Liga",
-      "country": "Germany"
-    },
-    {
       "id": 105,
       "name": "SV Darmstadt 98",
       "league": "2. Bundesliga",
@@ -303,22 +303,34 @@
       "country": "Switzerland"
     },
     {
+      "id": 120,
+      "name": "Kocaelispor",
+      "league": "Süper Lig",
+      "country": "Türkiye"
+    },
+    {
+      "id": 121,
+      "name": "Dynamo Moscow",
+      "league": "Premier Liga",
+      "country": "Russia"
+    },
+    {
       "id": 124,
       "name": "Rangers FC",
       "league": "Scottish Premiership",
       "country": "Scotland"
     },
     {
-      "id": 127,
-      "name": "SC Paderborn 07",
-      "league": "2. Bundesliga",
-      "country": "Germany"
-    },
-    {
       "id": 128,
       "name": "AO Xanthi",
       "league": "",
       "country": "Greece"
+    },
+    {
+      "id": 129,
+      "name": "SG Dynamo Dresden",
+      "league": "2. Bundesliga",
+      "country": "Germany"
     },
     {
       "id": 130,
@@ -345,16 +357,22 @@
       "country": "Netherlands"
     },
     {
+      "id": 135,
+      "name": "FK Chmel Blsany (- 2016)",
+      "league": "",
+      "country": "Czech Republic"
+    },
+    {
+      "id": 139,
+      "name": "Kickers Emden",
+      "league": "Regionalliga Nord",
+      "country": "Germany"
+    },
+    {
       "id": 141,
       "name": "Galatasaray",
       "league": "Süper Lig",
       "country": "Türkiye"
-    },
-    {
-      "id": 142,
-      "name": "Real Zaragoza",
-      "league": "LaLiga2",
-      "country": "Spain"
     },
     {
       "id": 144,
@@ -367,12 +385,6 @@
       "name": "Tottenham Hotspur",
       "league": "Premier League",
       "country": "England"
-    },
-    {
-      "id": 150,
-      "name": "Real Betis Balompié",
-      "league": "LaLiga",
-      "country": "Spain"
     },
     {
       "id": 152,
@@ -459,6 +471,18 @@
       "country": "Argentina"
     },
     {
+      "id": 190,
+      "name": "FC Copenhagen",
+      "league": "Superliga",
+      "country": "Denmark"
+    },
+    {
+      "id": 197,
+      "name": "AC Sparta Prague",
+      "league": "Chance Liga",
+      "country": "Czech Republic"
+    },
+    {
       "id": 199,
       "name": "Sport Club Corinthians Paulista",
       "league": "Campeonato Brasileiro Série A",
@@ -525,12 +549,6 @@
       "country": "Netherlands"
     },
     {
-      "id": 237,
-      "name": "RCD Mallorca",
-      "league": "LaLiga",
-      "country": "Spain"
-    },
-    {
       "id": 238,
       "name": "Lech Poznan",
       "league": "PKO BP Ekstraklasa",
@@ -565,6 +583,12 @@
       "name": "Legia Warszawa",
       "league": "PKO BP Ekstraklasa",
       "country": "Poland"
+    },
+    {
+      "id": 257,
+      "name": "FC St. Gallen 1879",
+      "league": "Super League",
+      "country": "Switzerland"
     },
     {
       "id": 265,
@@ -603,6 +627,12 @@
       "country": "England"
     },
     {
+      "id": 293,
+      "name": "FSV Frankfurt",
+      "league": "Regionalliga Südwest",
+      "country": "Germany"
+    },
+    {
       "id": 294,
       "name": "SL Benfica",
       "league": "Liga Portugal",
@@ -639,16 +669,16 @@
       "country": "Switzerland"
     },
     {
+      "id": 327,
+      "name": "NK Osijek",
+      "league": "SuperSport HNL",
+      "country": "Croatia"
+    },
+    {
       "id": 330,
       "name": "Clube Atlético Mineiro",
       "league": "Campeonato Brasileiro Série A",
       "country": "Brazil"
-    },
-    {
-      "id": 331,
-      "name": "CA Osasuna",
-      "league": "LaLiga",
-      "country": "Spain"
     },
     {
       "id": 332,
@@ -765,12 +795,6 @@
       "country": "Netherlands"
     },
     {
-      "id": 404,
-      "name": "FC Den Bosch",
-      "league": "Keuken Kampioen Divisie",
-      "country": "Netherlands"
-    },
-    {
       "id": 405,
       "name": "Aston Villa",
       "league": "Premier League",
@@ -789,16 +813,16 @@
       "country": "Italy"
     },
     {
-      "id": 415,
-      "name": "FC Toulouse",
-      "league": "Ligue 1",
-      "country": "France"
-    },
-    {
       "id": 416,
       "name": "Torino FC",
       "league": "Serie A",
       "country": "Italy"
+    },
+    {
+      "id": 417,
+      "name": "OGC Nice",
+      "league": "Ligue 1",
+      "country": "France"
     },
     {
       "id": 418,
@@ -861,6 +885,12 @@
       "country": "Italy"
     },
     {
+      "id": 466,
+      "name": "Preston North End",
+      "league": "Championship",
+      "country": "England"
+    },
+    {
       "id": 467,
       "name": "NEC Nijmegen",
       "league": "Eredivisie",
@@ -871,6 +901,12 @@
       "name": "Sparta Rotterdam",
       "league": "Eredivisie",
       "country": "Netherlands"
+    },
+    {
+      "id": 472,
+      "name": "UD Las Palmas",
+      "league": "LaLiga2",
+      "country": "Spain"
     },
     {
       "id": 479,
@@ -889,18 +925,6 @@
       "name": "Vitesse Arnhem",
       "league": "Keuken Kampioen Divisie",
       "country": "Netherlands"
-    },
-    {
-      "id": 500,
-      "name": "Helmond Sport",
-      "league": "Keuken Kampioen Divisie",
-      "country": "Netherlands"
-    },
-    {
-      "id": 504,
-      "name": "Grasshopper Club Zurich",
-      "league": "Super League",
-      "country": "Switzerland"
     },
     {
       "id": 506,
@@ -957,12 +981,6 @@
       "country": "England"
     },
     {
-      "id": 553,
-      "name": "Ionikos Nikeas",
-      "league": "",
-      "country": "Greece"
-    },
-    {
       "id": 583,
       "name": "Paris Saint-Germain",
       "league": "Ligue 1",
@@ -987,6 +1005,18 @@
       "country": "France"
     },
     {
+      "id": 596,
+      "name": "Gamba Osaka",
+      "league": "J1 League",
+      "country": "Japan"
+    },
+    {
+      "id": 600,
+      "name": "FK Drnovice",
+      "league": "",
+      "country": "Czech Republic"
+    },
+    {
       "id": 601,
       "name": "KV Kortrijk",
       "league": "Challenger Pro League",
@@ -1003,6 +1033,12 @@
       "name": "Polideportivo Ejido (- 2012)",
       "league": "",
       "country": "Spain"
+    },
+    {
+      "id": 607,
+      "name": "Venezia FC",
+      "league": "Serie B",
+      "country": "Italy"
     },
     {
       "id": 609,
@@ -1035,6 +1071,12 @@
       "country": "Spain"
     },
     {
+      "id": 625,
+      "name": "Neuchâtel Xamax FCS",
+      "league": "Challenge League",
+      "country": "Switzerland"
+    },
+    {
       "id": 630,
       "name": "Racing Santander",
       "league": "LaLiga2",
@@ -1051,12 +1093,6 @@
       "name": "Middlesbrough FC",
       "league": "Championship",
       "country": "England"
-    },
-    {
-      "id": 642,
-      "name": "De Graafschap Doetinchem",
-      "league": "Keuken Kampioen Divisie",
-      "country": "Netherlands"
     },
     {
       "id": 648,
@@ -1131,12 +1167,6 @@
       "country": "England"
     },
     {
-      "id": 704,
-      "name": "Calcio Foggia 1920",
-      "league": "Serie C - Girone C",
-      "country": "Italy"
-    },
-    {
       "id": 708,
       "name": "Újpest FC",
       "league": "Nemzeti Bajnokság",
@@ -1161,10 +1191,10 @@
       "country": "Netherlands"
     },
     {
-      "id": 724,
-      "name": "FC Volendam",
-      "league": "Eredivisie",
-      "country": "Netherlands"
+      "id": 740,
+      "name": "Yozgatspor Tic. AS",
+      "league": "",
+      "country": "Türkiye"
     },
     {
       "id": 749,
@@ -1177,12 +1207,6 @@
       "name": "FC Sochaux-Montbéliard",
       "league": "Championnat National",
       "country": "France"
-    },
-    {
-      "id": 752,
-      "name": "SpVgg Bayreuth",
-      "league": "Regionalliga Bayern",
-      "country": "Germany"
     },
     {
       "id": 762,
@@ -1215,12 +1239,6 @@
       "country": "Türkiye"
     },
     {
-      "id": 828,
-      "name": "Urawa Red Diamonds",
-      "league": "J1 League",
-      "country": "Japan"
-    },
-    {
       "id": 830,
       "name": "CA Banfield",
       "league": "Torneo Clausura",
@@ -1231,6 +1249,12 @@
       "name": "Denizlispor",
       "league": "",
       "country": "Türkiye"
+    },
+    {
+      "id": 839,
+      "name": "AC Perugia Calcio",
+      "league": "Serie C - Girone B",
+      "country": "Italy"
     },
     {
       "id": 845,
@@ -1245,28 +1269,22 @@
       "country": "France"
     },
     {
+      "id": 862,
+      "name": "Chievo Verona",
+      "league": "Serie D - Girone B",
+      "country": "Italy"
+    },
+    {
       "id": 865,
       "name": "FC Midtjylland",
       "league": "Superliga",
       "country": "Denmark"
     },
     {
-      "id": 868,
-      "name": "MKE Ankaragücü",
-      "league": "2.Lig Beyaz",
-      "country": "Türkiye"
-    },
-    {
       "id": 873,
       "name": "Crystal Palace",
       "league": "Premier League",
       "country": "England"
-    },
-    {
-      "id": 875,
-      "name": "Adelaide United",
-      "league": "A-League Men",
-      "country": "Australia"
     },
     {
       "id": 895,
@@ -1293,6 +1311,12 @@
       "country": "Croatia"
     },
     {
+      "id": 924,
+      "name": "Istanbulspor",
+      "league": "1.Lig",
+      "country": "Türkiye"
+    },
+    {
       "id": 931,
       "name": "Fulham FC",
       "league": "Premier League",
@@ -1305,16 +1329,22 @@
       "country": "Russia"
     },
     {
-      "id": 937,
-      "name": "Júbilo Iwata",
-      "league": "J2 League",
-      "country": "Japan"
+      "id": 938,
+      "name": "FC Thun",
+      "league": "Super League",
+      "country": "Switzerland"
     },
     {
       "id": 940,
       "name": "Celta de Vigo",
       "league": "LaLiga",
       "country": "Spain"
+    },
+    {
+      "id": 968,
+      "name": "KVC Westerlo",
+      "league": "Jupiler Pro League",
+      "country": "Belgium"
     },
     {
       "id": 969,
@@ -1329,6 +1359,12 @@
       "country": "Australia"
     },
     {
+      "id": 976,
+      "name": "CF União Madeira (-2021)",
+      "league": "",
+      "country": "Portugal"
+    },
+    {
       "id": 978,
       "name": "Clube de Regatas Vasco da Gama",
       "league": "Campeonato Brasileiro Série A",
@@ -1337,6 +1373,12 @@
     {
       "id": 979,
       "name": "Moreirense FC",
+      "league": "Liga Portugal",
+      "country": "Portugal"
+    },
+    {
+      "id": 982,
+      "name": "CD Nacional",
       "league": "Liga Portugal",
       "country": "Portugal"
     },
@@ -1419,16 +1461,16 @@
       "country": "Italy"
     },
     {
-      "id": 1010,
-      "name": "Watford FC",
-      "league": "Championship",
-      "country": "England"
-    },
-    {
       "id": 1020,
       "name": "Portsmouth FC",
       "league": "Championship",
       "country": "England"
+    },
+    {
+      "id": 1022,
+      "name": "Cerezo Osaka",
+      "league": "J1 League",
+      "country": "Japan"
     },
     {
       "id": 1023,
@@ -1461,21 +1503,15 @@
       "country": "Argentina"
     },
     {
+      "id": 1030,
+      "name": "AA Argentinos Juniors",
+      "league": "Torneo Clausura",
+      "country": "Argentina"
+    },
+    {
       "id": 1031,
       "name": "Luton Town",
       "league": "League One",
-      "country": "England"
-    },
-    {
-      "id": 1032,
-      "name": "Reading FC",
-      "league": "League One",
-      "country": "England"
-    },
-    {
-      "id": 1035,
-      "name": "Sheffield Wednesday",
-      "league": "Championship",
       "country": "England"
     },
     {
@@ -1483,12 +1519,6 @@
       "name": "UC Sampdoria",
       "league": "Serie B",
       "country": "Italy"
-    },
-    {
-      "id": 1039,
-      "name": "Queens Park Rangers",
-      "league": "Championship",
-      "country": "England"
     },
     {
       "id": 1041,
@@ -1545,18 +1575,6 @@
       "country": "Argentina"
     },
     {
-      "id": 1071,
-      "name": "Wigan Athletic",
-      "league": "League One",
-      "country": "England"
-    },
-    {
-      "id": 1074,
-      "name": "Tranmere Rovers",
-      "league": "League Two",
-      "country": "England"
-    },
-    {
       "id": 1075,
       "name": "SC Braga",
       "league": "Liga Portugal",
@@ -1597,12 +1615,6 @@
       "name": "Royal Antwerp FC",
       "league": "Jupiler Pro League",
       "country": "Belgium"
-    },
-    {
-      "id": 1098,
-      "name": "Stockport County",
-      "league": "League One",
-      "country": "England"
     },
     {
       "id": 1101,
@@ -1743,12 +1755,6 @@
       "country": "Denmark"
     },
     {
-      "id": 1181,
-      "name": "Blackpool FC",
-      "league": "League One",
-      "country": "England"
-    },
-    {
       "id": 1184,
       "name": "KRC Genk",
       "league": "Jupiler Pro League",
@@ -1771,6 +1777,12 @@
       "name": "Royal Excelsior Virton",
       "league": "1ste Nationale ACFF",
       "country": "Belgium"
+    },
+    {
+      "id": 1204,
+      "name": "Kartalspor",
+      "league": "",
+      "country": "Türkiye"
     },
     {
       "id": 1210,
@@ -1797,6 +1809,12 @@
       "country": "Qatar"
     },
     {
+      "id": 1234,
+      "name": "CA Independiente",
+      "league": "Torneo Clausura",
+      "country": "Argentina"
+    },
+    {
       "id": 1237,
       "name": "Brighton & Hove Albion",
       "league": "Premier League",
@@ -1821,10 +1839,22 @@
       "country": "Belgium"
     },
     {
+      "id": 1247,
+      "name": "Colorado Rapids",
+      "league": "Major League Soccer",
+      "country": "United States"
+    },
+    {
       "id": 1253,
       "name": "Lucchese Calcio",
       "league": "",
       "country": "Italy"
+    },
+    {
+      "id": 1264,
+      "name": "Malatyaspor",
+      "league": "",
+      "country": "Türkiye"
     },
     {
       "id": 1268,
@@ -1837,6 +1867,12 @@
       "name": "FC Schaffhausen",
       "league": "Promotion League",
       "country": "Switzerland"
+    },
+    {
+      "id": 1286,
+      "name": "CA Newell\\",
+      "league": "Torneo Clausura",
+      "country": "Argentina"
     },
     {
       "id": 1290,
@@ -1863,6 +1899,12 @@
       "country": "Italy"
     },
     {
+      "id": 1326,
+      "name": "Chongqing Liangjiang Athletic",
+      "league": "",
+      "country": "China"
+    },
+    {
       "id": 1377,
       "name": "Vannes OC",
       "league": "Championnat National 3 - Groupe C",
@@ -1872,12 +1914,6 @@
       "id": 1387,
       "name": "Siena FC",
       "league": "Serie D - Girone E",
-      "country": "Italy"
-    },
-    {
-      "id": 1388,
-      "name": "Ancona Calcio",
-      "league": "Serie D - Girone F",
       "country": "Italy"
     },
     {
@@ -1953,6 +1989,12 @@
       "country": "Netherlands"
     },
     {
+      "id": 1436,
+      "name": "SC Beira-Mar",
+      "league": "Campeonato de Portugal - Série B",
+      "country": "Portugal"
+    },
+    {
       "id": 1444,
       "name": "Racing Club",
       "league": "Torneo Clausura",
@@ -1965,16 +2007,16 @@
       "country": "Netherlands"
     },
     {
-      "id": 1467,
-      "name": "Göztepe",
-      "league": "Süper Lig",
-      "country": "Türkiye"
-    },
-    {
       "id": 1496,
       "name": "FK Pardubice",
       "league": "Chance Liga",
       "country": "Czech Republic"
+    },
+    {
+      "id": 1511,
+      "name": "Akcaabat Sebatspor",
+      "league": "",
+      "country": "Türkiye"
     },
     {
       "id": 1531,
@@ -1999,12 +2041,6 @@
       "name": "Burgos CF",
       "league": "LaLiga2",
       "country": "Spain"
-    },
-    {
-      "id": 1557,
-      "name": "Würzburger Kickers",
-      "league": "Regionalliga Bayern",
-      "country": "Germany"
     },
     {
       "id": 1627,
@@ -2037,21 +2073,15 @@
       "country": "Argentina"
     },
     {
-      "id": 1785,
-      "name": "Santa Cruz FC (PE)",
-      "league": "",
-      "country": "Brazil"
+      "id": 1804,
+      "name": "Deportivo Toluca",
+      "league": "Liga MX Apertura",
+      "country": "Mexico"
     },
     {
       "id": 1826,
       "name": "Quilmes AC",
       "league": "Primera Nacional",
-      "country": "Argentina"
-    },
-    {
-      "id": 1829,
-      "name": "Instituto ACC",
-      "league": "Torneo Clausura",
       "country": "Argentina"
     },
     {
@@ -2077,6 +2107,12 @@
       "name": "Avaí FC",
       "league": "Campeonato Brasileiro Série B",
       "country": "Brazil"
+    },
+    {
+      "id": 2047,
+      "name": "AC Bellinzona",
+      "league": "Challenge League",
+      "country": "Switzerland"
     },
     {
       "id": 2063,
@@ -2109,6 +2145,12 @@
       "country": "Ukraine"
     },
     {
+      "id": 2239,
+      "name": "US Cremonese",
+      "league": "Serie A",
+      "country": "Italy"
+    },
+    {
       "id": 2250,
       "name": "AC Prato",
       "league": "Serie D - Girone E",
@@ -2139,10 +2181,10 @@
       "country": "Belgium"
     },
     {
-      "id": 2292,
-      "name": "Elazigspor",
-      "league": "2.Lig Beyaz",
-      "country": "Türkiye"
+      "id": 2288,
+      "name": "Swansea City",
+      "league": "Championship",
+      "country": "Wales"
     },
     {
       "id": 2293,
@@ -2163,16 +2205,16 @@
       "country": "Türkiye"
     },
     {
-      "id": 2330,
-      "name": "Karsiyaka",
-      "league": "3.Lig Grup 4",
+      "id": 2324,
+      "name": "Gaziosmanpasa",
+      "league": "",
       "country": "Türkiye"
     },
     {
-      "id": 2350,
-      "name": "Millonarios FC",
-      "league": "K League 1",
-      "country": ""
+      "id": 2331,
+      "name": "US Avellino 1912",
+      "league": "Serie B",
+      "country": "Italy"
     },
     {
       "id": 2402,
@@ -2191,6 +2233,12 @@
       "name": "CSKA Moscow",
       "league": "Premier Liga",
       "country": "Russia"
+    },
+    {
+      "id": 2411,
+      "name": "FC Locarno",
+      "league": "2. Liga interregional - Gruppe 4",
+      "country": "Switzerland"
     },
     {
       "id": 2413,
@@ -2247,12 +2295,6 @@
       "country": "United States"
     },
     {
-      "id": 2441,
-      "name": "AEK Athens",
-      "league": "Super League 1",
-      "country": "Greece"
-    },
-    {
       "id": 2454,
       "name": "Doncaster Rovers",
       "league": "League One",
@@ -2307,6 +2349,12 @@
       "country": "Scotland"
     },
     {
+      "id": 2566,
+      "name": "HNK Zadar",
+      "league": "",
+      "country": "Croatia"
+    },
+    {
       "id": 2577,
       "name": "Hartlepool United",
       "league": "National League",
@@ -2337,16 +2385,10 @@
       "country": "Czech Republic"
     },
     {
-      "id": 2639,
-      "name": "UD Leiria",
-      "league": "Liga Portugal 2",
-      "country": "Portugal"
-    },
-    {
-      "id": 2655,
-      "name": "LR Vicenza",
-      "league": "Serie C - Girone A",
-      "country": "Italy"
+      "id": 2646,
+      "name": "Clube Náutico Capibaribe",
+      "league": "",
+      "country": "Brazil"
     },
     {
       "id": 2671,
@@ -2385,12 +2427,6 @@
       "country": "Italy"
     },
     {
-      "id": 2750,
-      "name": "Buca Gelistirme Spor",
-      "league": "",
-      "country": "Türkiye"
-    },
-    {
       "id": 2759,
       "name": "Ross County FC",
       "league": "Scottish Championship",
@@ -2407,6 +2443,12 @@
       "name": "Metalurg Donetsk (- 2015)",
       "league": "",
       "country": "Ukraine"
+    },
+    {
+      "id": 2790,
+      "name": "FC Lugano",
+      "league": "Super League",
+      "country": "Switzerland"
     },
     {
       "id": 2793,
@@ -2455,12 +2497,6 @@
       "name": "CD Badajoz",
       "league": "",
       "country": "Spain"
-    },
-    {
-      "id": 2944,
-      "name": "Sincan Belediyesi Ankaraspor",
-      "league": "2.Lig Beyaz",
-      "country": "Türkiye"
     },
     {
       "id": 2963,
@@ -2517,12 +2553,6 @@
       "country": "England"
     },
     {
-      "id": 3057,
-      "name": "Standard Liège",
-      "league": "Jupiler Pro League",
-      "country": "Belgium"
-    },
-    {
       "id": 3060,
       "name": "Atromitos Athens",
       "league": "Super League 1",
@@ -2547,12 +2577,6 @@
       "country": "France"
     },
     {
-      "id": 3173,
-      "name": "Van Spor FK",
-      "league": "1.Lig",
-      "country": "Türkiye"
-    },
-    {
       "id": 3183,
       "name": "Shanghai Shenhua",
       "league": "Chinese Super League",
@@ -2568,6 +2592,12 @@
       "id": 3205,
       "name": "Kayserispor",
       "league": "Süper Lig",
+      "country": "Türkiye"
+    },
+    {
+      "id": 3207,
+      "name": "Boluspor",
+      "league": "1.Lig",
       "country": "Türkiye"
     },
     {
@@ -2617,6 +2647,12 @@
       "name": "KVK Tienen",
       "league": "1ste Nationale VV",
       "country": "Belgium"
+    },
+    {
+      "id": 3323,
+      "name": "Gondomar SC",
+      "league": "",
+      "country": "Portugal"
     },
     {
       "id": 3325,
@@ -2733,12 +2769,6 @@
       "country": "Sweden"
     },
     {
-      "id": 3631,
-      "name": "CF América",
-      "league": "Liga MX Apertura",
-      "country": "Mexico"
-    },
-    {
       "id": 3679,
       "name": "Atlético Madrileño",
       "league": "Primera Federación - Grupo II",
@@ -2805,12 +2835,6 @@
       "country": "Belgium"
     },
     {
-      "id": 3734,
-      "name": "Tokyo Verdy",
-      "league": "J1 League",
-      "country": "Japan"
-    },
-    {
       "id": 3828,
       "name": "Yokohama F. Marinos",
       "league": "J1 League",
@@ -2820,12 +2844,6 @@
       "id": 3840,
       "name": "Adana Demirspor",
       "league": "1.Lig",
-      "country": "Türkiye"
-    },
-    {
-      "id": 3842,
-      "name": "Izmirspor",
-      "league": "",
       "country": "Türkiye"
     },
     {
@@ -2845,12 +2863,6 @@
       "name": "CA Talleres",
       "league": "Torneo Clausura",
       "country": "Argentina"
-    },
-    {
-      "id": 3958,
-      "name": "Vissel Kobe",
-      "league": "J1 League",
-      "country": "Japan"
     },
     {
       "id": 3973,
@@ -2889,12 +2901,6 @@
       "country": "Mexico"
     },
     {
-      "id": 4057,
-      "name": "Luch Vladivostok",
-      "league": "",
-      "country": "Russia"
-    },
-    {
       "id": 4064,
       "name": "Figueirense Futebol Clube",
       "league": "",
@@ -2927,12 +2933,6 @@
     {
       "id": 4093,
       "name": "Taranto SS",
-      "league": "",
-      "country": "Italy"
-    },
-    {
-      "id": 4096,
-      "name": "SS Turris Calcio",
       "league": "",
       "country": "Italy"
     },
@@ -3027,10 +3027,10 @@
       "country": "Italy"
     },
     {
-      "id": 4284,
-      "name": "Sporting Kansas City",
-      "league": "Major League Soccer",
-      "country": "United States"
+      "id": 4294,
+      "name": "SC Farense",
+      "league": "Liga Portugal 2",
+      "country": "Portugal"
     },
     {
       "id": 4297,
@@ -3042,12 +3042,6 @@
       "id": 4324,
       "name": "Imolese Calcio 1919",
       "league": "Serie D - Girone D",
-      "country": "Italy"
-    },
-    {
-      "id": 4326,
-      "name": "AS Gubbio 1910",
-      "league": "Serie C - Girone B",
       "country": "Italy"
     },
     {
@@ -3165,12 +3159,6 @@
       "country": "Mexico"
     },
     {
-      "id": 5026,
-      "name": "Lommel SK",
-      "league": "Challenger Pro League",
-      "country": "Belgium"
-    },
-    {
       "id": 5107,
       "name": "NK Zagreb",
       "league": "",
@@ -3193,6 +3181,12 @@
       "name": "SD Huesca",
       "league": "LaLiga2",
       "country": "Spain"
+    },
+    {
+      "id": 5507,
+      "name": "FC Stade Nyonnais",
+      "league": "Challenge League",
+      "country": "Switzerland"
     },
     {
       "id": 5514,
@@ -3261,12 +3255,6 @@
       "country": "Mexico"
     },
     {
-      "id": 6055,
-      "name": "ETO FC Győr",
-      "league": "Nemzeti Bajnokság",
-      "country": "Hungary"
-    },
-    {
       "id": 6070,
       "name": "Al-Khaleej Club (Saihat)",
       "league": "Bundesliga",
@@ -3289,6 +3277,12 @@
       "name": "Cavese 1919",
       "league": "Serie C - Girone C",
       "country": "Italy"
+    },
+    {
+      "id": 6297,
+      "name": "Al-Gharafa SC",
+      "league": "Qatar Stars League",
+      "country": "Qatar"
     },
     {
       "id": 6321,
@@ -3373,12 +3367,6 @@
       "name": "Sanliurfaspor",
       "league": "2.Lig Beyaz",
       "country": "Türkiye"
-    },
-    {
-      "id": 6632,
-      "name": "Kashiwa Reysol",
-      "league": "J1 League",
-      "country": "Japan"
     },
     {
       "id": 6642,
@@ -3477,16 +3465,10 @@
       "country": "Spain"
     },
     {
-      "id": 7088,
-      "name": "Fethiyespor",
-      "league": "2.Lig Kirmizi",
+      "id": 7160,
+      "name": "Eyüpspor",
+      "league": "Süper Lig",
       "country": "Türkiye"
-    },
-    {
-      "id": 7097,
-      "name": "CA Unión (Santa Fe)",
-      "league": "Torneo Clausura",
-      "country": "Argentina"
     },
     {
       "id": 7178,
@@ -3501,30 +3483,6 @@
       "country": "Portugal"
     },
     {
-      "id": 7378,
-      "name": "Portimonense SAD",
-      "league": "Liga Portugal 2",
-      "country": "Portugal"
-    },
-    {
-      "id": 7452,
-      "name": "RB Omiya Ardija",
-      "league": "J2 League",
-      "country": "Japan"
-    },
-    {
-      "id": 7468,
-      "name": "Club Olimpo",
-      "league": "Federal A - Fase Campeonato",
-      "country": "Argentina"
-    },
-    {
-      "id": 7478,
-      "name": "EC Santo André",
-      "league": "",
-      "country": "Brazil"
-    },
-    {
       "id": 7769,
       "name": "CFR Cluj",
       "league": "Liga I",
@@ -3537,6 +3495,12 @@
       "country": "Belgium"
     },
     {
+      "id": 7788,
+      "name": "Académico Viseu FC",
+      "league": "Liga Portugal 2",
+      "country": "Portugal"
+    },
+    {
       "id": 7918,
       "name": "AS Trencin",
       "league": "Niké Liga",
@@ -3547,12 +3511,6 @@
       "name": "IK Sirius",
       "league": "Allsvenskan",
       "country": "Sweden"
-    },
-    {
-      "id": 7971,
-      "name": "Hércules CF",
-      "league": "Primera Federación - Grupo II",
-      "country": "Spain"
     },
     {
       "id": 8023,
@@ -3571,12 +3529,6 @@
       "name": "Sydney FC",
       "league": "A-League Men",
       "country": "Australia"
-    },
-    {
-      "id": 8077,
-      "name": "US Vibonese",
-      "league": "Serie D - Girone I",
-      "country": "Italy"
     },
     {
       "id": 8172,
@@ -3627,28 +3579,28 @@
       "country": "Mexico"
     },
     {
-      "id": 8698,
-      "name": "Grêmio Barueri Futebol Ltda.",
-      "league": "",
-      "country": "Brazil"
-    },
-    {
-      "id": 8733,
-      "name": "RC Celta Fortuna",
-      "league": "Primera Federación - Grupo I",
-      "country": "Spain"
-    },
-    {
       "id": 8793,
       "name": "Red Bull Bragantino",
       "league": "Campeonato Brasileiro Série A",
       "country": "Brazil"
     },
     {
+      "id": 8816,
+      "name": "FC Dallas",
+      "league": "Major League Soccer",
+      "country": "United States"
+    },
+    {
       "id": 8936,
       "name": "Miedz Legnica",
       "league": "Betclic 1 Liga",
       "country": "Poland"
+    },
+    {
+      "id": 8970,
+      "name": "Frosinone Calcio",
+      "league": "Serie B",
+      "country": "Italy"
     },
     {
       "id": 9007,
@@ -3699,18 +3651,6 @@
       "country": "Italy"
     },
     {
-      "id": 9465,
-      "name": "Petrolul Ploiesti",
-      "league": "Bulgarian First League",
-      "country": "Romania"
-    },
-    {
-      "id": 9597,
-      "name": "Avispa Fukuoka",
-      "league": "J1 League",
-      "country": "Japan"
-    },
-    {
       "id": 9614,
       "name": "Östersunds FK",
       "league": "Superettan",
@@ -3721,6 +3661,12 @@
       "name": "Raków Częstochowa",
       "league": "PKO BP Ekstraklasa",
       "country": "Poland"
+    },
+    {
+      "id": 9690,
+      "name": "FC Bassano",
+      "league": "Serie D - Girone C",
+      "country": "Italy"
     },
     {
       "id": 9811,
@@ -3789,8 +3735,20 @@
       "country": "Belgium"
     },
     {
+      "id": 10118,
+      "name": "Sorrento 1945",
+      "league": "Serie C - Girone C",
+      "country": "Italy"
+    },
+    {
       "id": 10155,
       "name": "San Marino",
+      "league": "",
+      "country": "Italy"
+    },
+    {
+      "id": 10348,
+      "name": "Gallipoli Calcio",
       "league": "",
       "country": "Italy"
     },
@@ -3798,12 +3756,6 @@
       "id": 10483,
       "name": "Hacettepe Spor",
       "league": "",
-      "country": "Türkiye"
-    },
-    {
-      "id": 10484,
-      "name": "Kasimpasa",
-      "league": "Süper Lig",
       "country": "Türkiye"
     },
     {
@@ -3861,6 +3813,12 @@
       "country": "Türkiye"
     },
     {
+      "id": 11141,
+      "name": "Toronto FC",
+      "league": "Major League Soccer",
+      "country": "Canada"
+    },
+    {
       "id": 11259,
       "name": "CD Alcoyano",
       "league": "Segunda Federación - Grupo III",
@@ -3877,12 +3835,6 @@
       "name": "Città di Foligno 1928 (- 2017)",
       "league": "",
       "country": "Italy"
-    },
-    {
-      "id": 11422,
-      "name": "CE Sabadell FC",
-      "league": "Primera Federación - Grupo II",
-      "country": "Spain"
     },
     {
       "id": 11449,
@@ -3915,20 +3867,14 @@
       "country": "Slovakia"
     },
     {
-      "id": 12179,
-      "name": "CS Independiente Rivadavia",
-      "league": "Torneo Clausura",
+      "id": 12100,
+      "name": "CA All Boys",
+      "league": "Primera Nacional",
       "country": "Argentina"
     },
     {
-      "id": 12292,
-      "name": "Indios de Ciudad Juárez (- 2011)",
-      "league": "",
-      "country": "Mexico"
-    },
-    {
-      "id": 12301,
-      "name": "CA Aldosivi",
+      "id": 12179,
+      "name": "CS Independiente Rivadavia",
       "league": "Torneo Clausura",
       "country": "Argentina"
     },
@@ -3973,12 +3919,6 @@
       "name": "CSKA 1948",
       "league": "Bulgarian First League",
       "country": "Bulgaria"
-    },
-    {
-      "id": 12574,
-      "name": "CD Godoy Cruz Antonio Tomba",
-      "league": "Torneo Clausura",
-      "country": "Argentina"
     },
     {
       "id": 12672,
@@ -4053,6 +3993,12 @@
       "country": "Argentina"
     },
     {
+      "id": 14554,
+      "name": "Club Atlético Tucumán",
+      "league": "Torneo Clausura",
+      "country": "Argentina"
+    },
+    {
       "id": 14649,
       "name": "Boyacá Chicó FC",
       "league": "Bosnia Premijer Liga",
@@ -4065,22 +4011,16 @@
       "country": "Argentina"
     },
     {
-      "id": 15064,
-      "name": "Guaratinguetá (SP)",
-      "league": "",
-      "country": "Brazil"
-    },
-    {
       "id": 15172,
       "name": "Atlético Clube Goianiense",
       "league": "Campeonato Brasileiro Série B",
       "country": "Brazil"
     },
     {
-      "id": 15414,
-      "name": "Sportivo Belgrano (San Francisco)",
-      "league": "Federal A - Fase Campeonato",
-      "country": "Argentina"
+      "id": 15374,
+      "name": "Portogruaro Calcio",
+      "league": "Serie D - Girone C",
+      "country": "Italy"
     },
     {
       "id": 16022,
@@ -4197,12 +4137,6 @@
       "country": "Türkiye"
     },
     {
-      "id": 20519,
-      "name": "Virtus Entella",
-      "league": "Serie B",
-      "country": "Italy"
-    },
-    {
       "id": 20664,
       "name": "Menemen FK",
       "league": "2.Lig Kirmizi",
@@ -4219,6 +4153,12 @@
       "name": "Atlético Sanluqueño CF",
       "league": "Primera Federación - Grupo II",
       "country": "Spain"
+    },
+    {
+      "id": 21331,
+      "name": "Nuovo Pordenone 2024 FC",
+      "league": "",
+      "country": "Italy"
     },
     {
       "id": 21957,
@@ -4281,6 +4221,12 @@
       "country": "Germany"
     },
     {
+      "id": 24245,
+      "name": "Ümraniyespor",
+      "league": "1.Lig",
+      "country": "Türkiye"
+    },
+    {
       "id": 24420,
       "name": "UD Logroñés",
       "league": "Segunda Federación - Grupo II",
@@ -4305,6 +4251,12 @@
       "country": ""
     },
     {
+      "id": 26091,
+      "name": "Al-Duhail SC",
+      "league": "Qatar Stars League",
+      "country": "Qatar"
+    },
+    {
       "id": 26598,
       "name": "Trélissac FC",
       "league": "",
@@ -4327,18 +4279,6 @@
       "name": "K Lierse SK",
       "league": "Challenger Pro League",
       "country": "Belgium"
-    },
-    {
-      "id": 28643,
-      "name": "SK Beveren",
-      "league": "Challenger Pro League",
-      "country": "Belgium"
-    },
-    {
-      "id": 30066,
-      "name": "FC Legnago Salus",
-      "league": "Serie D - Girone C",
-      "country": "Italy"
     },
     {
       "id": 30111,
@@ -4389,12 +4329,6 @@
       "country": "Mexico"
     },
     {
-      "id": 33285,
-      "name": "Ventura County FC",
-      "league": "MLS Next Pro",
-      "country": "United States"
-    },
-    {
       "id": 33304,
       "name": "Dalian Professional (2009-2024)",
       "league": "",
@@ -4417,12 +4351,6 @@
       "name": "UCAM Murcia CF",
       "league": "Segunda Federación - Grupo IV",
       "country": "Spain"
-    },
-    {
-      "id": 34499,
-      "name": "US Pianese",
-      "league": "Serie C - Girone B",
-      "country": "Italy"
     },
     {
       "id": 36100,
@@ -4453,6 +4381,12 @@
       "name": "Indy Eleven",
       "league": "USL Championship",
       "country": "United States"
+    },
+    {
+      "id": 39722,
+      "name": "Erzurumspor FK",
+      "league": "1.Lig",
+      "country": "Türkiye"
     },
     {
       "id": 40058,
@@ -4515,12 +4449,6 @@
       "country": "Spain"
     },
     {
-      "id": 49283,
-      "name": "FC Juárez",
-      "league": "Liga MX Apertura",
-      "country": "Mexico"
-    },
-    {
       "id": 49298,
       "name": "Cafetaleros de Chiapas (- 2024)",
       "league": "",
@@ -4569,6 +4497,18 @@
       "country": "Argentina"
     },
     {
+      "id": 58946,
+      "name": "CD Arenteiro",
+      "league": "Primera Federación - Grupo I",
+      "country": "Spain"
+    },
+    {
+      "id": 62204,
+      "name": "Las Vegas Lights FC",
+      "league": "USL Championship",
+      "country": "United States"
+    },
+    {
       "id": 64480,
       "name": "Birmingham Legion FC",
       "league": "USL Championship",
@@ -4581,21 +4521,9 @@
       "country": "Belgium"
     },
     {
-      "id": 67212,
-      "name": "CF Intercity",
-      "league": "Segunda Federación - Grupo V",
-      "country": "Spain"
-    },
-    {
       "id": 67375,
       "name": "El Paso Locomotive FC",
       "league": "USL Championship",
-      "country": "United States"
-    },
-    {
-      "id": 68495,
-      "name": "Austin Bold FC",
-      "league": "",
       "country": "United States"
     },
     {
@@ -4623,10 +4551,16 @@
       "country": "Australia"
     },
     {
-      "id": 77059,
-      "name": "Union Omaha",
-      "league": "USL League One",
+      "id": 77720,
+      "name": "San Diego Loyal SC (- 2023)",
+      "league": "",
       "country": "United States"
+    },
+    {
+      "id": 82696,
+      "name": "Mazatlán FC",
+      "league": "Liga MX Apertura",
+      "country": "Mexico"
     },
     {
       "id": 85465,
@@ -4655,6 +4589,12 @@
     {
       "id": 1000000208,
       "name": "CSKA-Sofia",
+      "league": "",
+      "country": ""
+    },
+    {
+      "id": 1000000282,
+      "name": "FK Sarajevo",
       "league": "",
       "country": ""
     },
@@ -4715,12 +4655,6 @@
     {
       "id": 1000010301,
       "name": "Pyunik Yerevan",
-      "league": "",
-      "country": ""
-    },
-    {
-      "id": 1000014933,
-      "name": "A. Üsküdar 1908",
       "league": "",
       "country": ""
     },
@@ -4788,6 +4722,21 @@
             "clubId": 398,
             "startYear": 2012,
             "endYear": 2016
+          },
+          {
+            "clubId": 2,
+            "startYear": 1999,
+            "endYear": 2004
+          },
+          {
+            "clubId": 86,
+            "startYear": 2004,
+            "endYear": 2007
+          },
+          {
+            "clubId": 27,
+            "startYear": 2007,
+            "endYear": 2011
           }
         ],
         "peakMarketValue": 30000000.0
@@ -4804,8 +4753,8 @@
           "Germany"
         ],
         "position": "ATT",
-        "rating": 75.9,
-        "cost": 10
+        "rating": 85.6,
+        "cost": 14
       }
     },
     {
@@ -4868,6 +4817,16 @@
             "clubId": 16,
             "startYear": 2012,
             "endYear": 2018
+          },
+          {
+            "clubId": 2,
+            "startYear": 1998,
+            "endYear": 2002
+          },
+          {
+            "clubId": 16,
+            "startYear": 2002,
+            "endYear": 2012
           }
         ],
         "peakMarketValue": 8000000.0
@@ -4882,7 +4841,7 @@
           "Germany"
         ],
         "position": "GK",
-        "rating": 68.9,
+        "rating": 79.4,
         "cost": 10
       }
     },
@@ -4902,7 +4861,38 @@
           79,
           82
         ],
-        "careerTimeline": [],
+        "careerTimeline": [
+          {
+            "clubId": 79,
+            "startYear": 1990,
+            "endYear": 1992
+          },
+          {
+            "clubId": 72,
+            "startYear": 1992,
+            "endYear": 1996
+          },
+          {
+            "clubId": 82,
+            "startYear": 1996,
+            "endYear": 1998
+          },
+          {
+            "clubId": 79,
+            "startYear": 1998,
+            "endYear": 2000
+          },
+          {
+            "clubId": 3,
+            "startYear": 2000,
+            "endYear": 2002
+          },
+          {
+            "clubId": 24,
+            "startYear": 2002,
+            "endYear": 2005
+          }
+        ],
         "peakMarketValue": 0
       },
       "expected": {
@@ -4918,7 +4908,7 @@
           "Germany"
         ],
         "position": "DEF",
-        "rating": 53.1,
+        "rating": 57.7,
         "cost": 6
       }
     },
@@ -4966,6 +4956,68 @@
     },
     {
       "raw": {
+        "id": 222,
+        "name": "Michael Tarnat",
+        "position": "Defender",
+        "detailedPosition": null,
+        "countries": [
+          "Germany"
+        ],
+        "clubs": [
+          27,
+          42,
+          48,
+          52,
+          281
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 52,
+            "startYear": 1990,
+            "endYear": 1994
+          },
+          {
+            "clubId": 48,
+            "startYear": 1994,
+            "endYear": 1997
+          },
+          {
+            "clubId": 27,
+            "startYear": 1997,
+            "endYear": 2003
+          },
+          {
+            "clubId": 281,
+            "startYear": 2003,
+            "endYear": 2004
+          },
+          {
+            "clubId": 42,
+            "startYear": 2004,
+            "endYear": 2009
+          }
+        ],
+        "peakMarketValue": 1000000.0
+      },
+      "expected": {
+        "id": "222",
+        "clubs": [
+          "27",
+          "281",
+          "42",
+          "48",
+          "52"
+        ],
+        "countries": [
+          "Germany"
+        ],
+        "position": "DEF",
+        "rating": 76.4,
+        "cost": 10
+      }
+    },
+    {
+      "raw": {
         "id": 568,
         "name": "Martin Stranzl",
         "position": "Defender",
@@ -4984,6 +5036,21 @@
             "clubId": 18,
             "startYear": 2012,
             "endYear": 2016
+          },
+          {
+            "clubId": 72,
+            "startYear": 1997,
+            "endYear": 2004
+          },
+          {
+            "clubId": 79,
+            "startYear": 2004,
+            "endYear": 2006
+          },
+          {
+            "clubId": 232,
+            "startYear": 2006,
+            "endYear": 2010
           }
         ],
         "peakMarketValue": 4500000.0
@@ -5000,7 +5067,7 @@
           "Austria"
         ],
         "position": "DEF",
-        "rating": 69.3,
+        "rating": 75.6,
         "cost": 10
       }
     },
@@ -5081,6 +5148,21 @@
             "clubId": 15,
             "startYear": 2012,
             "endYear": 2015
+          },
+          {
+            "clubId": 86,
+            "startYear": 2002,
+            "endYear": 2004
+          },
+          {
+            "clubId": 8,
+            "startYear": 2004,
+            "endYear": 2005
+          },
+          {
+            "clubId": 15,
+            "startYear": 2005,
+            "endYear": 2012
           }
         ],
         "peakMarketValue": 9500000.0
@@ -5096,8 +5178,44 @@
           "Germany"
         ],
         "position": "MID",
-        "rating": 68.3,
+        "rating": 73.7,
         "cost": 10
+      }
+    },
+    {
+      "raw": {
+        "id": 806,
+        "name": "Lawrence Aidoo",
+        "position": "Midfield",
+        "detailedPosition": null,
+        "countries": [
+          "Ghana"
+        ],
+        "clubs": [
+          4,
+          18,
+          25,
+          139,
+          293
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 1250000.0
+      },
+      "expected": {
+        "id": "806",
+        "clubs": [
+          "139",
+          "18",
+          "25",
+          "293",
+          "4"
+        ],
+        "countries": [
+          "Ghana"
+        ],
+        "position": "MID",
+        "rating": 62.0,
+        "cost": 6
       }
     },
     {
@@ -5120,6 +5238,26 @@
             "clubId": 86,
             "startYear": 2012,
             "endYear": 2017
+          },
+          {
+            "clubId": 111,
+            "startYear": 1999,
+            "endYear": 2001
+          },
+          {
+            "clubId": 48,
+            "startYear": 2001,
+            "endYear": 2003
+          },
+          {
+            "clubId": 15,
+            "startYear": 2003,
+            "endYear": 2006
+          },
+          {
+            "clubId": 86,
+            "startYear": 2006,
+            "endYear": 2012
           }
         ],
         "peakMarketValue": 7000000.0
@@ -5136,7 +5274,90 @@
           "Germany"
         ],
         "position": "DEF",
-        "rating": 71.0,
+        "rating": 78.4,
+        "cost": 10
+      }
+    },
+    {
+      "raw": {
+        "id": 1423,
+        "name": "Lars Jacobsen",
+        "position": "Defender",
+        "detailedPosition": "Right-Back",
+        "countries": [
+          "Denmark"
+        ],
+        "clubs": [
+          4,
+          29,
+          41,
+          164,
+          173,
+          190,
+          379,
+          855
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 190,
+            "startYear": 2012,
+            "endYear": 2014
+          },
+          {
+            "clubId": 855,
+            "startYear": 2014,
+            "endYear": 2016
+          },
+          {
+            "clubId": 173,
+            "startYear": 1996,
+            "endYear": 2002
+          },
+          {
+            "clubId": 41,
+            "startYear": 2002,
+            "endYear": 2003
+          },
+          {
+            "clubId": 190,
+            "startYear": 2004,
+            "endYear": 2007
+          },
+          {
+            "clubId": 29,
+            "startYear": 2008,
+            "endYear": 2009
+          },
+          {
+            "clubId": 164,
+            "startYear": 2009,
+            "endYear": 2010
+          },
+          {
+            "clubId": 379,
+            "startYear": 2010,
+            "endYear": 2011
+          }
+        ],
+        "peakMarketValue": 2500000.0
+      },
+      "expected": {
+        "id": "1423",
+        "clubs": [
+          "164",
+          "173",
+          "190",
+          "29",
+          "379",
+          "4",
+          "41",
+          "855"
+        ],
+        "countries": [
+          "Denmark"
+        ],
+        "position": "DEF",
+        "rating": 78.1,
         "cost": 10
       }
     },
@@ -5160,6 +5381,31 @@
             "clubId": 24,
             "startYear": 2012,
             "endYear": 2018
+          },
+          {
+            "clubId": 35,
+            "startYear": 2001,
+            "endYear": 2003
+          },
+          {
+            "clubId": 41,
+            "startYear": 2003,
+            "endYear": 2004
+          },
+          {
+            "clubId": 24,
+            "startYear": 2004,
+            "endYear": 2012
+          },
+          {
+            "clubId": 35,
+            "startYear": 2019,
+            "endYear": 2019
+          },
+          {
+            "clubId": 36100,
+            "startYear": 2019,
+            "endYear": 2020
           }
         ],
         "peakMarketValue": 4500000.0
@@ -5176,7 +5422,7 @@
           "Germany"
         ],
         "position": "ATT",
-        "rating": 70.0,
+        "rating": 78.2,
         "cost": 10
       }
     },
@@ -5284,6 +5530,26 @@
             "clubId": 167,
             "startYear": 2014,
             "endYear": 2016
+          },
+          {
+            "clubId": 27,
+            "startYear": 2001,
+            "endYear": 2003
+          },
+          {
+            "clubId": 3,
+            "startYear": 2004,
+            "endYear": 2006
+          },
+          {
+            "clubId": 39,
+            "startYear": 2006,
+            "endYear": 2009
+          },
+          {
+            "clubId": 16,
+            "startYear": 2009,
+            "endYear": 2011
           }
         ],
         "peakMarketValue": 3000000.0
@@ -5302,7 +5568,7 @@
           "Germany"
         ],
         "position": "MID",
-        "rating": 70.2,
+        "rating": 78.4,
         "cost": 10
       }
     },
@@ -5386,6 +5652,31 @@
             "clubId": 12,
             "startYear": 2014,
             "endYear": 2015
+          },
+          {
+            "clubId": 11,
+            "startYear": 1999,
+            "endYear": 2006
+          },
+          {
+            "clubId": 873,
+            "startYear": 2000,
+            "endYear": 2000
+          },
+          {
+            "clubId": 631,
+            "startYear": 2006,
+            "endYear": 2012
+          },
+          {
+            "clubId": 1061,
+            "startYear": 2016,
+            "endYear": 2018
+          },
+          {
+            "clubId": 22,
+            "startYear": 2019,
+            "endYear": 2019
           }
         ],
         "peakMarketValue": 27000000.0
@@ -5404,8 +5695,70 @@
           "England"
         ],
         "position": "DEF",
-        "rating": 77.7,
-        "cost": 10
+        "rating": 87.9,
+        "cost": 14
+      }
+    },
+    {
+      "raw": {
+        "id": 3249,
+        "name": "Mark Bosnich",
+        "position": "Goalkeeper",
+        "detailedPosition": null,
+        "countries": [
+          "Australia",
+          "Croatia"
+        ],
+        "clubs": [
+          405,
+          631,
+          985,
+          6954
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 985,
+            "startYear": 1990,
+            "endYear": 1991
+          },
+          {
+            "clubId": 405,
+            "startYear": 1992,
+            "endYear": 1999
+          },
+          {
+            "clubId": 985,
+            "startYear": 1999,
+            "endYear": 2001
+          },
+          {
+            "clubId": 631,
+            "startYear": 2001,
+            "endYear": 2003
+          },
+          {
+            "clubId": 6954,
+            "startYear": 2008,
+            "endYear": 2008
+          }
+        ],
+        "peakMarketValue": 0
+      },
+      "expected": {
+        "id": "3249",
+        "clubs": [
+          "405",
+          "631",
+          "6954",
+          "985"
+        ],
+        "countries": [
+          "Australia",
+          "Croatia"
+        ],
+        "position": "GK",
+        "rating": 62.1,
+        "cost": 6
       }
     },
     {
@@ -5438,6 +5791,56 @@
             "clubId": 1132,
             "startYear": 2017,
             "endYear": 2018
+          },
+          {
+            "clubId": 355,
+            "startYear": 2001,
+            "endYear": 2004
+          },
+          {
+            "clubId": 3008,
+            "startYear": 2003,
+            "endYear": 2003
+          },
+          {
+            "clubId": 1042,
+            "startYear": 2003,
+            "endYear": 2003
+          },
+          {
+            "clubId": 349,
+            "startYear": 2003,
+            "endYear": 2004
+          },
+          {
+            "clubId": 3008,
+            "startYear": 2004,
+            "endYear": 2005
+          },
+          {
+            "clubId": 2964,
+            "startYear": 2005,
+            "endYear": 2005
+          },
+          {
+            "clubId": 1112,
+            "startYear": 2005,
+            "endYear": 2006
+          },
+          {
+            "clubId": 677,
+            "startYear": 2007,
+            "endYear": 2010
+          },
+          {
+            "clubId": 512,
+            "startYear": 2010,
+            "endYear": 2012
+          },
+          {
+            "clubId": 677,
+            "startYear": 2018,
+            "endYear": 2018
           }
         ],
         "peakMarketValue": 5500000.0
@@ -5459,7 +5862,7 @@
           "Ireland"
         ],
         "position": "ATT",
-        "rating": 69.0,
+        "rating": 77.3,
         "cost": 10
       }
     },
@@ -5501,38 +5904,6 @@
     },
     {
       "raw": {
-        "id": 3744,
-        "name": "Gareth Southgate",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "England"
-        ],
-        "clubs": [
-          405,
-          641,
-          873
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 6000000.0
-      },
-      "expected": {
-        "id": "3744",
-        "clubs": [
-          "405",
-          "641",
-          "873"
-        ],
-        "countries": [
-          "England"
-        ],
-        "position": "DEF",
-        "rating": 65.8,
-        "cost": 10
-      }
-    },
-    {
-      "raw": {
         "id": 4321,
         "name": "Steven Pienaar",
         "position": "Midfield",
@@ -5557,6 +5928,31 @@
             "clubId": 289,
             "startYear": 2016,
             "endYear": 2017
+          },
+          {
+            "clubId": 610,
+            "startYear": 2001,
+            "endYear": 2006
+          },
+          {
+            "clubId": 16,
+            "startYear": 2006,
+            "endYear": 2008
+          },
+          {
+            "clubId": 29,
+            "startYear": 2007,
+            "endYear": 2008
+          },
+          {
+            "clubId": 29,
+            "startYear": 2008,
+            "endYear": 2011
+          },
+          {
+            "clubId": 148,
+            "startYear": 2011,
+            "endYear": 2012
           }
         ],
         "peakMarketValue": 11000000.0
@@ -5574,7 +5970,7 @@
           "South Africa"
         ],
         "position": "MID",
-        "rating": 73.5,
+        "rating": 79.7,
         "cost": 10
       }
     },
@@ -5730,6 +6126,129 @@
     },
     {
       "raw": {
+        "id": 4752,
+        "name": "Oktay Derelioğlu",
+        "position": "Attack",
+        "detailedPosition": null,
+        "countries": [
+          "Türkiye"
+        ],
+        "clubs": [
+          4,
+          36,
+          114,
+          152,
+          449,
+          472,
+          524,
+          845,
+          924,
+          1291,
+          1511,
+          2463,
+          6646
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 6646,
+            "startYear": 1990,
+            "endYear": 1992
+          },
+          {
+            "clubId": 449,
+            "startYear": 1992,
+            "endYear": 1993
+          },
+          {
+            "clubId": 114,
+            "startYear": 1993,
+            "endYear": 1999
+          },
+          {
+            "clubId": 1291,
+            "startYear": 1999,
+            "endYear": 1999
+          },
+          {
+            "clubId": 524,
+            "startYear": 1999,
+            "endYear": 2000
+          },
+          {
+            "clubId": 472,
+            "startYear": 2000,
+            "endYear": 2000
+          },
+          {
+            "clubId": 449,
+            "startYear": 2000,
+            "endYear": 2001
+          },
+          {
+            "clubId": 36,
+            "startYear": 2001,
+            "endYear": 2003
+          },
+          {
+            "clubId": 152,
+            "startYear": 2003,
+            "endYear": 2003
+          },
+          {
+            "clubId": 1511,
+            "startYear": 2004,
+            "endYear": 2004
+          },
+          {
+            "clubId": 2463,
+            "startYear": 2005,
+            "endYear": 2006
+          },
+          {
+            "clubId": 845,
+            "startYear": 2006,
+            "endYear": 2006
+          },
+          {
+            "clubId": 924,
+            "startYear": 2006,
+            "endYear": 2007
+          },
+          {
+            "clubId": 6646,
+            "startYear": 2007,
+            "endYear": 2008
+          }
+        ],
+        "peakMarketValue": 0
+      },
+      "expected": {
+        "id": "4752",
+        "clubs": [
+          "114",
+          "1291",
+          "1511",
+          "152",
+          "2463",
+          "36",
+          "4",
+          "449",
+          "472",
+          "524",
+          "6646",
+          "845",
+          "924"
+        ],
+        "countries": [
+          "Turkey"
+        ],
+        "position": "ATT",
+        "rating": 61.8,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 4818,
         "name": "Paulo Diogo",
         "position": "Midfield",
@@ -5840,6 +6359,51 @@
             "clubId": 595,
             "startYear": 2015,
             "endYear": 2017
+          },
+          {
+            "clubId": 273,
+            "startYear": 2000,
+            "endYear": 2003
+          },
+          {
+            "clubId": 855,
+            "startYear": 2002,
+            "endYear": 2003
+          },
+          {
+            "clubId": 1290,
+            "startYear": 2003,
+            "endYear": 2005
+          },
+          {
+            "clubId": 1095,
+            "startYear": 2005,
+            "endYear": 2008
+          },
+          {
+            "clubId": 1158,
+            "startYear": 2006,
+            "endYear": 2006
+          },
+          {
+            "clubId": 1423,
+            "startYear": 2008,
+            "endYear": 2012
+          },
+          {
+            "clubId": 1158,
+            "startYear": 2017,
+            "endYear": 2018
+          },
+          {
+            "clubId": 1080,
+            "startYear": 2018,
+            "endYear": 2019
+          },
+          {
+            "clubId": 30612,
+            "startYear": 2019,
+            "endYear": 2021
           }
         ],
         "peakMarketValue": 3500000.0
@@ -5862,47 +6426,210 @@
           "France"
         ],
         "position": "ATT",
-        "rating": 67.4,
+        "rating": 78.7,
         "cost": 10
       }
     },
     {
       "raw": {
-        "id": 6989,
-        "name": "Hüseyin Kartal",
+        "id": 7044,
+        "name": "İlyas Kahraman",
+        "position": "Midfield",
+        "detailedPosition": null,
+        "countries": [
+          "Türkiye"
+        ],
+        "clubs": [
+          6,
+          20,
+          141,
+          524,
+          589,
+          740,
+          833,
+          845,
+          1264,
+          3207,
+          6890,
+          7160
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 141,
+            "startYear": 1995,
+            "endYear": 1997
+          },
+          {
+            "clubId": 524,
+            "startYear": 1997,
+            "endYear": 2000
+          },
+          {
+            "clubId": 833,
+            "startYear": 2001,
+            "endYear": 2004
+          },
+          {
+            "clubId": 1264,
+            "startYear": 2004,
+            "endYear": 2005
+          },
+          {
+            "clubId": 20,
+            "startYear": 2005,
+            "endYear": 2005
+          },
+          {
+            "clubId": 845,
+            "startYear": 2005,
+            "endYear": 2006
+          },
+          {
+            "clubId": 589,
+            "startYear": 2006,
+            "endYear": 2007
+          },
+          {
+            "clubId": 6890,
+            "startYear": 2007,
+            "endYear": 2009
+          },
+          {
+            "clubId": 3207,
+            "startYear": 2009,
+            "endYear": 2009
+          },
+          {
+            "clubId": 6,
+            "startYear": 2009,
+            "endYear": 2010
+          },
+          {
+            "clubId": 7160,
+            "startYear": 2010,
+            "endYear": 2012
+          }
+        ],
+        "peakMarketValue": 2500000.0
+      },
+      "expected": {
+        "id": "7044",
+        "clubs": [
+          "1264",
+          "141",
+          "20",
+          "3207",
+          "524",
+          "589",
+          "6",
+          "6890",
+          "7160",
+          "740",
+          "833",
+          "845"
+        ],
+        "countries": [
+          "Turkey"
+        ],
+        "position": "MID",
+        "rating": 69.0,
+        "cost": 10
+      }
+    },
+    {
+      "raw": {
+        "id": 7422,
+        "name": "Ali Cansun Begeçarslan",
         "position": "Attack",
         "detailedPosition": null,
         "countries": [
           "Türkiye"
         ],
         "clubs": [
-          833,
+          114,
+          120,
+          524,
+          589,
+          820,
           845,
-          868,
-          1467,
-          2944,
-          10484,
-          19789
+          2463,
+          3840,
+          7160,
+          10483
         ],
-        "careerTimeline": [],
-        "peakMarketValue": 2200000.0
+        "careerTimeline": [
+          {
+            "clubId": 114,
+            "startYear": 2001,
+            "endYear": 2004
+          },
+          {
+            "clubId": 820,
+            "startYear": 2003,
+            "endYear": 2004
+          },
+          {
+            "clubId": 2463,
+            "startYear": 2004,
+            "endYear": 2005
+          },
+          {
+            "clubId": 820,
+            "startYear": 2005,
+            "endYear": 2006
+          },
+          {
+            "clubId": 589,
+            "startYear": 2006,
+            "endYear": 2007
+          },
+          {
+            "clubId": 524,
+            "startYear": 2007,
+            "endYear": 2008
+          },
+          {
+            "clubId": 120,
+            "startYear": 2010,
+            "endYear": 2010
+          },
+          {
+            "clubId": 845,
+            "startYear": 2010,
+            "endYear": 2011
+          },
+          {
+            "clubId": 3840,
+            "startYear": 2011,
+            "endYear": 2011
+          },
+          {
+            "clubId": 7160,
+            "startYear": 2011,
+            "endYear": 2014
+          }
+        ],
+        "peakMarketValue": 900000.0
       },
       "expected": {
-        "id": "6989",
+        "id": "7422",
         "clubs": [
-          "10484",
-          "1467",
-          "19789",
-          "2944",
-          "833",
-          "845",
-          "868"
+          "10483",
+          "114",
+          "120",
+          "2463",
+          "3840",
+          "524",
+          "589",
+          "7160",
+          "820",
+          "845"
         ],
         "countries": [
           "Turkey"
         ],
         "position": "ATT",
-        "rating": 59.1,
+        "rating": 64.6,
         "cost": 6
       }
     },
@@ -6126,40 +6853,46 @@
     },
     {
       "raw": {
-        "id": 9831,
-        "name": "Nuno Valente",
+        "id": 9769,
+        "name": "Pavel Pergl",
         "position": "Defender",
         "detailedPosition": null,
         "countries": [
-          "Portugal"
+          "Czech Republic"
         ],
         "clubs": [
-          29,
-          336,
-          720,
-          1301,
-          2639,
-          7378
+          129,
+          135,
+          163,
+          197,
+          466,
+          600,
+          2047,
+          2411,
+          2598
         ],
         "careerTimeline": [],
-        "peakMarketValue": 5000000.0
+        "peakMarketValue": 550000.0
       },
       "expected": {
-        "id": "9831",
+        "id": "9769",
         "clubs": [
-          "1301",
-          "2639",
-          "29",
-          "336",
-          "720",
-          "7378"
+          "129",
+          "135",
+          "163",
+          "197",
+          "2047",
+          "2411",
+          "2598",
+          "466",
+          "600"
         ],
         "countries": [
-          "Portugal"
+          "Czech Republic"
         ],
         "position": "DEF",
-        "rating": 69.4,
-        "cost": 10
+        "rating": 60.3,
+        "cost": 6
       }
     },
     {
@@ -6200,56 +6933,6 @@
     },
     {
       "raw": {
-        "id": 13502,
-        "name": "Luciano Zavagno",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Argentina",
-          "Italy"
-        ],
-        "clubs": [
-          22,
-          288,
-          416,
-          553,
-          667,
-          1095,
-          1388,
-          1627,
-          4172,
-          7097,
-          7468
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 500000.0
-      },
-      "expected": {
-        "id": "13502",
-        "clubs": [
-          "1095",
-          "1388",
-          "1627",
-          "22",
-          "288",
-          "416",
-          "4172",
-          "553",
-          "667",
-          "7097",
-          "7468"
-        ],
-        "countries": [
-          "Argentina",
-          "Italy"
-        ],
-        "position": "DEF",
-        "rating": 66.2,
-        "cost": 10
-      }
-    },
-    {
-      "raw": {
         "id": 13558,
         "name": "Clive Clarke",
         "position": "Defender",
@@ -6282,6 +6965,42 @@
         "position": "DEF",
         "rating": 65.1,
         "cost": 10
+      }
+    },
+    {
+      "raw": {
+        "id": 14312,
+        "name": "Jorge Duarte",
+        "position": "Midfield",
+        "detailedPosition": null,
+        "countries": [
+          "Portugal"
+        ],
+        "clubs": [
+          979,
+          2420,
+          3326,
+          3336,
+          3345
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 300000.0
+      },
+      "expected": {
+        "id": "14312",
+        "clubs": [
+          "2420",
+          "3326",
+          "3336",
+          "3345",
+          "979"
+        ],
+        "countries": [
+          "Portugal"
+        ],
+        "position": "MID",
+        "rating": 56.4,
+        "cost": 6
       }
     },
     {
@@ -6321,50 +7040,6 @@
         ],
         "position": "DEF",
         "rating": 59.7,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
-        "id": 14870,
-        "name": "Dennis Schulp",
-        "position": "Midfield",
-        "detailedPosition": null,
-        "countries": [
-          "Netherlands"
-        ],
-        "clubs": [
-          127,
-          299,
-          403,
-          404,
-          467,
-          500,
-          610,
-          642,
-          724
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 550000.0
-      },
-      "expected": {
-        "id": "14870",
-        "clubs": [
-          "127",
-          "299",
-          "403",
-          "404",
-          "467",
-          "500",
-          "610",
-          "642",
-          "724"
-        ],
-        "countries": [
-          "Netherlands"
-        ],
-        "position": "MID",
-        "rating": 63.9,
         "cost": 6
       }
     },
@@ -6483,62 +7158,6 @@
     },
     {
       "raw": {
-        "id": 16589,
-        "name": "Pierre Webó",
-        "position": "Attack",
-        "detailedPosition": "Centre-Forward",
-        "countries": [
-          "Cameroon"
-        ],
-        "clubs": [
-          36,
-          237,
-          331,
-          1244,
-          2832,
-          2944,
-          6890
-        ],
-        "careerTimeline": [
-          {
-            "clubId": 6890,
-            "startYear": 2012,
-            "endYear": 2013
-          },
-          {
-            "clubId": 36,
-            "startYear": 2013,
-            "endYear": 2015
-          },
-          {
-            "clubId": 2944,
-            "startYear": 2015,
-            "endYear": 2017
-          }
-        ],
-        "peakMarketValue": 4800000.0
-      },
-      "expected": {
-        "id": "16589",
-        "clubs": [
-          "1244",
-          "237",
-          "2832",
-          "2944",
-          "331",
-          "36",
-          "6890"
-        ],
-        "countries": [
-          "Cameroon"
-        ],
-        "position": "ATT",
-        "rating": 61.2,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
         "id": 18511,
         "name": "Harvey Esajas",
         "position": "Defender",
@@ -6557,7 +7176,48 @@
           5514,
           10907
         ],
-        "careerTimeline": [],
+        "careerTimeline": [
+          {
+            "clubId": 234,
+            "startYear": 1993,
+            "endYear": 1995
+          },
+          {
+            "clubId": 133,
+            "startYear": 1996,
+            "endYear": 1996
+          },
+          {
+            "clubId": 202,
+            "startYear": 1996,
+            "endYear": 1997
+          },
+          {
+            "clubId": 1455,
+            "startYear": 1998,
+            "endYear": 1999
+          },
+          {
+            "clubId": 10907,
+            "startYear": 2000,
+            "endYear": 2000
+          },
+          {
+            "clubId": 5,
+            "startYear": 2004,
+            "endYear": 2005
+          },
+          {
+            "clubId": 4550,
+            "startYear": 2005,
+            "endYear": 2006
+          },
+          {
+            "clubId": 5514,
+            "startYear": 2006,
+            "endYear": 2006
+          }
+        ],
         "peakMarketValue": 300000.0
       },
       "expected": {
@@ -6577,8 +7237,8 @@
           "Suriname"
         ],
         "position": "DEF",
-        "rating": 60.7,
-        "cost": 6
+        "rating": 70.2,
+        "cost": 10
       }
     },
     {
@@ -6819,52 +7479,6 @@
     },
     {
       "raw": {
-        "id": 22403,
-        "name": "Laurent Courtois",
-        "position": "Midfield",
-        "detailedPosition": null,
-        "countries": [
-          "France"
-        ],
-        "clubs": [
-          379,
-          415,
-          1041,
-          1061,
-          1147,
-          1290,
-          2580,
-          3368,
-          6642,
-          33285
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 2000000.0
-      },
-      "expected": {
-        "id": "22403",
-        "clubs": [
-          "1041",
-          "1061",
-          "1147",
-          "1290",
-          "2580",
-          "33285",
-          "3368",
-          "379",
-          "415",
-          "6642"
-        ],
-        "countries": [
-          "France"
-        ],
-        "position": "MID",
-        "rating": 68.0,
-        "cost": 10
-      }
-    },
-    {
-      "raw": {
         "id": 22493,
         "name": "Thomas Lindrup",
         "position": "Midfield",
@@ -6938,6 +7552,50 @@
         ],
         "position": "DEF",
         "rating": 62.3,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
+        "id": 24433,
+        "name": "Rui Marcos",
+        "position": "Goalkeeper",
+        "detailedPosition": null,
+        "countries": [
+          "Portugal"
+        ],
+        "clubs": [
+          976,
+          979,
+          982,
+          1436,
+          3323,
+          3345,
+          4294,
+          7179,
+          7788
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 50000.0
+      },
+      "expected": {
+        "id": "24433",
+        "clubs": [
+          "1436",
+          "3323",
+          "3345",
+          "4294",
+          "7179",
+          "7788",
+          "976",
+          "979",
+          "982"
+        ],
+        "countries": [
+          "Portugal"
+        ],
+        "position": "GK",
+        "rating": 61.5,
         "cost": 6
       }
     },
@@ -7020,6 +7678,11 @@
             "clubId": 368,
             "startYear": 2023,
             "endYear": 2024
+          },
+          {
+            "clubId": 2407,
+            "startYear": 2025,
+            "endYear": 2025
           }
         ],
         "peakMarketValue": 50000000.0
@@ -7037,8 +7700,97 @@
           "Spain"
         ],
         "position": "DEF",
-        "rating": 89.4,
+        "rating": 89.0,
         "cost": 14
+      }
+    },
+    {
+      "raw": {
+        "id": 25776,
+        "name": "Almir Turkovic",
+        "position": "Attack",
+        "detailedPosition": null,
+        "countries": [
+          "Bosnia-Herzegovina"
+        ],
+        "clubs": [
+          327,
+          447,
+          1022,
+          2566,
+          7055,
+          1000000282
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 1000000282,
+            "startYear": 1994,
+            "endYear": 1994
+          },
+          {
+            "clubId": 7055,
+            "startYear": 1996,
+            "endYear": 1996
+          },
+          {
+            "clubId": 1000000282,
+            "startYear": 1996,
+            "endYear": 1997
+          },
+          {
+            "clubId": 2566,
+            "startYear": 1997,
+            "endYear": 1999
+          },
+          {
+            "clubId": 327,
+            "startYear": 1999,
+            "endYear": 2000
+          },
+          {
+            "clubId": 1000000282,
+            "startYear": 2000,
+            "endYear": 2000
+          },
+          {
+            "clubId": 1022,
+            "startYear": 2002,
+            "endYear": 2002
+          },
+          {
+            "clubId": 447,
+            "startYear": 2003,
+            "endYear": 2005
+          },
+          {
+            "clubId": 327,
+            "startYear": 2005,
+            "endYear": 2006
+          },
+          {
+            "clubId": 1000000282,
+            "startYear": 2006,
+            "endYear": 2008
+          }
+        ],
+        "peakMarketValue": 270000.0
+      },
+      "expected": {
+        "id": "25776",
+        "clubs": [
+          "1000000282",
+          "1022",
+          "2566",
+          "327",
+          "447",
+          "7055"
+        ],
+        "countries": [
+          "Bosnia and Herzegovina"
+        ],
+        "position": "ATT",
+        "rating": 59.4,
+        "cost": 6
       }
     },
     {
@@ -7071,6 +7823,51 @@
             "clubId": 3368,
             "startYear": 2015,
             "endYear": 2016
+          },
+          {
+            "clubId": 1050,
+            "startYear": 2003,
+            "endYear": 2005
+          },
+          {
+            "clubId": 2867,
+            "startYear": 2005,
+            "endYear": 2005
+          },
+          {
+            "clubId": 993,
+            "startYear": 2005,
+            "endYear": 2007
+          },
+          {
+            "clubId": 1532,
+            "startYear": 2008,
+            "endYear": 2011
+          },
+          {
+            "clubId": 3302,
+            "startYear": 2011,
+            "endYear": 2013
+          },
+          {
+            "clubId": 3368,
+            "startYear": 2015,
+            "endYear": 2018
+          },
+          {
+            "clubId": 13702,
+            "startYear": 2018,
+            "endYear": 2019
+          },
+          {
+            "clubId": 7077,
+            "startYear": 2019,
+            "endYear": 2021
+          },
+          {
+            "clubId": 171,
+            "startYear": 2021,
+            "endYear": 2021
           }
         ],
         "peakMarketValue": 3500000.0
@@ -7092,7 +7889,7 @@
           "Spain"
         ],
         "position": "MID",
-        "rating": 71.7,
+        "rating": 78.0,
         "cost": 10
       }
     },
@@ -7124,6 +7921,31 @@
             "clubId": 873,
             "startYear": 2019,
             "endYear": 2021
+          },
+          {
+            "clubId": 405,
+            "startYear": 2004,
+            "endYear": 2008
+          },
+          {
+            "clubId": 1132,
+            "startYear": 2004,
+            "endYear": 2005
+          },
+          {
+            "clubId": 350,
+            "startYear": 2007,
+            "endYear": 2007
+          },
+          {
+            "clubId": 355,
+            "startYear": 2008,
+            "endYear": 2012
+          },
+          {
+            "clubId": 989,
+            "startYear": 2021,
+            "endYear": 2022
           }
         ],
         "peakMarketValue": 20000000.0
@@ -7143,7 +7965,7 @@
           "England"
         ],
         "position": "DEF",
-        "rating": 81.5,
+        "rating": 84.4,
         "cost": 14
       }
     },
@@ -7478,42 +8300,6 @@
     },
     {
       "raw": {
-        "id": 29240,
-        "name": "Andrey Chichkin",
-        "position": "Goalkeeper",
-        "detailedPosition": null,
-        "countries": [
-          "Russia"
-        ],
-        "clubs": [
-          1083,
-          2696,
-          3609,
-          3719,
-          4057
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 250000.0
-      },
-      "expected": {
-        "id": "29240",
-        "clubs": [
-          "1083",
-          "2696",
-          "3609",
-          "3719",
-          "4057"
-        ],
-        "countries": [
-          "Russia"
-        ],
-        "position": "GK",
-        "rating": 47.9,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
         "id": 29289,
         "name": "Thomas Dossevi",
         "position": "Attack",
@@ -7620,52 +8406,6 @@
     },
     {
       "raw": {
-        "id": 29613,
-        "name": "Carlos Marinelli",
-        "position": "Midfield",
-        "detailedPosition": null,
-        "countries": [
-          "Argentina",
-          "Italy"
-        ],
-        "clubs": [
-          189,
-          416,
-          641,
-          1075,
-          1444,
-          2350,
-          4284,
-          6055,
-          12301
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 400000.0
-      },
-      "expected": {
-        "id": "29613",
-        "clubs": [
-          "1075",
-          "12301",
-          "1444",
-          "189",
-          "2350",
-          "416",
-          "4284",
-          "6055",
-          "641"
-        ],
-        "countries": [
-          "Argentina",
-          "Italy"
-        ],
-        "position": "MID",
-        "rating": 62.4,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
         "id": 30710,
         "name": "Ismail Aissati",
         "position": "Midfield",
@@ -7705,6 +8445,41 @@
             "clubId": 833,
             "startYear": 2019,
             "endYear": 2020
+          },
+          {
+            "clubId": 383,
+            "startYear": 2005,
+            "endYear": 2008
+          },
+          {
+            "clubId": 317,
+            "startYear": 2007,
+            "endYear": 2007
+          },
+          {
+            "clubId": 610,
+            "startYear": 2008,
+            "endYear": 2012
+          },
+          {
+            "clubId": 499,
+            "startYear": 2010,
+            "endYear": 2011
+          },
+          {
+            "clubId": 20698,
+            "startYear": 2017,
+            "endYear": 2018
+          },
+          {
+            "clubId": 3840,
+            "startYear": 2021,
+            "endYear": 2021
+          },
+          {
+            "clubId": 833,
+            "startYear": 2021,
+            "endYear": 2023
           }
         ],
         "peakMarketValue": 3800000.0
@@ -7727,8 +8502,8 @@
           "Morocco"
         ],
         "position": "MID",
-        "rating": 63.0,
-        "cost": 6
+        "rating": 70.5,
+        "cost": 10
       }
     },
     {
@@ -7753,7 +8528,63 @@
           2063,
           5623
         ],
-        "careerTimeline": [],
+        "careerTimeline": [
+          {
+            "clubId": 1418,
+            "startYear": 1998,
+            "endYear": 2001
+          },
+          {
+            "clubId": 1050,
+            "startYear": 2001,
+            "endYear": 2002
+          },
+          {
+            "clubId": 720,
+            "startYear": 2002,
+            "endYear": 2002
+          },
+          {
+            "clubId": 830,
+            "startYear": 2002,
+            "endYear": 2003
+          },
+          {
+            "clubId": 1070,
+            "startYear": 2003,
+            "endYear": 2005
+          },
+          {
+            "clubId": 5623,
+            "startYear": 2006,
+            "endYear": 2006
+          },
+          {
+            "clubId": 1029,
+            "startYear": 2006,
+            "endYear": 2007
+          },
+          {
+            "clubId": 288,
+            "startYear": 2007,
+            "endYear": 2008
+          },
+          {
+            "clubId": 1418,
+            "startYear": 2009,
+            "endYear": 2009
+          },
+          {
+            "clubId": 1070,
+            "startYear": 2010,
+            "endYear": 2013
+          },
+          {
+            "clubId": 2063,
+            "startYear": 2014,
+            "endYear": 2015
+          }
+        ],
         "peakMarketValue": 2400000.0
       },
       "expected": {
@@ -7775,8 +8606,8 @@
           "Argentina"
         ],
         "position": "MID",
-        "rating": 63.8,
-        "cost": 6
+        "rating": 75.8,
+        "cost": 10
       }
     },
     {
@@ -7823,6 +8654,83 @@
         "position": "ATT",
         "rating": 60.7,
         "cost": 6
+      }
+    },
+    {
+      "raw": {
+        "id": 32111,
+        "name": "Ronaldo Vanin",
+        "position": "Defender",
+        "detailedPosition": null,
+        "countries": [
+          "Brazil",
+          "Italy"
+        ],
+        "clubs": [
+          130,
+          416,
+          839,
+          1005,
+          2331,
+          4097,
+          4171,
+          8579,
+          10118
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 416,
+            "startYear": 2002,
+            "endYear": 2005
+          },
+          {
+            "clubId": 4171,
+            "startYear": 2003,
+            "endYear": 2004
+          },
+          {
+            "clubId": 2331,
+            "startYear": 2004,
+            "endYear": 2005
+          },
+          {
+            "clubId": 839,
+            "startYear": 2006,
+            "endYear": 2007
+          },
+          {
+            "clubId": 1005,
+            "startYear": 2012,
+            "endYear": 2013
+          },
+          {
+            "clubId": 130,
+            "startYear": 2013,
+            "endYear": 2015
+          }
+        ],
+        "peakMarketValue": 350000.0
+      },
+      "expected": {
+        "id": "32111",
+        "clubs": [
+          "1005",
+          "10118",
+          "130",
+          "2331",
+          "4097",
+          "416",
+          "4171",
+          "839",
+          "8579"
+        ],
+        "countries": [
+          "Brazil",
+          "Italy"
+        ],
+        "position": "DEF",
+        "rating": 70.4,
+        "cost": 10
       }
     },
     {
@@ -7897,69 +8805,6 @@
         "position": "MID",
         "rating": 89.6,
         "cost": 14
-      }
-    },
-    {
-      "raw": {
-        "id": 32522,
-        "name": "Antonio Barragán",
-        "position": "Defender",
-        "detailedPosition": "Right-Back",
-        "countries": [
-          "Spain"
-        ],
-        "clubs": [
-          31,
-          150,
-          366,
-          641,
-          897,
-          1049,
-          1531,
-          8519
-        ],
-        "careerTimeline": [
-          {
-            "clubId": 1049,
-            "startYear": 2012,
-            "endYear": 2016
-          },
-          {
-            "clubId": 641,
-            "startYear": 2016,
-            "endYear": 2017
-          },
-          {
-            "clubId": 150,
-            "startYear": 2017,
-            "endYear": 2020
-          },
-          {
-            "clubId": 1531,
-            "startYear": 2020,
-            "endYear": 2022
-          }
-        ],
-        "peakMarketValue": 5000000.0
-      },
-      "expected": {
-        "id": "32522",
-        "clubs": [
-          "1049",
-          "150",
-          "1531",
-          "31",
-          "366",
-          "641",
-          "8519",
-          "897"
-        ],
-        "countries": [
-          "Spain"
-        ],
-        "position": "DEF",
-        "rating": 75.7,
-        "cost": 10
       }
     },
     {
@@ -8043,6 +8888,21 @@
             "clubId": 6890,
             "startYear": 2022,
             "endYear": 2023
+          },
+          {
+            "clubId": 33,
+            "startYear": 2006,
+            "endYear": 2008
+          },
+          {
+            "clubId": 86,
+            "startYear": 2008,
+            "endYear": 2010
+          },
+          {
+            "clubId": 418,
+            "startYear": 2010,
+            "endYear": 2012
           }
         ],
         "peakMarketValue": 50000000.0
@@ -8061,7 +8921,7 @@
           "Germany"
         ],
         "position": "MID",
-        "rating": 83.2,
+        "rating": 88.6,
         "cost": 14
       }
     },
@@ -8383,6 +9243,21 @@
             "clubId": 631,
             "startYear": 2019,
             "endYear": 2019
+          },
+          {
+            "clubId": 209,
+            "startYear": 2005,
+            "endYear": 2007
+          },
+          {
+            "clubId": 418,
+            "startYear": 2007,
+            "endYear": 2012
+          },
+          {
+            "clubId": 69261,
+            "startYear": 2020,
+            "endYear": 2022
           }
         ],
         "peakMarketValue": 75000000.0
@@ -8402,7 +9277,7 @@
           "Argentina"
         ],
         "position": "ATT",
-        "rating": 84.9,
+        "rating": 87.4,
         "cost": 14
       }
     },
@@ -8471,6 +9346,16 @@
             "clubId": 36,
             "startYear": 2024,
             "endYear": 2024
+          },
+          {
+            "clubId": 46,
+            "startYear": 2006,
+            "endYear": 2009
+          },
+          {
+            "clubId": 252,
+            "startYear": 2009,
+            "endYear": 2009
           }
         ],
         "peakMarketValue": 45000000.0
@@ -8492,7 +9377,7 @@
           "Italy"
         ],
         "position": "DEF",
-        "rating": 86.6,
+        "rating": 87.2,
         "cost": 14
       }
     },
@@ -8661,6 +9546,75 @@
     },
     {
       "raw": {
+        "id": 40478,
+        "name": "Roman Neustädter",
+        "position": "Defender",
+        "detailedPosition": "Centre-Back",
+        "countries": [
+          "Russia"
+        ],
+        "clubs": [
+          18,
+          33,
+          36,
+          39,
+          121,
+          968
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 39,
+            "startYear": 2008,
+            "endYear": 2009
+          },
+          {
+            "clubId": 18,
+            "startYear": 2009,
+            "endYear": 2012
+          },
+          {
+            "clubId": 33,
+            "startYear": 2012,
+            "endYear": 2016
+          },
+          {
+            "clubId": 36,
+            "startYear": 2016,
+            "endYear": 2019
+          },
+          {
+            "clubId": 121,
+            "startYear": 2019,
+            "endYear": 2021
+          },
+          {
+            "clubId": 968,
+            "startYear": 2022,
+            "endYear": 2026
+          }
+        ],
+        "peakMarketValue": 9000000.0
+      },
+      "expected": {
+        "id": "40478",
+        "clubs": [
+          "121",
+          "18",
+          "33",
+          "36",
+          "39",
+          "968"
+        ],
+        "countries": [
+          "Russia"
+        ],
+        "position": "DEF",
+        "rating": 79.3,
+        "cost": 10
+      }
+    },
+    {
+      "raw": {
         "id": 42460,
         "name": "Ivan Perišić",
         "position": "Attack",
@@ -8769,44 +9723,6 @@
         "position": "ATT",
         "rating": 85.4,
         "cost": 14
-      }
-    },
-    {
-      "raw": {
-        "id": 43141,
-        "name": "Alvin Ceccoli",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Australia",
-          "San Marino"
-        ],
-        "clubs": [
-          875,
-          2441,
-          6954,
-          8054,
-          9597
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 0
-      },
-      "expected": {
-        "id": "43141",
-        "clubs": [
-          "2441",
-          "6954",
-          "8054",
-          "875",
-          "9597"
-        ],
-        "countries": [
-          "Australia",
-          "San Marino"
-        ],
-        "position": "DEF",
-        "rating": 39.1,
-        "cost": 6
       }
     },
     {
@@ -8979,6 +9895,61 @@
             "clubId": 543,
             "startYear": 2022,
             "endYear": 2023
+          },
+          {
+            "clubId": 1075,
+            "startYear": 2006,
+            "endYear": 2006
+          },
+          {
+            "clubId": 3327,
+            "startYear": 2006,
+            "endYear": 2006
+          },
+          {
+            "clubId": 13,
+            "startYear": 2007,
+            "endYear": 2009
+          },
+          {
+            "clubId": 940,
+            "startYear": 2007,
+            "endYear": 2008
+          },
+          {
+            "clubId": 1532,
+            "startYear": 2008,
+            "endYear": 2009
+          },
+          {
+            "clubId": 366,
+            "startYear": 2009,
+            "endYear": 2010
+          },
+          {
+            "clubId": 13,
+            "startYear": 2010,
+            "endYear": 2012
+          },
+          {
+            "clubId": 367,
+            "startYear": 2012,
+            "endYear": 2012
+          },
+          {
+            "clubId": 330,
+            "startYear": 2021,
+            "endYear": 2022
+          },
+          {
+            "clubId": 537,
+            "startYear": 2023,
+            "endYear": 2023
+          },
+          {
+            "clubId": 210,
+            "startYear": 2024,
+            "endYear": 2024
           }
         ],
         "peakMarketValue": 60000000.0
@@ -9003,7 +9974,7 @@
           "Spain"
         ],
         "position": "ATT",
-        "rating": 86.2,
+        "rating": 88.8,
         "cost": 14
       }
     },
@@ -9049,7 +10020,14 @@
           "Morocco"
         ],
         "clubs": [
-          6646
+          12,
+          27,
+          410,
+          506,
+          3161,
+          3524,
+          6646,
+          26091
         ],
         "careerTimeline": [
           {
@@ -9071,6 +10049,31 @@
             "clubId": 506,
             "startYear": 2016,
             "endYear": 2018
+          },
+          {
+            "clubId": 3161,
+            "startYear": 2006,
+            "endYear": 2007
+          },
+          {
+            "clubId": 3524,
+            "startYear": 2008,
+            "endYear": 2010
+          },
+          {
+            "clubId": 410,
+            "startYear": 2010,
+            "endYear": 2012
+          },
+          {
+            "clubId": 26091,
+            "startYear": 2019,
+            "endYear": 2021
+          },
+          {
+            "clubId": 6646,
+            "startYear": 2021,
+            "endYear": 2021
           }
         ],
         "peakMarketValue": 28000000.0
@@ -9079,7 +10082,10 @@
         "id": "45124",
         "clubs": [
           "12",
+          "26091",
           "27",
+          "3161",
+          "3524",
           "410",
           "506",
           "6646"
@@ -9088,8 +10094,8 @@
           "Morocco"
         ],
         "position": "DEF",
-        "rating": 78.4,
-        "cost": 10
+        "rating": 81.8,
+        "cost": 14
       }
     },
     {
@@ -9445,90 +10451,6 @@
     },
     {
       "raw": {
-        "id": 52590,
-        "name": "Rolf Feltscher",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Venezuela",
-          "Switzerland"
-        ],
-        "clubs": [
-          52,
-          130,
-          142,
-          504,
-          527,
-          603,
-          1061,
-          1557,
-          3037,
-          3709,
-          4333
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 700000.0
-      },
-      "expected": {
-        "id": "52590",
-        "clubs": [
-          "1061",
-          "130",
-          "142",
-          "1557",
-          "3037",
-          "3709",
-          "4333",
-          "504",
-          "52",
-          "527",
-          "603"
-        ],
-        "countries": [
-          "Venezuela",
-          "Switzerland"
-        ],
-        "position": "DEF",
-        "rating": 66.1,
-        "cost": 10
-      }
-    },
-    {
-      "raw": {
-        "id": 52606,
-        "name": "Paul Aguilar",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Mexico"
-        ],
-        "clubs": [
-          3631,
-          4035,
-          12292,
-          49283
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 2800000.0
-      },
-      "expected": {
-        "id": "52606",
-        "clubs": [
-          "12292",
-          "3631",
-          "4035",
-          "49283"
-        ],
-        "countries": [
-          "Mexico"
-        ],
-        "position": "DEF",
-        "rating": 52.8,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
         "id": 52721,
         "name": "Clayton Donaldson",
         "position": "Attack",
@@ -9568,56 +10490,6 @@
         ],
         "position": "ATT",
         "rating": 64.0,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
-        "id": 53219,
-        "name": "Edmundo",
-        "position": "Attack",
-        "detailedPosition": null,
-        "countries": [
-          "Brazil"
-        ],
-        "clubs": [
-          199,
-          221,
-          430,
-          609,
-          614,
-          828,
-          978,
-          1023,
-          2462,
-          3734,
-          4064,
-          6195
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 500000.0
-      },
-      "expected": {
-        "id": "53219",
-        "clubs": [
-          "1023",
-          "199",
-          "221",
-          "2462",
-          "3734",
-          "4064",
-          "430",
-          "609",
-          "614",
-          "6195",
-          "828",
-          "978"
-        ],
-        "countries": [
-          "Brazil"
-        ],
-        "position": "ATT",
-        "rating": 64.5,
         "cost": 6
       }
     },
@@ -9686,6 +10558,94 @@
         "position": "MID",
         "rating": 89.3,
         "cost": 14
+      }
+    },
+    {
+      "raw": {
+        "id": 54182,
+        "name": "Araújo",
+        "position": "Attack",
+        "detailedPosition": null,
+        "countries": [
+          "Brazil"
+        ],
+        "clubs": [
+          330,
+          596,
+          609,
+          1062,
+          2462,
+          2646,
+          3197,
+          6297
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 3197,
+            "startYear": 1997,
+            "endYear": 2003
+          },
+          {
+            "clubId": 1062,
+            "startYear": 2004,
+            "endYear": 2004
+          },
+          {
+            "clubId": 596,
+            "startYear": 2005,
+            "endYear": 2005
+          },
+          {
+            "clubId": 609,
+            "startYear": 2006,
+            "endYear": 2007
+          },
+          {
+            "clubId": 6297,
+            "startYear": 2007,
+            "endYear": 2010
+          },
+          {
+            "clubId": 2462,
+            "startYear": 2011,
+            "endYear": 2012
+          },
+          {
+            "clubId": 2646,
+            "startYear": 2012,
+            "endYear": 2012
+          },
+          {
+            "clubId": 330,
+            "startYear": 2013,
+            "endYear": 2013
+          },
+          {
+            "clubId": 3197,
+            "startYear": 2013,
+            "endYear": 2014
+          }
+        ],
+        "peakMarketValue": 300000.0
+      },
+      "expected": {
+        "id": "54182",
+        "clubs": [
+          "1062",
+          "2462",
+          "2646",
+          "3197",
+          "330",
+          "596",
+          "609",
+          "6297"
+        ],
+        "countries": [
+          "Brazil"
+        ],
+        "position": "ATT",
+        "rating": 59.4,
+        "cost": 6
       }
     },
     {
@@ -9774,6 +10734,7 @@
           "Italy"
         ],
         "clubs": [
+          252,
           506,
           1105,
           1210,
@@ -9782,7 +10743,38 @@
           4163,
           4271
         ],
-        "careerTimeline": [],
+        "careerTimeline": [
+          {
+            "clubId": 252,
+            "startYear": 2002,
+            "endYear": 2004
+          },
+          {
+            "clubId": 1105,
+            "startYear": 2006,
+            "endYear": 2007
+          },
+          {
+            "clubId": 1210,
+            "startYear": 2007,
+            "endYear": 2011
+          },
+          {
+            "clubId": 2722,
+            "startYear": 2010,
+            "endYear": 2011
+          },
+          {
+            "clubId": 1408,
+            "startYear": 2011,
+            "endYear": 2012
+          },
+          {
+            "clubId": 1408,
+            "startYear": 2013,
+            "endYear": null
+          }
+        ],
         "peakMarketValue": 700000.0
       },
       "expected": {
@@ -9791,6 +10783,7 @@
           "1105",
           "1210",
           "1408",
+          "252",
           "2722",
           "4163",
           "4271",
@@ -9800,8 +10793,8 @@
           "Italy"
         ],
         "position": "ATT",
-        "rating": 57.2,
-        "cost": 6
+        "rating": 76.4,
+        "cost": 10
       }
     },
     {
@@ -10120,6 +11113,48 @@
     },
     {
       "raw": {
+        "id": 58756,
+        "name": "Aytek Öktem",
+        "position": "Attack",
+        "detailedPosition": null,
+        "countries": [
+          "Türkiye"
+        ],
+        "clubs": [
+          924,
+          1204,
+          2324,
+          5595,
+          7160,
+          19789,
+          24245,
+          39722
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 300000.0
+      },
+      "expected": {
+        "id": "58756",
+        "clubs": [
+          "1204",
+          "19789",
+          "2324",
+          "24245",
+          "39722",
+          "5595",
+          "7160",
+          "924"
+        ],
+        "countries": [
+          "Turkey"
+        ],
+        "position": "ATT",
+        "rating": 55.6,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 58864,
         "name": "Pierre-Emerick Aubameyang",
         "position": "Attack",
@@ -10232,56 +11267,6 @@
         "position": "ATT",
         "rating": 88.4,
         "cost": 14
-      }
-    },
-    {
-      "raw": {
-        "id": 58909,
-        "name": "Ahmet Burak Solakel",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Türkiye"
-        ],
-        "clubs": [
-          6,
-          152,
-          524,
-          833,
-          2292,
-          2330,
-          2750,
-          2832,
-          3840,
-          5595,
-          7088,
-          19789
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 600000.0
-      },
-      "expected": {
-        "id": "58909",
-        "clubs": [
-          "152",
-          "19789",
-          "2292",
-          "2330",
-          "2750",
-          "2832",
-          "3840",
-          "524",
-          "5595",
-          "6",
-          "7088",
-          "833"
-        ],
-        "countries": [
-          "Turkey"
-        ],
-        "position": "DEF",
-        "rating": 61.9,
-        "cost": 6
       }
     },
     {
@@ -10443,6 +11428,11 @@
             "clubId": 31,
             "startYear": 2020,
             "endYear": 2024
+          },
+          {
+            "clubId": 131,
+            "startYear": 2009,
+            "endYear": 2011
           }
         ],
         "peakMarketValue": 70000000.0
@@ -10459,7 +11449,7 @@
           "Spain"
         ],
         "position": "MID",
-        "rating": 86.3,
+        "rating": 87.8,
         "cost": 14
       }
     },
@@ -10527,7 +11517,78 @@
           3840,
           6699
         ],
-        "careerTimeline": [],
+        "careerTimeline": [
+          {
+            "clubId": 991,
+            "startYear": 2007,
+            "endYear": 2008
+          },
+          {
+            "clubId": 3537,
+            "startYear": 2007,
+            "endYear": 2008
+          },
+          {
+            "clubId": 1198,
+            "startYear": 2010,
+            "endYear": 2011
+          },
+          {
+            "clubId": 2455,
+            "startYear": 2011,
+            "endYear": 2012
+          },
+          {
+            "clubId": 641,
+            "startYear": 2012,
+            "endYear": 2016
+          },
+          {
+            "clubId": 1237,
+            "startYear": 2015,
+            "endYear": 2015
+          },
+          {
+            "clubId": 1110,
+            "startYear": 2015,
+            "endYear": 2016
+          },
+          {
+            "clubId": 399,
+            "startYear": 2016,
+            "endYear": 2016
+          },
+          {
+            "clubId": 703,
+            "startYear": 2016,
+            "endYear": 2018
+          },
+          {
+            "clubId": 677,
+            "startYear": 2018,
+            "endYear": 2018
+          },
+          {
+            "clubId": 3840,
+            "startYear": 2019,
+            "endYear": 2020
+          },
+          {
+            "clubId": 2814,
+            "startYear": 2021,
+            "endYear": 2022
+          },
+          {
+            "clubId": 2963,
+            "startYear": 2022,
+            "endYear": 2024
+          },
+          {
+            "clubId": 6699,
+            "startYear": 2024,
+            "endYear": 2025
+          }
+        ],
         "peakMarketValue": 1200000.0
       },
       "expected": {
@@ -10553,7 +11614,7 @@
           "England"
         ],
         "position": "ATT",
-        "rating": 69.0,
+        "rating": 75.6,
         "cost": 10
       }
     },
@@ -10593,57 +11654,42 @@
     },
     {
       "raw": {
-        "id": 63494,
-        "name": "Étienne Capoue",
+        "id": 64663,
+        "name": "Ridge Mobulu",
         "position": "Midfield",
-        "detailedPosition": "Defensive Midfield",
+        "detailedPosition": null,
         "countries": [
-          "France"
+          "DR Congo"
         ],
         "clubs": [
-          148,
-          415,
-          1010,
-          1050
+          116,
+          322,
+          434,
+          527,
+          5507,
+          6321,
+          12424
         ],
-        "careerTimeline": [
-          {
-            "clubId": 415,
-            "startYear": 2007,
-            "endYear": 2013
-          },
-          {
-            "clubId": 148,
-            "startYear": 2013,
-            "endYear": 2015
-          },
-          {
-            "clubId": 1010,
-            "startYear": 2015,
-            "endYear": 2021
-          },
-          {
-            "clubId": 1050,
-            "startYear": 2021,
-            "endYear": 2024
-          }
-        ],
-        "peakMarketValue": 13000000.0
+        "careerTimeline": [],
+        "peakMarketValue": 400000.0
       },
       "expected": {
-        "id": "63494",
+        "id": "64663",
         "clubs": [
-          "1010",
-          "1050",
-          "148",
-          "415"
+          "116",
+          "12424",
+          "322",
+          "434",
+          "527",
+          "5507",
+          "6321"
         ],
         "countries": [
-          "France"
+          "DR Congo"
         ],
         "position": "MID",
-        "rating": 80.0,
-        "cost": 10
+        "rating": 54.8,
+        "cost": 6
       }
     },
     {
@@ -10883,6 +11929,54 @@
     },
     {
       "raw": {
+        "id": 71100,
+        "name": "Eric Ávila",
+        "position": "Defender",
+        "detailedPosition": null,
+        "countries": [
+          "United States",
+          "Mexico"
+        ],
+        "clubs": [
+          1247,
+          6642,
+          8816,
+          11141,
+          23565,
+          33414,
+          45604,
+          62204,
+          64480,
+          77720
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 400000.0
+      },
+      "expected": {
+        "id": "71100",
+        "clubs": [
+          "11141",
+          "1247",
+          "23565",
+          "33414",
+          "45604",
+          "62204",
+          "64480",
+          "6642",
+          "77720",
+          "8816"
+        ],
+        "countries": [
+          "USA",
+          "Mexico"
+        ],
+        "position": "DEF",
+        "rating": 62.2,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 71580,
         "name": "Sergio Santamaría",
         "position": "Attack",
@@ -11055,7 +12149,8 @@
           512,
           1416,
           2293,
-          3229
+          3229,
+          9202
         ],
         "careerTimeline": [
           {
@@ -11107,6 +12202,21 @@
             "clubId": 2293,
             "startYear": 2023,
             "endYear": 2024
+          },
+          {
+            "clubId": 12,
+            "startYear": 2018,
+            "endYear": 2021
+          },
+          {
+            "clubId": 512,
+            "startYear": 2025,
+            "endYear": 2026
+          },
+          {
+            "clubId": 9202,
+            "startYear": 2026,
+            "endYear": null
           }
         ],
         "peakMarketValue": 30000000.0
@@ -11122,13 +12232,14 @@
           "273",
           "3229",
           "368",
-          "512"
+          "512",
+          "9202"
         ],
         "countries": [
           "France"
         ],
         "position": "MID",
-        "rating": 82.7,
+        "rating": 84.2,
         "cost": 14
       }
     },
@@ -11340,39 +12451,41 @@
     },
     {
       "raw": {
-        "id": 79200,
-        "name": "Diego Pozo",
-        "position": "Goalkeeper",
+        "id": 79392,
+        "name": "Mickaël Facchinetti",
+        "position": "Defender",
         "detailedPosition": null,
         "countries": [
-          "Argentina"
+          "Switzerland"
         ],
         "clubs": [
-          1070,
-          1829,
-          2063,
-          3938,
-          12574,
-          15414
+          257,
+          321,
+          527,
+          625,
+          862,
+          938,
+          2790
         ],
         "careerTimeline": [],
-        "peakMarketValue": 1600000.0
+        "peakMarketValue": 1250000.0
       },
       "expected": {
-        "id": "79200",
+        "id": "79392",
         "clubs": [
-          "1070",
-          "12574",
-          "15414",
-          "1829",
-          "2063",
-          "3938"
+          "257",
+          "2790",
+          "321",
+          "527",
+          "625",
+          "862",
+          "938"
         ],
         "countries": [
-          "Argentina"
+          "Switzerland"
         ],
-        "position": "GK",
-        "rating": 55.7,
+        "position": "DEF",
+        "rating": 57.0,
         "cost": 6
       }
     },
@@ -11425,44 +12538,6 @@
         ],
         "position": "MID",
         "rating": 61.3,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
-        "id": 79709,
-        "name": "Naoya Saeki",
-        "position": "Midfield",
-        "detailedPosition": null,
-        "countries": [
-          "Japan"
-        ],
-        "clubs": [
-          672,
-          937,
-          3734,
-          3958,
-          7452,
-          9597
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 350000.0
-      },
-      "expected": {
-        "id": "79709",
-        "clubs": [
-          "3734",
-          "3958",
-          "672",
-          "7452",
-          "937",
-          "9597"
-        ],
-        "countries": [
-          "Japan"
-        ],
-        "position": "MID",
-        "rating": 53.1,
         "cost": 6
       }
     },
@@ -11643,41 +12718,188 @@
     },
     {
       "raw": {
-        "id": 85663,
-        "name": "Anıl Dilaver",
+        "id": 85884,
+        "name": "Davide Mandorlini",
+        "position": "Defender",
+        "detailedPosition": null,
+        "countries": [
+          "Italy"
+        ],
+        "clubs": [
+          276,
+          607,
+          839,
+          1105,
+          4111,
+          4159,
+          5514,
+          8579,
+          10348
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 1105,
+            "startYear": 2001,
+            "endYear": 2001
+          },
+          {
+            "clubId": 4159,
+            "startYear": 2003,
+            "endYear": 2005
+          },
+          {
+            "clubId": 839,
+            "startYear": 2005,
+            "endYear": 2007
+          },
+          {
+            "clubId": 10348,
+            "startYear": 2009,
+            "endYear": 2010
+          },
+          {
+            "clubId": 5514,
+            "startYear": 2010,
+            "endYear": 2010
+          },
+          {
+            "clubId": 1105,
+            "startYear": 2011,
+            "endYear": 2012
+          },
+          {
+            "clubId": 4111,
+            "startYear": 2012,
+            "endYear": 2013
+          },
+          {
+            "clubId": 1105,
+            "startYear": 2013,
+            "endYear": 2017
+          }
+        ],
+        "peakMarketValue": 150000.0
+      },
+      "expected": {
+        "id": "85884",
+        "clubs": [
+          "10348",
+          "1105",
+          "276",
+          "4111",
+          "4159",
+          "5514",
+          "607",
+          "839",
+          "8579"
+        ],
+        "countries": [
+          "Italy"
+        ],
+        "position": "DEF",
+        "rating": 57.5,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
+        "id": 85894,
+        "name": "Daniel Semenzato",
+        "position": "Defender",
+        "detailedPosition": null,
+        "countries": [
+          "Italy"
+        ],
+        "clubs": [
+          332,
+          607,
+          1005,
+          1047,
+          1627,
+          2239,
+          2251,
+          4084,
+          8970,
+          9690,
+          15374,
+          21331,
+          22294
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 500000.0
+      },
+      "expected": {
+        "id": "85894",
+        "clubs": [
+          "1005",
+          "1047",
+          "15374",
+          "1627",
+          "21331",
+          "22294",
+          "2239",
+          "2251",
+          "332",
+          "4084",
+          "607",
+          "8970",
+          "9690"
+        ],
+        "countries": [
+          "Italy"
+        ],
+        "position": "DEF",
+        "rating": 65.8,
+        "cost": 10
+      }
+    },
+    {
+      "raw": {
+        "id": 87365,
+        "name": "Emmanuel Gigliotti",
         "position": "Attack",
         "detailedPosition": null,
         "countries": [
-          "Türkiye"
+          "Argentina",
+          "France"
         ],
         "clubs": [
-          141,
-          152,
-          833,
-          2750,
-          3173,
-          3842,
-          1000014933
+          189,
+          1030,
+          1070,
+          1234,
+          1326,
+          1775,
+          1804,
+          4941,
+          6692,
+          12100,
+          14554
         ],
         "careerTimeline": [],
-        "peakMarketValue": 400000.0
+        "peakMarketValue": 4200000.0
       },
       "expected": {
-        "id": "85663",
+        "id": "87365",
         "clubs": [
-          "1000014933",
-          "141",
-          "152",
-          "2750",
-          "3173",
-          "3842",
-          "833"
+          "1030",
+          "1070",
+          "12100",
+          "1234",
+          "1326",
+          "14554",
+          "1775",
+          "1804",
+          "189",
+          "4941",
+          "6692"
         ],
         "countries": [
-          "Turkey"
+          "Argentina",
+          "France"
         ],
         "position": "ATT",
-        "rating": 55.2,
+        "rating": 64.1,
         "cost": 6
       }
     },
@@ -12275,6 +13497,50 @@
     },
     {
       "raw": {
+        "id": 105973,
+        "name": "Quincy Amarikwa",
+        "position": "Attack",
+        "detailedPosition": null,
+        "countries": [
+          "United States",
+          "Nigeria"
+        ],
+        "clubs": [
+          218,
+          432,
+          1247,
+          2440,
+          4078,
+          11141,
+          62204,
+          69044
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 1000000.0
+      },
+      "expected": {
+        "id": "105973",
+        "clubs": [
+          "11141",
+          "1247",
+          "218",
+          "2440",
+          "4078",
+          "432",
+          "62204",
+          "69044"
+        ],
+        "countries": [
+          "USA",
+          "Nigeria"
+        ],
+        "position": "ATT",
+        "rating": 60.5,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 106536,
         "name": "Aleksey Nikitin",
         "position": "Defender",
@@ -12323,57 +13589,6 @@
         "position": "DEF",
         "rating": 52.0,
         "cost": 6
-      }
-    },
-    {
-      "raw": {
-        "id": 112062,
-        "name": "Júnior Caiçara",
-        "position": "Defender",
-        "detailedPosition": "Right-Back",
-        "countries": [
-          "Brazil",
-          "Bulgaria"
-        ],
-        "clubs": [
-          33,
-          221,
-          2424,
-          6890,
-          7478,
-          18545
-        ],
-        "careerTimeline": [
-          {
-            "clubId": 33,
-            "startYear": 2015,
-            "endYear": 2016
-          },
-          {
-            "clubId": 6890,
-            "startYear": 2017,
-            "endYear": 2023
-          }
-        ],
-        "peakMarketValue": 6000000.0
-      },
-      "expected": {
-        "id": "112062",
-        "clubs": [
-          "18545",
-          "221",
-          "2424",
-          "33",
-          "6890",
-          "7478"
-        ],
-        "countries": [
-          "Brazil",
-          "Bulgaria"
-        ],
-        "position": "DEF",
-        "rating": 70.7,
-        "cost": 10
       }
     },
     {
@@ -12774,6 +13989,16 @@
             "clubId": 1244,
             "startYear": 2026,
             "endYear": null
+          },
+          {
+            "clubId": 418,
+            "startYear": 2010,
+            "endYear": 2013
+          },
+          {
+            "clubId": 13,
+            "startYear": 2020,
+            "endYear": 2022
           }
         ],
         "peakMarketValue": 65000000.0
@@ -12794,7 +14019,7 @@
           "Spain"
         ],
         "position": "ATT",
-        "rating": 87.7,
+        "rating": 90.0,
         "cost": 14
       }
     },
@@ -12968,6 +14193,11 @@
             "clubId": 234,
             "startYear": 2026,
             "endYear": 2026
+          },
+          {
+            "clubId": 631,
+            "startYear": 2022,
+            "endYear": 2025
           }
         ],
         "peakMarketValue": 160000000.0
@@ -12985,7 +14215,7 @@
           "England"
         ],
         "position": "ATT",
-        "rating": 88.6,
+        "rating": 88.7,
         "cost": 14
       }
     },
@@ -13042,42 +14272,6 @@
         "position": "DEF",
         "rating": 84.7,
         "cost": 14
-      }
-    },
-    {
-      "raw": {
-        "id": 140322,
-        "name": "Andrea Torta",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Italy"
-        ],
-        "clubs": [
-          506,
-          704,
-          1388,
-          4324,
-          5615
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 125000.0
-      },
-      "expected": {
-        "id": "140322",
-        "clubs": [
-          "1388",
-          "4324",
-          "506",
-          "5615",
-          "704"
-        ],
-        "countries": [
-          "Italy"
-        ],
-        "position": "DEF",
-        "rating": 53.7,
-        "cost": 6
       }
     },
     {
@@ -13199,6 +14393,44 @@
     },
     {
       "raw": {
+        "id": 160882,
+        "name": "Manolo Mosciaro",
+        "position": "Attack",
+        "detailedPosition": null,
+        "countries": [
+          "Italy"
+        ],
+        "clubs": [
+          4031,
+          4083,
+          4097,
+          4146,
+          4172,
+          4333
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 250000.0
+      },
+      "expected": {
+        "id": "160882",
+        "clubs": [
+          "4031",
+          "4083",
+          "4097",
+          "4146",
+          "4172",
+          "4333"
+        ],
+        "countries": [
+          "Italy"
+        ],
+        "position": "ATT",
+        "rating": 57.0,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 161056,
         "name": "Joshua Kimmich",
         "position": "Midfield",
@@ -13283,81 +14515,106 @@
     },
     {
       "raw": {
-        "id": 166680,
-        "name": "Pol Roigé",
+        "id": 168250,
+        "name": "Cosimo Sarli",
         "position": "Attack",
         "detailedPosition": null,
         "countries": [
-          "Spain"
+          "Italy"
         ],
         "clubs": [
-          237,
-          2843,
-          7971,
-          8733,
-          9465,
-          11422,
-          16022,
-          16196,
-          67212
+          180,
+          416,
+          417,
+          595,
+          1104,
+          1111,
+          2254,
+          4031,
+          4083,
+          4093,
+          4097,
+          4106,
+          4550,
+          8373
         ],
-        "careerTimeline": [],
-        "peakMarketValue": 300000.0
-      },
-      "expected": {
-        "id": "166680",
-        "clubs": [
-          "11422",
-          "16022",
-          "16196",
-          "237",
-          "2843",
-          "67212",
-          "7971",
-          "8733",
-          "9465"
+        "careerTimeline": [
+          {
+            "clubId": 416,
+            "startYear": 1997,
+            "endYear": 1998
+          },
+          {
+            "clubId": 180,
+            "startYear": 1998,
+            "endYear": 1998
+          },
+          {
+            "clubId": 1111,
+            "startYear": 1998,
+            "endYear": 1999
+          },
+          {
+            "clubId": 417,
+            "startYear": 1999,
+            "endYear": 2000
+          },
+          {
+            "clubId": 4083,
+            "startYear": 2000,
+            "endYear": 2002
+          },
+          {
+            "clubId": 4550,
+            "startYear": 2004,
+            "endYear": 2005
+          },
+          {
+            "clubId": 1104,
+            "startYear": 2009,
+            "endYear": 2010
+          },
+          {
+            "clubId": 4106,
+            "startYear": 2010,
+            "endYear": 2011
+          },
+          {
+            "clubId": 4093,
+            "startYear": 2012,
+            "endYear": 2012
+          },
+          {
+            "clubId": 595,
+            "startYear": 2014,
+            "endYear": 2015
+          }
         ],
-        "countries": [
-          "Spain"
-        ],
-        "position": "ATT",
-        "rating": 59.1,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
-        "id": 167745,
-        "name": "Peter Maes",
-        "position": "Goalkeeper",
-        "detailedPosition": null,
-        "countries": [
-          "Belgium"
-        ],
-        "clubs": [
-          58,
-          3057,
-          5026,
-          28643,
-          41274
-        ],
-        "careerTimeline": [],
         "peakMarketValue": 0
       },
       "expected": {
-        "id": "167745",
+        "id": "168250",
         "clubs": [
-          "28643",
-          "3057",
-          "41274",
-          "5026",
-          "58"
+          "1104",
+          "1111",
+          "180",
+          "2254",
+          "4031",
+          "4083",
+          "4093",
+          "4097",
+          "4106",
+          "416",
+          "417",
+          "4550",
+          "595",
+          "8373"
         ],
         "countries": [
-          "Belgium"
+          "Italy"
         ],
-        "position": "GK",
-        "rating": 40.5,
+        "position": "ATT",
+        "rating": 61.8,
         "cost": 6
       }
     },
@@ -13502,54 +14759,6 @@
     },
     {
       "raw": {
-        "id": 184346,
-        "name": "Paulo Jamelli",
-        "position": "Attack",
-        "detailedPosition": null,
-        "countries": [
-          "Brazil",
-          "Italy"
-        ],
-        "clubs": [
-          142,
-          199,
-          221,
-          330,
-          585,
-          1062,
-          1785,
-          3302,
-          6632,
-          8698
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 0
-      },
-      "expected": {
-        "id": "184346",
-        "clubs": [
-          "1062",
-          "142",
-          "1785",
-          "199",
-          "221",
-          "330",
-          "3302",
-          "585",
-          "6632",
-          "8698"
-        ],
-        "countries": [
-          "Brazil",
-          "Italy"
-        ],
-        "position": "ATT",
-        "rating": 49.2,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
         "id": 195056,
         "name": "Marco Hingerl",
         "position": "Midfield",
@@ -13579,54 +14788,6 @@
         ],
         "position": "MID",
         "rating": 53.9,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
-        "id": 197741,
-        "name": "Luca Barlocco",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Italy"
-        ],
-        "clubs": [
-          506,
-          1047,
-          1408,
-          2655,
-          2721,
-          4146,
-          4159,
-          6692,
-          20519,
-          26789,
-          33734
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 400000.0
-      },
-      "expected": {
-        "id": "197741",
-        "clubs": [
-          "1047",
-          "1408",
-          "20519",
-          "2655",
-          "26789",
-          "2721",
-          "33734",
-          "4146",
-          "4159",
-          "506",
-          "6692"
-        ],
-        "countries": [
-          "Italy"
-        ],
-        "position": "DEF",
-        "rating": 63.3,
         "cost": 6
       }
     },
@@ -13774,47 +14935,33 @@
     },
     {
       "raw": {
-        "id": 214100,
-        "name": "Stéfano Pinho",
-        "position": "Attack",
+        "id": 217273,
+        "name": "Irfan Sahman",
+        "position": "Midfield",
         "detailedPosition": null,
         "countries": [
-          "Brazil",
-          "United States"
+          "Montenegro"
         ],
         "clubs": [
-          2462,
-          6347,
-          15064,
-          39148,
-          42814,
-          45604,
-          64480,
-          68495,
-          77059
+          130,
+          3037,
+          4083
         ],
         "careerTimeline": [],
-        "peakMarketValue": 600000.0
+        "peakMarketValue": 325000.0
       },
       "expected": {
-        "id": "214100",
+        "id": "217273",
         "clubs": [
-          "15064",
-          "2462",
-          "39148",
-          "42814",
-          "45604",
-          "6347",
-          "64480",
-          "68495",
-          "77059"
+          "130",
+          "3037",
+          "4083"
         ],
         "countries": [
-          "Brazil",
-          "USA"
+          "Montenegro"
         ],
-        "position": "ATT",
-        "rating": 60.7,
+        "position": "MID",
+        "rating": 52.8,
         "cost": 6
       }
     },
@@ -13975,6 +15122,48 @@
         ],
         "position": "DEF",
         "rating": 48.9,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
+        "id": 224091,
+        "name": "Diego Rivas",
+        "position": "Goalkeeper",
+        "detailedPosition": null,
+        "countries": [
+          "Spain"
+        ],
+        "clubs": [
+          171,
+          648,
+          1176,
+          1531,
+          1532,
+          1533,
+          11000,
+          58946
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 250000.0
+      },
+      "expected": {
+        "id": "224091",
+        "clubs": [
+          "11000",
+          "1176",
+          "1531",
+          "1532",
+          "1533",
+          "171",
+          "58946",
+          "648"
+        ],
+        "countries": [
+          "Spain"
+        ],
+        "position": "GK",
+        "rating": 63.3,
         "cost": 6
       }
     },
@@ -14409,84 +15598,6 @@
     },
     {
       "raw": {
-        "id": 256688,
-        "name": "Luca Parodi",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Italy"
-        ],
-        "clubs": [
-          416,
-          1103,
-          1388,
-          2721,
-          4084,
-          9439,
-          20519
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 600000.0
-      },
-      "expected": {
-        "id": "256688",
-        "clubs": [
-          "1103",
-          "1388",
-          "20519",
-          "2721",
-          "4084",
-          "416",
-          "9439"
-        ],
-        "countries": [
-          "Italy"
-        ],
-        "position": "DEF",
-        "rating": 57.0,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
-        "id": 269870,
-        "name": "Mattia Bortolussi",
-        "position": "Attack",
-        "detailedPosition": null,
-        "countries": [
-          "Italy"
-        ],
-        "clubs": [
-          506,
-          1253,
-          1429,
-          3037,
-          4326,
-          6692
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 600000.0
-      },
-      "expected": {
-        "id": "269870",
-        "clubs": [
-          "1253",
-          "1429",
-          "3037",
-          "4326",
-          "506",
-          "6692"
-        ],
-        "countries": [
-          "Italy"
-        ],
-        "position": "ATT",
-        "rating": 57.0,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
         "id": 272803,
         "name": "Nicolas Abdat",
         "position": "Defender",
@@ -14696,46 +15807,6 @@
     },
     {
       "raw": {
-        "id": 300502,
-        "name": "Luke Hemmerich",
-        "position": "Defender",
-        "detailedPosition": null,
-        "countries": [
-          "Germany"
-        ],
-        "clubs": [
-          25,
-          33,
-          80,
-          91,
-          94,
-          752,
-          1557
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 300000.0
-      },
-      "expected": {
-        "id": "300502",
-        "clubs": [
-          "1557",
-          "25",
-          "33",
-          "752",
-          "80",
-          "91",
-          "94"
-        ],
-        "countries": [
-          "Germany"
-        ],
-        "position": "DEF",
-        "rating": 63.3,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
         "id": 302371,
         "name": "Toni Martínez",
         "position": "Attack",
@@ -14816,54 +15887,6 @@
         "position": "ATT",
         "rating": 75.0,
         "cost": 10
-      }
-    },
-    {
-      "raw": {
-        "id": 314287,
-        "name": "Eric Nixon",
-        "position": "Goalkeeper",
-        "detailedPosition": null,
-        "countries": [
-          "England"
-        ],
-        "clubs": [
-          180,
-          281,
-          543,
-          1027,
-          1032,
-          1035,
-          1071,
-          1074,
-          1098,
-          1181,
-          1220
-        ],
-        "careerTimeline": [],
-        "peakMarketValue": 0
-      },
-      "expected": {
-        "id": "314287",
-        "clubs": [
-          "1027",
-          "1032",
-          "1035",
-          "1071",
-          "1074",
-          "1098",
-          "1181",
-          "1220",
-          "180",
-          "281",
-          "543"
-        ],
-        "countries": [
-          "England"
-        ],
-        "position": "GK",
-        "rating": 53.2,
-        "cost": 6
       }
     },
     {
@@ -14997,6 +16020,105 @@
     },
     {
       "raw": {
+        "id": 346483,
+        "name": "Mason Mount",
+        "position": "Midfield",
+        "detailedPosition": "Attacking Midfield",
+        "countries": [
+          "England"
+        ],
+        "clubs": [
+          22,
+          499,
+          631,
+          985
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 499,
+            "startYear": 2017,
+            "endYear": 2018
+          },
+          {
+            "clubId": 22,
+            "startYear": 2018,
+            "endYear": 2019
+          },
+          {
+            "clubId": 631,
+            "startYear": 2019,
+            "endYear": 2023
+          },
+          {
+            "clubId": 985,
+            "startYear": 2023,
+            "endYear": 2026
+          }
+        ],
+        "peakMarketValue": 75000000.0
+      },
+      "expected": {
+        "id": "346483",
+        "clubs": [
+          "22",
+          "499",
+          "631",
+          "985"
+        ],
+        "countries": [
+          "England"
+        ],
+        "position": "MID",
+        "rating": 78.8,
+        "cost": 10
+      }
+    },
+    {
+      "raw": {
+        "id": 386263,
+        "name": "Josh Emmanuel",
+        "position": "Defender",
+        "detailedPosition": null,
+        "countries": [
+          "England",
+          "Nigeria"
+        ],
+        "clubs": [
+          355,
+          677,
+          1194,
+          1220,
+          2454,
+          3008,
+          3054,
+          3537
+        ],
+        "careerTimeline": [],
+        "peakMarketValue": 300000.0
+      },
+      "expected": {
+        "id": "386263",
+        "clubs": [
+          "1194",
+          "1220",
+          "2454",
+          "3008",
+          "3054",
+          "3537",
+          "355",
+          "677"
+        ],
+        "countries": [
+          "England",
+          "Nigeria"
+        ],
+        "position": "DEF",
+        "rating": 59.1,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 386726,
         "name": "Yusuf Yazıcı",
         "position": "Midfield",
@@ -15045,6 +16167,11 @@
             "clubId": 683,
             "startYear": 2024,
             "endYear": 2026
+          },
+          {
+            "clubId": 1082,
+            "startYear": 2019,
+            "endYear": 2022
           }
         ],
         "peakMarketValue": 20000000.0
@@ -15200,47 +16327,35 @@
     },
     {
       "raw": {
-        "id": 463178,
-        "name": "Gabriele Carannante",
-        "position": "Midfield",
+        "id": 466800,
+        "name": "Kleandro Lleshi",
+        "position": "Defender",
         "detailedPosition": null,
         "countries": [
-          "Italy"
+          "Albania"
         ],
         "clubs": [
-          130,
-          1307,
-          4096,
-          4106,
-          4333,
-          8077,
-          22249,
-          30066,
-          33734,
-          34499
+          1244,
+          2867,
+          7077,
+          16486
         ],
         "careerTimeline": [],
-        "peakMarketValue": 100000.0
+        "peakMarketValue": 200000.0
       },
       "expected": {
-        "id": "463178",
+        "id": "466800",
         "clubs": [
-          "130",
-          "1307",
-          "22249",
-          "30066",
-          "33734",
-          "34499",
-          "4096",
-          "4106",
-          "4333",
-          "8077"
+          "1244",
+          "16486",
+          "2867",
+          "7077"
         ],
         "countries": [
-          "Italy"
+          "Albania"
         ],
-        "position": "MID",
-        "rating": 59.0,
+        "position": "DEF",
+        "rating": 53.9,
         "cost": 6
       }
     },
@@ -16366,6 +17481,80 @@
     },
     {
       "raw": {
+        "id": 4000000035,
+        "name": "Diego Maradona",
+        "position": "Midfield",
+        "detailedPosition": null,
+        "countries": [
+          "Argentina"
+        ],
+        "clubs": [
+          131,
+          189,
+          368,
+          1030,
+          1286,
+          6195
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 1030,
+            "startYear": 1976,
+            "endYear": 1981
+          },
+          {
+            "clubId": 189,
+            "startYear": 1981,
+            "endYear": 1982
+          },
+          {
+            "clubId": 131,
+            "startYear": 1982,
+            "endYear": 1984
+          },
+          {
+            "clubId": 6195,
+            "startYear": 1984,
+            "endYear": 1991
+          },
+          {
+            "clubId": 368,
+            "startYear": 1992,
+            "endYear": 1993
+          },
+          {
+            "clubId": 1286,
+            "startYear": 1993,
+            "endYear": 1994
+          },
+          {
+            "clubId": 189,
+            "startYear": 1995,
+            "endYear": 1997
+          }
+        ],
+        "peakMarketValue": 0
+      },
+      "expected": {
+        "id": "4000000035",
+        "clubs": [
+          "1030",
+          "1286",
+          "131",
+          "189",
+          "368",
+          "6195"
+        ],
+        "countries": [
+          "Argentina"
+        ],
+        "position": "MID",
+        "rating": 62.9,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 4100000099,
         "name": "Mark Milligan",
         "position": "Midfield",
@@ -16466,6 +17655,68 @@
     },
     {
       "raw": {
+        "id": 4100000106,
+        "name": "Julen Lopetegui",
+        "position": "Goalkeeper",
+        "detailedPosition": null,
+        "countries": [
+          "Spain"
+        ],
+        "clubs": [
+          131,
+          367,
+          418,
+          472,
+          24420
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 418,
+            "startYear": 1988,
+            "endYear": 1991
+          },
+          {
+            "clubId": 472,
+            "startYear": 1988,
+            "endYear": 1989
+          },
+          {
+            "clubId": 131,
+            "startYear": 1994,
+            "endYear": 1997
+          },
+          {
+            "clubId": 367,
+            "startYear": 1997,
+            "endYear": 2002
+          },
+          {
+            "clubId": 24420,
+            "startYear": 1991,
+            "endYear": 1994
+          }
+        ],
+        "peakMarketValue": 0
+      },
+      "expected": {
+        "id": "4100000106",
+        "clubs": [
+          "131",
+          "24420",
+          "367",
+          "418",
+          "472"
+        ],
+        "countries": [
+          "Spain"
+        ],
+        "position": "GK",
+        "rating": 58.4,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 4100000108,
         "name": "Joan Capdevila",
         "position": "Defender",
@@ -16528,54 +17779,6 @@
         ],
         "position": "DEF",
         "rating": 62.9,
-        "cost": 6
-      }
-    },
-    {
-      "raw": {
-        "id": 4100000210,
-        "name": "Guillermo Stábile",
-        "position": "Attack",
-        "detailedPosition": null,
-        "countries": [
-          "Argentina"
-        ],
-        "clubs": [
-          252,
-          2063,
-          6195
-        ],
-        "careerTimeline": [
-          {
-            "clubId": 2063,
-            "startYear": 1924,
-            "endYear": 1930
-          },
-          {
-            "clubId": 252,
-            "startYear": 1930,
-            "endYear": 1935
-          },
-          {
-            "clubId": 6195,
-            "startYear": 1935,
-            "endYear": 1936
-          }
-        ],
-        "peakMarketValue": 0
-      },
-      "expected": {
-        "id": "4100000210",
-        "clubs": [
-          "2063",
-          "252",
-          "6195"
-        ],
-        "countries": [
-          "Argentina"
-        ],
-        "position": "ATT",
-        "rating": 52.5,
         "cost": 6
       }
     },
@@ -16736,6 +17939,40 @@
     },
     {
       "raw": {
+        "id": 4100000263,
+        "name": "Roy Hodgson",
+        "position": "Defender",
+        "detailedPosition": null,
+        "countries": [
+          "England"
+        ],
+        "clubs": [
+          873
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 873,
+            "startYear": 1965,
+            "endYear": 1966
+          }
+        ],
+        "peakMarketValue": 0
+      },
+      "expected": {
+        "id": "4100000263",
+        "clubs": [
+          "873"
+        ],
+        "countries": [
+          "England"
+        ],
+        "position": "DEF",
+        "rating": 46.8,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
         "id": 4100000711,
         "name": "Gonzalo Jara",
         "position": "Defender",
@@ -16751,7 +17988,9 @@
           1237,
           5623,
           13353,
-          1000001037
+          82696,
+          1000001037,
+          1000002433
         ],
         "careerTimeline": [
           {
@@ -16803,6 +18042,16 @@
             "clubId": 13353,
             "startYear": 2021,
             "endYear": 2021
+          },
+          {
+            "clubId": 1000002433,
+            "startYear": 2007,
+            "endYear": 2009
+          },
+          {
+            "clubId": 82696,
+            "startYear": 2020,
+            "endYear": 2020
           }
         ],
         "peakMarketValue": 0
@@ -16811,19 +18060,74 @@
         "id": "4100000711",
         "clubs": [
           "1000001037",
+          "1000002433",
           "1237",
           "13353",
           "288",
           "39",
           "5623",
           "703",
+          "82696",
           "984"
         ],
         "countries": [
           "Chile"
         ],
         "position": "DEF",
-        "rating": 57.3,
+        "rating": 58.8,
+        "cost": 6
+      }
+    },
+    {
+      "raw": {
+        "id": 4100001180,
+        "name": "Aitor Karanka",
+        "position": "Defender",
+        "detailedPosition": null,
+        "countries": [
+          "Spain"
+        ],
+        "clubs": [
+          418,
+          621,
+          1247
+        ],
+        "careerTimeline": [
+          {
+            "clubId": 621,
+            "startYear": 1993,
+            "endYear": 1997
+          },
+          {
+            "clubId": 418,
+            "startYear": 1997,
+            "endYear": 2002
+          },
+          {
+            "clubId": 621,
+            "startYear": 2002,
+            "endYear": 2006
+          },
+          {
+            "clubId": 1247,
+            "startYear": 2006,
+            "endYear": 2006
+          }
+        ],
+        "peakMarketValue": 0
+      },
+      "expected": {
+        "id": "4100001180",
+        "clubs": [
+          "1247",
+          "418",
+          "621"
+        ],
+        "countries": [
+          "Spain"
+        ],
+        "position": "DEF",
+        "rating": 57.1,
         "cost": 6
       }
     },
@@ -17074,119 +18378,112 @@
     },
     {
       "raw": {
-        "id": 4100002542,
-        "name": "Ravel Morrison",
-        "position": "Midfield",
+        "id": 4100002516,
+        "name": "Dean Saunders",
+        "position": "Attack",
         "detailedPosition": null,
         "countries": [
-          "England",
-          "Jamaica"
+          "Wales"
         ],
         "clubs": [
           22,
-          337,
+          31,
+          141,
+          294,
           350,
-          379,
-          398,
+          405,
           603,
-          641,
-          985,
-          1039,
-          1268,
-          2440,
-          8590
+          703,
+          988,
+          1027,
+          1237,
+          2288
         ],
         "careerTimeline": [
           {
-            "clubId": 985,
-            "startYear": 2010,
-            "endYear": 2012
-          },
-          {
-            "clubId": 379,
-            "startYear": 2012,
-            "endYear": 2015
-          },
-          {
-            "clubId": 337,
-            "startYear": 2012,
-            "endYear": 2013
-          },
-          {
-            "clubId": 1039,
-            "startYear": 2014,
-            "endYear": 2014
+            "clubId": 2288,
+            "startYear": 1982,
+            "endYear": 1985
           },
           {
             "clubId": 603,
-            "startYear": 2014,
-            "endYear": 2014
+            "startYear": 1985,
+            "endYear": 1985
           },
           {
-            "clubId": 398,
-            "startYear": 2015,
-            "endYear": 2019
+            "clubId": 1237,
+            "startYear": 1985,
+            "endYear": 1987
           },
           {
-            "clubId": 1039,
-            "startYear": 2017,
-            "endYear": 2017
-          },
-          {
-            "clubId": 8590,
-            "startYear": 2017,
-            "endYear": 2018
-          },
-          {
-            "clubId": 350,
-            "startYear": 2019,
-            "endYear": 2020
-          },
-          {
-            "clubId": 641,
-            "startYear": 2020,
-            "endYear": 2020
-          },
-          {
-            "clubId": 1268,
-            "startYear": 2020,
-            "endYear": 2021
+            "clubId": 988,
+            "startYear": 1987,
+            "endYear": 1988
           },
           {
             "clubId": 22,
-            "startYear": 2021,
-            "endYear": 2022
+            "startYear": 1988,
+            "endYear": 1991
           },
           {
-            "clubId": 2440,
-            "startYear": 2022,
-            "endYear": 2023
+            "clubId": 31,
+            "startYear": 1991,
+            "endYear": 1992
+          },
+          {
+            "clubId": 405,
+            "startYear": 1992,
+            "endYear": 1995
+          },
+          {
+            "clubId": 141,
+            "startYear": 1995,
+            "endYear": 1996
+          },
+          {
+            "clubId": 703,
+            "startYear": 1996,
+            "endYear": 1997
+          },
+          {
+            "clubId": 350,
+            "startYear": 1997,
+            "endYear": 1998
+          },
+          {
+            "clubId": 294,
+            "startYear": 1998,
+            "endYear": 1999
+          },
+          {
+            "clubId": 1027,
+            "startYear": 1999,
+            "endYear": 2001
           }
         ],
         "peakMarketValue": 0
       },
       "expected": {
-        "id": "4100002542",
+        "id": "4100002516",
         "clubs": [
-          "1039",
-          "1268",
+          "1027",
+          "1237",
+          "141",
           "22",
-          "2440",
-          "337",
+          "2288",
+          "294",
+          "31",
           "350",
-          "379",
-          "398",
+          "405",
           "603",
-          "641",
-          "8590",
-          "985"
+          "703",
+          "988"
         ],
         "countries": [
-          "England",
-          "Jamaica"
+          "Wales"
         ],
-        "position": "MID",
-        "rating": 58.0,
+        "position": "ATT",
+        "rating": 62.5,
         "cost": 6
       }
     },
@@ -17306,6 +18603,11 @@
             "clubId": 31622,
             "startYear": 2023,
             "endYear": 2025
+          },
+          {
+            "clubId": 3535,
+            "startYear": 2026,
+            "endYear": null
           }
         ],
         "peakMarketValue": 0
@@ -17322,7 +18624,7 @@
           "South Korea"
         ],
         "position": "DEF",
-        "rating": 41.6,
+        "rating": 42.3,
         "cost": 6
       }
     }
@@ -17330,10 +18632,10 @@
   "cases": [
     {
       "playerIds": [
-        "167745",
-        "43141",
+        "24433",
         "4473",
-        "18511",
+        "4100000263",
+        "79392",
         "59597",
         "51358",
         "79416",
@@ -17348,21 +18650,21 @@
         "tempo": 1,
         "width": 0.5
       },
-      "power": 54.347811249999985
+      "power": 54.5650334090909
     },
     {
       "playerIds": [
         "4100000235",
-        "58909",
         "127794",
         "542451",
-        "112062",
+        "466800",
+        "18511",
         "12650",
         "67203",
-        "79709",
+        "64663",
         "225161",
         "4603",
-        "6989"
+        "87365"
       ],
       "formation": "442",
       "tactics": {
@@ -17370,21 +18672,21 @@
         "tempo": 0.8571428571428572,
         "width": 0.5
       },
-      "power": 57.285455649350645
+      "power": 57.44740577922078
     },
     {
       "playerIds": [
-        "29240",
+        "3249",
         "125440",
         "75135",
         "272803",
-        "52590",
+        "222",
         "4818",
-        "463178",
+        "4000000035",
         "88056",
-        "53219",
-        "214100",
-        "184346"
+        "25776",
+        "168250",
+        "54182"
       ],
       "formation": "433",
       "tactics": {
@@ -17392,21 +18694,21 @@
         "tempo": 0.7142857142857143,
         "width": 0.5
       },
-      "power": 58.377513149350655
+      "power": 57.593617727272715
     },
     {
       "playerIds": [
         "25160",
-        "256688",
-        "197741",
         "8635",
-        "3744",
+        "71100",
+        "386263",
+        "1423",
         "28924",
         "22493",
         "253214",
         "386726",
-        "16589",
-        "35728"
+        "35728",
+        "58756"
       ],
       "formation": "442",
       "tactics": {
@@ -17414,11 +18716,11 @@
         "tempo": 0.5714285714285714,
         "width": 0.5
       },
-      "power": 56.147245941558424
+      "power": 56.14370844155843
     },
     {
       "playerIds": [
-        "79200",
+        "4100000106",
         "14375",
         "226235",
         "47947",
@@ -17436,19 +18738,19 @@
         "tempo": 0.4285714285714286,
         "width": 0.5
       },
-      "power": 56.4519323538961
+      "power": 57.090653749999994
     },
     {
       "playerIds": [
-        "314287",
-        "52606",
-        "300502",
+        "224091",
         "174972",
-        "32522",
+        "4100001180",
+        "9769",
+        "40478",
         "342825",
-        "14870",
         "4640",
-        "22403",
+        "806",
+        "346483",
         "77199",
         "29289"
       ],
@@ -17458,21 +18760,21 @@
         "tempo": 0.2857142857142857,
         "width": 0.5
       },
-      "power": 58.38656
+      "power": 60.25906285714286
     },
     {
       "playerIds": [
         "73104",
         "40119",
+        "85884",
         "35250",
-        "140322",
-        "13502",
-        "29613",
+        "32111",
         "82620",
         "4100000099",
-        "85663",
-        "4100000210",
-        "269870"
+        "14312",
+        "4100002516",
+        "160882",
+        "105973"
       ],
       "formation": "433",
       "tactics": {
@@ -17480,7 +18782,7 @@
         "tempo": 0.1428571428571429,
         "width": 0.5
       },
-      "power": 55.35762715909091
+      "power": 54.949845211038955
     },
     {
       "playerIds": [
@@ -17488,13 +18790,13 @@
         "3636",
         "131066",
         "4100000108",
-        "9831",
-        "4100002542",
+        "85894",
         "98273",
         "737719",
-        "63494",
-        "71580",
-        "166680"
+        "217273",
+        "7044",
+        "7422",
+        "4752"
       ],
       "formation": "442",
       "tactics": {
@@ -17502,7 +18804,7 @@
         "tempo": 0,
         "width": 0.5
       },
-      "power": 56.03378681818182
+      "power": 56.00882136363636
     }
   ],
   "countryAliases": [

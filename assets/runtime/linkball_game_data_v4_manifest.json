@@ -5,9 +5,9 @@
   "generatedUtc": "2026-08-31T23:35:30.578736+00:00",
   "database": {
     "asset": "assets/runtime/linkball_game_data_v4.sqlite",
-    "bytes": 47243264,
-    "sizeMB": 45.05,
-    "sha256": "75a4bf141075228c85e3516873983f955741873ad01e2d9400a1aff9770080d6"
+    "bytes": 49000448,
+    "sizeMB": 46.73,
+    "sha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b"
   },
   "counts": {
     "players": 39600,
@@ -15,7 +15,7 @@
     "shadow_players": 0,
     "players_with_clubs": 39600,
     "clubs": 4335,
-    "career_players": 10210,
+    "career_players": 12106,
     "transfer_players": 4599,
     "search_players": 39600,
     "coaches": 5285,
@@ -41,8 +41,8 @@
     "legacyPoolsCopied": false,
     "runtimeJsonRequired": false
   },
-  "revision": "v4-2026-11-26.1",
-  "updatedUtc": "2026-11-24T15:00:00+00:00",
+  "revision": "v4-2026-12-03.1",
+  "updatedUtc": "2026-12-03T16:00:00Z",
   "patches": [
     {
       "id": "v4-2026-09-28.1",
@@ -204,6 +204,17 @@
         "roster:worldcup26:2026-09-29.2": 2,
         "v3": 135
       }
+    },
+    {
+      "id": "v4-2026-12-03.1",
+      "baseSha256": "75a4bf141075228c85e3516873983f955741873ad01e2d9400a1aff9770080d6",
+      "outputSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
+      "matchedExistingPlayers": 7538,
+      "addedClubLinks": 2550,
+      "playersWithAddedClubs": 1491,
+      "addedCareerSpells": 20749,
+      "playersWithAddedSpells": 4387,
+      "totalCareerPlayers": 12106
     }
   ],
   "corrections": [

@@ -57,9 +57,27 @@ def position_group(pos,det):
     if any(k in raw for k in ['defen','centre-back','center-back','center back','centre back','full-back','fullback','full back','wing-back','wingback','wing back','stoper','bek','stopper']) or any(k in det for k in ['cb','lb','rb','lwb','rwb']) or pos in ['d','df','def']:return 'DEF'
     if 'back' in raw and 'mid' not in raw:return 'DEF'
     return 'MID'
-SNAPSHOT_DAY = '2026-11-08'  # "Still there" (open end) for spells and tenures; never the build clock.
+SNAPSHOT_DAY = '2026-12-03'  # "Still there" (open end) for spells and tenures; never the build clock.
 COACH_POOL = ROOT / 'tools/pvp/coach_pool.json'
 COACH_TENURES = ROOT / 'tools/pvp/coach_tenures.json'
+def spell_bounds(start, end, today=SNAPSHOT_DAY):
+    """Normalize YYYY or YYYY-MM-DD spell bounds so year-precision spans match coaches cleanly."""
+    s = (start or '')[:10]
+    e = (end or today)[:10]
+    sy, ey = len(s) == 4, bool(end) and len(e) == 4
+    if sy and ey:
+        if s == e:
+            return s + '-01-01', e + '-12-31'
+        return s + '-07-01', e + '-06-30'
+    if sy:
+        s = s + '-07-01'
+        if e and e < s:
+            s = start[:4] + '-01-01'
+    if ey:
+        e = e + '-06-30'
+        if e < s:
+            e = end[:4] + '-12-31'
+    return s, e
 def coach_members(spells_by_player, tenures, twins, today=SNAPSHOT_DAY):
     """{coachId: {playerId}}: a player spell at club C overlaps (>= 1 day) a tenure of the coach at C.
 
@@ -68,7 +86,9 @@ def coach_members(spells_by_player, tenures, twins, today=SNAPSHOT_DAY):
     by_club = collections.defaultdict(list)
     for pid, rows in spells_by_player.items():
         for club, start, end in rows:
-            if start: by_club[same.get(club, club)].append((pid, start[:10], (end or today)[:10]))
+            if start:
+                s, e = spell_bounds(start, end, today)
+                by_club[same.get(club, club)].append((pid, s, e))
     out = {}
     for coach, rows in tenures.items():
         out[coach] = {pid for t in rows for pid, s, e in by_club.get(t['clubId'], ())
@@ -78,7 +98,19 @@ def coach_axis(rng, n, coach_keys, club_keys):
     # n coach criteria plus clubs on one axis; the other axis never holds a coach (no coach x coach cell).
     return rng.sample(coach_keys, n) + rng.sample(club_keys, 3 - n)
 def build():
-    c=sqlite3.connect(f'file:{DB}?mode=ro',uri=True);c.row_factory=sqlite3.Row
+    import tempfile
+    db_gz = DB.with_suffix('.sqlite.gz')
+    tmp_db = None
+    if DB.exists():
+        db_bytes = DB.read_bytes()
+        db_path = DB
+    else:
+        db_bytes = gzip.decompress(db_gz.read_bytes())
+        tmp_db = tempfile.NamedTemporaryFile(suffix='.sqlite')
+        tmp_db.write(db_bytes); tmp_db.flush()
+        db_path = pathlib.Path(tmp_db.name)
+    db_sha256 = hashlib.sha256(db_bytes).hexdigest()
+    c=sqlite3.connect(f'file:{db_path}?mode=ro',uri=True);c.row_factory=sqlite3.Row
     clubs={str(r['id']):dict(id=str(r['id']),name=r['name'],league=r['competition'] or '',
       country=r['country'] or '',badgeKey=r['badge_key'] or '',rank=r['popularity_seed'],
       selectable=r['entity_type']=='SENIOR' and bool(r['gameplay_eligible'])) for r in c.execute('select * from clubs')}
@@ -267,7 +299,7 @@ def build():
         if tuple(sorted(ks)) in seen or top<4 or sum(v>=3 for v in n.values())<4 or sum(v>=2 for v in n.values())<20:
             continue
         seen.add(tuple(sorted(ks)));five.append({'id':'five'+str(len(five)),'clubs':ks})
-    data={'schema':1,'databaseSha256':hashlib.sha256(DB.read_bytes()).hexdigest(),'ratingYear':YEAR,
+    data={'schema':1,'databaseSha256':db_sha256,'ratingYear':YEAR,
       'players':players,'clubs':clubs,'criteria':criteria,'pairs':pairs,'grids':grids,'cinko':cinko,'loto':loto,'five':five,
       'clubOptions':club_keys,'gridClubs':grid_club_keys,'countryOptions':country_keys,'shadowIds':{'34601':'631002','111961':'1650'}}
     body=json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
@@ -285,6 +317,8 @@ def build():
       'relationPolicy':'Same player_clubs/countries as V4 solo bridge, no inferred negative careers',
       'trustCounts':dict(c.execute('select trust,count(*) from player_clubs group by trust').fetchall()),
       'sourceReview':'Canonical snapshot parity is not an independent external source audit.'}
+    c.close()
+    if tmp_db is not None: tmp_db.close()
     audit=ROOT/'docs/pvp/data-audit.json';report_text=json.dumps(report,ensure_ascii=False,indent=2)+'\n'
     if '--check' in sys.argv:
         assert gzip.decompress(output.read_bytes())==body,'PvP catalog drift'

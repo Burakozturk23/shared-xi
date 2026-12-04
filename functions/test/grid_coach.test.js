@@ -149,3 +149,21 @@ test("online grid_reverse only draws boards without coaches (the app's picker li
   }
   assert(E.puzzle(c, "grid_classic", "s1").rows.length === 3);
 });
+
+test("backfilled iconic coach x club combinations validate in both online and bot Grid", () => {
+  const cases = [
+    ["56386", "coach:coach_783", "club:36"],        // Volkan Sen: Ertuğrul Sağlam x Fenerbahçe
+    ["4673", "coach:wd_Q738962", "club:418"],       // Wesley Sneijder: Mustafa Denizli x Real Madrid
+    ["4673", "coach:coach_27", "club:141"],         // Wesley Sneijder: José Mourinho x Galatasaray
+    ["4000000002", "coach:coach_171", "club:131"],  // Gheorghe Hagi: Fatih Terim x Barcelona
+    ["4380", "coach:coach_117", "club:11"],         // Robin van Persie: Vítor Pereira x Arsenal
+    ["4000000029", "coach:wd_Q76651", "club:418"],  // Roberto Carlos: Christoph Daum x Real Madrid
+  ];
+  for (const [pid, coachKey, clubKey] of cases) {
+    const p = c.players[pid];
+    assert.ok(p, `player ${pid} exists`);
+    assert.equal(E.matches(c, p, coachKey), true, `${p.name} matches ${coachKey}`);
+    assert.equal(E.matches(c, p, clubKey), true, `${p.name} matches ${clubKey}`);
+  }
+});
+
