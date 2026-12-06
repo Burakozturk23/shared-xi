@@ -15,10 +15,12 @@ import '../services/profile_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/daily_rewards_sheet.dart';
+import '../widgets/free_rewards_hub_dialog.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/matchday_bottom_nav.dart';
 import '../widgets/matchday_top_hud.dart';
 import '../widgets/stadium_backdrop.dart';
+import '../widgets/whats_new_carousel_dialog.dart';
 import 'app_settings_page.dart';
 import 'arena_lobby_page.dart';
 import 'daily_hub_page.dart';
@@ -91,7 +93,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             setState(() {});
           });
           setState(() {});
-          unawaited(_dailyRewards());
+          unawaited(_startupModals());
         } catch (_) {
           /* Offline home/catalog remain usable; entry gates own errors. */
         }
@@ -112,6 +114,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       },
       onError: (_) {},
     );
+  }
+
+  /// Feature intro carousel on first launch of a new version, falling back to
+  /// daily check-in/missions when skipped or already seen.
+  Future<void> _startupModals() async {
+    if (!mounted || !widget.observeAuth) return;
+    final openedRewards = await WhatsNewCarouselDialog.maybeShow(
+      context,
+      onOpenFreeRewards: () {
+        if (!mounted) return;
+        unawaited(
+          showFreeRewardsHubDialog(
+            context,
+            onChanged: () => unawaited(_resources.refresh()),
+          ),
+        );
+      },
+    );
+    if (openedRewards || !mounted) return;
+    await _dailyRewards();
   }
 
   /// Daily rewards sheet: once a day, on start and on return to the app.

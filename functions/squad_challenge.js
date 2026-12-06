@@ -348,6 +348,7 @@ function finish(state, input, now) {
       amount: reward, balanceBefore, balanceAfter: state.balances.coins, claimedAt: now,
       economyConfigId: mission.economyConfigId || "legacy",
     };
+    require("./free_rewards").recordMatchPiggy(state, "squad_challenge", reward, now);
     progress.completedTotal++;
   }
   const penalty = run.assisted ? run.supportPenalty || 0 : 0;

@@ -26,6 +26,7 @@ class AppPreferences extends ChangeNotifier {
     onboardingComplete =
         (_store.getInt('linkball.onboarding_version') ?? 0) > 0;
     entryGateComplete = _store.getBool('linkball.entry_gate_done') ?? false;
+    whatsNewSeenVersion = _store.getInt('linkball.whats_new_version') ?? 0;
     accountCardSnoozedUntil =
         _store.getInt('linkball.account_card_snooze') ?? 0;
   }
@@ -35,6 +36,7 @@ class AppPreferences extends ChangeNotifier {
   late String languageCode;
   late HapticStrength hapticStrength;
   late bool sound, music, haptics, onboardingComplete, entryGateComplete;
+  late int whatsNewSeenVersion;
 
   /// Until this time (ms) the home "link your account" card stays hidden.
   late int accountCardSnoozedUntil;
@@ -129,6 +131,15 @@ class AppPreferences extends ChangeNotifier {
       throw StateError('Giriş tercihi kaydedilemedi.');
     }
     entryGateComplete = true;
+    notifyListeners();
+  }
+
+  /// Records the latest "YENİ" feature carousel version seen on this device.
+  Future<void> markWhatsNewSeen(int version) async {
+    if (!await _store.setInt('linkball.whats_new_version', version)) {
+      throw StateError('Tanıtım sürümü kaydedilemedi.');
+    }
+    whatsNewSeenVersion = version;
     notifyListeners();
   }
 

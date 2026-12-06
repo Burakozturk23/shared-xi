@@ -12,6 +12,7 @@ import '../models/economy_models.dart';
 import '../models/store_collection.dart';
 import '../services/store_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/free_rewards_hub_dialog.dart';
 import '../widgets/matchday_rarity.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
@@ -30,11 +31,13 @@ class StorePage extends StatefulWidget {
     this.initialTab = 'avatar',
     this.initialAvatarId,
     this.embedded = false,
+    this.onOpenFreeRewards,
   });
   final String initialTab;
   final String? initialAvatarId;
   final StoreGateway gateway;
   final bool embedded;
+  final VoidCallback? onOpenFreeRewards;
   @override
   State<StorePage> createState() => _StorePageState();
 }
@@ -426,6 +429,19 @@ class _StorePageState extends State<StorePage> {
                     onAction: _load,
                   ),
                 ),
+              const SizedBox(height: 14),
+              FreeRewardsEntryBanner(
+                key: const ValueKey('store-free-rewards-banner'),
+                subtitle: 'Hediye kutusu, Maç Kumbarası ve Günlük Çark',
+                onTap:
+                    widget.onOpenFreeRewards ??
+                    () => unawaited(
+                      showFreeRewardsHubDialog(
+                        context,
+                        onChanged: () => unawaited(_load()),
+                      ),
+                    ),
+              ),
               const SizedBox(height: 20),
               Wrap(
                 spacing: 8,

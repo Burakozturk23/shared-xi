@@ -5923,6 +5923,7 @@ function lbEconomyState(raw) {
     energy: data.energy && typeof data.energy === "object" ? data.energy : {},
     storeUses: data.storeUses && typeof data.storeUses === "object" ? {...data.storeUses} : {},
     ...(data.hintsVersion === 2 ? {hintsVersion: 2} : {}),
+    freeRewards: data.freeRewards && typeof data.freeRewards === "object" ? data.freeRewards : {},
     squadChallenge: data.squadChallenge && typeof data.squadChallenge === "object" ?
       data.squadChallenge : {},
     createdAt: lbEconomyNumber(data.createdAt),
@@ -7244,6 +7245,7 @@ async function lbProgressionGrantCoins(
       balanceAfter: balanceAfter,
       claimedAt: now,
     };
+    require("./free_rewards").recordMatchPiggy(state, sourceType, amount, now);
     state.createdAt = state.createdAt > 0 ? state.createdAt : now;
     state.updatedAt = now;
 
@@ -9021,6 +9023,8 @@ function lbRewardedService() {
         lbDailyStreakService().prepareRepair(uid) : lbDailyMatchesService().prepareReward(uid, placement, context),
       settleDailyReward: (uid, receipt) => receipt.placement === "daily_streak" ?
         lbDailyStreakService().settleRepair(uid, receipt) : lbDailyMatchesService().settleReward(uid, receipt),
+      prepareFreeReward: (uid, placement) => lbFreeRewardsService().prepareReward(uid, placement),
+      settleFreeReward: (uid, receipt) => lbFreeRewardsService().settleReward(uid, receipt),
       units: require("./config/admob.units.json"),
       now: () => Date.now(),
       grantCoins: (uid, id, source, placement, amount, configId) =>
@@ -10886,3 +10890,58 @@ exports.searchPvp = lbPvpCallable("search");
 exports.reconcilePvp = onSchedule({region: "europe-west1", schedule: "every 1 minutes", maxInstances: 1,
   memory: "512MiB"},
 async () => lbPvpService().sweep());
+
+function lbFreeRewardsService() {
+  const db = getDatabase();
+  const rewarded = lbRewardedService();
+  return require("./free_rewards").createService({
+    db,
+    normalize: lbEconomyState,
+    project: lbEconomyProject,
+    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args),
+    isLinked: async (uid) => {
+      try {
+        const user = await getAuth().getUser(uid);
+        return !user.disabled && user.providerData.some((p) => p.providerId === "google.com");
+      } catch (error) {
+        if (error.code === "auth/user-not-found") return false;
+        throw error;
+      }
+    },
+    isPro: async (uid) => lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), Date.now()).active,
+    hintsLive: (uid) => lbHintsLive(db, uid),
+    rewardedStatus: (uid, platform) => rewarded.status(uid, platform),
+    hasPendingTicket: (uid, placement) => rewarded.hasPending(uid, placement),
+    now: () => Date.now(),
+  });
+}
+
+function lbFreeRewardsCallable(handler, {requireLinked = true} = {}) {
+  return lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+    if (!request.auth?.uid) {
+      throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
+    }
+    if (requireLinked) lbRequireGoogleLinked(request);
+    const {RewardError} = require("./rewarded_ads");
+    const platform = request.data?.platform === "ios" ? "ios" : "android";
+    try {
+      return await handler(lbFreeRewardsService(), request.auth.uid, platform);
+    } catch (error) {
+      if (error instanceof RewardError) {
+        throw new httpsV2.HttpsError(error.code, error.message);
+      }
+      throw error;
+    }
+  });
+}
+
+exports.getFreeRewardsStatus = lbFreeRewardsCallable(
+    (svc, uid, platform) => svc.status(uid, platform),
+    {requireLinked: false},
+);
+exports.claimPiggyBank = lbFreeRewardsCallable(
+    (svc, uid, platform) => svc.claimPiggy(uid, platform),
+);
+exports.spinDailyWheel = lbFreeRewardsCallable(
+    (svc, uid, platform) => svc.spinWheel(uid, platform),
+);

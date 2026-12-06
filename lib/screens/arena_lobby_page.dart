@@ -16,6 +16,7 @@ import '../online/online_mode_catalog.dart';
 import '../online/online_mode_route.dart';
 import '../services/daily_reminders.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/free_rewards_hub_dialog.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/stadium_backdrop.dart';
 import 'app_home_page.dart';
@@ -135,6 +136,7 @@ class ArenaLobbyPage extends StatefulWidget {
     this.onOpenPage,
     this.onOpenDailyTab,
     this.onOpenModesTab,
+    this.onOpenFreeRewards,
     this.now = DateTime.now,
   });
 
@@ -145,6 +147,7 @@ class ArenaLobbyPage extends StatefulWidget {
   final ValueChanged<Widget>? onOpenPage;
   final VoidCallback? onOpenDailyTab;
   final VoidCallback? onOpenModesTab;
+  final VoidCallback? onOpenFreeRewards;
   final DateTime Function() now;
 
   @override
@@ -583,6 +586,19 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
               onStreakTap: () => _handleStreakTap(widget.resources.streak),
               onMissionsTap: () => _page(const ProgressionCenterPage()),
             ),
+          ),
+          const SizedBox(height: 14),
+          FreeRewardsEntryBanner(
+            key: const ValueKey('arena-free-rewards-card'),
+            subtitle: 'Günlük hediye, Maç Kumbarası ve Çark',
+            onTap:
+                widget.onOpenFreeRewards ??
+                () => unawaited(
+                  showFreeRewardsHubDialog(
+                    context,
+                    onChanged: () => unawaited(widget.resources.refresh()),
+                  ),
+                ),
           ),
           const SizedBox(height: 14),
           const AccountLinkCard(),
