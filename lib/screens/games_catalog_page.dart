@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../app/game_catalog.dart';
-import 'progression_center_page.dart';
-import 'story_mode_selection_page.dart';
 import '../app/game_launcher.dart';
 import '../app/route_appearance.dart';
 import '../controllers/home_resources_controller.dart';
 import '../models/mission_models.dart';
-import '../services/warm_up.dart';
 import '../services/search_service.dart';
+import '../services/warm_up.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/game_ui.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/pitch_tile.dart';
 import '../widgets/pitch_ui.dart';
-import '../widgets/game_ui.dart';
-import '../widgets/empty_state.dart';
-import '../widgets/hub_ui.dart';
+import '../widgets/stadium_backdrop.dart';
+import 'progression_center_page.dart';
+import 'story_mode_selection_page.dart';
 
 class GamesCatalogPage extends StatefulWidget {
   const GamesCatalogPage({super.key, this.group, this.resources});
@@ -65,19 +66,55 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
     return count > 1 ? '$lead · +${count - 1}' : lead;
   }
 
-  Widget _groupTile(GameGroup group, int index) {
+  (Color, Widget) _groupVisual(GameGroup group) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final gold = dark ? PitchColors.goldBright : p.gold;
+
+    switch (group.title) {
+      case 'Kadro & Yönetim':
+        return (gold, _TacticalSquadEmblem(color: gold));
+      case 'Kariyer & Oyuncu':
+        return (p.accent, _CareerRadarEmblem(color: p.accent));
+      case 'Harf & Kelime':
+        return (p.limeInk, _WordTilesEmblem(color: p.limeInk));
+      case 'Hız & Eşleştirme':
+        final amber = hubAmber(context);
+        return (amber, _PosterBadgeEmblem(icon: Icons.bolt_rounded, color: amber));
+      case 'Seçim & Sıralama':
+        return (
+          p.success,
+          _PosterBadgeEmblem(icon: Icons.compare_arrows_rounded, color: p.success),
+        );
+      case 'Hikâye':
+      default:
+        return (
+          gold,
+          _PosterBadgeEmblem(
+            icon: Icons.emoji_events_rounded,
+            color: gold,
+            size: 52,
+          ),
+        );
+    }
+  }
+
+  Widget _groupTile(GameGroup group) {
     final story = group.title == 'Hikâye';
+    final (accent, emblem) = _groupVisual(group);
     return PitchTile(
       title: story ? 'Hikâye Modu' : group.title,
       description: group.subtitle,
       caption: story ? 'Keşfet' : group.caption,
-      countLabel: '${_groupCount(group)} Mod',
+      countLabel: story
+          ? '${_groupCount(group)} EFSANE BÖLÜM'
+          : '${_groupCount(group)} Mod',
       preview: _preview(group),
-      icon: story ? Icons.emoji_events_outlined : group.icon,
+      icon: story ? Icons.emoji_events_rounded : group.icon,
       featured: story,
-      footerColor: story || index.isEven
-          ? null
-          : PitchColors.of(context).limeInk,
+      accentColor: accent,
+      emblem: emblem,
+      footerColor: story ? null : accent,
       onTap: () => _openGroup(group),
     );
   }
@@ -131,29 +168,60 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
   ];
 
   /// "All" plus one shortcut chip per category, under the search field.
-  Widget _categoryChips() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        ChoiceChip(
-          key: const ValueKey('games-chip-all'),
-          label: Text('Tümü (${_modeCount()})'),
-          selected: true,
-          showCheckmark: false,
-          onSelected: (_) {},
-        ),
-        for (final group in GameCatalog.groups) ...[
-          const SizedBox(width: 8),
+  Widget _categoryChips() {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
           ChoiceChip(
-            key: ValueKey('games-chip-${group.title}'),
-            label: Text(group.title),
-            selected: false,
-            onSelected: (_) => _openGroup(group),
+            key: const ValueKey('games-chip-all'),
+            label: Text(
+              'Tümü (${_modeCount()})',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: PitchColors.onAction,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            selected: true,
+            showCheckmark: false,
+            selectedColor: PitchColors.lime,
+            side: BorderSide(
+              color: PitchColors.lime.withValues(alpha: dark ? 0.8 : 0.9),
+            ),
+            onSelected: (_) {},
           ),
+          for (final group in GameCatalog.groups) ...[
+            const SizedBox(width: 8),
+            ChoiceChip(
+              key: ValueKey('games-chip-${group.title}'),
+              label: Text(group.title),
+              selected: false,
+              backgroundColor: p.glass,
+              side: BorderSide(color: p.border),
+              onSelected: (_) => _openGroup(group),
+            ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
+
+  InputDecoration _searchDecoration(String hint, PitchColors p) =>
+      InputDecoration(
+        hintText: hint,
+        filled: true,
+        fillColor: p.glass,
+        prefixIcon: Icon(Icons.search_rounded, color: p.accent),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Aramayı temizle',
+                onPressed: () => setState(_search.clear),
+                icon: const Icon(Icons.close_rounded),
+              ),
+      );
 
   /// Category page: intro, search, one featured game and the remaining list.
   Widget _groupPage(GameGroup group) {
@@ -173,105 +241,106 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
         )
         .toList();
     final scaler = MediaQuery.textScalerOf(context);
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: scaler.scale(16) > 24 ? 96 : 64,
-        title: Row(
-          children: [
-            Flexible(child: Text(group.title, maxLines: 2)),
-            const SizedBox(width: 8),
-            Flexible(
-              child: HubPill(
-                '${games.length} MOD',
-                color: p.accent,
-                background: p.tint,
-                dot: true,
+    return StadiumBackdrop(
+      imageOpacity: 0.35,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          toolbarHeight: scaler.scale(16) > 24 ? 96 : 64,
+          title: Row(
+            children: [
+              Flexible(child: Text(group.title, maxLines: 2)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: HubPill(
+                  '${games.length} MOD',
+                  color: p.accent,
+                  background: p.tint,
+                  dot: true,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          actions: _economyActions(),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: p.border),
+          ),
         ),
-        actions: _economyActions(),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: p.border),
-        ),
-      ),
-      body: GameContent(
-        child: SizedBox.expand(
-          child: SingleChildScrollView(
-            key: PageStorageKey('games-${group.title}'),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(group.subtitle, style: text.headlineSmall),
-                const SizedBox(height: 6),
-                Text(
-                  '${games.length} oyun seni bekliyor.',
-                  style: text.bodyMedium?.copyWith(color: p.muted),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _search,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: '${group.title} modlarında ara',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Aramayı temizle',
-                            onPressed: () => setState(_search.clear),
-                            icon: const Icon(Icons.close_rounded),
-                          ),
+        body: GameContent(
+          child: SizedBox.expand(
+            child: SingleChildScrollView(
+              key: PageStorageKey('games-${group.title}'),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(group.subtitle, style: text.headlineSmall),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${games.length} oyun seni bekliyor.',
+                    style: text.bodyMedium?.copyWith(color: p.muted),
                   ),
-                ),
-                const SizedBox(height: 20),
-                if (query.isNotEmpty) ...[
-                  if (filtered.isEmpty)
-                    EmptyState(
-                      icon: Icons.search_off_rounded,
-                      title: 'Oyun bulunamadı',
-                      message: 'Başka bir oyun adı deneyebilirsin.',
-                      actionLabel: 'Aramayı temizle',
-                      onAction: () => setState(_search.clear),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    decoration: _searchDecoration(
+                      '${group.title} modlarında ara',
+                      p,
                     ),
-                  for (final game in filtered) ...[
-                    _ModeRow(game: game, tag: _modeTags[game.title]),
-                    const SizedBox(height: 12),
-                  ],
-                ] else ...[
-                  _FeaturedGame(
-                    game: featured,
-                    tag: _modeTags[featured.title],
-                    daily: _dailyFeatured.contains(featured.title),
                   ),
-                  if (others.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 24, bottom: 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'TÜM ${upperTr(group.title)} MODLARI',
-                              style: hubCaps(context),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${others.length} DİĞER MOD',
-                            style: hubCaps(context),
-                          ),
-                        ],
+                  const SizedBox(height: 20),
+                  if (query.isNotEmpty) ...[
+                    if (filtered.isEmpty)
+                      EmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'Oyun bulunamadı',
+                        message: 'Başka bir oyun adı deneyebilirsin.',
+                        actionLabel: 'Aramayı temizle',
+                        onAction: () => setState(_search.clear),
                       ),
-                    ),
-                    for (final game in others) ...[
+                    for (final game in filtered) ...[
                       _ModeRow(game: game, tag: _modeTags[game.title]),
                       const SizedBox(height: 12),
                     ],
+                  ] else ...[
+                    _FeaturedGame(
+                      game: featured,
+                      tag: _modeTags[featured.title],
+                      daily: _dailyFeatured.contains(featured.title),
+                    ),
+                    if (others.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 24, bottom: 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'TÜM ${upperTr(group.title)} MODLARI',
+                                style: hubCaps(context),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${others.length} DİĞER MOD',
+                              style: hubCaps(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                      for (final game in others) ...[
+                        _ModeRow(game: game, tag: _modeTags[game.title]),
+                        const SizedBox(height: 12),
+                      ],
+                    ],
                   ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -294,6 +363,7 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
       return StoryModeSelectionPage(resources: widget.resources);
     }
     if (group != null) return _groupPage(group);
+    final p = PitchColors.of(context);
     final query = _search.text.trim();
     final filtered = GameCatalog.games
         .where(
@@ -318,16 +388,9 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
                 TextField(
                   controller: _search,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Oyun veya mod ara (örn. Kadro, Transfer)',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Aramayı temizle',
-                            onPressed: () => setState(_search.clear),
-                            icon: const Icon(Icons.close_rounded),
-                          ),
+                  decoration: _searchDecoration(
+                    'Oyun veya mod ara (örn. Kadro, Transfer)',
+                    p,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -350,17 +413,17 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
                   HubSectionHeader(
                     'Katalog & Modlar',
                     icon: Icons.sports_soccer_rounded,
-                    iconColor: PitchColors.of(context).limeInk,
+                    iconColor: p.limeInk,
                     trailing: HubPill(
                       '${GameCatalog.groups.length} KATEGORİ',
-                      color: PitchColors.of(context).accent,
-                      background: PitchColors.of(context).tint,
+                      color: p.accent,
+                      background: p.tint,
                     ),
                   ),
                   Text(
                     '${_modeCount()} mod · ${storySubModes.length} hikâye dahil',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: PitchColors.of(context).muted,
+                      color: p.muted,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -378,24 +441,21 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
                   // width, and the story hero closes the catalog.
                   PitchTileGrid(
                     children: [
-                      for (final (i, group) in _regularGroups.indexed.take(
+                      for (final group in _regularGroups.take(
                         _regularGroups.length ~/ 2 * 2,
                       ))
-                        _groupTile(group, i),
+                        _groupTile(group),
                     ],
                   ),
                   if (_regularGroups.length.isOdd) ...[
                     const SizedBox(height: 16),
                     // PitchTile spaces its footer with a Spacer.
                     IntrinsicHeight(
-                      child: _groupTile(
-                        _regularGroups.last,
-                        _regularGroups.length - 1,
-                      ),
+                      child: _groupTile(_regularGroups.last),
                     ),
                   ],
                   const SizedBox(height: 16),
-                  _groupTile(_storyGroup, 0),
+                  _groupTile(_storyGroup),
                   if (widget.resources case final resources?)
                     ListenableBuilder(
                       listenable: resources,
@@ -451,45 +511,55 @@ class _MissionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final gold = hubAmber(context);
     final ready = missions.readyDailyCoins;
     return Semantics(
       button: true,
-      child: PitchPanel(
-        onTap: onTap,
-        child: Row(
-          children: [
-            HubIconBox(
-              Icons.military_tech_outlined,
-              color: gold,
-              background: gold.withValues(alpha: .12),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Günlük görevler', style: text.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    ready > 0
-                        ? '${groupedNumber(ready)} coin toplanmayı bekliyor'
-                        : 'Modları oyna, Link Coin kazan',
-                    style: text.bodySmall?.copyWith(
-                      color: ready > 0 ? gold : p.muted,
-                    ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: MatchdayGlassCard(
+            padding: const EdgeInsets.all(16),
+            borderRadius: 20,
+            borderColor: p.gold.withValues(alpha: dark ? 0.42 : 0.30),
+            child: Row(
+              children: [
+                HubIconBox(
+                  Icons.military_tech_outlined,
+                  color: gold,
+                  background: gold.withValues(alpha: .14),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Günlük görevler', style: text.titleSmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        ready > 0
+                            ? '${groupedNumber(ready)} coin toplanmayı bekliyor'
+                            : 'Modları oyna, Link Coin kazan',
+                        style: text.bodySmall?.copyWith(
+                          color: ready > 0 ? gold : p.muted,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                HubPill(
+                  '${missions.dailyCompletedCount}/${missions.dailyClaimLimit}',
+                  color: p.limeInk,
+                  background: p.limeTint,
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            HubPill(
-              '${missions.dailyCompletedCount}/${missions.dailyClaimLimit}',
-              color: p.limeInk,
-              background: p.limeTint,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -502,74 +572,142 @@ class _BotQuickMatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final modes = GameCatalog.vsBot.subtitle.split(' · ');
-    return HubHeroCard(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              HubIconBox(
-                GameCatalog.vsBot.icon,
-                size: 52,
-                background: p.background.withValues(alpha: .4),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(GameCatalog.vsBotLabel, style: text.titleLarge),
-                        HubPill('SOLO', color: p.accent, background: p.tint),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Kendi hızında antrenman yap. Yapay zekâ rakibine karşı '
-                      '${modes.length} farklı mod.',
-                      style: text.bodySmall?.copyWith(color: p.muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: p.accent.withValues(alpha: dark ? 0.58 : 0.40),
+          width: 1.4,
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? [p.tint.withValues(alpha: 0.90), p.glass]
+              : [p.tint, p.glass],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: p.accent.withValues(alpha: dark ? 0.16 : 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
-          const SizedBox(height: 14),
-          ExcludeSemantics(
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
               children: [
-                for (final mode in modes)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.7, -0.9),
+                          radius: 1.15,
+                          colors: [
+                            p.accent.withValues(alpha: dark ? 0.22 : 0.10),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: p.background.withValues(alpha: .45),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: p.border),
-                    ),
-                    child: Text(mode, style: text.labelMedium),
                   ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          _PosterBadgeEmblem(
+                            icon: GameCatalog.vsBot.icon,
+                            color: p.accent,
+                            size: 52,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment:
+                                      WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      GameCatalog.vsBotLabel,
+                                      style: text.titleLarge?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    HubPill(
+                                      'SOLO',
+                                      color: p.accent,
+                                      background: p.tint,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Kendi hızında antrenman yap. Yapay zekâ '
+                                  'rakibine karşı ${modes.length} farklı mod.',
+                                  style: text.bodySmall?.copyWith(
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      ExcludeSemantics(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final mode in modes)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: p.surface.withValues(
+                                    alpha: dark ? 0.65 : 0.85,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: p.border),
+                                ),
+                                child: Text(mode, style: text.labelMedium),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      MatchdayActionButton(
+                        label: 'Bota karşı oyna',
+                        leadingIcon: Icons.play_arrow_rounded,
+                        onPressed: onTap,
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          PitchAction(
-            label: 'Bota karşı oyna',
-            icon: Icons.play_arrow_rounded,
-            onPressed: onTap,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -620,75 +758,85 @@ class _FeaturedGame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final parts = game.subtitle.split(' · ');
     void open() => GameLauncher.open(context, game);
-    return HubHeroCard(
-      onTap: open,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              HubPill(
-                tag == null ? 'ÖNE ÇIKAN' : 'ÖNE ÇIKAN • $tag',
-                color: p.accent,
-                background: p.background.withValues(alpha: .4),
-                dot: true,
-              ),
-              if (daily)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('YENİ TUR', style: hubCaps(context, color: p.accent)),
-                    const SizedBox(width: 6),
-                    const DailyResetCountdown(),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              HubIconBox(
-                game.icon,
-                size: 52,
-                background: p.background.withValues(alpha: .4),
-              ),
-              const SizedBox(width: 14),
-              Expanded(child: Text(game.title, style: text.headlineSmall)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (parts.length > 1)
+    return MatchdayGlassCard(
+      padding: const EdgeInsets.all(20),
+      borderRadius: 24,
+      borderColor: p.accent.withValues(alpha: dark ? 0.56 : 0.40),
+      glowColor: p.accent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: open,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                for (final part in parts)
-                  HubPill(
-                    part,
-                    color: p.text,
-                    background: p.background.withValues(alpha: .4),
+                HubPill(
+                  tag == null ? 'ÖNE ÇIKAN' : 'ÖNE ÇIKAN • $tag',
+                  color: p.accent,
+                  background: p.tint,
+                  dot: true,
+                ),
+                if (daily)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('YENİ TUR', style: hubCaps(context, color: p.accent)),
+                      const SizedBox(width: 6),
+                      const DailyResetCountdown(),
+                    ],
                   ),
               ],
-            )
-          else
-            Text(
-              game.subtitle,
-              style: text.bodyMedium?.copyWith(color: p.muted),
             ),
-          const SizedBox(height: 16),
-          PitchAction(
-            label: 'Hemen Oyna',
-            icon: Icons.play_arrow_rounded,
-            onPressed: open,
-          ),
-        ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                _PosterBadgeEmblem(
+                  icon: game.icon,
+                  color: p.accent,
+                  size: 52,
+                ),
+                const SizedBox(width: 14),
+                Expanded(child: Text(game.title, style: text.headlineSmall)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (parts.length > 1)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final part in parts)
+                    HubPill(
+                      part,
+                      color: p.text,
+                      background: p.surface.withValues(
+                        alpha: dark ? 0.72 : 0.90,
+                      ),
+                    ),
+                ],
+              )
+            else
+              Text(
+                game.subtitle,
+                style: text.bodyMedium?.copyWith(color: p.muted),
+              ),
+            const SizedBox(height: 16),
+            MatchdayActionButton(
+              label: 'Hemen Oyna',
+              leadingIcon: Icons.play_arrow_rounded,
+              onPressed: open,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -706,38 +854,116 @@ class _ModeRow extends StatelessWidget {
     void open() => GameLauncher.open(context, game);
     return Semantics(
       button: true,
-      child: PitchPanel(
-        onTap: open,
-        child: Row(
-          children: [
-            HubIconBox(game.icon),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The genre sits above the title so long and short titles
-                  // line up the same way.
-                  if (tag != null) ...[
-                    Text(tag!, style: hubCaps(context, color: p.accent)),
-                    const SizedBox(height: 2),
-                  ],
-                  Text(game.title, style: text.titleSmall),
-                  const SizedBox(height: 4),
-                  Text(
-                    game.subtitle,
-                    style: text.bodySmall?.copyWith(color: p.muted),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: open,
+          child: MatchdayGlassCard(
+            padding: const EdgeInsets.all(16),
+            borderRadius: 20,
+            child: Row(
+              children: [
+                HubIconBox(game.icon),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // The genre sits above the title so long and short titles
+                      // line up the same way.
+                      if (tag != null) ...[
+                        Text(tag!, style: hubCaps(context, color: p.accent)),
+                        const SizedBox(height: 2),
+                      ],
+                      Text(game.title, style: text.titleSmall),
+                      const SizedBox(height: 4),
+                      Text(
+                        game.subtitle,
+                        style: text.bodySmall?.copyWith(color: p.muted),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                ExcludeSemantics(
+                  child: HubCompactAction(
+                    label: 'Oyna',
+                    icon: Icons.chevron_right_rounded,
+                    outlined: true,
+                    onPressed: open,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            ExcludeSemantics(
-              child: HubCompactAction(
-                label: 'Oyna',
-                icon: Icons.chevron_right_rounded,
-                outlined: true,
-                onPressed: open,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PosterBadgeEmblem extends StatelessWidget {
+  const _PosterBadgeEmblem({
+    required this.icon,
+    required this.color,
+    this.size = 46,
+  });
+
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.30),
+          gradient: RadialGradient(
+            colors: [
+              color.withValues(alpha: 0.32),
+              color.withValues(alpha: 0.08),
+            ],
+          ),
+          border: Border.all(
+            color: color.withValues(alpha: 0.52),
+            width: 1.2,
+          ),
+        ),
+        child: Icon(icon, size: size * 0.52, color: color),
+      ),
+    );
+  }
+}
+
+class _TacticalSquadEmblem extends StatelessWidget {
+  const _TacticalSquadEmblem({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 46,
+        height: 46,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            _PosterBadgeEmblem(icon: Icons.groups_rounded, color: color),
+            Positioned(
+              right: 5,
+              top: 5,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _MiniDot(color: color),
+                  const SizedBox(width: 2),
+                  _MiniDot(color: color),
+                ],
               ),
             ),
           ],
@@ -745,4 +971,155 @@ class _ModeRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CareerRadarEmblem extends StatelessWidget {
+  const _CareerRadarEmblem({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: RadialGradient(
+            colors: [
+              color.withValues(alpha: 0.28),
+              color.withValues(alpha: 0.07),
+            ],
+          ),
+          border: Border.all(color: color.withValues(alpha: 0.50), width: 1.2),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: color.withValues(alpha: 0.35),
+                  width: 1,
+                ),
+              ),
+            ),
+            Icon(Icons.route_rounded, size: 22, color: color),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WordTilesEmblem extends StatelessWidget {
+  const _WordTilesEmblem({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 46,
+        height: 46,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _EmblemTile(
+                  letter: 'A',
+                  bg: PitchColors.lime,
+                  fg: PitchColors.onAction,
+                ),
+                const SizedBox(width: 3),
+                _EmblemTile(
+                  letter: 'B',
+                  bg: color.withValues(alpha: 0.22),
+                  fg: color,
+                ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _EmblemTile(
+                  letter: 'C',
+                  bg: p.raised,
+                  fg: p.muted,
+                  border: p.border,
+                ),
+                const SizedBox(width: 3),
+                _EmblemTile(
+                  letter: 'D',
+                  bg: p.gold.withValues(alpha: 0.25),
+                  fg: p.gold,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmblemTile extends StatelessWidget {
+  const _EmblemTile({
+    required this.letter,
+    required this.bg,
+    required this.fg,
+    this.border,
+  });
+
+  final String letter;
+  final Color bg;
+  final Color fg;
+  final Color? border;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 20,
+      height: 20,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+        border: border == null ? null : Border.all(color: border!),
+      ),
+      child: Text(
+        letter,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontFamily: 'Satoshi',
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          color: fg,
+          height: 1,
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniDot extends StatelessWidget {
+  const _MiniDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 4,
+    height: 4,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }

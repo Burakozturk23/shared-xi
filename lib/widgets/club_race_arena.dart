@@ -69,6 +69,8 @@ class ClubRaceScoreCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
     final timed = countdown != null || secondsLeft != null;
@@ -84,6 +86,7 @@ class ClubRaceScoreCard extends StatelessWidget {
         : Arena.lime;
     Widget side(ClubRaceSide s, {required bool mine}) {
       final tone = mine ? Arena.lime : hubAmber(context);
+      final scoreValue = s.display ?? '${s.score}';
       return Expanded(
         child: Column(
           crossAxisAlignment: mine
@@ -108,13 +111,29 @@ class ClubRaceScoreCard extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
-              child: Text(
-                s.display ?? '${s.score}',
-                maxLines: 1,
-                style: text.displaySmall?.copyWith(
-                  color: tone,
-                  fontWeight: FontWeight.w900,
-                  height: 1.1,
+              child: AnimatedSwitcher(
+                duration: disableAnim
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.18),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  scoreValue,
+                  key: ValueKey(scoreValue),
+                  maxLines: 1,
+                  style: text.displaySmall?.copyWith(
+                    color: tone,
+                    fontWeight: FontWeight.w900,
+                    height: 1.1,
+                  ),
                 ),
               ),
             ),
@@ -152,14 +171,31 @@ class ClubRaceScoreCard extends StatelessWidget {
     }
 
     final shown = countdown ?? left;
+    final turnGlow = myTurn == true
+        ? Arena.lime
+        : myTurn == false
+        ? hubAmber(context)
+        : p.accent;
+    final statusBg = myTurn == true
+        ? PitchColors.lime
+        : myTurn == false
+        ? hubAmber(context).withValues(alpha: dark ? 0.22 : 0.15)
+        : p.tint;
+    final statusFg = myTurn == true
+        ? PitchColors.onAction
+        : myTurn == false
+        ? hubAmber(context)
+        : p.accent;
+
     return ArenaCard(
+      glow: turnGlow,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           side(me, mine: true),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Column(
               children: [
                 if (!timed)
@@ -171,8 +207,18 @@ class ClubRaceScoreCard extends StatelessWidget {
                         : 'Kalan süre $shown saniye',
                     excludeSemantics: true,
                     child: RepaintBoundary(
-                      child: SizedBox.square(
-                        dimension: 68,
+                      child: Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              clock.withValues(alpha: dark ? 0.20 : 0.10),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -182,54 +228,67 @@ class ClubRaceScoreCard extends StatelessWidget {
                                   : (left / (totalSeconds ?? 1).clamp(1, 9999))
                                         .clamp(0.0, 1.0),
                               strokeWidth: 5,
+                              strokeCap: StrokeCap.round,
                               backgroundColor: p.border,
                               color: clock,
                             ),
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: FittedBox(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    '$shown',
-                                    style: text.titleLarge?.copyWith(
-                                      fontWeight: FontWeight.w900,
-                                      color: clock,
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: FittedBox(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '$shown',
+                                      style: text.titleLarge?.copyWith(
+                                        fontWeight: FontWeight.w900,
+                                        color: clock,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    countdown != null ? 'BAŞLIYOR' : 'SN',
-                                    style: text.labelSmall?.copyWith(
-                                      color: p.muted,
+                                    Text(
+                                      countdown != null ? 'BAŞLIYOR' : 'SN',
+                                      style: text.labelSmall?.copyWith(
+                                        color: p.muted,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                     ),
                   ),
                 if (status != null)
-                  Container(
-                    padding: const EdgeInsets.only(top: 6),
-                    // Large type: the line shrinks instead of squeezing the sides.
-                    constraints: const BoxConstraints(maxWidth: 84),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        status!,
-                        style: text.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: .8,
-                          color: myTurn == null
-                              ? p.accent
-                              : myTurn!
-                              ? Arena.lime
-                              : hubAmber(context),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 96),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(999),
+                            border: myTurn == true
+                                ? null
+                                : Border.all(
+                                    color: statusFg.withValues(alpha: 0.45),
+                                  ),
+                          ),
+                          child: Text(
+                            status!,
+                            style: text.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: .7,
+                              color: statusFg,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -520,11 +579,18 @@ class ClubRaceInputBar extends StatelessWidget {
         : noMatch && results.isEmpty
         ? 'Bu isimle futbolcu bulunamadı. Soyadını ya da kısa adını dene.'
         : null;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: p.surface,
+      color: p.glass,
       child: Container(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: p.border)),
+          border: Border(
+            top: BorderSide(
+              color: _open
+                  ? p.accent.withValues(alpha: dark ? 0.38 : 0.28)
+                  : p.border,
+            ),
+          ),
         ),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
         child: Column(
@@ -606,9 +672,24 @@ class ClubRaceInputBar extends StatelessWidget {
                 isDense: true,
                 filled: true,
                 fillColor: p.background,
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: _open ? p.accent : p.muted,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: _open
+                        ? p.accent.withValues(alpha: dark ? 0.55 : 0.42)
+                        : p.border,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: p.accent, width: 1.6),
                 ),
                 suffixIcon: searching
                     ? const Padding(
@@ -668,46 +749,77 @@ class ArenaGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
-    return Column(
-      children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: p.limeTint,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Arena.lime.withValues(alpha: .3),
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.grid_3x3_rounded,
-                      color: Arena.lime,
-                    ),
-                  ),
-                ),
-              ),
-              for (final w in top) Expanded(child: w),
-            ],
-          ),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: p.glass,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: p.border.withValues(alpha: dark ? 0.85 : 0.70),
         ),
-        for (var row = 0; row < 3; row++)
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: left[row]),
-                for (var col = 0; col < 3; col++)
-                  Expanded(child: cell(row * 3 + col)),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          colors: [
+                            Arena.lime.withValues(alpha: dark ? 0.28 : 0.22),
+                            p.limeTint,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Arena.lime.withValues(alpha: 0.45),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Arena.lime.withValues(
+                              alpha: dark ? 0.18 : 0.10,
+                            ),
+                            blurRadius: 10,
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.grid_3x3_rounded,
+                        color: dark ? Arena.lime : p.limeInk,
+                      ),
+                    ),
+                  ),
+                ),
+                for (final w in top) Expanded(child: w),
               ],
             ),
           ),
-      ],
+          for (var row = 0; row < 3; row++)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: left[row]),
+                  for (var col = 0; col < 3; col++)
+                    Expanded(child: cell(row * 3 + col)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -720,14 +832,26 @@ class _Versus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: 68,
       height: 68,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: color.withValues(alpha: .1),
+        gradient: RadialGradient(
+          colors: [
+            color.withValues(alpha: dark ? 0.24 : 0.16),
+            color.withValues(alpha: 0.05),
+          ],
+        ),
         border: Border.all(color: color, width: 2.5),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: dark ? 0.24 : 0.12),
+            blurRadius: 12,
+          ),
+        ],
       ),
       child: Text(
         'VS',

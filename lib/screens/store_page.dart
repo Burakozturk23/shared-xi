@@ -11,8 +11,11 @@ import '../models/user_avatar_catalog.dart';
 import '../models/economy_models.dart';
 import '../models/store_collection.dart';
 import '../services/store_gateway.dart';
+import '../theme/ortak_saha_theme.dart';
+import '../widgets/matchday_rarity.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../widgets/user_avatar_badge.dart';
 import '../widgets/profile_kit.dart';
 import 'premium_page.dart';
@@ -21,11 +24,17 @@ import 'coin_packs_page.dart';
 import 'progression_center_page.dart';
 
 class StorePage extends StatefulWidget {
-  const StorePage({super.key, this.gateway = const StoreGateway(),
-    this.initialTab = 'avatar', this.initialAvatarId});
+  const StorePage({
+    super.key,
+    this.gateway = const StoreGateway(),
+    this.initialTab = 'avatar',
+    this.initialAvatarId,
+    this.embedded = false,
+  });
   final String initialTab;
   final String? initialAvatarId;
   final StoreGateway gateway;
+  final bool embedded;
   @override
   State<StorePage> createState() => _StorePageState();
 }
@@ -256,49 +265,69 @@ class _StorePageState extends State<StorePage> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_busy,
-    child: Scaffold(
-      appBar: AppBar(
-        title: const Text('Mağaza'),
-        actions: [
-          if (_tab == 'avatar') IconButton(
-            tooltip: 'Filtrelere dön', icon: const Icon(Icons.tune_rounded),
-            onPressed: () {
-              if (_scroll.hasClients) _scroll.animateTo(0,
-                duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-            },
+  Widget build(BuildContext context) {
+    final body = SafeArea(
+      top: !widget.embedded,
+      bottom: !widget.embedded,
+      child: !widget.gateway.connected
+          ? SocialAccountGate(
+              title: 'Koleksiyonun hep seninle.',
+              message:
+                  'Desteklerini, avatarlarını ve profil formalarını Google hesabına bağlı Linkball profilinde sakla.',
+              onReturn: () {
+                setState(() {});
+                _load();
+              },
+            )
+          : _data == null
+          ? _error
+                ? SocialNotice(
+                    title: 'Mağaza yüklenemedi',
+                    message: 'Bağlantını kontrol edip tekrar dene.',
+                    onAction: _load,
+                  )
+                : const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(onRefresh: _load, child: _content()),
+    );
+    if (widget.embedded) return body;
+    return PopScope(
+      canPop: !_busy,
+      child: StadiumBackdrop(
+        imageOpacity: 0.35,
+        showPitchLines: false,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            title: const Text('Mağaza'),
+            actions: [
+              if (_tab == 'avatar')
+                IconButton(
+                  tooltip: 'Filtrelere dön',
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: () {
+                    if (_scroll.hasClients)
+                      _scroll.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOut,
+                      );
+                  },
+                ),
+              IconButton(
+                tooltip: 'Yenile',
+                onPressed: _loading || _busy ? null : _load,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
           ),
-          IconButton(
-            tooltip: 'Yenile',
-            onPressed: _loading || _busy ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
+          body: body,
+        ),
       ),
-      body: SafeArea(
-        child: !widget.gateway.connected
-            ? SocialAccountGate(
-                title: 'Koleksiyonun hep seninle.',
-                message:
-                    'Desteklerini, avatarlarını ve profil formalarını Google hesabına bağlı Linkball profilinde sakla.',
-                onReturn: () {
-                  setState(() {});
-                  _load();
-                },
-              )
-            : _data == null
-            ? _error
-                  ? SocialNotice(
-                      title: 'Mağaza yüklenemedi',
-                      message: 'Bağlantını kontrol edip tekrar dene.',
-                      onAction: _load,
-                    )
-                  : const Center(child: CircularProgressIndicator())
-            : RefreshIndicator(onRefresh: _load, child: _content()),
-      ),
-    ),
-  );
+    );
+  }
   Widget _content() {
     final d = _data!;
     final avatarOffers = avatarStoreOffers(d.offers);
@@ -333,14 +362,26 @@ class _StorePageState extends State<StorePage> {
                 const LinearProgressIndicator(),
               if (_tab == 'avatar')
                 PitchPanel(child: Wrap(
-                  spacing: 16, runSpacing: 8,
+                  spacing: 12, runSpacing: 8,
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text('${d.wallet.coins} Link Coin', style: Theme.of(context).textTheme.titleMedium),
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : () => _open(const CoinPacksPage()),
-                      icon: const Icon(Icons.toll_outlined), label: const Text('Coin al')),
+                    Wrap(
+                      spacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _open(const CoinPacksPage()),
+                          icon: const Icon(Icons.toll_outlined), label: const Text('Coin al')),
+                        if (widget.embedded)
+                          IconButton(
+                            tooltip: 'Yenile',
+                            onPressed: _loading || _busy ? null : _load,
+                            icon: const Icon(Icons.refresh_rounded),
+                          ),
+                      ],
+                    ),
                   ],
                 ))
               else SocialHero(
@@ -351,6 +392,7 @@ class _StorePageState extends State<StorePage> {
                 footer: Wrap(
                   spacing: 8,
                   runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     OutlinedButton.icon(
                       onPressed: _busy
@@ -365,6 +407,12 @@ class _StorePageState extends State<StorePage> {
                           : () => _open(const ProgressionCenterPage()),
                       child: const Text('Görevlerle kazan'),
                     ),
+                    if (widget.embedded)
+                      IconButton(
+                        tooltip: 'Yenile',
+                        onPressed: _loading || _busy ? null : _load,
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
                   ],
                 ),
               ),
@@ -558,24 +606,51 @@ class _StorePageState extends State<StorePage> {
   }
 
   /// İpucu v2: the Pro Joker is not sold; Pro players see their stock, others a way to Pro.
-  Widget _jokerCard(int joker) => PitchPanel(
-    key: ValueKey(joker > 0 ? 'store-joker' : 'store-joker-teaser'),
-    child: Row(children: [
-      const Icon(Icons.auto_awesome),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(joker > 0 ? "Joker · Pro'ya özel · ×$joker" : "Joker İpucu · Pro'ya özel",
-            style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 4),
-        Text(joker > 0 ? 'Herhangi bir ipucunun yerine kullanılır; panelde seçersin.' :
-            'Her oyunda herhangi bir ipucunun yerine geçer. Pro sandığı ve sezon Pro şeridinden gelir.',
-            style: Theme.of(context).textTheme.bodySmall),
-      ])),
-      if (joker == 0) TextButton(onPressed: _busy ? null : () => _open(const PremiumPage()), child: const Text('Pro')),
-    ]),
-  );
+  Widget _jokerCard(int joker) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rarity = MatchdayRarityStyle.legendary(p, dark: dark);
+    return MatchdayRarityCard(
+      key: ValueKey(joker > 0 ? 'store-joker' : 'store-joker-teaser'),
+      style: rarity,
+      child: Row(
+        children: [
+          Icon(Icons.auto_awesome, color: rarity.badgeFg),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  joker > 0
+                      ? "Joker · Pro'ya özel · ×$joker"
+                      : "Joker İpucu · Pro'ya özel",
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  joker > 0
+                      ? 'Herhangi bir ipucunun yerine kullanılır; panelde seçersin.'
+                      : 'Her oyunda herhangi bir ipucunun yerine geçer. Pro sandığı ve sezon Pro şeridinden gelir.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (joker == 0)
+            TextButton(
+              onPressed: _busy ? null : () => _open(const PremiumPage()),
+              child: const Text('Pro'),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _card(StoreOffer o) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rarity = MatchdayRarityStyle.forStoreOffer(o, p, dark: dark);
     final stock = _data!.inventory[o.itemId];
     final owned = stock != null && stock.quantity > 0;
     final equipped = o.itemType == 'avatar'
@@ -583,32 +658,56 @@ class _StorePageState extends State<StorePage> {
         : o.itemType == 'kit' && _data!.selectedKitId == o.itemId;
     final enough = _data!.wallet.coins >= o.priceCoins;
     final kit = profileKit(o.itemId);
+    final medalAccent = rarity.rarity == MatchdayRarity.standard
+        ? socialAccent(context)
+        : rarity.borderColor;
     return Padding(
       // Boost packs share an inventory item, but each pack is a distinct offer.
       key: ValueKey('store-${o.isAvatar ? o.itemId : o.offerId}'),
       padding: const EdgeInsets.only(bottom: 12),
-      child: PitchPanel(
+      child: MatchdayRarityCard(
+        style: rarity,
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: o.isAvatar
-                  ? UserAvatarBadge(avatarId: o.itemId, radius: 32)
-                  : kit != null
-                  ? ProfileKitView(kit: kit)
-                  : _BoostMedal(icon: o.boostIcon, units: o.units),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      rarity.glowColor.withValues(alpha: dark ? 0.24 : 0.14),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+                child: o.isAvatar
+                    ? UserAvatarBadge(avatarId: o.itemId, radius: 32)
+                    : kit != null
+                    ? ProfileKitView(kit: kit)
+                    : _BoostMedal(
+                        icon: o.boostIcon,
+                        units: o.units,
+                        accentColor: medalAccent,
+                      ),
+              ),
             ),
-            const SizedBox(height: 12),
-            if (o.itemType == 'boost') Align(
-              alignment: Alignment.centerLeft,
-              child: _Tag(o.units > 1 ? '${o.boostCategory} · Paket' : o.boostCategory),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                MatchdayRarityBadge(style: rarity),
+                if (o.itemType == 'boost')
+                  _Tag(o.units > 1 ? '${o.boostCategory} · Paket' : o.boostCategory),
+                if (o.isAvatar && o.priceCoins >= 450 && !o.isPreview)
+                  _Tag('Özel', key: ValueKey('store-special-${o.itemId}')),
+              ],
             ),
-            if (o.itemType == 'boost') const SizedBox(height: 6),
-            if (o.isAvatar && o.priceCoins >= 450 && !o.isPreview) Align(
-              alignment: Alignment.centerLeft,
-              child: _Tag('Özel', key: ValueKey('store-special-${o.itemId}')),
-            ),
-            if (o.isAvatar && o.priceCoins >= 450 && !o.isPreview) const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(o.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
@@ -791,12 +890,17 @@ class _Tag extends StatelessWidget {
 
 /// Round support emblem; packs show their count on a small badge.
 class _BoostMedal extends StatelessWidget {
-  const _BoostMedal({required this.icon, required this.units});
+  const _BoostMedal({
+    required this.icon,
+    required this.units,
+    this.accentColor,
+  });
   final IconData icon;
   final int units;
+  final Color? accentColor;
   @override
   Widget build(BuildContext context) {
-    final accent = socialAccent(context);
+    final accent = accentColor ?? socialAccent(context);
     return SizedBox(
       width: 72, height: 64,
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [

@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_xi/app/app_preferences.dart';
 import 'package:shared_xi/widgets/hub_ui.dart';
+import 'package:shared_xi/widgets/matchday_bottom_nav.dart';
 import 'package:shared_xi/app/game_catalog.dart';
 import 'package:shared_xi/main.dart';
 import 'package:shared_xi/screens/app_settings_page.dart';
+import 'package:shared_xi/screens/app_shell.dart';
 import 'package:shared_xi/screens/games_catalog_page.dart';
 import 'package:shared_xi/screens/entry_gate_page.dart';
 import 'package:shared_xi/screens/onboarding_page.dart';
@@ -94,7 +96,7 @@ void main() {
     expect(find.byType(EntryGatePage), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('entry-guest')));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(MatchdayBottomNav), findsOneWidget);
     final restored = await AppPreferences.load();
     addTearDown(restored.dispose);
     expect(restored.onboardingComplete, isTrue);
@@ -104,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(OnboardingPage), findsNothing);
     expect(find.byType(EntryGatePage), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(MatchdayBottomNav), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -112,7 +114,7 @@ void main() {
     tester,
   ) async {
     await openApp(tester);
-    for (final tab in ['Ana Sayfa', 'Oyunlar', 'Online', 'Profil']) {
+    for (final tab in ['Mağaza', 'Modlar', 'ARENA', 'Günlük', 'Profil']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       expect(
@@ -125,13 +127,15 @@ void main() {
       );
       expect(find.byType(HubEconomyPills), findsOneWidget, reason: tab);
     }
+    // Allow staggered WarmUp waves from GamesCatalogPage to settle cleanly.
+    await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
   });
   testWidgets(
     'Groups open their own list and global search survives tab back',
     (tester) async {
       await openApp(tester);
-      await tester.tap(find.text('Oyunlar').last);
+      await tester.tap(find.text('Modlar').last);
       await tester.pumpAndSettle();
       expect(find.text('Botla oyna'), findsOneWidget);
       expect(find.byType(PitchTile), findsNWidgets(6));
@@ -161,10 +165,12 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        0,
+        tester
+            .widget<MatchdayBottomNav>(find.byType(MatchdayBottomNav))
+            .selectedIndex,
+        AppShell.arenaTabIndex,
       );
-      await tester.tap(find.text('Oyunlar').last);
+      await tester.tap(find.text('Modlar').last);
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -187,15 +193,36 @@ void main() {
     final prefs = await openApp(tester);
     await prefs.setTheme(ThemeMode.light);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Online').last);
+
+    // Arena defaults to 1v1 Online: SAHAYA ÇIK requires a persistent account.
+    await tester.tap(find.byKey(const ValueKey('arena-play-cta')));
     await tester.pumpAndSettle();
-    for (final label in ['Hemen Eşleş', 'Oda Aç', 'Kodu Gir']) {
-      // Centre the action so the navigation bar cannot cover it.
-      Scrollable.ensureVisible(tester.element(find.text(label)), alignment: .5);
+    expect(find.byType(LinkballSignInPage), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.byType(LinkballSignInPage))).brightness,
+      Brightness.light,
+    );
+    expect(
+      tester
+          .widget<LinkballSignInPage>(find.byType(LinkballSignInPage))
+          .allowSkip,
+      isFalse,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    // Switching to Arkadaşla preserves the gate for SAHAYA ÇIK, Oda Aç and Kodu Gir.
+    await tester.tap(find.text('Arkadaşla'));
+    await tester.pumpAndSettle();
+    for (final label in ['SAHAYA ÇIK', 'Oda Aç', 'Kodu Gir']) {
+      Scrollable.ensureVisible(
+        tester.element(find.text(label)),
+        alignment: 0.5,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
-      expect(find.byType(LinkballSignInPage), findsOneWidget);
+      expect(find.byType(LinkballSignInPage), findsOneWidget, reason: label);
       expect(
         Theme.of(tester.element(find.byType(LinkballSignInPage))).brightness,
         Brightness.light,
@@ -210,8 +237,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(LinkballSignInPage), findsNothing);
       expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        2,
+        tester
+            .widget<MatchdayBottomNav>(find.byType(MatchdayBottomNav))
+            .selectedIndex,
+        AppShell.arenaTabIndex,
       );
       expect(tester.takeException(), isNull);
     }
@@ -221,7 +250,7 @@ void main() {
     tester,
   ) async {
     final prefs = await openApp(tester);
-    await tester.tap(find.text('Oyunlar').last);
+    await tester.tap(find.text('Modlar').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ayarlar'));
     await tester.pumpAndSettle();

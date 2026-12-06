@@ -683,32 +683,43 @@ class HubEconomyPills extends StatelessWidget {
     required this.resources,
     required this.onCoins,
     required this.onEnergy,
+    this.stacked = false,
   });
   final HomeResourcesController resources;
   final VoidCallback onCoins, onEnergy;
+  final bool stacked;
 
   /// Shell wiring: coins open the store (or sign-in for guests), energy
   /// opens the energy sheet and re-reads the server state afterwards.
-  static Widget live(BuildContext context, HomeResourcesController resources) =>
-      ListenableBuilder(
-        listenable: resources,
-        builder: (context, _) => HubEconomyPills(
-          resources: resources,
-          onCoins: () async {
-            await Navigator.of(context).push(
-              LinkballRoute(
-                builder: (_) => resources.account?.linked == true
-                    ? const StorePage()
-                    : const LinkballSignInPage(allowSkip: false),
-              ),
-            );
-          },
-          onEnergy: () async {
-            await showEnergySheet(context);
-            await resources.refreshEnergy();
-          },
-        ),
-      );
+  static Widget live(
+    BuildContext context,
+    HomeResourcesController resources, {
+    bool stacked = false,
+    VoidCallback? onStore,
+  }) => ListenableBuilder(
+    listenable: resources,
+    builder: (context, _) => HubEconomyPills(
+      resources: resources,
+      stacked: stacked,
+      onCoins: () async {
+        if (onStore != null && resources.account?.linked == true) {
+          onStore();
+          return;
+        }
+        await Navigator.of(context).push(
+          LinkballRoute(
+            builder: (_) => resources.account?.linked == true
+                ? const StorePage()
+                : const LinkballSignInPage(allowSkip: false),
+          ),
+        );
+      },
+      onEnergy: () async {
+        await showEnergySheet(context);
+        await resources.refreshEnergy();
+      },
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -739,32 +750,45 @@ class HubEconomyPills extends StatelessWidget {
         : refill != null
         ? '+1 enerji ${_clock(refill)}'
         : 'Dolum ve bonuslar';
+    final coinPill = _Pill(
+      label:
+          'Link Coin: $coins. ${resources.walletFailed
+              ? 'Yenilemek için aşağı çek'
+              : linked
+              ? 'Mağazaya git'
+              : 'Hesabını bağla'}',
+      icon: Icons.monetization_on_rounded,
+      iconColor: stacked ? p.gold : hubAmber(context),
+      value: coins,
+      trailing: Icon(Icons.add_rounded, size: stacked ? 13 : 14, color: p.limeInk),
+      onTap: onCoins,
+      background: stacked ? p.glass : p.surface,
+      borderColor: stacked ? p.gold.withValues(alpha: 0.38) : p.border,
+      minHeight: stacked ? 26 : 32,
+      compact: stacked,
+    );
+    final energyPill = _Pill(
+      label:
+          'Taktik Enerji: ${energyKnown ? '$available / $capacity' : '—'}. $energyNote',
+      icon: Icons.bolt_rounded,
+      iconColor: stacked ? p.accent : p.limeInk,
+      value: energyKnown ? '$available/$capacity' : '—',
+      onTap: onEnergy,
+      background: stacked ? p.glass : p.surface,
+      borderColor: stacked ? p.accent.withValues(alpha: 0.38) : p.border,
+      minHeight: stacked ? 26 : 32,
+      compact: stacked,
+    );
+    if (stacked) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [coinPill, const SizedBox(height: 4), energyPill],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        _Pill(
-          label:
-              'Link Coin: $coins. ${resources.walletFailed
-                  ? 'Yenilemek için aşağı çek'
-                  : linked
-                  ? 'Mağazaya git'
-                  : 'Hesabını bağla'}',
-          icon: Icons.monetization_on_rounded,
-          iconColor: hubAmber(context),
-          value: coins,
-          trailing: Icon(Icons.add_rounded, size: 14, color: p.limeInk),
-          onTap: onCoins,
-        ),
-        const SizedBox(width: 4),
-        _Pill(
-          label:
-              'Taktik Enerji: ${energyKnown ? '$available / $capacity' : '—'}. $energyNote',
-          icon: Icons.bolt_rounded,
-          iconColor: p.limeInk,
-          value: energyKnown ? '$available/$capacity' : '—',
-          onTap: onEnergy,
-        ),
-      ],
+      children: [coinPill, const SizedBox(width: 4), energyPill],
     );
   }
 }
@@ -779,11 +803,17 @@ class _Pill extends StatelessWidget {
     required this.iconColor,
     required this.value,
     required this.onTap,
+    required this.background,
+    required this.borderColor,
+    required this.minHeight,
+    required this.compact,
     this.trailing,
   });
   final String label, value;
   final IconData icon;
-  final Color iconColor;
+  final Color iconColor, background, borderColor;
+  final double minHeight;
+  final bool compact;
   final Widget? trailing;
   final VoidCallback onTap;
 
@@ -796,26 +826,27 @@ class _Pill extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: Material(
-        color: p.surface,
-        shape: StadiumBorder(side: BorderSide(color: p.border)),
+        color: background,
+        shape: StadiumBorder(side: BorderSide(color: borderColor)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: ConstrainedBox(
-            // Visual height 32; the app bar row keeps the 48 dp touch band.
-            constraints: const BoxConstraints(minHeight: 32),
+            // Visual height 32 (or 26 stacked); the app bar row keeps the 48 dp touch band.
+            constraints: BoxConstraints(minHeight: minHeight),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 15, color: iconColor),
+                  Icon(icon, size: compact ? 14 : 15, color: iconColor),
                   const SizedBox(width: 4),
                   Text(
                     value,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontSize: 13,
+                      fontSize: compact ? 12 : 13,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: p.text,
                     ),
                   ),

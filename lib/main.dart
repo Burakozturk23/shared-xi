@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'screens/welcome_page.dart';
 import 'screens/entry_gate_page.dart';
+import 'screens/matchday_splash_page.dart';
 import 'screens/onboarding_page.dart';
 import 'app/app_preferences.dart';
 import 'app/app_feedback.dart';
@@ -29,7 +30,7 @@ Future<void> main() async {
   // Firebase Core + App Check + telemetry start immediately after the first
   // rendered frame. AuthService joins the same concurrency-safe bootstrap if
   // the user enters an online/auth-required mode before background warmup ends.
-  runApp(SharedXIApp(preferences: preferences));
+  runApp(SharedXIApp(preferences: preferences, showSplash: true));
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
     GameAudio.instance?.start();
@@ -57,14 +58,24 @@ Future<void> main() async {
 }
 
 class SharedXIApp extends StatefulWidget {
-  const SharedXIApp({super.key, required this.preferences});
+  const SharedXIApp({
+    super.key,
+    required this.preferences,
+    this.showSplash = false,
+    this.splashBootstrap,
+    this.splashMinDuration = const Duration(milliseconds: 1200),
+  });
   final AppPreferences preferences;
+  final bool showSplash;
+  final Future<void> Function()? splashBootstrap;
+  final Duration splashMinDuration;
   @override
   State<SharedXIApp> createState() => _SharedXIAppState();
 }
 
 class _SharedXIAppState extends State<SharedXIApp> {
   final _appearance = RouteAppearanceObserver();
+  late bool _showSplash;
   late bool _showOnboarding;
 
   /// The entry gate follows the slides on a fresh install only; players who
@@ -73,6 +84,7 @@ class _SharedXIAppState extends State<SharedXIApp> {
   @override
   void initState() {
     super.initState();
+    _showSplash = widget.showSplash;
     _showOnboarding = !widget.preferences.onboardingComplete;
   }
 
@@ -115,16 +127,36 @@ class _SharedXIAppState extends State<SharedXIApp> {
             },
           ),
           navigatorObservers: [_appearance],
-          home: _showOnboarding
-              ? OnboardingPage(
-                  onComplete: () => setState(() {
-                    _showOnboarding = false;
-                    _showGate = !widget.preferences.entryGateComplete;
-                  }),
-                )
-              : _showGate
-              ? EntryGatePage(onDone: () => setState(() => _showGate = false))
-              : const WelcomePage(),
+          home: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: _showSplash
+                ? MatchdaySplashPage(
+                    key: const ValueKey('matchday-splash'),
+                    minDuration: widget.splashMinDuration,
+                    bootstrap:
+                        widget.splashBootstrap ??
+                        () => CloudBootstrap.ensureInitialized().catchError((_) {}),
+                    onReady: () {
+                      if (mounted) setState(() => _showSplash = false);
+                    },
+                  )
+                : _showOnboarding
+                ? OnboardingPage(
+                    key: const ValueKey('onboarding'),
+                    onComplete: () => setState(() {
+                      _showOnboarding = false;
+                      _showGate = !widget.preferences.entryGateComplete;
+                    }),
+                  )
+                : _showGate
+                ? EntryGatePage(
+                    key: const ValueKey('entry-gate'),
+                    onDone: () => setState(() => _showGate = false),
+                  )
+                : const WelcomePage(key: ValueKey('welcome')),
+          ),
         ),
       ),
     );

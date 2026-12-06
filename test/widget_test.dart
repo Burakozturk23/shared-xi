@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_xi/screens/welcome_page.dart';
 import 'package:shared_xi/theme/app_theme.dart';
+import 'package:shared_xi/widgets/matchday_bottom_nav.dart';
 
 void main() {
   testWidgets(
-    'Home prioritizes daily games and discovery without cloud or database',
+    'Arena shell exposes 5 tabs, daily games and mode catalog without cloud or database',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -15,16 +16,40 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('LINKBALL'), findsOneWidget);
-      expect(find.text('Ortak Oyuncu Keşfi'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Günün Futbolcusu'), 200);
+      expect(find.text('ARENA'), findsWidgets);
+      expect(find.text('SAHAYA ÇIK'), findsOneWidget);
+      expect(find.byType(MatchdayBottomNav), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('GÜNÜN SERİSİ'),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(const PageStorageKey('arena')),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('GÜNÜN SERİSİ'), findsOneWidget);
+      expect(find.text('GÖREV & SANDIK'), findsOneWidget);
+
+      await tester.tap(find.text('Günlük').last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Günün Futbolcusu'),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(const PageStorageKey('daily')),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Günün Futbolcusu'), findsOneWidget);
       expect(find.text('Günün Maçları'), findsOneWidget);
-      expect(find.text('Tüm oyunları keşfet'), findsNothing);
-      expect(find.byType(NavigationDestination), findsNWidgets(4));
-      await tester.tap(find.text('Oyunlar').last);
+
+      await tester.tap(find.text('Modlar').last);
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget);
+      // Allow staggered WarmUp waves from GamesCatalogPage to settle cleanly.
+      await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
     },
   );

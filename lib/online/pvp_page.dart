@@ -22,10 +22,12 @@ import '../services/warm_up.dart';
 import '../widgets/player_portrait.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
+import '../widgets/data_issue_report.dart';
 import '../widgets/five_slot_reel.dart';
 import '../widgets/manager_draft.dart';
 import '../widgets/online_series.dart';
 import '../widgets/shared_grid_arena.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../widgets/friend_match_invite_button.dart';
 import 'online_mode_catalog.dart';
 
@@ -1839,8 +1841,11 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           },
         ),
         const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             TextButton.icon(
               icon: const Icon(Icons.copy_rounded, size: 18),
@@ -1852,6 +1857,10 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                       '${rewardMap(room['names']).entries.map((e) => '${e.value}: ${rewardMap(room['scores'])[e.key] ?? 0}').join(' — ')}\nMaç: ${room['id']}',
                 ),
               ),
+            ),
+            DataIssueReportButton.pill(
+              reportContext: _reportContext(),
+              enabled: !accountChanged,
             ),
           ],
         ),
@@ -3962,7 +3971,14 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
               : 'Arkadaş maçı · Oda ${room['id'] ?? ''}',
           tag: 'CANLI 1v1',
           actions: [
+            if (room.isNotEmpty)
+              DataIssueReportButton.icon(
+                size: 40,
+                reportContext: _reportContext(),
+                enabled: !accountChanged,
+              ),
             ArenaIconButton(
+              size: 40,
               tooltip: 'Yenile',
               icon: Icons.refresh_rounded,
               onPressed: busy || accountChanged ? null : () => action('poll'),
@@ -4227,6 +4243,35 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     );
   }
 
+  DataIssueReportContext _reportContext() {
+    final criteria = rows(room['criteria']);
+    final labels = [
+      for (final c in criteria.take(6)) GridCriterionLabel.text(c),
+    ];
+    final parts = <String>[
+      if (labels.isNotEmpty) labels.join(' · '),
+      if (room['id'] != null) 'Oda ${room['id']}',
+      if (done) 'Maç sonucu',
+    ];
+    final details = <String>[
+      if (ranked) 'Dereceli 1v1' else 'Arkadaş maçı',
+      if (room['status'] != null) 'Durum: ${room['status']}',
+      if (room['dataRevision'] != null) 'Veri: ${room['dataRevision']}',
+      if (target != null && target!.isNotEmpty) 'Hedef: $target',
+      if (criterion != null && criterion!.isNotEmpty) 'Kriter: $criterion',
+      if (feedback != null && feedback!.trim().isNotEmpty)
+        'Son mesaj: ${feedback!.trim()}',
+    ];
+    return DataIssueReportContext(
+      modeId: 'pvp_$mode',
+      modeTitle: '${widget.mode.title} (1v1)',
+      summary: parts.isEmpty
+          ? '${widget.mode.title} · Online 1v1'
+          : parts.join(' · '),
+      details: details.isEmpty ? null : details.join(' | '),
+    );
+  }
+
   bool get _arena =>
       (clubRace ||
           gridMode ||
@@ -4247,46 +4292,66 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     child: MusicScene(
       track: _inMatch ? _matchTrack : MusicTrack.menu,
       quiet: !_inMatch,
-      child: _arena
-          ? Scaffold(
-              body: SafeArea(child: GameContent(child: liveArena())),
-            )
-          : Scaffold(
-              body: SafeArea(
-                child: GameContent(
-                  child: Column(
-                    children: [
-                      ArenaHeader(
-                        title: widget.mode.title,
-                        subtitle: room.isEmpty
-                            ? (ranked ? 'Dereceli eşleşme' : 'Arkadaş maçı')
-                            : done
-                            ? 'Maç sonucu · ${ranked ? 'Dereceli' : 'Arkadaş maçı'}'
-                            : ranked
-                            ? 'Rastgele eşleşme'
-                            : series.active
-                            ? 'Üç maçlık seri · ${series.game}. maç'
-                            : 'Arkadaş maçı · Oda ${room['id'] ?? ''}',
-                        tag: room.isEmpty
-                            ? 'ONLINE'
-                            : done
-                            ? 'SONUÇ'
-                            : 'LOBİ',
-                        actions: [
-                          ArenaIconButton(
-                            tooltip: 'Yenile',
-                            icon: Icons.refresh_rounded,
-                            onPressed: busy || accountChanged
-                                ? null
-                                : () {
-                                    if (room.isEmpty)
-                                      load();
-                                    else
-                                      action('poll');
-                                  },
-                          ),
-                        ],
-                      ),
+      child: StadiumBackdrop(
+        imageOpacity: 0.28,
+        showPitchLines: false,
+        child: _arena
+            ? Scaffold(
+                backgroundColor: Colors.transparent,
+                body: SafeArea(child: GameContent(child: liveArena())),
+              )
+            : Scaffold(
+                backgroundColor: Colors.transparent,
+                body: SafeArea(
+                  child: GameContent(
+                    child: Column(
+                      children: [
+                        ArenaHeader(
+                          title: widget.mode.title,
+                          subtitle: room.isEmpty
+                              ? (ranked ? 'Dereceli eşleşme' : 'Arkadaş maçı')
+                              : done
+                              ? 'Maç sonucu · ${ranked ? 'Dereceli' : 'Arkadaş maçı'}'
+                              : ranked
+                              ? 'Rastgele eşleşme'
+                              : series.active
+                              ? 'Üç maçlık seri · ${series.game}. maç'
+                              : 'Arkadaş maçı · Oda ${room['id'] ?? ''}',
+                          tag: room.isEmpty
+                              ? 'ONLINE'
+                              : done
+                              ? 'SONUÇ'
+                              : 'LOBİ',
+                          actions: [
+                            if (room.isNotEmpty &&
+                                !['waiting', 'ready'].contains(room['status']))
+                              DataIssueReportButton.icon(
+                                size: 40,
+                                reportContext: _reportContext(),
+                                enabled: !accountChanged,
+                              ),
+                            ArenaIconButton(
+                              size:
+                                  room.isNotEmpty &&
+                                      ![
+                                        'waiting',
+                                        'ready',
+                                      ].contains(room['status'])
+                                  ? 40
+                                  : 44,
+                              tooltip: 'Yenile',
+                              icon: Icons.refresh_rounded,
+                              onPressed: busy || accountChanged
+                                  ? null
+                                  : () {
+                                      if (room.isEmpty)
+                                        load();
+                                      else
+                                        action('poll');
+                                    },
+                            ),
+                          ],
+                        ),
                       Divider(height: 1, color: palette.border),
                       Expanded(
                         child: ListView(
@@ -4351,6 +4416,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 ),
               ),
             ),
+      ),
     ),
   );
 }

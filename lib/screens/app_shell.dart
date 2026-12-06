@@ -3,49 +3,77 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../app/app_feedback.dart';
 import '../app/app_copy.dart';
+import '../app/app_feedback.dart';
+import '../app/game_catalog.dart';
+import '../app/game_launcher.dart';
 import '../app/route_appearance.dart';
+import '../controllers/home_resources_controller.dart';
 import '../services/auth_service.dart';
 import '../services/cloud_bootstrap.dart';
-import '../controllers/home_resources_controller.dart';
+import '../services/profile_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/daily_rewards_sheet.dart';
 import '../widgets/hub_ui.dart';
-import 'app_home_page.dart';
-import 'games_catalog_page.dart';
-import 'online_hub_page.dart';
-import 'profile_hub_page.dart';
+import '../widgets/matchday_bottom_nav.dart';
+import '../widgets/matchday_top_hud.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'app_settings_page.dart';
+import 'arena_lobby_page.dart';
+import 'daily_hub_page.dart';
+import 'games_catalog_page.dart';
+import 'profile_hub_page.dart';
+import 'progression_center_page.dart';
+import 'store_page.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.observeAuth = true});
+  const AppShell({
+    super.key,
+    this.observeAuth = true,
+    this.initialIndex = arenaTabIndex,
+  });
+
+  static const int storeTabIndex = 0;
+  static const int modesTabIndex = 1;
+  static const int arenaTabIndex = 2;
+  static const int dailyTabIndex = 3;
+  static const int profileTabIndex = 4;
+
   final bool observeAuth;
+  final int initialIndex;
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  int _index = 0;
-  final _visited = <int>{0};
+  late int _index = widget.initialIndex;
+  late final Set<int> _visited = <int>{widget.initialIndex};
   StreamSubscription<dynamic>? _auth;
+  StreamSubscription<UserProfile?>? _profileSub;
+  UserProfile? _profile;
+
   List<String> get _labels => [
-    appCopy(context, 'Ana Sayfa', 'Home'),
-    appCopy(context, 'Oyunlar', 'Games'),
-    'Online',
+    appCopy(context, 'Mağaza', 'Store'),
+    appCopy(context, 'Modlar', 'Modes'),
+    'ARENA',
+    appCopy(context, 'Günlük', 'Daily'),
     appCopy(context, 'Profil', 'Profile'),
   ];
+
   List<String> get _subtitles => [
-    appCopy(context, 'STRATEJİ', 'STRATEGY'),
-    appCopy(context, 'OYUNLAR', 'GAMES'),
-    appCopy(context, 'ARENA', 'ARENA'),
-    appCopy(context, 'KARİYER', 'CAREER'),
+    appCopy(context, 'MAĞAZA', 'STORE'),
+    appCopy(context, 'MODLAR', 'MODES'),
+    'ARENA',
+    appCopy(context, 'GÜNLÜK', 'DAILY'),
+    appCopy(context, 'PROFİL', 'PROFILE'),
   ];
 
-  /// One coin/energy source for every tab's resource bar.
+  /// One coin/energy/streak/missions source shared across shell tabs.
   late final HomeResourcesController _resources =
       HomeResourcesController.live();
+
   @override
   void initState() {
     super.initState();
@@ -56,8 +84,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         try {
           await CloudBootstrap.ensureInitialized();
           if (!mounted) return;
+          _bindProfile();
           _auth = AuthService.authStateChanges.listen((_) {
-            if (mounted) setState(() {});
+            if (!mounted) return;
+            _bindProfile();
+            setState(() {});
           });
           setState(() {});
           unawaited(_dailyRewards());
@@ -66,6 +97,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       });
     }
+  }
+
+  void _bindProfile() {
+    _profileSub?.cancel();
+    _profileSub = null;
+    if (!widget.observeAuth || !AuthService.hasPersistentAccount) {
+      _profile = null;
+      return;
+    }
+    _profileSub = ProfileService.watchMyProfile().listen(
+      (profile) {
+        if (mounted) setState(() => _profile = profile);
+      },
+      onError: (_) {},
+    );
   }
 
   /// Daily rewards sheet: once a day, on start and on return to the app.
@@ -83,6 +129,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _auth?.cancel();
+    _profileSub?.cancel();
     _resources.dispose();
     super.dispose();
   }
@@ -93,8 +140,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _index = index;
       _visited.add(index);
     });
-    // Home refreshes itself when it becomes active.
-    if (index != 0 && widget.observeAuth) unawaited(_resources.refresh());
+    // Arena refreshes itself when it becomes active.
+    if (index != AppShell.arenaTabIndex && widget.observeAuth) {
+      unawaited(_resources.refresh());
+    }
+  }
+
+  Future<void> _openGame(GameEntry game) async {
+    await GameLauncher.open(context, game);
+    if (mounted && widget.observeAuth) await _resources.refresh();
+  }
+
+  Future<void> _openPage(Widget page) async {
+    await Navigator.of(context).push(LinkballRoute(builder: (_) => page));
+    if (mounted && widget.observeAuth) await _resources.refresh();
   }
 
   @override
@@ -102,106 +161,112 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final p = PitchColors.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     final pages = <Widget>[
-      AppHomePage(
-        active: _index == 0,
+      const StorePage(embedded: true),
+      GamesCatalogPage(resources: _resources),
+      ArenaLobbyPage(
+        active: _index == AppShell.arenaTabIndex,
         loadResources: widget.observeAuth,
         resources: _resources,
+        onOpenDailyTab: () => _select(AppShell.dailyTabIndex),
+        onOpenModesTab: () => _select(AppShell.modesTabIndex),
       ),
-      GamesCatalogPage(resources: _resources),
-      const OnlineHubPage(),
+      DailyHubPage(
+        resources: _resources,
+        onOpen: _openGame,
+        onOpenPage: _openPage,
+        onRefresh: widget.observeAuth ? _resources.refresh : null,
+      ),
       ProfileHubPage(key: ValueKey(AuthService.uid)),
     ];
+
     return PopScope(
-      canPop: _index == 0,
+      canPop: _index == AppShell.arenaTabIndex,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _index != 0) _select(0);
+        if (!didPop && _index != AppShell.arenaTabIndex) {
+          _select(AppShell.arenaTabIndex);
+        }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: 16,
-          toolbarHeight: math.max(
-            68,
-            scaler.scale(20) * 1.25 + scaler.scale(12) * 1.35 + 24,
-          ),
-          title: ShellTitle(
-            subtitle: _subtitles[_index],
-            economy: HubEconomyPills.live(context, _resources),
-          ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: p.surface,
-                  side: BorderSide(color: p.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                tooltip: _index == 0
-                    ? _labels[3]
-                    : appCopy(context, 'Ayarlar', 'Settings'),
-                icon: Icon(
-                  _index == 0
-                      ? Icons.person_outline_rounded
-                      : Icons.settings_outlined,
-                  color: _index == 0 ? p.accent : p.muted,
-                ),
-                onPressed: _index == 0
-                    ? () => _select(3)
-                    : () => Navigator.of(context).push(
-                        LinkballRoute(builder: (_) => const AppSettingsPage()),
-                      ),
+      child: StadiumBackdrop(
+        imageOpacity: 0.44,
+        showPitchLines: _index == AppShell.arenaTabIndex,
+        tunnelVignette: _index == AppShell.arenaTabIndex,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            titleSpacing: 14,
+            toolbarHeight: math.max(
+              72,
+              scaler.scale(20) * 1.35 + scaler.scale(14) * 1.35 + 32,
+            ),
+            title: MatchdayTopHud(
+              profile: _profile,
+              tabSubtitle: _subtitles[_index],
+              onProfileTap: () => _select(AppShell.profileTabIndex),
+              economy: HubEconomyPills.live(
+                context,
+                _resources,
+                stacked: true,
+                onStore: () => _select(AppShell.storeTabIndex),
               ),
             ),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Divider(height: 1, thickness: 1, color: p.border),
-          ),
-        ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: IndexedStack(
-            index: _index,
-            children: [
-              for (var i = 0; i < pages.length; i++)
-                _visited.contains(i) ? pages[i] : const SizedBox.shrink(),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: _index == AppShell.arenaTabIndex
+                    ? ListenableBuilder(
+                        listenable: _resources,
+                        builder: (context, _) => MatchdayGiftAction(
+                          hasBadge:
+                              (_resources.missions?.readyDailyCoins ?? 0) > 0,
+                          onPressed: () =>
+                              _openPage(const ProgressionCenterPage()),
+                        ),
+                      )
+                    : IconButton(
+                        style: IconButton.styleFrom(
+                          backgroundColor: p.glass,
+                          side: BorderSide(color: p.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        tooltip: appCopy(context, 'Ayarlar', 'Settings'),
+                        icon: Icon(Icons.settings_outlined, color: p.muted),
+                        onPressed: () => _openPage(const AppSettingsPage()),
+                      ),
+              ),
             ],
           ),
-        ),
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Divider(height: 1, thickness: 1, color: p.border),
-            NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: _select,
-              destinations: [
-                NavigationDestination(
-                  icon: const Icon(Icons.home_outlined),
-                  selectedIcon: const Icon(Icons.home_rounded),
-                  label: _labels[0],
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.sports_score_outlined),
-                  selectedIcon: const Icon(Icons.sports_score_rounded),
-                  label: _labels[1],
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.groups_outlined),
-                  selectedIcon: Icon(Icons.groups_rounded),
-                  label: 'Online',
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.person_outline_rounded),
-                  selectedIcon: const Icon(Icons.person_rounded),
-                  label: _labels[3],
-                ),
+          body: SafeArea(
+            top: false,
+            bottom: false,
+            child: IndexedStack(
+              index: _index,
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  _visited.contains(i) ? pages[i] : const SizedBox.shrink(),
               ],
             ),
-          ],
+          ),
+          bottomNavigationBar: ListenableBuilder(
+            listenable: _resources,
+            builder: (context, _) {
+              final s = _resources.streak;
+              final dailyBadgeCount = s == null
+                  ? 1
+                  : (s.total - s.played.length).clamp(0, s.total);
+              return MatchdayBottomNav(
+                selectedIndex: _index,
+                onSelected: _select,
+                labels: _labels,
+                dailyBadgeCount: dailyBadgeCount,
+              );
+            },
+          ),
         ),
       ),
     );
@@ -250,8 +315,6 @@ class ShellTitle extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        // Natural size normally; scales down instead of overflowing at
-        // large text sizes. The title takes whatever width is left.
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 170),
           child: FittedBox(fit: BoxFit.scaleDown, child: economy),

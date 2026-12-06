@@ -13,12 +13,14 @@ import '../services/telemetry_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
+import '../widgets/data_issue_report.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/grid_criterion_label.dart';
 import '../widgets/paid_hint_button.dart';
 import '../widgets/rewarded_coin_card.dart';
 import '../widgets/hint_panel.dart';
 import '../widgets/shared_grid_arena.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../widgets/hub_ui.dart' show hubAmber, upperTr;
 
 /// Account-owned Grid session. Legacy route is selected only by the server's
@@ -460,87 +462,159 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       _error == null &&
       !(_random && rewardMap(rewardMap(_run['pending'])['player']).isNotEmpty);
 
+  DataIssueReportContext _reportContext() {
+    final rows = _list('rows').map(rewardMap).toList();
+    final cols = _list('cols').map(rewardMap).toList();
+    final axesSummary = [
+      if (rows.isNotEmpty)
+        'Satırlar: ${rows.map(_criterion).where((s) => s != '—').join(', ')}',
+      if (cols.isNotEmpty)
+        'Sütunlar: ${cols.map(_criterion).where((s) => s != '—').join(', ')}',
+    ].where((s) => s.isNotEmpty).join(' · ');
+
+    String summary;
+    if (_target is int) {
+      final t = _target as int;
+      summary = _reverse
+          ? '${t < 3 ? 'Satır' : 'Sütun'} ${t % 3 + 1} · ortak kriter'
+          : _cellCriteria(t).replaceAll('\n', ' · ');
+    } else if (_target == 'pending') {
+      final criteria = [
+        for (final c
+            in rewardMap(_run['pending'])['criteria'] as List? ?? const [])
+          _criterion(rewardMap(c)),
+      ];
+      summary = criteria.isNotEmpty
+          ? criteria.join(' × ')
+          : '$_kindTitle tahtası';
+    } else if (axesSummary.isNotEmpty) {
+      summary = axesSummary;
+    } else {
+      summary = '$_kindTitle tahtası';
+    }
+
+    final witnesses = [
+      for (final w in _list('witnesses'))
+        if ((rewardMap(w)['name']?.toString() ?? '').isNotEmpty)
+          rewardMap(w)['name'].toString(),
+    ];
+    final details = [
+      if (axesSummary.isNotEmpty && _target != null) axesSummary,
+      if (_reverse && witnesses.isNotEmpty)
+        'Oyuncular: ${witnesses.take(9).join(', ')}',
+      if (_run['feedback'] != null) 'Son mesaj: ${_run['feedback']}',
+    ].join('\n');
+
+    return DataIssueReportContext(
+      modeId: widget.mode,
+      modeTitle: _kindTitle,
+      summary: summary,
+      details: details.isEmpty ? null : details,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_legacy) return widget.legacy;
     final answering = _answering;
     return PopScope(
       canPop: !_busy,
-      child: Scaffold(
-        body: SafeArea(
-          child: GameContent(
-            child: Column(
-              children: [
-                ArenaHeader(
-                  title: _kindTitle,
-                  subtitle: _subtitle,
-                  tag: _bot ? 'VS BOT' : 'SOLO',
-                  canPop: !_busy,
-                  actions: [
-                    ArenaIconButton(
-                      tooltip: 'Yenile',
-                      icon: Icons.refresh_rounded,
-                      onPressed: _busy || _accountChanged ? null : _load,
-                    ),
-                  ],
-                ),
-                Divider(height: 1, color: _p.border),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    children: [
-                      if (_busy) const LinearProgressIndicator(),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: ArenaNote(
-                            text: _error!,
-                            icon: Icons.error_outline_rounded,
-                            color: _p.error,
-                          ),
+      child: StadiumBackdrop(
+        imageOpacity: 0.28,
+        showPitchLines: false,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: SafeArea(
+            child: GameContent(
+              child: Column(
+                children: [
+                  ArenaHeader(
+                    title: _kindTitle,
+                    subtitle: _subtitle,
+                    tag: _bot ? 'VS BOT' : 'SOLO',
+                    canPop: !_busy,
+                    actions: [
+                      if (_run.isNotEmpty)
+                        DataIssueReportButton.icon(
+                          size: 40,
+                          reportContext: _reportContext(),
+                          enabled: !_accountChanged,
                         ),
-                      if (_run.isEmpty && !_busy && !_accountChanged)
-                        ..._intro(),
-                      if (_run.isNotEmpty) ...[
-                        ..._feedback(),
-                        _bot ? _scoreCard() : _header(),
-                        ..._notes(),
-                        const SizedBox(height: 14),
-                        if (_active && _random) ..._pairArea(),
-                        if (_reverse) _reverseBoard() else _board(),
-                        if (answering) _targetCard(),
-                        if (_active) ...[
-                          const SizedBox(height: 14),
-                          ArenaNote(icon: Icons.rule_rounded, text: _rules),
-                          const SizedBox(height: 8),
-                          ArenaFinishLink(
-                            onPressed: _busy ? null : () => _act('finish'),
-                          ),
-                        ],
-                        if (!_active) ...[
-                          const SizedBox(height: 16),
-                          serverMatchResult(_run, bot: _bot),
-                          if (_bot) ?_rewardCard(),
-                          _summary(),
-                          const SizedBox(height: 12),
-                          if (_bot) ...[
-                            _levelPicker(),
-                            const SizedBox(height: 12),
-                          ],
-                          ArenaPrimaryButton(
-                            label: 'Yeni tahta',
-                            icon: Icons.replay_rounded,
-                            onPressed: _busy || _data['availability'] != true
-                                ? null
-                                : () => _act('start'),
-                          ),
-                        ],
-                      ],
+                      ArenaIconButton(
+                        size: _run.isNotEmpty ? 40 : 44,
+                        tooltip: 'Yenile',
+                        icon: Icons.refresh_rounded,
+                        onPressed: _busy || _accountChanged ? null : _load,
+                      ),
                     ],
                   ),
-                ),
-                if (_showInputBar) _inputBar(),
-              ],
+                  Divider(height: 1, color: _p.border),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      children: [
+                        if (_busy) const LinearProgressIndicator(),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: ArenaNote(
+                              text: _error!,
+                              icon: Icons.error_outline_rounded,
+                              color: _p.error,
+                            ),
+                          ),
+                        if (_run.isEmpty && !_busy && !_accountChanged)
+                          ..._intro(),
+                        if (_run.isNotEmpty) ...[
+                          ..._feedback(),
+                          _bot ? _scoreCard() : _header(),
+                          ..._notes(),
+                          const SizedBox(height: 14),
+                          if (_active && _random) ..._pairArea(),
+                          if (_reverse) _reverseBoard() else _board(),
+                          if (answering) _targetCard(),
+                          if (_active) ...[
+                            const SizedBox(height: 14),
+                            ArenaNote(icon: Icons.rule_rounded, text: _rules),
+                            const SizedBox(height: 8),
+                            ArenaFinishLink(
+                              onPressed: _busy ? null : () => _act('finish'),
+                            ),
+                          ],
+                          if (!_active) ...[
+                            const SizedBox(height: 16),
+                            serverMatchResult(_run, bot: _bot),
+                            if (_bot) ?_rewardCard(),
+                            _summary(),
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: DataIssueReportButton.pill(
+                                  reportContext: _reportContext(),
+                                  enabled: !_accountChanged,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (_bot) ...[
+                              _levelPicker(),
+                              const SizedBox(height: 12),
+                            ],
+                            ArenaPrimaryButton(
+                              label: 'Yeni tahta',
+                              icon: Icons.replay_rounded,
+                              onPressed: _busy || _data['availability'] != true
+                                  ? null
+                                  : () => _act('start'),
+                            ),
+                          ],
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (_showInputBar) _inputBar(),
+                ],
+              ),
             ),
           ),
         ),

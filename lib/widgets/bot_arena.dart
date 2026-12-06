@@ -169,36 +169,47 @@ class ArenaHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+    final compactChrome = actions.length >= 2;
+    final actionGap = compactChrome ? 6.0 : 8.0;
+    return Container(
+      color: p.glass.withValues(alpha: dark ? 0.55 : 0.72),
+      padding: EdgeInsets.fromLTRB(
+        compactChrome ? 10 : 12,
+        compactChrome ? 6 : 8,
+        compactChrome ? 10 : 12,
+        compactChrome ? 6 : 8,
+      ),
       child: Row(
         children: [
           ArenaIconButton(
             icon: Icons.arrow_back_rounded,
             tooltip: 'Geri',
+            size: compactChrome ? 40 : 44,
             onPressed: canPop ? () => Navigator.maybePop(context) : null,
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: compactChrome ? 8 : 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
+                  spacing: compactChrome ? 6 : 8,
                   runSpacing: 2,
                   children: [
                     Text(
                       title,
                       style: text.titleLarge?.copyWith(
                         fontWeight: FontWeight.w900,
+                        fontSize: compactChrome ? 18 : null,
                       ),
                     ),
                     if (tag != null)
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compactChrome ? 7 : 8,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
@@ -228,7 +239,7 @@ class ArenaHeader extends StatelessWidget {
               ],
             ),
           ),
-          for (final a in actions) ...[const SizedBox(width: 8), a],
+          for (final a in actions) ...[SizedBox(width: actionGap), a],
         ],
       ),
     );
@@ -241,33 +252,34 @@ class ArenaIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    this.size = 44,
   });
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final radius = BorderRadius.circular(size * 0.32);
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: p.surface,
+        color: p.glass,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radius,
           side: BorderSide(color: p.border),
         ),
         child: InkWell(
-          customBorder: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          customBorder: RoundedRectangleBorder(borderRadius: radius),
           onTap: onPressed,
           child: SizedBox.square(
-            dimension: 44,
+            dimension: size,
             child: Icon(
               icon,
               color: onPressed == null ? p.muted : p.text,
-              size: 22,
+              size: size * 0.50,
             ),
           ),
         ),
@@ -415,25 +427,50 @@ class ArenaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: p.surface,
+        color: p.glass,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: glow?.withValues(alpha: .55) ?? p.border,
+          color: glow?.withValues(alpha: dark ? 0.58 : 0.42) ?? p.border,
           width: glow == null ? 1 : 1.4,
         ),
         gradient: glow == null
-            ? null
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.0, 0.35, 1.0],
+                colors: [
+                  Colors.white.withValues(alpha: dark ? 0.05 : 0.35),
+                  Colors.transparent,
+                  Colors.black.withValues(alpha: dark ? 0.12 : 0.02),
+                ],
+              )
             : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [glow!.withValues(alpha: .10), p.surface],
+                colors: [
+                  glow!.withValues(alpha: dark ? 0.13 : 0.09),
+                  p.glass,
+                ],
               ),
         boxShadow: glow == null
-            ? null
-            : [BoxShadow(color: glow!.withValues(alpha: .14), blurRadius: 18)],
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? 0.24 : 0.05),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : [
+                BoxShadow(
+                  color: glow!.withValues(alpha: dark ? 0.18 : 0.10),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: child,
     );
@@ -507,23 +544,30 @@ class ArenaTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
+    final animDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+
+    final botInk = dark ? Arena.bot : hubAmber(context);
+    final selectedInk = dark ? Arena.lime : p.limeInk;
     final (Color edge, Color fill, Color ink) = switch (state) {
-      ArenaTileState.selected => (Arena.lime, p.limeTint, Arena.lime),
+      ArenaTileState.selected => (Arena.lime, p.limeTint, selectedInk),
       ArenaTileState.mine => (p.accent, p.tint, p.accent),
-      ArenaTileState.bot => (Arena.bot, Arena.botTint, Arena.bot),
+      ArenaTileState.bot => (Arena.bot, Arena.botTint, botInk),
       ArenaTileState.correct => (
         p.success,
-        p.success.withValues(alpha: .12),
+        p.success.withValues(alpha: dark ? .18 : .14),
         p.success,
       ),
       ArenaTileState.wrong => (
         p.error,
-        p.error.withValues(alpha: .12),
+        p.error.withValues(alpha: dark ? .18 : .14),
         p.error,
       ),
       ArenaTileState.locked => (p.border, p.background, p.muted),
-      ArenaTileState.idle => (p.border, p.surface, p.muted),
+      ArenaTileState.idle => (p.border, p.glass, p.muted),
     };
     final strong =
         state != ArenaTileState.idle && state != ArenaTileState.locked;
@@ -532,14 +576,21 @@ class ArenaTile extends StatelessWidget {
     final children = <Widget>[
       // Compact tiles skip the kind caption, except "TD": a coach must not read as a player.
       if (c != null && (!compact || c.type == 'coach'))
-        Text(
-          c.caption,
-          style: text.labelSmall?.copyWith(
-            color: p.muted,
-            letterSpacing: 1,
-            fontSize: 10,
-          ),
-        ),
+        c.type == 'coach'
+            ? _CoachTdPill(
+                label: c.caption,
+                color: dark ? PitchColors.goldBright : p.gold,
+                background: p.goldSoft,
+                borderColor: p.gold.withValues(alpha: dark ? 0.55 : 0.40),
+              )
+            : Text(
+                c.caption,
+                style: text.labelSmall?.copyWith(
+                  color: p.muted,
+                  letterSpacing: 1,
+                  fontSize: 10,
+                ),
+              ),
       if (name != null && name.isNotEmpty)
         ArenaPlayerAvatar(
           id: player?['id'],
@@ -552,7 +603,9 @@ class ArenaTile extends StatelessWidget {
       else if (emptyPlus)
         Icon(
           Icons.add_rounded,
-          color: state == ArenaTileState.selected ? Arena.lime : p.accent,
+          color: state == ArenaTileState.selected
+              ? selectedInk
+              : p.accent.withValues(alpha: dark ? 0.75 : 0.85),
           size: 26,
         ),
       if (c != null)
@@ -592,36 +645,117 @@ class ArenaTile extends StatelessWidget {
           ),
         ),
     ];
+
+    final radius = BorderRadius.circular(compact ? 12 : 16);
+    final Decoration decoration = switch (state) {
+      ArenaTileState.selected => BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            edge.withValues(alpha: dark ? 0.22 : 0.16),
+            fill,
+          ],
+        ),
+        border: Border.all(color: edge, width: 2.0),
+        boxShadow: [
+          BoxShadow(
+            color: edge.withValues(alpha: dark ? 0.30 : 0.16),
+            blurRadius: 14,
+          ),
+        ],
+      ),
+      ArenaTileState.mine ||
+      ArenaTileState.bot ||
+      ArenaTileState.correct ||
+      ArenaTileState.wrong => BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [fill, p.glass],
+        ),
+        border: Border.all(color: edge, width: 1.8),
+        boxShadow: [
+          BoxShadow(
+            color: edge.withValues(alpha: dark ? 0.22 : 0.10),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      ArenaTileState.locked => BoxDecoration(
+        borderRadius: radius,
+        color: fill,
+        border: Border.all(color: edge, width: 1.0),
+      ),
+      ArenaTileState.idle => BoxDecoration(
+        borderRadius: radius,
+        color: fill,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: dark ? 0.05 : 0.38),
+            Colors.transparent,
+          ],
+        ),
+        border: Border.all(color: edge, width: 1.0),
+      ),
+    };
+
     return Semantics(
       label: semantics,
       selected: state == ArenaTileState.selected,
       button: onTap != null,
       child: Padding(
         padding: const EdgeInsets.all(3),
-        child: Material(
-          color: fill,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(compact ? 12 : 16),
-            side: BorderSide(color: edge, width: strong ? 2 : 1),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: minHeight),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: compact ? 5 : 8,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < children.length; i++) ...[
-                      if (i > 0) SizedBox(height: compact ? 2 : 4),
-                      children[i],
+        child: AnimatedScale(
+          scale: state == ArenaTileState.selected ? 1.02 : 1.0,
+          duration: animDuration,
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: animDuration,
+            curve: Curves.easeOutCubic,
+            decoration: decoration,
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (state == ArenaTileState.selected)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: _CellReticlePainter(color: edge),
+                            ),
+                          ),
+                        ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: minHeight),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: compact ? 5 : 8,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (var i = 0; i < children.length; i++) ...[
+                                if (i > 0) SizedBox(height: compact ? 2 : 4),
+                                children[i],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -630,6 +764,82 @@ class ArenaTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CoachTdPill extends StatelessWidget {
+  const _CoachTdPill({
+    required this.label,
+    required this.color,
+    required this.background,
+    required this.borderColor,
+  });
+
+  final String label;
+  final Color color;
+  final Color background;
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: borderColor, width: 0.9),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.8,
+          fontSize: 9.5,
+        ),
+      ),
+    );
+  }
+}
+
+class _CellReticlePainter extends CustomPainter {
+  const _CellReticlePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    const inset = 5.5;
+    const arm = 8.0;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+
+    final left = inset;
+    final top = inset;
+    final right = size.width - inset;
+    final bottom = size.height - inset;
+    if (right <= left || bottom <= top) return;
+
+    // Top-left
+    canvas.drawLine(Offset(left, top + arm), Offset(left, top), paint);
+    canvas.drawLine(Offset(left, top), Offset(left + arm, top), paint);
+    // Top-right
+    canvas.drawLine(Offset(right - arm, top), Offset(right, top), paint);
+    canvas.drawLine(Offset(right, top), Offset(right, top + arm), paint);
+    // Bottom-left
+    canvas.drawLine(Offset(left, bottom - arm), Offset(left, bottom), paint);
+    canvas.drawLine(Offset(left, bottom), Offset(left + arm, bottom), paint);
+    // Bottom-right
+    canvas.drawLine(Offset(right - arm, bottom), Offset(right, bottom), paint);
+    canvas.drawLine(Offset(right, bottom - arm), Offset(right, bottom), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CellReticlePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// A tile label: a single long word ("Galatasaray") shrinks to fit instead of
@@ -676,6 +886,8 @@ class ArenaPrimaryButton extends StatelessWidget {
         backgroundColor: Arena.lime,
         foregroundColor: PitchColors.onAction,
         disabledBackgroundColor: Arena.lime.withValues(alpha: .25),
+        elevation: 2,
+        shadowColor: Arena.lime.withValues(alpha: 0.35),
         textStyle: Theme.of(
           context,
         ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
@@ -819,14 +1031,35 @@ class ArenaNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final c = color ?? p.accent;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: .08),
+        color: p.glass,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            c.withValues(alpha: dark ? 0.16 : 0.11),
+            c.withValues(alpha: dark ? 0.06 : 0.04),
+          ],
+        ),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.withValues(alpha: .3)),
+        border: Border.all(
+          color: c.withValues(alpha: dark ? 0.45 : 0.35),
+          width: 1.2,
+        ),
+        boxShadow: color == null
+            ? null
+            : [
+                BoxShadow(
+                  color: c.withValues(alpha: dark ? 0.16 : 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

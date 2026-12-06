@@ -26,6 +26,7 @@ class WarmUp {
   ];
 
   static void functions(Iterable<String> names) {
+    if (caller == null && Firebase.apps.isEmpty) return;
     final time = now();
     final pending = <String>[];
     for (final name in names) {

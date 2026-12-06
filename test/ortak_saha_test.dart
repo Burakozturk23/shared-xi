@@ -421,51 +421,54 @@ void main() {
         capture: capture,
         safeInsets: const EdgeInsets.only(top: 24, bottom: 16),
       );
-      for (final (tab, name, count) in const [
-        ('Oyunlar', 'games', 6),
-        ('Online', 'online', 2),
-      ]) {
-        await tester.tap(find.text(tab).last);
-        await tester.pumpAndSettle();
-        final tiles = find.byType(PitchTile);
-        if (tiles.evaluate().isEmpty) {
-          await tester.scrollUntilVisible(
-            find.widgetWithText(
-              PitchTile,
-              tab == 'Online' ? 'Arkadaşlar' : GameCatalog.groups.first.title,
-            ),
-            300,
-            scrollable: find.byWidgetPredicate(
-              (widget) =>
-                  widget is Scrollable &&
-                  widget.axisDirection == AxisDirection.down,
-            ),
-          );
-          await tester.pumpAndSettle();
-        }
-        expect(tiles, findsNWidgets(count), reason: '$tab $size scale=$scale');
-        final first = tester.getRect(tiles.at(0));
-        final second = tester.getRect(tiles.at(1));
-        if (size.width >= 360 && scale == 1) {
-          expect(first.top, moreOrLessEquals(second.top));
-          expect(first.right, lessThan(second.left));
-        } else if (size.width <= 360) {
-          expect(first.bottom, lessThan(second.top));
-          expect(first.left, moreOrLessEquals(second.left));
-        }
-        expect(
-          tester.takeException(),
-          isNull,
-          reason: '$tab $size scale=$scale',
+      // Verify ARENA (default) & Günlük layout stability at this size/scale/theme.
+      expect(find.text('SAHAYA ÇIK'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'ARENA $size scale=$scale');
+
+      await tester.tap(find.text('Günlük').last);
+      await tester.pumpAndSettle();
+      expect(find.text('GÜNLÜK MAÇ GÜNÜ'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Günlük $size scale=$scale');
+
+      // Verify Modlar tile grid layout and adaptive columns.
+      await tester.tap(find.text('Modlar').last);
+      await tester.pumpAndSettle();
+      var tiles = find.byType(PitchTile);
+      if (tiles.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          find.widgetWithText(PitchTile, GameCatalog.groups.first.title),
+          300,
+          scrollable: find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          ),
         );
-        if (size.width == 416 && scale == 1) {
-          await screenshot(tester, capture, '$name-${dark ? 'dark' : 'light'}');
-        }
-        await tester.ensureVisible(tiles.last);
         await tester.pumpAndSettle();
-        expect(tiles.last.hitTestable(), findsOneWidget);
-        expect(tester.takeException(), isNull, reason: '$tab last card');
+        tiles = find.byType(PitchTile);
       }
+      expect(tiles, findsNWidgets(6), reason: 'Modlar $size scale=$scale');
+      final first = tester.getRect(tiles.at(0));
+      final second = tester.getRect(tiles.at(1));
+      if (size.width >= 360 && scale == 1) {
+        expect(first.top, moreOrLessEquals(second.top));
+        expect(first.right, lessThan(second.left));
+      } else if (size.width <= 360) {
+        expect(first.bottom, lessThan(second.top));
+        expect(first.left, moreOrLessEquals(second.left));
+      }
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Modlar $size scale=$scale',
+      );
+      if (size.width == 416 && scale == 1) {
+        await screenshot(tester, capture, 'games-${dark ? 'dark' : 'light'}');
+      }
+      await tester.ensureVisible(tiles.last);
+      await tester.pumpAndSettle();
+      expect(tiles.last.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Modlar last card');
     }
   });
 

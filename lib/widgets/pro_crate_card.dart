@@ -8,7 +8,7 @@ import '../models/store_models.dart';
 import '../services/experience/pro_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'hub_ui.dart';
-import 'pitch_ui.dart';
+import 'matchday_rarity.dart';
 import 'user_avatar_badge.dart';
 
 const _months = [
@@ -203,9 +203,9 @@ class _ProCrateCardState extends State<ProCrateCard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: gold.withValues(alpha: .1),
+        color: gold.withValues(alpha: .12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: gold.withValues(alpha: .4)),
+        border: Border.all(color: gold.withValues(alpha: .42)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -223,6 +223,8 @@ class _ProCrateCardState extends State<ProCrateCard> {
     final s = _status;
     if (s == null || !s.enabled) return const SizedBox.shrink();
     final pc = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rarity = MatchdayRarityStyle.legendary(pc, dark: dark);
     final text = Theme.of(context).textTheme;
     final gold = hubAmber(context);
     final openAt = DateTime.fromMillisecondsSinceEpoch(s.openableAtMs);
@@ -237,23 +239,43 @@ class _ProCrateCardState extends State<ProCrateCard> {
     return Padding(
       key: const ValueKey('pro-crate-card'),
       padding: const EdgeInsets.only(bottom: 16),
-      child: PitchPanel(
+      child: MatchdayRarityCard(
+        style: rarity,
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                       colors: [
-                        gold.withValues(alpha: .35),
-                        gold.withValues(alpha: .08),
+                        PitchColors.goldBright.withValues(
+                          alpha: dark ? 0.34 : 0.28,
+                        ),
+                        pc.gold.withValues(alpha: dark ? 0.14 : 0.10),
                       ],
                     ),
+                    border: Border.all(
+                      color: rarity.borderColor.withValues(
+                        alpha: dark ? 0.65 : 0.45,
+                      ),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: pc.gold.withValues(alpha: dark ? 0.24 : 0.12),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Icon(Icons.inventory_2_rounded, color: gold),
                 ),
@@ -262,7 +284,19 @@ class _ProCrateCardState extends State<ProCrateCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('PRO KASASI', style: hubCaps(context, color: gold)),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'PRO KASASI',
+                            style: hubCaps(context, color: gold),
+                          ),
+                          MatchdayRarityBadge(style: rarity),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
                       Text(
                         '${_monthName(s.month)} Kasası',
                         style: text.titleMedium,

@@ -13,6 +13,7 @@ import 'package:shared_xi/screens/vs_bot_grid_mode_selection_page.dart';
 import 'package:shared_xi/screens/vs_bot_mode_selection_page.dart';
 import 'package:shared_xi/theme/app_theme.dart';
 import 'package:shared_xi/widgets/bot_mode_card.dart';
+import 'package:shared_xi/widgets/matchday_bottom_nav.dart';
 import 'package:shared_xi/widgets/pitch_ui.dart';
 
 int _gameStarts = 0;
@@ -114,7 +115,7 @@ void main() {
     (tester) async {
       await _openApp(tester);
       final repositoryWasReady = Repository.instance.isInitialized;
-      await tester.tap(find.text('Oyunlar').last);
+      await tester.tap(find.text('Modlar').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Botla oyna'));
       await tester.pumpAndSettle();
@@ -162,7 +163,9 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        tester
+            .widget<MatchdayBottomNav>(find.byType(MatchdayBottomNav))
+            .selectedIndex,
         1,
       );
       expect(tester.takeException(), isNull);
@@ -186,7 +189,7 @@ void main() {
         steps: [('One', 'Read the rule')],
         scoring: 'Test scoring',
       );
-      Navigator.of(tester.element(find.byType(NavigationBar))).push(
+      Navigator.of(tester.element(find.byType(MatchdayBottomNav))).push(
         LinkballRoute(builder: (_) => const BotGameDetailPage(game: game)),
       );
       await tester.pumpAndSettle();

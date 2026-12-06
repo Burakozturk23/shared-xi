@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/ortak_saha_theme.dart';
 import 'hub_ui.dart';
-import 'pitch_ui.dart';
 
-/// Destination card used by the games and online hubs: icon and count pill,
-/// title and description, then a hairline above an accent footer link.
+/// Destination poster card used by the games and online hubs: optional layered
+/// emblem and count pill, title and description, then a hairline above an
+/// accent footer link.
 class PitchTile extends StatelessWidget {
   const PitchTile({
     super.key,
@@ -18,6 +18,8 @@ class PitchTile extends StatelessWidget {
     this.footerColor,
     this.featured = false,
     this.preview,
+    this.accentColor,
+    this.emblem,
   });
 
   final String title, caption;
@@ -29,28 +31,44 @@ class PitchTile extends StatelessWidget {
   final VoidCallback onTap;
   final Color? footerColor;
 
-  /// Full-width hero variant (cyan atmosphere, larger title).
+  /// Optional signature category accent color.
+  final Color? accentColor;
+
+  /// Optional layered vector emblem displayed in place of the default icon box.
+  final Widget? emblem;
+
+  /// Full-width hero variant (championship gold atmosphere, larger title).
   final bool featured;
 
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
-    // Story is the featured tile; it carries the amber story accent.
-    final amber = hubAmber(context);
-    final footer = featured ? amber : footerColor ?? p.accent;
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final compactScale = textScale >= 1.5;
+    final gap = (featured && compactScale) ? 8.0 : 12.0;
+
+    final gold = dark ? PitchColors.goldBright : p.gold;
+    final tone = accentColor ?? (featured ? gold : p.accent);
+    final footer = featured ? gold : (footerColor ?? tone);
+
+    final iconBox =
+        emblem ??
+        HubIconBox(
+          icon,
+          size: featured ? (compactScale ? 44 : 50) : 46,
+          color: tone,
+          background: tone.withValues(alpha: dark ? 0.16 : 0.10),
+        );
+
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            HubIconBox(
-              icon,
-              size: featured ? 48 : 44,
-              color: featured ? amber : p.accent,
-              background: featured ? amber.withValues(alpha: .12) : null,
-            ),
+            iconBox,
             const SizedBox(width: 8),
             Expanded(
               child: Align(
@@ -59,24 +77,29 @@ class PitchTile extends StatelessWidget {
                     ? null
                     : HubPill(
                         countLabel!,
-                        color: featured ? amber : p.muted,
+                        color: featured ? gold : tone,
                         background: featured
-                            ? amber.withValues(alpha: .12)
-                            : p.raised,
+                            ? p.goldSoft
+                            : tone.withValues(alpha: dark ? 0.16 : 0.10),
                       ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text(title, style: featured ? text.titleLarge : text.titleSmall),
+        SizedBox(height: gap),
+        Text(
+          title,
+          style: (featured ? text.titleLarge : text.titleSmall)?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         if (description != null) ...[
           const SizedBox(height: 4),
           Text(description!, style: text.bodySmall?.copyWith(color: p.muted)),
         ],
         if (!featured) const Spacer(),
         if (preview != null) ...[
-          const SizedBox(height: 10),
+          SizedBox(height: compactScale && featured ? 6 : 10),
           Text(
             preview!,
             style: text.labelMedium?.copyWith(
@@ -85,9 +108,15 @@ class PitchTile extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 12),
-        Divider(height: 1, thickness: 1, color: p.border),
-        const SizedBox(height: 12),
+        SizedBox(height: gap),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: featured
+              ? p.gold.withValues(alpha: dark ? 0.28 : 0.22)
+              : p.border,
+        ),
+        SizedBox(height: gap),
         Row(
           children: [
             Expanded(
@@ -100,24 +129,129 @@ class PitchTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(
-              featured
-                  ? Icons.arrow_forward_rounded
-                  : Icons.chevron_right_rounded,
-              size: 20,
-              color: featured ? footer : p.muted,
-            ),
+            if (featured && !compactScale)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [PitchColors.lime, PitchColors.limeDeep],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'OYNA',
+                      style: text.labelSmall?.copyWith(
+                        color: PitchColors.onAction,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 14,
+                      color: PitchColors.onAction,
+                    ),
+                  ],
+                ),
+              )
+            else
+              Icon(
+                featured
+                    ? Icons.arrow_forward_rounded
+                    : Icons.chevron_right_rounded,
+                size: 20,
+                color: footer,
+              ),
           ],
         ),
       ],
     );
+
+    final radius = BorderRadius.circular(featured ? 24 : 20);
+    final card = Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: p.glass,
+        border: Border.all(
+          color: tone.withValues(
+            alpha: featured
+                ? (dark ? 0.62 : 0.44)
+                : (dark ? 0.42 : 0.26),
+          ),
+          width: featured ? 1.5 : 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (featured ? p.gold : Colors.black).withValues(
+              alpha: featured
+                  ? (dark ? 0.22 : 0.12)
+                  : (dark ? 0.28 : 0.05),
+            ),
+            blurRadius: featured ? 22 : 14,
+            offset: Offset(0, featured ? 8 : 5),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: featured
+                              ? const Alignment(0.75, -0.85)
+                              : const Alignment(-0.5, -0.95),
+                          radius: 1.25,
+                          colors: [
+                            tone.withValues(
+                              alpha: featured
+                                  ? (dark ? 0.22 : 0.11)
+                                  : (dark ? 0.18 : 0.08),
+                            ),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(
+                    featured ? (compactScale ? 14 : 16) : 16,
+                  ),
+                  child: body,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
     return Semantics(
       button: true,
       child: featured
-          ? HubHeroCard(onTap: onTap, accent: amber, child: body)
+          ? card
           : ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 168),
-              child: PitchPanel(onTap: onTap, child: body),
+              constraints: const BoxConstraints(minHeight: 176),
+              child: card,
             ),
     );
   }

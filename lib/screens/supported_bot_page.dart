@@ -11,12 +11,14 @@ import '../services/telemetry_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
+import '../widgets/data_issue_report.dart';
 import '../widgets/five_slot_reel.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/paid_hint_button.dart';
 import '../widgets/rewarded_coin_card.dart';
 import '../widgets/hint_panel.dart';
 import '../widgets/shared_grid_arena.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../widgets/hub_ui.dart' show hubAmber;
 
 /// Account-owned Loto, Team Race, Çinko and Random Five sessions. The server
@@ -461,149 +463,206 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   PitchColors get _p => PitchColors.of(context);
   TextTheme get _text => Theme.of(context).textTheme;
 
+  DataIssueReportContext _reportContext() {
+    String summary;
+    if (_kind == 'loto') {
+      final currentName = rewardMap(_run['current'])['name']?.toString();
+      summary = _active && currentName != null && currentName.isNotEmpty
+          ? 'Futbolcu: $currentName'
+          : 'Football Loto · 16 kutu';
+    } else if (_kind == 'team_race') {
+      final left = rewardMap(_run['club'])['label']?.toString() ?? 'Kulüp';
+      final right = rewardMap(_run['opponent'])['label']?.toString() ?? 'Rakip';
+      summary = '$left × $right';
+    } else if (_kind == 'cinko') {
+      summary = _cells.isNotEmpty
+          ? [for (final idx in _cells) _label(_cellsOf(idx))].join(' · ')
+          : 'Futbol Çinko · 5×5 tahta';
+    } else {
+      final clubs = [
+        for (final c in _list('clubs')) _label(rewardMap(c)),
+      ].where((s) => s.isNotEmpty && s != '—').toList();
+      summary = clubs.isNotEmpty ? clubs.join(' · ') : 'Rastgele Beşler';
+    }
+
+    final details = [
+      'Skor: Sen ${_run['userScore'] ?? 0} - Bot ${_run['botScore'] ?? 0}',
+      if (_run['feedback'] != null) 'Son mesaj: ${_run['feedback']}',
+    ].join('\n');
+
+    return DataIssueReportContext(
+      modeId: widget.mode,
+      modeTitle: _title,
+      summary: summary,
+      details: details,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_legacy) return widget.legacy;
+    final threeActions = _run.isNotEmpty && _realtime && _active;
+    final iconSize = threeActions ? 40.0 : 44.0;
     return PopScope(
       canPop: !_busy,
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              ArenaHeader(
-                title: _title,
-                subtitle: _subtitle,
-                canPop: !_busy,
-                actions: [
-                  if (_realtime && _active)
+      child: StadiumBackdrop(
+        imageOpacity: 0.28,
+        showPitchLines: false,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: SafeArea(
+            child: Column(
+              children: [
+                ArenaHeader(
+                  title: _title,
+                  subtitle: _subtitle,
+                  canPop: !_busy,
+                  actions: [
+                    if (_realtime && _active)
+                      ArenaIconButton(
+                        size: iconSize,
+                        tooltip: _paused
+                            ? 'Devam et'
+                            : _run['pausesLeft'] != null
+                            ? 'Duraklat · $_pausesLeft hak'
+                            : 'Duraklat',
+                        icon: _paused
+                            ? Icons.play_arrow_rounded
+                            : Icons.pause_rounded,
+                        onPressed:
+                            _busy ||
+                                !_paused &&
+                                    _run['pausesLeft'] != null &&
+                                    _pausesLeft <= 0
+                            ? null
+                            : () => _act(_paused ? 'resume' : 'pause'),
+                      ),
+                    if (_run.isNotEmpty)
+                      DataIssueReportButton.icon(
+                        size: iconSize,
+                        reportContext: _reportContext(),
+                        enabled: !_accountChanged,
+                      ),
                     ArenaIconButton(
-                      tooltip: _paused
-                          ? 'Devam et'
-                          : _run['pausesLeft'] != null
-                          ? 'Duraklat · $_pausesLeft hak'
-                          : 'Duraklat',
-                      icon: _paused
-                          ? Icons.play_arrow_rounded
-                          : Icons.pause_rounded,
-                      onPressed:
-                          _busy ||
-                              !_paused &&
-                                  _run['pausesLeft'] != null &&
-                                  _pausesLeft <= 0
-                          ? null
-                          : () => _act(_paused ? 'resume' : 'pause'),
+                      size: iconSize,
+                      tooltip: 'Yenile',
+                      icon: Icons.refresh_rounded,
+                      onPressed: _busy || _accountChanged ? null : _load,
                     ),
-                  ArenaIconButton(
-                    tooltip: 'Yenile',
-                    icon: Icons.refresh_rounded,
-                    onPressed: _busy || _accountChanged ? null : _load,
-                  ),
-                ],
-              ),
-              Divider(height: 1, color: _p.border),
-              Expanded(
-                child: ListView(
-                  key: const ValueKey('bot-list'),
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                  children: [
-                    if (_busy) const LinearProgressIndicator(),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: ArenaNote(
-                          text: _error!,
-                          icon: Icons.error_outline_rounded,
-                          color: _p.error,
-                        ),
-                      ),
-                    if (_run.isEmpty && !_busy && !_accountChanged) ..._setup(),
-                    if (_notice != null &&
-                        !(['loto', 'cinko'].contains(_kind) && _active))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: ArenaNote(
-                            key: const ValueKey('bot-notice'),
-                            text: _notice!,
-                            icon: Icons.info_outline_rounded,
-                          ),
-                        ),
-                      ),
-                    if (_run.isNotEmpty && _kind == 'loto')
-                      ValueListenableBuilder<int>(
-                        valueListenable: _clockTick,
-                        builder: (_, _, _) => _lotoScore(),
-                      ),
-                    if (_run.isNotEmpty && _kind == 'cinko') _cinkoScore(),
-                    if (_run.isNotEmpty && _kind == 'random_five') _fiveScore(),
-                    if (_run.isNotEmpty && _kind == 'team_race')
-                      ValueListenableBuilder<int>(
-                        valueListenable: _clockTick,
-                        builder: (_, _, _) => _raceScore(),
-                      ),
-                    if (_run.isNotEmpty) ...[
-                      if (![
-                        'loto',
-                        'cinko',
-                        'random_five',
-                        'team_race',
-                      ].contains(_kind))
-                        ArenaScoreRow(
-                          assisted: _run['assisted'] == true,
-                          user: _run['userScore'] ?? 0,
-                          bot: _run['botScore'] ?? 0,
-                          scoreLabel: _kind == 'team_race' ? 'TUR' : 'SKOR',
-                        ),
-                      if (_run['feedback'] != null && !_fiveBarShown) ...[
-                        const SizedBox(height: 12),
-                        ArenaNote(text: '${_run['feedback']}'),
-                      ],
-                      if (_paused) ...[
-                        const SizedBox(height: 12),
-                        const ArenaNote(
-                          icon: Icons.pause_circle_outline_rounded,
-                          text:
-                              'Oyun duraklatıldı. Devam ettiğinde saat kaldığı yerden işler.',
-                        ),
-                      ],
-                      const SizedBox(height: 14),
-                      if (_kind == 'loto') ..._loto(),
-                      if (_kind == 'team_race') ..._race(),
-                      if (_kind == 'cinko') ..._cinko(),
-                      if (_kind == 'random_five') ..._five(),
-                      if (_active) ...[
-                        const SizedBox(height: 12),
-                        ArenaFinishLink(
-                          onPressed: _busy ? null : () => _act('finish'),
-                        ),
-                      ],
-                      if (!_active) ...[
-                        const SizedBox(height: 16),
-                        serverMatchResult(_run, bot: true),
-                        ?_rewardCard(),
-                        const SizedBox(height: 12),
-                        ArenaPrimaryButton(
-                          label: 'Yeni maç',
-                          icon: Icons.replay_rounded,
-                          onPressed: _busy || _data['availability'] != true
-                              ? null
-                              : () => _act('start'),
-                        ),
-                      ],
-                    ],
                   ],
                 ),
-              ),
-              if (_kind == 'loto' && _active) _lotoBar(),
-              if (_fiveBarShown) _fiveBar(),
-              if (_raceBarShown) _raceBar(),
-              if (_kind == 'cinko' &&
-                  _canPlay &&
-                  _cells.isNotEmpty &&
-                  _cinkoConnected)
-                _cinkoBar(),
-            ],
+                Divider(height: 1, color: _p.border),
+                Expanded(
+                  child: ListView(
+                    key: const ValueKey('bot-list'),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                    children: [
+                      if (_busy) const LinearProgressIndicator(),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: ArenaNote(
+                            text: _error!,
+                            icon: Icons.error_outline_rounded,
+                            color: _p.error,
+                          ),
+                        ),
+                      if (_run.isEmpty && !_busy && !_accountChanged) ..._setup(),
+                      if (_notice != null &&
+                          !(['loto', 'cinko'].contains(_kind) && _active))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: ArenaNote(
+                              key: const ValueKey('bot-notice'),
+                              text: _notice!,
+                              icon: Icons.info_outline_rounded,
+                            ),
+                          ),
+                        ),
+                      if (_run.isNotEmpty && _kind == 'loto')
+                        ValueListenableBuilder<int>(
+                          valueListenable: _clockTick,
+                          builder: (_, _, _) => _lotoScore(),
+                        ),
+                      if (_run.isNotEmpty && _kind == 'cinko') _cinkoScore(),
+                      if (_run.isNotEmpty && _kind == 'random_five') _fiveScore(),
+                      if (_run.isNotEmpty && _kind == 'team_race')
+                        ValueListenableBuilder<int>(
+                          valueListenable: _clockTick,
+                          builder: (_, _, _) => _raceScore(),
+                        ),
+                      if (_run.isNotEmpty) ...[
+                        if (![
+                          'loto',
+                          'cinko',
+                          'random_five',
+                          'team_race',
+                        ].contains(_kind))
+                          ArenaScoreRow(
+                            assisted: _run['assisted'] == true,
+                            user: _run['userScore'] ?? 0,
+                            bot: _run['botScore'] ?? 0,
+                            scoreLabel: _kind == 'team_race' ? 'TUR' : 'SKOR',
+                          ),
+                        if (_run['feedback'] != null && !_fiveBarShown) ...[
+                          const SizedBox(height: 12),
+                          ArenaNote(text: '${_run['feedback']}'),
+                        ],
+                        if (_paused) ...[
+                          const SizedBox(height: 12),
+                          const ArenaNote(
+                            icon: Icons.pause_circle_outline_rounded,
+                            text:
+                                'Oyun duraklatıldı. Devam ettiğinde saat kaldığı yerden işler.',
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        if (_kind == 'loto') ..._loto(),
+                        if (_kind == 'team_race') ..._race(),
+                        if (_kind == 'cinko') ..._cinko(),
+                        if (_kind == 'random_five') ..._five(),
+                        if (_active) ...[
+                          const SizedBox(height: 12),
+                          ArenaFinishLink(
+                            onPressed: _busy ? null : () => _act('finish'),
+                          ),
+                        ],
+                        if (!_active) ...[
+                          const SizedBox(height: 16),
+                          serverMatchResult(_run, bot: true),
+                          ?_rewardCard(),
+                          const SizedBox(height: 8),
+                          Center(
+                            child: DataIssueReportButton.pill(
+                              reportContext: _reportContext(),
+                              enabled: !_accountChanged,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ArenaPrimaryButton(
+                            label: 'Yeni maç',
+                            icon: Icons.replay_rounded,
+                            onPressed: _busy || _data['availability'] != true
+                                ? null
+                                : () => _act('start'),
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
+                ),
+                if (_kind == 'loto' && _active) _lotoBar(),
+                if (_fiveBarShown) _fiveBar(),
+                if (_raceBarShown) _raceBar(),
+                if (_kind == 'cinko' &&
+                    _canPlay &&
+                    _cells.isNotEmpty &&
+                    _cinkoConnected)
+                  _cinkoBar(),
+              ],
+            ),
           ),
         ),
       ),
