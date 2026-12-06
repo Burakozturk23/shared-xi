@@ -63,7 +63,8 @@ class ExpansionTests(unittest.TestCase):
                 self.assertTrue(c.execute('SELECT 1 FROM player_search_terms WHERE player_id=?',(pid,)).fetchone())
                 self.assertTrue(c.execute('SELECT 1 FROM player_clubs WHERE player_id=? AND club_id=?',(pid,twin.get(r['clubId'],r['clubId']))).fetchone())
                 if pid in fixed: continue  # A later reported-player fix added his career.
-                self.assertFalse(c.execute('SELECT 1 FROM career_spells WHERE player_id=?',(pid,)).fetchone())
+                # Exclude reviewed career backfill (v4-2026-12-03.1) stamped as REVIEWED_YEAR.
+                self.assertFalse(c.execute("SELECT 1 FROM career_spells WHERE player_id=? AND confidence!='REVIEWED_YEAR'",(pid,)).fetchone())
                 self.assertFalse(c.execute('SELECT 1 FROM transfers WHERE player_id=?',(pid,)).fetchone())
                 # Same predicate as the V4 per-club answer and player-search queries.
                 self.assertTrue(c.execute("SELECT 1 FROM players p WHERE p.id=? AND (p.selection_rank BETWEEN 1 AND 30000 OR (p.source='worldcup26-roster' AND p.answer_eligible=1))",(pid,)).fetchone())

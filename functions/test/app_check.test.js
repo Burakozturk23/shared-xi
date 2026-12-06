@@ -17,8 +17,8 @@ test("every callable is App Check enforced or behind the switchable gate", () =>
   assert.equal(open.length, 1);
   assert.ok(source.slice(open[0].index - 80, open[0].index).includes("function lbGuardedOnCall"));
   const guarded = (source.match(/lbGuardedOnCall\(/g) || []).length - 1; // minus the definition
-  assert.equal(direct.length - 1 + guarded, 71);
-  assert.equal(guarded, 34);
+  assert.equal(direct.length - 1 + guarded, 72);
+  assert.equal(guarded, 35);
 });
 
 test("gate: off by default, rejects a missing token once switched on, verified tokens always pass", async () => {

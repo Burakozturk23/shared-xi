@@ -25,8 +25,14 @@
     "google-auth-library": "^11.0.2"
   },
   "devDependencies": {
-    "eslint": "^8.15.0",
-    "eslint-config-google": "^0.14.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.0.0"
+  },
+  "overrides": {
+    "rimraf": "^6.1.4",
+    "glob": "^14.0.7",
+    "minimatch": "^11.0.10"
   },
   "private": true
 }

@@ -47,6 +47,9 @@ jobs:
             echo "Skipping Android APK build: no mobile source/config changes."
           fi
 
+      - name: Unpack bundled V4 SQLite for offline checks
+        run: gzip -dkc assets/runtime/linkball_game_data_v4.sqlite.gz > assets/runtime/linkball_game_data_v4.sqlite
+
       - name: Verify bundled data and reviewed patches
         run: |
           python3 tools/data_platform_v4/apply_notable_players.py
@@ -130,6 +133,10 @@ jobs:
         run: |
           python3 tools/coach_honours/build_catalog.py --check
           python3 -m unittest discover -s tools/coach_honours -p 'test_*.py'
+
+      - name: Remove temporary unpacked V4 SQLite before Flutter tests
+        if: always()
+        run: rm -f assets/runtime/linkball_game_data_v4.sqlite
 
       - name: Setup Java
         uses: actions/setup-java@v4

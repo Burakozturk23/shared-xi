@@ -1,5 +1,5 @@
 {
-  "version": "arcade-v1-9117eb0798d1b80e",
+  "version": "arcade-v1-365df1a72733c0c2",
   "scenarios": [
     {
       "style": "speed",
@@ -9,7 +9,7 @@
         "style": "speed",
         "pairType": "clubClub",
         "difficulty": "normal",
-        "dataVersion": "arcade-v1-9117eb0798d1b80e",
+        "dataVersion": "arcade-v1-365df1a72733c0c2",
         "revision": 0,
         "phase": "active",
         "createdAt": 100000,
@@ -46,13 +46,13 @@
         "roundRemainingMs": 30000,
         "roundMs": 30000,
         "roundIds": [
-          "clubClub:162:985"
+          "clubClub:11:12"
         ],
         "hintedIds": [],
         "question": {
-          "id": "clubClub:162:985",
-          "left": "AS Monaco",
-          "right": "Manchester United",
+          "id": "clubClub:11:12",
+          "left": "Arsenal FC",
+          "right": "AS Roma",
           "difficulty": "easy"
         }
       },
@@ -63,7 +63,7 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 0,
             "action": "answer",
-            "questionId": "clubClub:162:985",
+            "questionId": "clubClub:11:12",
             "elapsedMs": 250,
             "query": "Definitely unknown xyz"
           },
@@ -84,7 +84,7 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:162:985"
+              "clubClub:11:12"
             ],
             "hintedIds": [],
             "found": [],
@@ -93,7 +93,7 @@
             "revision": 1,
             "paused": false
           },
-          "questionId": "clubClub:162:985"
+          "questionId": "clubClub:11:12"
         },
         {
           "event": {
@@ -101,9 +101,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 1,
             "action": "answer",
-            "questionId": "clubClub:162:985",
+            "questionId": "clubClub:11:12",
             "elapsedMs": 250,
-            "entityId": "122153"
+            "entityId": "128969"
           },
           "expected": {
             "activeMs": 1600,
@@ -122,13 +122,13 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:162:985"
+              "clubClub:11:12"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "122153",
-                "name": "Paul Pogba"
+                "id": "128969",
+                "name": "Mathew Ryan"
               }
             ],
             "totalRemainingMs": 118400,
@@ -136,7 +136,7 @@
             "revision": 2,
             "paused": false
           },
-          "questionId": "clubClub:162:985"
+          "questionId": "clubClub:11:12"
         },
         {
           "event": {
@@ -144,9 +144,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 2,
             "action": "answer",
-            "questionId": "clubClub:162:985",
+            "questionId": "clubClub:11:12",
             "elapsedMs": 250,
-            "entityId": "122153"
+            "entityId": "128969"
           },
           "expected": {
             "activeMs": 2400,
@@ -165,13 +165,13 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:162:985"
+              "clubClub:11:12"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "122153",
-                "name": "Paul Pogba"
+                "id": "128969",
+                "name": "Mathew Ryan"
               }
             ],
             "totalRemainingMs": 117600,
@@ -179,7 +179,7 @@
             "revision": 3,
             "paused": false
           },
-          "questionId": "clubClub:162:985"
+          "questionId": "clubClub:11:12"
         },
         {
           "event": {
@@ -187,7 +187,7 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 3,
             "action": "answer",
-            "questionId": "clubClub:162:985",
+            "questionId": "clubClub:11:12",
             "elapsedMs": 250,
             "entityId": "10"
           },
@@ -209,13 +209,13 @@
             "penaltyMs": 3000,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:162:985"
+              "clubClub:11:12"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "122153",
-                "name": "Paul Pogba"
+                "id": "128969",
+                "name": "Mathew Ryan"
               }
             ],
             "totalRemainingMs": 113800,
@@ -223,7 +223,7 @@
             "revision": 4,
             "paused": false
           },
-          "questionId": "clubClub:162:985"
+          "questionId": "clubClub:11:12"
         },
         {
           "event": {
@@ -231,7 +231,7 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 4,
             "action": "pause",
-            "questionId": "clubClub:162:985",
+            "questionId": "clubClub:11:12",
             "elapsedMs": 250
           },
           "expected": {
@@ -252,13 +252,13 @@
             "penaltyMs": 3000,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:162:985"
+              "clubClub:11:12"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "122153",
-                "name": "Paul Pogba"
+                "id": "128969",
+                "name": "Mathew Ryan"
               }
             ],
             "totalRemainingMs": 113550,
@@ -266,7 +266,7 @@
             "revision": 5,
             "paused": true
           },
-          "questionId": "clubClub:162:985"
+          "questionId": "clubClub:11:12"
         },
         {
           "event": {
@@ -274,7 +274,7 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 5,
             "action": "resume",
-            "questionId": "clubClub:162:985",
+            "questionId": "clubClub:11:12",
             "elapsedMs": 0
           },
           "expected": {
@@ -295,13 +295,13 @@
             "penaltyMs": 3000,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:162:985"
+              "clubClub:11:12"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "122153",
-                "name": "Paul Pogba"
+                "id": "128969",
+                "name": "Mathew Ryan"
               }
             ],
             "totalRemainingMs": 113550,
@@ -309,7 +309,7 @@
             "revision": 6,
             "paused": false
           },
-          "questionId": "clubClub:162:985"
+          "questionId": "clubClub:11:12"
         },
         {
           "event": {
@@ -317,7 +317,7 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 6,
             "action": "pass",
-            "questionId": "clubClub:162:985",
+            "questionId": "clubClub:11:12",
             "elapsedMs": 250
           },
           "expected": {
@@ -338,7 +338,7 @@
             "penaltyMs": 8000,
             "roundAt": 4250,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631"
             ],
             "hintedIds": [],
@@ -377,9 +377,9 @@
             "penaltyMs": 13000,
             "roundAt": 5050,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631"
+              "clubClub:244:506"
             ],
             "hintedIds": [],
             "found": [],
@@ -388,7 +388,7 @@
             "revision": 8,
             "paused": false
           },
-          "questionId": "clubClub:162:631"
+          "questionId": "clubClub:244:506"
         },
         {
           "event": {
@@ -396,9 +396,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 8,
             "action": "answer",
-            "questionId": "clubClub:162:631",
+            "questionId": "clubClub:244:506",
             "elapsedMs": 250,
-            "entityId": "182618"
+            "entityId": "170934"
           },
           "expected": {
             "activeMs": 5850,
@@ -418,15 +418,15 @@
             "penaltyMs": 13000,
             "roundAt": 5050,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631"
+              "clubClub:244:506"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "182618",
-                "name": "Tiemoué Bakayoko"
+                "id": "170934",
+                "name": "Mario Lemina"
               }
             ],
             "totalRemainingMs": 101150,
@@ -434,7 +434,7 @@
             "revision": 9,
             "paused": false
           },
-          "questionId": "clubClub:162:631"
+          "questionId": "clubClub:244:506"
         },
         {
           "event": {
@@ -442,9 +442,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 9,
             "action": "answer",
-            "questionId": "clubClub:162:631",
+            "questionId": "clubClub:244:506",
             "elapsedMs": 250,
-            "entityId": "205938"
+            "entityId": "182913"
           },
           "expected": {
             "activeMs": 6650,
@@ -464,19 +464,19 @@
             "penaltyMs": 13000,
             "roundAt": 5050,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631"
+              "clubClub:244:506"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "182618",
-                "name": "Tiemoué Bakayoko"
+                "id": "170934",
+                "name": "Mario Lemina"
               },
               {
-                "id": "205938",
-                "name": "Mario Pašalić"
+                "id": "182913",
+                "name": "Adrien Rabiot"
               }
             ],
             "totalRemainingMs": 100350,
@@ -484,7 +484,7 @@
             "revision": 10,
             "paused": false
           },
-          "questionId": "clubClub:162:631"
+          "questionId": "clubClub:244:506"
         },
         {
           "event": {
@@ -492,9 +492,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 10,
             "action": "answer",
-            "questionId": "clubClub:162:631",
+            "questionId": "clubClub:244:506",
             "elapsedMs": 250,
-            "entityId": "334526"
+            "entityId": "191891"
           },
           "expected": {
             "activeMs": 7450,
@@ -514,9 +514,9 @@
             "penaltyMs": 13000,
             "roundAt": 7450,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367"
             ],
             "hintedIds": [],
@@ -556,9 +556,9 @@
             "penaltyMs": 13000,
             "roundAt": 7450,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367"
             ],
             "hintedIds": [],
@@ -603,9 +603,9 @@
             "penaltyMs": 13000,
             "roundAt": 7450,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367"
             ],
             "hintedIds": [],
@@ -654,11 +654,11 @@
             "penaltyMs": 13000,
             "roundAt": 9850,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416"
+              "clubClub:244:3709"
             ],
             "hintedIds": [],
             "found": [],
@@ -667,7 +667,7 @@
             "revision": 14,
             "paused": false
           },
-          "questionId": "clubClub:252:416"
+          "questionId": "clubClub:244:3709"
         },
         {
           "event": {
@@ -675,9 +675,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 14,
             "action": "answer",
-            "questionId": "clubClub:252:416",
+            "questionId": "clubClub:244:3709",
             "elapsedMs": 250,
-            "entityId": "105521"
+            "entityId": "17396"
           },
           "expected": {
             "activeMs": 10650,
@@ -697,17 +697,17 @@
             "penaltyMs": 13000,
             "roundAt": 9850,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416"
+              "clubClub:244:3709"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "105521",
-                "name": "Ciro Immobile"
+                "id": "17396",
+                "name": "Mathieu Flamini"
               }
             ],
             "totalRemainingMs": 96350,
@@ -715,7 +715,7 @@
             "revision": 15,
             "paused": false
           },
-          "questionId": "clubClub:252:416"
+          "questionId": "clubClub:244:3709"
         },
         {
           "event": {
@@ -723,9 +723,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 15,
             "action": "answer",
-            "questionId": "clubClub:252:416",
+            "questionId": "clubClub:244:3709",
             "elapsedMs": 250,
-            "entityId": "124715"
+            "entityId": "241229"
           },
           "expected": {
             "activeMs": 11450,
@@ -745,21 +745,21 @@
             "penaltyMs": 13000,
             "roundAt": 9850,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416"
+              "clubClub:244:3709"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "105521",
-                "name": "Ciro Immobile"
+                "id": "17396",
+                "name": "Mathieu Flamini"
               },
               {
-                "id": "124715",
-                "name": "Nikola Maksimović"
+                "id": "241229",
+                "name": "Jordan Amavi"
               }
             ],
             "totalRemainingMs": 95550,
@@ -767,7 +767,7 @@
             "revision": 16,
             "paused": false
           },
-          "questionId": "clubClub:252:416"
+          "questionId": "clubClub:244:3709"
         },
         {
           "event": {
@@ -775,9 +775,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 16,
             "action": "answer",
-            "questionId": "clubClub:252:416",
+            "questionId": "clubClub:244:3709",
             "elapsedMs": 250,
-            "entityId": "173859"
+            "entityId": "4100001315"
           },
           "expected": {
             "activeMs": 12250,
@@ -797,12 +797,12 @@
             "penaltyMs": 13000,
             "roundAt": 12250,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416",
-              "clubClub:11:281"
+              "clubClub:244:3709",
+              "clubClub:31:379"
             ],
             "hintedIds": [],
             "found": [],
@@ -811,7 +811,7 @@
             "revision": 17,
             "paused": false
           },
-          "questionId": "clubClub:11:281"
+          "questionId": "clubClub:31:379"
         },
         {
           "event": {
@@ -819,9 +819,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 17,
             "action": "answer",
-            "questionId": "clubClub:11:281",
+            "questionId": "clubClub:31:379",
             "elapsedMs": 250,
-            "entityId": "134425"
+            "entityId": "106847"
           },
           "expected": {
             "activeMs": 13050,
@@ -841,18 +841,18 @@
             "penaltyMs": 13000,
             "roundAt": 12250,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416",
-              "clubClub:11:281"
+              "clubClub:244:3709",
+              "clubClub:31:379"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "134425",
-                "name": "Raheem Sterling"
+                "id": "106847",
+                "name": "Titi Camara"
               }
             ],
             "totalRemainingMs": 93950,
@@ -860,7 +860,7 @@
             "revision": 18,
             "paused": false
           },
-          "questionId": "clubClub:11:281"
+          "questionId": "clubClub:31:379"
         },
         {
           "event": {
@@ -868,9 +868,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 18,
             "action": "answer",
-            "questionId": "clubClub:11:281",
+            "questionId": "clubClub:31:379",
             "elapsedMs": 250,
-            "entityId": "18935"
+            "entityId": "109481"
           },
           "expected": {
             "activeMs": 13850,
@@ -890,22 +890,22 @@
             "penaltyMs": 13000,
             "roundAt": 12250,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416",
-              "clubClub:11:281"
+              "clubClub:244:3709",
+              "clubClub:31:379"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "134425",
-                "name": "Raheem Sterling"
+                "id": "106847",
+                "name": "Titi Camara"
               },
               {
-                "id": "18935",
-                "name": "Samir Nasri"
+                "id": "109481",
+                "name": "David Burrows"
               }
             ],
             "totalRemainingMs": 93150,
@@ -913,7 +913,7 @@
             "revision": 19,
             "paused": false
           },
-          "questionId": "clubClub:11:281"
+          "questionId": "clubClub:31:379"
         },
         {
           "event": {
@@ -921,9 +921,9 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 19,
             "action": "answer",
-            "questionId": "clubClub:11:281",
+            "questionId": "clubClub:31:379",
             "elapsedMs": 250,
-            "entityId": "203853"
+            "entityId": "134294"
           },
           "expected": {
             "activeMs": 14650,
@@ -943,13 +943,13 @@
             "penaltyMs": 13000,
             "roundAt": 14650,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416",
-              "clubClub:11:281",
-              "clubClub:398:506"
+              "clubClub:244:3709",
+              "clubClub:31:379",
+              "clubClub:15:24"
             ],
             "hintedIds": [],
             "found": [],
@@ -958,7 +958,7 @@
             "revision": 20,
             "paused": false
           },
-          "questionId": "clubClub:398:506"
+          "questionId": "clubClub:15:24"
         },
         {
           "event": {
@@ -966,7 +966,7 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 20,
             "action": "tick",
-            "questionId": "clubClub:398:506",
+            "questionId": "clubClub:15:24",
             "elapsedMs": 31000
           },
           "expected": {
@@ -987,14 +987,14 @@
             "penaltyMs": 13000,
             "roundAt": 45650,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416",
-              "clubClub:11:281",
-              "clubClub:398:506",
-              "clubClub:1025:416"
+              "clubClub:244:3709",
+              "clubClub:31:379",
+              "clubClub:15:24",
+              "clubClub:180:873"
             ],
             "hintedIds": [],
             "found": [],
@@ -1003,7 +1003,7 @@
             "revision": 21,
             "paused": false
           },
-          "questionId": "clubClub:1025:416"
+          "questionId": "clubClub:180:873"
         },
         {
           "event": {
@@ -1011,7 +1011,7 @@
             "sessionId": "speed000000000000000000000000000",
             "revision": 21,
             "action": "tick",
-            "questionId": "clubClub:1025:416",
+            "questionId": "clubClub:180:873",
             "elapsedMs": 120000
           },
           "expected": {
@@ -1032,14 +1032,14 @@
             "penaltyMs": 13000,
             "roundAt": 45650,
             "roundIds": [
-              "clubClub:162:985",
+              "clubClub:11:12",
               "clubClub:5:631",
-              "clubClub:162:631",
+              "clubClub:244:506",
               "clubClub:13:367",
-              "clubClub:252:416",
-              "clubClub:11:281",
-              "clubClub:398:506",
-              "clubClub:1025:416"
+              "clubClub:244:3709",
+              "clubClub:31:379",
+              "clubClub:15:24",
+              "clubClub:180:873"
             ],
             "hintedIds": [],
             "found": [],
@@ -1048,7 +1048,7 @@
             "revision": 22,
             "paused": false
           },
-          "questionId": "clubClub:1025:416"
+          "questionId": "clubClub:180:873"
         }
       ]
     },
@@ -1060,7 +1060,7 @@
         "style": "survival",
         "pairType": "clubClub",
         "difficulty": "normal",
-        "dataVersion": "arcade-v1-9117eb0798d1b80e",
+        "dataVersion": "arcade-v1-365df1a72733c0c2",
         "revision": 0,
         "phase": "active",
         "createdAt": 100000,
@@ -1097,13 +1097,13 @@
         "roundRemainingMs": 75000,
         "roundMs": 75000,
         "roundIds": [
-          "clubClub:12:46"
+          "clubClub:430:5"
         ],
         "hintedIds": [],
         "question": {
-          "id": "clubClub:12:46",
-          "left": "AS Roma",
-          "right": "Inter Milan",
+          "id": "clubClub:430:5",
+          "left": "ACF Fiorentina",
+          "right": "AC Milan",
           "difficulty": "easy"
         }
       },
@@ -1114,7 +1114,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 0,
             "action": "answer",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250,
             "query": "Definitely unknown xyz"
           },
@@ -1135,7 +1135,7 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [],
             "found": [],
@@ -1144,7 +1144,7 @@
             "revision": 1,
             "paused": false
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1152,9 +1152,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 1,
             "action": "answer",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250,
-            "entityId": "121985"
+            "entityId": "15272"
           },
           "expected": {
             "activeMs": 1600,
@@ -1173,13 +1173,13 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "121985",
-                "name": "Juan Jesus"
+                "id": "15272",
+                "name": "Maurizio Ganz"
               }
             ],
             "totalRemainingMs": 118400,
@@ -1187,7 +1187,7 @@
             "revision": 2,
             "paused": false
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1195,9 +1195,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 2,
             "action": "answer",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250,
-            "entityId": "121985"
+            "entityId": "15272"
           },
           "expected": {
             "activeMs": 2400,
@@ -1216,13 +1216,13 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "121985",
-                "name": "Juan Jesus"
+                "id": "15272",
+                "name": "Maurizio Ganz"
               }
             ],
             "totalRemainingMs": 117600,
@@ -1230,7 +1230,7 @@
             "revision": 3,
             "paused": false
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1238,7 +1238,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 3,
             "action": "answer",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250,
             "entityId": "10"
           },
@@ -1259,13 +1259,13 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "121985",
-                "name": "Juan Jesus"
+                "id": "15272",
+                "name": "Maurizio Ganz"
               }
             ],
             "totalRemainingMs": 116800,
@@ -1273,7 +1273,7 @@
             "revision": 4,
             "paused": false
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1281,7 +1281,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 4,
             "action": "pause",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250
           },
           "expected": {
@@ -1301,13 +1301,13 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "121985",
-                "name": "Juan Jesus"
+                "id": "15272",
+                "name": "Maurizio Ganz"
               }
             ],
             "totalRemainingMs": 116550,
@@ -1315,7 +1315,7 @@
             "revision": 5,
             "paused": true
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1323,7 +1323,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 5,
             "action": "resume",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 0
           },
           "expected": {
@@ -1343,13 +1343,13 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "121985",
-                "name": "Juan Jesus"
+                "id": "15272",
+                "name": "Maurizio Ganz"
               }
             ],
             "totalRemainingMs": 116550,
@@ -1357,7 +1357,7 @@
             "revision": 6,
             "paused": false
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1365,7 +1365,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 6,
             "action": "hint",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250
           },
           "expected": {
@@ -1385,15 +1385,15 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [
-              "146752"
+              "16922"
             ],
             "found": [
               {
-                "id": "121985",
-                "name": "Juan Jesus"
+                "id": "15272",
+                "name": "Maurizio Ganz"
               }
             ],
             "totalRemainingMs": 115750,
@@ -1401,7 +1401,7 @@
             "revision": 7,
             "paused": false
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1409,7 +1409,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 7,
             "action": "hint",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250
           },
           "expected": {
@@ -1429,16 +1429,16 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [
-              "146752",
-              "146752"
+              "16922",
+              "16922"
             ],
             "found": [
               {
-                "id": "121985",
-                "name": "Juan Jesus"
+                "id": "15272",
+                "name": "Maurizio Ganz"
               }
             ],
             "totalRemainingMs": 114950,
@@ -1446,7 +1446,7 @@
             "revision": 8,
             "paused": false
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1454,7 +1454,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 8,
             "action": "hint",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250
           },
           "expected": {
@@ -1474,17 +1474,17 @@
             "won": false,
             "roundAt": 0,
             "roundIds": [
-              "clubClub:12:46"
+              "clubClub:430:5"
             ],
             "hintedIds": [
-              "146752",
-              "146752",
-              "165895"
+              "16922",
+              "16922",
+              "187587"
             ],
             "found": [
               {
-                "id": "121985",
-                "name": "Juan Jesus"
+                "id": "15272",
+                "name": "Maurizio Ganz"
               }
             ],
             "totalRemainingMs": 114150,
@@ -1492,7 +1492,7 @@
             "revision": 9,
             "paused": false
           },
-          "questionId": "clubClub:12:46"
+          "questionId": "clubClub:430:5"
         },
         {
           "event": {
@@ -1500,7 +1500,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 9,
             "action": "pass",
-            "questionId": "clubClub:12:46",
+            "questionId": "clubClub:430:5",
             "elapsedMs": 250
           },
           "expected": {
@@ -1520,8 +1520,8 @@
             "won": false,
             "roundAt": 6650,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281"
+              "clubClub:430:5",
+              "clubClub:368:5"
             ],
             "hintedIds": [],
             "found": [],
@@ -1530,7 +1530,7 @@
             "revision": 10,
             "paused": false
           },
-          "questionId": "clubClub:27:281"
+          "questionId": "clubClub:368:5"
         },
         {
           "event": {
@@ -1538,7 +1538,7 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 10,
             "action": "pass",
-            "questionId": "clubClub:27:281",
+            "questionId": "clubClub:368:5",
             "elapsedMs": 250
           },
           "expected": {
@@ -1558,9 +1558,9 @@
             "won": false,
             "roundAt": 7450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631"
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398"
             ],
             "hintedIds": [],
             "found": [],
@@ -1569,7 +1569,7 @@
             "revision": 11,
             "paused": false
           },
-          "questionId": "clubClub:6195:631"
+          "questionId": "clubClub:252:398"
         },
         {
           "event": {
@@ -1577,9 +1577,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 11,
             "action": "answer",
-            "questionId": "clubClub:6195:631",
+            "questionId": "clubClub:252:398",
             "elapsedMs": 250,
-            "entityId": "102017"
+            "entityId": "105521"
           },
           "expected": {
             "activeMs": 8250,
@@ -1598,15 +1598,15 @@
             "won": false,
             "roundAt": 7450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631"
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "102017",
-                "name": "Jorginho"
+                "id": "105521",
+                "name": "Ciro Immobile"
               }
             ],
             "totalRemainingMs": 111750,
@@ -1614,7 +1614,7 @@
             "revision": 12,
             "paused": false
           },
-          "questionId": "clubClub:6195:631"
+          "questionId": "clubClub:252:398"
         },
         {
           "event": {
@@ -1622,9 +1622,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 12,
             "action": "answer",
-            "questionId": "clubClub:6195:631",
+            "questionId": "clubClub:252:398",
             "elapsedMs": 250,
-            "entityId": "182618"
+            "entityId": "121756"
           },
           "expected": {
             "activeMs": 9050,
@@ -1643,19 +1643,19 @@
             "won": false,
             "roundAt": 7450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631"
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "102017",
-                "name": "Jorginho"
+                "id": "105521",
+                "name": "Ciro Immobile"
               },
               {
-                "id": "182618",
-                "name": "Tiemoué Bakayoko"
+                "id": "121756",
+                "name": "Rômulo"
               }
             ],
             "totalRemainingMs": 110950,
@@ -1663,7 +1663,7 @@
             "revision": 13,
             "paused": false
           },
-          "questionId": "clubClub:6195:631"
+          "questionId": "clubClub:252:398"
         },
         {
           "event": {
@@ -1671,9 +1671,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 13,
             "action": "answer",
-            "questionId": "clubClub:6195:631",
+            "questionId": "clubClub:252:398",
             "elapsedMs": 250,
-            "entityId": "39153"
+            "entityId": "12563"
           },
           "expected": {
             "activeMs": 9850,
@@ -1692,9 +1692,9 @@
             "won": false,
             "roundAt": 9850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506"
             ],
             "hintedIds": [],
@@ -1733,9 +1733,9 @@
             "won": false,
             "roundAt": 9850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506"
             ],
             "hintedIds": [],
@@ -1779,9 +1779,9 @@
             "won": false,
             "roundAt": 9850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506"
             ],
             "hintedIds": [],
@@ -1829,11 +1829,11 @@
             "won": false,
             "roundAt": 12250,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631"
+              "clubClub:1010:29"
             ],
             "hintedIds": [],
             "found": [],
@@ -1842,7 +1842,7 @@
             "revision": 17,
             "paused": false
           },
-          "questionId": "clubClub:12:631"
+          "questionId": "clubClub:1010:29"
         },
         {
           "event": {
@@ -1850,9 +1850,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 17,
             "action": "answer",
-            "questionId": "clubClub:12:631",
+            "questionId": "clubClub:1010:29",
             "elapsedMs": 250,
-            "entityId": "148455"
+            "entityId": "127187"
           },
           "expected": {
             "activeMs": 13050,
@@ -1871,17 +1871,17 @@
             "won": false,
             "roundAt": 12250,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631"
+              "clubClub:1010:29"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "148455",
-                "name": "Mohamed Salah"
+                "id": "127187",
+                "name": "Abdoulaye Doucouré"
               }
             ],
             "totalRemainingMs": 106950,
@@ -1889,7 +1889,7 @@
             "revision": 18,
             "paused": false
           },
-          "questionId": "clubClub:12:631"
+          "questionId": "clubClub:1010:29"
         },
         {
           "event": {
@@ -1897,9 +1897,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 18,
             "action": "answer",
-            "questionId": "clubClub:12:631",
+            "questionId": "clubClub:1010:29",
             "elapsedMs": 250,
-            "entityId": "173859"
+            "entityId": "129476"
           },
           "expected": {
             "activeMs": 13850,
@@ -1918,21 +1918,21 @@
             "won": false,
             "roundAt": 12250,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631"
+              "clubClub:1010:29"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "148455",
-                "name": "Mohamed Salah"
+                "id": "127187",
+                "name": "Abdoulaye Doucouré"
               },
               {
-                "id": "173859",
-                "name": "Davide Zappacosta"
+                "id": "129476",
+                "name": "Gerard Deulofeu"
               }
             ],
             "totalRemainingMs": 106150,
@@ -1940,7 +1940,7 @@
             "revision": 19,
             "paused": false
           },
-          "questionId": "clubClub:12:631"
+          "questionId": "clubClub:1010:29"
         },
         {
           "event": {
@@ -1948,9 +1948,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 19,
             "action": "answer",
-            "questionId": "clubClub:12:631",
+            "questionId": "clubClub:1010:29",
             "elapsedMs": 250,
-            "entityId": "181778"
+            "entityId": "14000"
           },
           "expected": {
             "activeMs": 14650,
@@ -1969,11 +1969,11 @@
             "won": false,
             "roundAt": 14650,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5"
             ],
             "hintedIds": [],
@@ -2012,11 +2012,11 @@
             "won": false,
             "roundAt": 14650,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5"
             ],
             "hintedIds": [],
@@ -2060,11 +2060,11 @@
             "won": false,
             "roundAt": 14650,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5"
             ],
             "hintedIds": [],
@@ -2112,11 +2112,11 @@
             "won": false,
             "roundAt": 17050,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150"
             ],
@@ -2156,11 +2156,11 @@
             "won": false,
             "roundAt": 17050,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150"
             ],
@@ -2205,11 +2205,11 @@
             "won": false,
             "roundAt": 17050,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150"
             ],
@@ -2258,11 +2258,11 @@
             "won": false,
             "roundAt": 19450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252"
@@ -2303,11 +2303,11 @@
             "won": false,
             "roundAt": 19450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252"
@@ -2353,11 +2353,11 @@
             "won": false,
             "roundAt": 19450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252"
@@ -2407,11 +2407,11 @@
             "won": false,
             "roundAt": 21850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
@@ -2453,11 +2453,11 @@
             "won": false,
             "roundAt": 21850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
@@ -2504,11 +2504,11 @@
             "won": false,
             "roundAt": 21850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
@@ -2559,16 +2559,16 @@
             "won": false,
             "roundAt": 24250,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252"
+              "clubClub:289:762"
             ],
             "hintedIds": [],
             "found": [],
@@ -2577,7 +2577,7 @@
             "revision": 32,
             "paused": false
           },
-          "questionId": "clubClub:1025:252"
+          "questionId": "clubClub:289:762"
         },
         {
           "event": {
@@ -2585,9 +2585,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 32,
             "action": "answer",
-            "questionId": "clubClub:1025:252",
+            "questionId": "clubClub:289:762",
             "elapsedMs": 250,
-            "entityId": "105521"
+            "entityId": "162029"
           },
           "expected": {
             "activeMs": 25050,
@@ -2606,22 +2606,22 @@
             "won": false,
             "roundAt": 24250,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252"
+              "clubClub:289:762"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "105521",
-                "name": "Ciro Immobile"
+                "id": "162029",
+                "name": "Javier Manquillo"
               }
             ],
             "totalRemainingMs": 94950,
@@ -2629,7 +2629,7 @@
             "revision": 33,
             "paused": false
           },
-          "questionId": "clubClub:1025:252"
+          "questionId": "clubClub:289:762"
         },
         {
           "event": {
@@ -2637,9 +2637,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 33,
             "action": "answer",
-            "questionId": "clubClub:1025:252",
+            "questionId": "clubClub:289:762",
             "elapsedMs": 250,
-            "entityId": "126673"
+            "entityId": "255916"
           },
           "expected": {
             "activeMs": 25850,
@@ -2658,26 +2658,26 @@
             "won": false,
             "roundAt": 24250,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252"
+              "clubClub:289:762"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "105521",
-                "name": "Ciro Immobile"
+                "id": "162029",
+                "name": "Javier Manquillo"
               },
               {
-                "id": "126673",
-                "name": "Adama Soumaoro"
+                "id": "255916",
+                "name": "DeAndre Yedlin"
               }
             ],
             "totalRemainingMs": 94150,
@@ -2685,7 +2685,7 @@
             "revision": 34,
             "paused": false
           },
-          "questionId": "clubClub:1025:252"
+          "questionId": "clubClub:289:762"
         },
         {
           "event": {
@@ -2693,9 +2693,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 34,
             "action": "answer",
-            "questionId": "clubClub:1025:252",
+            "questionId": "clubClub:289:762",
             "elapsedMs": 250,
-            "entityId": "140757"
+            "entityId": "3462"
           },
           "expected": {
             "activeMs": 26650,
@@ -2714,16 +2714,16 @@
             "won": false,
             "roundAt": 26650,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533"
             ],
             "hintedIds": [],
@@ -2762,16 +2762,16 @@
             "won": false,
             "roundAt": 26650,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533"
             ],
             "hintedIds": [],
@@ -2796,7 +2796,7 @@
             "action": "answer",
             "questionId": "clubClub:15:533",
             "elapsedMs": 250,
-            "entityId": "148967"
+            "entityId": "14533"
           },
           "expected": {
             "activeMs": 28250,
@@ -2815,16 +2815,16 @@
             "won": false,
             "roundAt": 26650,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533"
             ],
             "hintedIds": [],
@@ -2834,8 +2834,8 @@
                 "name": "Kerem Demirbay"
               },
               {
-                "id": "148967",
-                "name": "Konstantinos Stafylidis"
+                "id": "14533",
+                "name": "Pirmin Schwegler"
               }
             ],
             "totalRemainingMs": 91750,
@@ -2853,7 +2853,7 @@
             "action": "answer",
             "questionId": "clubClub:15:533",
             "elapsedMs": 250,
-            "entityId": "232454"
+            "entityId": "148967"
           },
           "expected": {
             "activeMs": 29050,
@@ -2872,18 +2872,18 @@
             "won": false,
             "roundAt": 29050,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720"
+              "clubClub:1003:512"
             ],
             "hintedIds": [],
             "found": [],
@@ -2892,7 +2892,7 @@
             "revision": 38,
             "paused": false
           },
-          "questionId": "clubClub:1050:720"
+          "questionId": "clubClub:1003:512"
         },
         {
           "event": {
@@ -2900,9 +2900,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 38,
             "action": "answer",
-            "questionId": "clubClub:1050:720",
+            "questionId": "clubClub:1003:512",
             "elapsedMs": 250,
-            "entityId": "197602"
+            "entityId": "10045"
           },
           "expected": {
             "activeMs": 29850,
@@ -2921,24 +2921,24 @@
             "won": false,
             "roundAt": 29050,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720"
+              "clubClub:1003:512"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "197602",
-                "name": "Rúben Semedo"
+                "id": "10045",
+                "name": "Gavin Ward"
               }
             ],
             "totalRemainingMs": 90150,
@@ -2946,7 +2946,7 @@
             "revision": 39,
             "paused": false
           },
-          "questionId": "clubClub:1050:720"
+          "questionId": "clubClub:1003:512"
         },
         {
           "event": {
@@ -2954,9 +2954,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 39,
             "action": "answer",
-            "questionId": "clubClub:1050:720",
+            "questionId": "clubClub:1003:512",
             "elapsedMs": 250,
-            "entityId": "214775"
+            "entityId": "13521"
           },
           "expected": {
             "activeMs": 30650,
@@ -2975,28 +2975,28 @@
             "won": false,
             "roundAt": 29050,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720"
+              "clubClub:1003:512"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "197602",
-                "name": "Rúben Semedo"
+                "id": "10045",
+                "name": "Gavin Ward"
               },
               {
-                "id": "214775",
-                "name": "Óliver Torres"
+                "id": "13521",
+                "name": "Jason Jarrett"
               }
             ],
             "totalRemainingMs": 89350,
@@ -3004,7 +3004,7 @@
             "revision": 40,
             "paused": false
           },
-          "questionId": "clubClub:1050:720"
+          "questionId": "clubClub:1003:512"
         },
         {
           "event": {
@@ -3012,9 +3012,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 40,
             "action": "answer",
-            "questionId": "clubClub:1050:720",
+            "questionId": "clubClub:1003:512",
             "elapsedMs": 250,
-            "entityId": "30728"
+            "entityId": "13558"
           },
           "expected": {
             "activeMs": 31450,
@@ -3033,19 +3033,19 @@
             "won": false,
             "roundAt": 31450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720",
-              "clubClub:289:405"
+              "clubClub:1003:512",
+              "clubClub:281:931"
             ],
             "hintedIds": [],
             "found": [],
@@ -3054,7 +3054,7 @@
             "revision": 41,
             "paused": false
           },
-          "questionId": "clubClub:289:405"
+          "questionId": "clubClub:281:931"
         },
         {
           "event": {
@@ -3062,9 +3062,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 41,
             "action": "answer",
-            "questionId": "clubClub:289:405",
+            "questionId": "clubClub:281:931",
             "elapsedMs": 250,
-            "entityId": "131996"
+            "entityId": "116648"
           },
           "expected": {
             "activeMs": 32250,
@@ -3083,25 +3083,25 @@
             "won": false,
             "roundAt": 31450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720",
-              "clubClub:289:405"
+              "clubClub:1003:512",
+              "clubClub:281:931"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "131996",
-                "name": "Bertrand Traoré"
+                "id": "116648",
+                "name": "Marcus Bettinelli"
               }
             ],
             "totalRemainingMs": 87750,
@@ -3109,7 +3109,7 @@
             "revision": 42,
             "paused": false
           },
-          "questionId": "clubClub:289:405"
+          "questionId": "clubClub:281:931"
         },
         {
           "event": {
@@ -3117,9 +3117,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 42,
             "action": "answer",
-            "questionId": "clubClub:289:405",
+            "questionId": "clubClub:281:931",
             "elapsedMs": 250,
-            "entityId": "15773"
+            "entityId": "225452"
           },
           "expected": {
             "activeMs": 33050,
@@ -3138,29 +3138,29 @@
             "won": false,
             "roundAt": 31450,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720",
-              "clubClub:289:405"
+              "clubClub:1003:512",
+              "clubClub:281:931"
             ],
             "hintedIds": [],
             "found": [
               {
-                "id": "131996",
-                "name": "Bertrand Traoré"
+                "id": "116648",
+                "name": "Marcus Bettinelli"
               },
               {
-                "id": "15773",
-                "name": "Phil Bardsley"
+                "id": "225452",
+                "name": "Patrick Roberts"
               }
             ],
             "totalRemainingMs": 86950,
@@ -3168,7 +3168,7 @@
             "revision": 43,
             "paused": false
           },
-          "questionId": "clubClub:289:405"
+          "questionId": "clubClub:281:931"
         },
         {
           "event": {
@@ -3176,9 +3176,9 @@
             "sessionId": "survival000000000000000000000000",
             "revision": 43,
             "action": "answer",
-            "questionId": "clubClub:289:405",
+            "questionId": "clubClub:281:931",
             "elapsedMs": 250,
-            "entityId": "3223"
+            "entityId": "4100000173"
           },
           "expected": {
             "activeMs": 33850,
@@ -3197,19 +3197,19 @@
             "won": false,
             "roundAt": 33850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720",
-              "clubClub:289:405",
+              "clubClub:1003:512",
+              "clubClub:281:931",
               "clubClub:12:607"
             ],
             "hintedIds": [],
@@ -3248,19 +3248,19 @@
             "won": false,
             "roundAt": 33850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720",
-              "clubClub:289:405",
+              "clubClub:1003:512",
+              "clubClub:281:931",
               "clubClub:12:607"
             ],
             "hintedIds": [],
@@ -3304,19 +3304,19 @@
             "won": false,
             "roundAt": 33850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720",
-              "clubClub:289:405",
+              "clubClub:1003:512",
+              "clubClub:281:931",
               "clubClub:12:607"
             ],
             "hintedIds": [],
@@ -3364,19 +3364,19 @@
             "won": true,
             "roundAt": 33850,
             "roundIds": [
-              "clubClub:12:46",
-              "clubClub:27:281",
-              "clubClub:6195:631",
+              "clubClub:430:5",
+              "clubClub:368:5",
+              "clubClub:252:398",
               "clubClub:46:506",
-              "clubClub:12:631",
+              "clubClub:1010:29",
               "clubClub:1038:5",
               "clubClub:1050:150",
               "clubClub:148:252",
               "clubClub:16795:410",
-              "clubClub:1025:252",
+              "clubClub:289:762",
               "clubClub:15:533",
-              "clubClub:1050:720",
-              "clubClub:289:405",
+              "clubClub:1003:512",
+              "clubClub:281:931",
               "clubClub:12:607"
             ],
             "hintedIds": [],

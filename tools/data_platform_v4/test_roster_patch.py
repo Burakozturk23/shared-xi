@@ -9,7 +9,8 @@ SNAPSHOT=ROOT/'tools/data_platform_v4/patches/rosters-2026-09-29.json'
 # Sources the link count below leaves out (later reviews); their collapsed twin links too.
 IN_LATER_REVIEWS={'roster:worldcup26:2026-09-29.2','reviewed:notable:2026-09-30','reviewed:legend-portraits:2026-10-01',
     'reviewed:season-portraits:2026-10-01','reviewed:portrait-audit:2026-10-04','reviewed:avatar-careers:2026-10-05',
-    'reviewed:summer-2026:2026-11-12','reviewed:turkish-players:2026-11-22','reviewed:famous-players:2026-11-23'}
+    'reviewed:summer-2026:2026-11-12','reviewed:turkish-players:2026-11-22','reviewed:famous-players:2026-11-23',
+    'reviewed:wiki-career-backfill:2026-12-03'}
 PATCH=ROOT/'tools/data_platform_v4/patches/v4-2026-09-29.1.json'
 
 class RosterPatchTests(unittest.TestCase):
@@ -36,7 +37,7 @@ class RosterPatchTests(unittest.TestCase):
             self.assertEqual(c.execute("SELECT COUNT(*) FROM players WHERE source = 'v4'").fetchone()[0],30135)
             self.assertEqual(c.execute('SELECT COUNT(*) FROM clubs').fetchone()[0],4311 + sum(r.get('newClubs', 0) for r in json.loads((ROOT/'assets/runtime/linkball_game_data_v4_manifest.json').read_text()).get('reviewedAdditions', [])))
             self.assertEqual(c.execute("SELECT COUNT(*) FROM transfers WHERE trust!='REVIEWED_SEASON'").fetchone()[0],33992)  # 2 loan returns removed in v4-2026-11-12.1
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM career_spells').fetchone()[0],37966 + sum(r.get('newCareerSpells', 0) for r in json.loads((ROOT/'assets/runtime/linkball_game_data_v4_manifest.json').read_text()).get('reviewedAdditions', [])))
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM career_spells').fetchone()[0],37966 + sum(r.get('newCareerSpells', 0) + r.get('addedCareerSpells', 0) for r in json.loads((ROOT/'assets/runtime/linkball_game_data_v4_manifest.json').read_text()).get('reviewedAdditions', [])))
             self.assertEqual(
                 c.execute(
                     "SELECT COUNT(*) FROM player_clubs WHERE source NOT IN ("
@@ -48,7 +49,8 @@ class RosterPatchTests(unittest.TestCase):
                     "'reviewed:avatar-careers:2026-10-05',"
                     "'reviewed:summer-2026:2026-11-12',"
                     "'reviewed:turkish-players:2026-11-22',"
-                    "'reviewed:famous-players:2026-11-23'"
+                    "'reviewed:famous-players:2026-11-23',"
+                    "'reviewed:wiki-career-backfill:2026-12-03'"
                     ") AND source NOT LIKE 'reviewed:player-fixes:%'"
                 ).fetchone()[0],
                 165563 + len(additions)

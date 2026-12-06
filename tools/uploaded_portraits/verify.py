@@ -8,13 +8,38 @@ import struct
 from pathlib import Path
 from generate_catalog import ROOT
 
+def image_dimensions(data):
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        return list(struct.unpack('>II', data[16:24]))
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        chunk = data[12:16]
+        if chunk == b'VP8X':
+            return [
+                1 + int.from_bytes(data[24:27], 'little'),
+                1 + int.from_bytes(data[27:30], 'little'),
+            ]
+        if chunk == b'VP8 ':
+            assert data[23:26] == b'\x9d\x01\x2a'
+            return [
+                struct.unpack('<H', data[26:28])[0] & 0x3FFF,
+                struct.unpack('<H', data[28:30])[0] & 0x3FFF,
+            ]
+        if chunk == b'VP8L':
+            assert data[20] == 0x2F
+            b0, b1, b2, b3 = data[21:25]
+            return [
+                1 + (b0 | ((b1 & 0x3F) << 8)),
+                1 + (((b1 & 0xC0) >> 6) | (b2 << 2) | ((b3 & 0x0F) << 10)),
+            ]
+    raise AssertionError(f'Unsupported image format: {data[:16]!r}')
+
+
 manifest = json.loads(Path(__file__).with_name('manifest.json').read_text())
 catalog = json.loads((ROOT / 'functions/config/store_collection.json').read_text())
 for source in manifest['sources'].values():
     data = (ROOT / source['asset']).read_bytes()
     assert hashlib.sha256(data).hexdigest() == source['sha256']
-    assert data[:8] == b'\x89PNG\r\n\x1a\n'
-    assert list(struct.unpack('>II', data[16:24])) == source['size']
+    assert image_dimensions(data) == source['size']
 keys = {p['key'] for p in manifest['portraits']}
 assert len(keys) == len(manifest['portraits']) == 251
 with sqlite3.connect(ROOT / 'assets/runtime/linkball_game_data_v4.sqlite') as db:

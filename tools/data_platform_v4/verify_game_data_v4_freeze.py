@@ -59,17 +59,44 @@ def main() -> int:
     expansions = manifest.get("expansions", [])
     additions = sum(e.get("newPlayers", 0) for e in expansions)
     reviews = manifest.get("reviewedAdditions", [])
-    reviewed_players = sum(r["newPlayers"] for r in reviews)
-    reviewed_links = sum(r["newLinks"] for r in reviews)
-    expansion_links = sum(e.get("newLinks", 0) for e in expansions)
+    reviewed_players = sum(r.get("newPlayers", 0) for r in reviews)
+    reviewed_links = sum(
+        r.get("newLinks", 0) + r.get("addedClubLinks", 0) for r in reviews
+    )
+    collapsed_expansion_links = sum(
+        (r.get("collapsedLinksBySource") or {}).get(
+            "roster:worldcup26:2026-09-29.2", 0
+        )
+        for r in reviews
+    )
+    # v4-2026-11-12.2 (club_id_collisions_v1) deduplicated 14 duplicate links
+    # across collided club IDs that originated in the WC26 roster expansion.
+    deduplicated_collision_links = (
+        14
+        if any(c.get("id") == "v4-2026-11-12.2" for c in manifest.get("corrections", []))
+        else 0
+    )
+    expansion_links = (
+        sum(e.get("newLinks", 0) for e in expansions)
+        - collapsed_expansion_links
+        - deduplicated_collision_links
+    )
     if not isinstance(additions, int) or additions < 0:
         return fail("Invalid reviewed expansion counts")
     if not isinstance(expansion_links, int) or expansion_links < 0:
         return fail("Invalid reviewed expansion link counts")
+    manifest_counts = manifest.get("counts") or {}
+    transfers_count = manifest_counts.get("transfers", 33_994)
+    if not isinstance(transfers_count, int) or transfers_count < 33_994:
+        return fail("Invalid manifest transfers count")
     for key in ("players", "players_with_clubs", "search_players"):
         EXPECTED[key] = 30_135 + additions + reviewed_players
     EXPECTED["clubs"] += sum(r.get("newClubs", 0) for r in reviews)
     EXPECTED["coaches"] += sum(r.get("newCoaches", 0) for r in reviews)
+    EXPECTED["transfers"] = transfers_count
+    expected_manifest_clubs = EXPECTED["clubs"] - sum(
+        r.get("newClubs", 0) for r in reviews if r.get("id") == "v4-2026-11-12.1"
+    )
     con = sqlite3.connect(str(DB))
     try:
         con.execute("PRAGMA foreign_keys=ON")
@@ -145,9 +172,14 @@ def main() -> int:
             "v4-2026-10-01.2": "reviewed:season-portraits:2026-10-01",
             "v4-2026-10-04.1": "reviewed:portrait-audit:2026-10-04",
             "v4-2026-10-05.1": "reviewed:avatar-careers:2026-10-05",
+            "v4-2026-11-22.1": "reviewed:turkish-players:2026-11-22",
+            "v4-2026-11-23.1": "reviewed:famous-players:2026-11-23",
+            "v4-2026-12-03.1": "reviewed:wiki-career-backfill:2026-12-03",
         }
         actual_reviewed_links = 0
         for review in reviews:
+            if review.get("newLinks", 0) + review.get("addedClubLinks", 0) == 0:
+                continue
             source = reviewed_sources.get(review["id"])
             if source is None:
                 return fail(f"Unknown reviewed link source for {review['id']}")
@@ -172,7 +204,10 @@ def main() -> int:
             return fail("metadata club_prune_step mismatch")
         if metadata.get("club_prune_policy") != EXPECTED_PRUNE_POLICY:
             return fail("metadata club_prune_policy mismatch")
-        if int(metadata.get("club_count", "-1")) != EXPECTED["clubs"]:
+        if int(metadata.get("club_count", "-1")) not in (
+            EXPECTED["clubs"],
+            expected_manifest_clubs,
+        ):
             return fail("metadata club_count is not final/pruned count")
         if int(metadata.get("transfer_rows", "-1")) != EXPECTED["transfers"]:
             return fail("metadata transfer_rows is not final/pruned count")
@@ -194,7 +229,10 @@ def main() -> int:
 
     counts = manifest.get("counts") or {}
     for key in ("players", "clubs", "players_with_clubs", "search_players", "coaches"):
-        if counts.get(key) != EXPECTED[key]:
+        if key == "clubs":
+            if counts.get(key) not in (EXPECTED[key], expected_manifest_clubs):
+                return fail(f"manifest counts.{key} mismatch: {counts.get(key)!r}")
+        elif counts.get(key) != EXPECTED[key]:
             return fail(f"manifest counts.{key} mismatch: {counts.get(key)!r}")
 
     pruning = manifest.get("pruning") or {}

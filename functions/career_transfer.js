@@ -39,7 +39,10 @@ const detailedPositions = {"Goalkeeper": "Kaleci", "Centre-Back": "Stoper", "Lef
   "Left Winger": "Sol kanat", "Right Winger": "Sağ kanat", "Second Striker": "İkinci forvet",
   "Centre-Forward": "Santrfor"};
 function shuffled(list, seed) {
-  return [...list].sort((a, b) => hash(seed + JSON.stringify(a)).localeCompare(hash(seed + JSON.stringify(b))));
+  return list
+      .map((item) => ({item, key: hash(seed + JSON.stringify(item))}))
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((entry) => entry.item);
 }
 // Career cards: back-to-back periods at one club are one card, so two cards
 // can never be told apart only by a hidden "1st / 2nd spell" label.
