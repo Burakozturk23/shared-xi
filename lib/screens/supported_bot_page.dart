@@ -6,6 +6,7 @@ import '../app/game_audio.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/warm_up.dart';
 import '../services/auth_service.dart';
+import '../services/game_error.dart';
 import '../services/story_support_service.dart';
 import '../services/telemetry_service.dart';
 import '../theme/ortak_saha_theme.dart';
@@ -168,9 +169,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     super.dispose();
   }
 
-  String _message(Object e) => e is FirebaseFunctionsException
-      ? e.message ?? 'Oyunu yenile.'
-      : 'İşlem tamamlanamadı. Yenile ile kaldığın yerden devam et.';
+  String _message(Object e) => gameErrorMessage(e);
   Future<void> _work(Future<void> Function() task) async {
     if (_busy || _accountChanged) return;
     _actions++;

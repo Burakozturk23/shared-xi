@@ -10,6 +10,7 @@ import '../models/free_rewards_models.dart';
 import '../models/rewarded_ad_models.dart';
 import '../screens/sign_in_page.dart';
 import '../services/free_rewards_gateway.dart';
+import '../services/game_error.dart';
 import '../services/rewarded_ad_analytics.dart';
 import '../services/rewarded_ads_gateway.dart';
 import '../services/rewarded_ads_player.dart';
@@ -75,6 +76,7 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
   bool _testMode = false;
   String? _busyRow;
   String? _notice;
+  String? _loadError;
   bool _noticeIsError = false;
 
   @override
@@ -88,6 +90,7 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
     setState(() {
       _loading = _snapshot == null;
       _loadFailed = false;
+      _loadError = null;
       if (!preserveNotice) _notice = null;
     });
 
@@ -103,13 +106,15 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
         _snapshot = snapshot;
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      final message = gameErrorMessage(error);
       setState(() {
         _loading = false;
         _loadFailed = _snapshot == null;
+        _loadError = _snapshot == null ? message : null;
         if (_snapshot != null) {
-          _notice = 'Ödül bilgileri yenilenemedi. Tekrar dene.';
+          _notice = message;
           _noticeIsError = true;
         }
       });
@@ -377,11 +382,8 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
   }
 
   String _friendlyError(Object error, {required String fallback}) {
-    if (error is FirebaseFunctionsException) {
-      return error.message ?? fallback;
-    }
-    if (error is StateError) {
-      return error.message.toString();
+    if (error is FirebaseFunctionsException || error is StateError) {
+      return gameErrorMessage(error);
     }
     return fallback;
   }
@@ -408,7 +410,8 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Ödül bilgileri yüklenemedi. İnternet bağlantını kontrol et.',
+                  _loadError ??
+                      'Ödül bilgileri yüklenemedi. İnternet bağlantını kontrol et.',
                   textAlign: TextAlign.center,
                   style: text.bodyMedium?.copyWith(color: p.muted),
                 ),

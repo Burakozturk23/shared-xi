@@ -822,6 +822,35 @@ void main() {
     expect(wire.calls.last['action'], 'end_round');
     await t.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('unauthenticated load error shows sanitized Turkish message and stops spinner', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_random_five',
+          legacy: const Text('Eski'),
+          service: StorySupportService(
+            transport: _UnauthWire(),
+            loadCallable: 'getBotSupport',
+            useCallable: 'actBotSupport',
+            currentUser: () => 'alice',
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Oturum doğrulanamadı. Geri dönüp hesabınla yeniden giriş yap.'), findsOneWidget);
+    expect(find.text('Unauthenticated'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+}
+
+class _UnauthWire extends EnergyService {
+  @override
+  Future<Map<String, dynamic>> call(String name, [Map<String, dynamic> input = const {}]) =>
+      Future.error(FirebaseFunctionsException(code: 'unauthenticated', message: 'Unauthenticated'));
 }
 
 class _NoSession extends EnergyService {

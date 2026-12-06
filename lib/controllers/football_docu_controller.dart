@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../models/docu_task.dart';
 import '../services/football_docu_service.dart';
+import '../services/game_error.dart';
 
 class FootballDocuController extends ChangeNotifier {
   FootballDocuController({required this.catalog, required this.store, required this.gateway});
@@ -142,7 +143,7 @@ class FootballDocuController extends ChangeNotifier {
   String _error(Object e) {
     if (e is StateError) return e.message;
     if (e is FirebaseFunctionsException && ['failed-precondition','permission-denied'].contains(e.code)) {
-      return e.message ?? 'Doğrulama yapılamadı.';
+      return gameErrorMessage(e);
     }
     return 'Şu an sunucuya ulaşılamıyor. Seçimlerin saklandı; bağlantı gelince “Eşitle” ile devam et.';
   }

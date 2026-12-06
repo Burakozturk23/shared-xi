@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../models/turkish_nostalgia_state.dart';
+import '../services/game_error.dart';
 import '../services/nostalgia_service.dart';
 
 class TurkishNostalgiaController extends ChangeNotifier {
@@ -292,7 +293,7 @@ class TurkishNostalgiaController extends ChangeNotifier {
     if (e is StateError) return e.message;
     if (e is FirebaseFunctionsException &&
         ['failed-precondition', 'permission-denied'].contains(e.code)) {
-      return e.message ?? 'İşlem doğrulanamadı.';
+      return gameErrorMessage(e);
     }
     return 'Çevrimdışı devam edebilirsin. İlerlemen cihazda; ödüller bağlantı gelince Eşitle ile doğrulanır.';
   }

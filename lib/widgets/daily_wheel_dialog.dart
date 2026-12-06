@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../app/app_feedback.dart';
 import '../models/free_rewards_models.dart';
 import '../services/free_rewards_gateway.dart';
+import '../services/game_error.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'matchday_promo_dialog.dart';
 import 'stadium_backdrop.dart';
@@ -126,10 +127,9 @@ class _DailyWheelDialogState extends State<DailyWheelDialog>
       if (!mounted) return;
       setState(() {
         _spinning = false;
-        _error = error is FirebaseFunctionsException
-            ? (error.message ?? 'Çark çevrilemedi. Tekrar dene.')
-            : error is StateError
-            ? error.message.toString()
+        _error =
+            error is FirebaseFunctionsException || error is StateError
+            ? gameErrorMessage(error)
             : 'Çark çevrilemedi. Bağlantını kontrol edip tekrar dene.';
       });
     }

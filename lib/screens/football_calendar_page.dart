@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/game_audio.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/daily_matches_gateway.dart';
+import '../services/game_error.dart';
 import '../widgets/club_identity_badge.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/game_ui.dart';
@@ -70,13 +71,10 @@ class _FootballCalendarPageState extends State<FootballCalendarPage>
     } catch (e) {
       if (mounted)
         setState(
-          () => _message = e is FirebaseFunctionsException
-              ? (e.code == 'not-found' || e.code == 'unimplemented'
-                    ? 'Günün maçları güncellemesi sunucuya henüz yüklenmedi.'
-                    : e.message ?? 'Bağlantı kurulamadı. Tekrar dene.')
-              : e is StateError
-              ? e.message.toString()
-              : 'Bağlantı kurulamadı. Hakların korunuyor; tekrar dene.',
+          () => _message = e is FirebaseFunctionsException &&
+                  (e.code == 'not-found' || e.code == 'unimplemented')
+              ? 'Günün maçları güncellemesi sunucuya henüz yüklenmedi.'
+              : gameErrorMessage(e),
         );
     } finally {
       if (mounted) setState(() => _busy = false);

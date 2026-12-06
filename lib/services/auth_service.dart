@@ -74,9 +74,72 @@ class AuthService {
   static Future<void> _ensureGoogleInitialized() {
     final existing = _googleInitializeFuture;
     if (existing != null) return existing;
-    final future = _googleSignIn.initialize();
+    late final Future<void> future;
+    future = _googleSignIn.initialize().catchError((
+      Object error,
+      StackTrace stackTrace,
+    ) {
+      if (identical(_googleInitializeFuture, future)) {
+        _googleInitializeFuture = null;
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    });
     _googleInitializeFuture = future;
     return future;
+  }
+
+  static final RegExp _googleConfigCancelPattern = RegExp(
+    r'28444|developer console|sha-?1|reauth|apiexception:\s*10|client|configured|credential manager',
+  );
+
+  static bool isGoogleConfigurationCancel(GoogleSignInException error) {
+    if (error.code != GoogleSignInExceptionCode.canceled) return false;
+    final text = '${error.description ?? ''} ${error.details ?? ''}'
+        .toLowerCase();
+    return _googleConfigCancelPattern.hasMatch(text);
+  }
+
+  static String describeGoogleSignInError(Object error) {
+    if (error is GoogleSignInException) {
+      if (error.code == GoogleSignInExceptionCode.clientConfigurationError ||
+          error.code == GoogleSignInExceptionCode.providerConfigurationError ||
+          isGoogleConfigurationCancel(error)) {
+        return 'Google ile giriş bu derlemede doğrulanamadı. '
+            'Play Store veya yetkili imza sürümüyle tekrar dene.';
+      }
+      if (error.code == GoogleSignInExceptionCode.interrupted ||
+          error.code == GoogleSignInExceptionCode.uiUnavailable) {
+        return 'Google hesap seçici açılamadı. Lütfen tekrar dene.';
+      }
+      return 'Google ile giriş başlatılamadı. '
+          'İnternet bağlantını kontrol edip tekrar dene.';
+    }
+    if (error is FirebaseAuthException) {
+      switch (error.code) {
+        case 'network-request-failed':
+          return 'İnternet bağlantısı kurulamadı. Bağlantını kontrol edip tekrar dene.';
+        case 'user-disabled':
+          return 'Bu Google hesabı şu anda devre dışı.';
+        case 'invalid-credential':
+          return 'Google oturum doğrulaması geçersiz veya süresi dolmuş. Tekrar dene.';
+        case 'operation-not-allowed':
+          return 'Google ile giriş şu anda kullanılamıyor.';
+        case 'too-many-requests':
+          return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.';
+      }
+      return 'Google ile giriş tamamlanamadı. Lütfen tekrar dene.';
+    }
+    if (error is StateError) {
+      final text = error.message.trim();
+      if (text.isNotEmpty &&
+          !text.contains('firebase_auth') &&
+          !text.contains('Exception:')) {
+        return text;
+      }
+      return 'Google ile giriş tamamlanamadı. Lütfen tekrar dene.';
+    }
+    return 'Google ile giriş tamamlanamadı. '
+        'İnternet bağlantını kontrol edip tekrar dene.';
   }
 
   /// Existing anonymous behavior kept for compatibility during Phase 16.1.
@@ -141,12 +204,11 @@ class AuthService {
     try {
       googleAccount = await _googleSignIn.authenticate();
     } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) return null;
-      throw StateError(
-        error.description?.trim().isNotEmpty == true
-            ? 'Google ile giriş başlatılamadı: ${error.description}'
-            : 'Google ile giriş başlatılamadı (${error.code.name}).',
-      );
+      if (error.code == GoogleSignInExceptionCode.canceled &&
+          !isGoogleConfigurationCancel(error)) {
+        return null;
+      }
+      throw StateError(describeGoogleSignInError(error));
     }
 
     final googleAuth = googleAccount.authentication;
@@ -161,21 +223,25 @@ class AuthService {
     var linkedAnonymous = false;
     var switchedToExisting = false;
 
-    if (before != null && before.isAnonymous) {
-      try {
-        firebaseCredential = await before.linkWithCredential(credential);
-        linkedAnonymous = true;
-      } on FirebaseAuthException catch (error) {
-        if (error.code == 'credential-already-in-use' ||
-            error.code == 'account-exists-with-different-credential') {
-          firebaseCredential = await _auth.signInWithCredential(credential);
-          switchedToExisting = true;
-        } else {
-          rethrow;
+    try {
+      if (before != null && before.isAnonymous) {
+        try {
+          firebaseCredential = await before.linkWithCredential(credential);
+          linkedAnonymous = true;
+        } on FirebaseAuthException catch (error) {
+          if (error.code == 'credential-already-in-use' ||
+              error.code == 'account-exists-with-different-credential') {
+            firebaseCredential = await _auth.signInWithCredential(credential);
+            switchedToExisting = true;
+          } else {
+            rethrow;
+          }
         }
+      } else {
+        firebaseCredential = await _auth.signInWithCredential(credential);
       }
-    } else {
-      firebaseCredential = await _auth.signInWithCredential(credential);
+    } on FirebaseAuthException catch (error) {
+      throw StateError(describeGoogleSignInError(error));
     }
 
     final user = firebaseCredential.user;

@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../models/daily_streak.dart';
+import 'auth_service.dart';
 import 'cloud_bootstrap.dart';
 
 class DailyStreakService {
@@ -9,6 +10,7 @@ class DailyStreakService {
 
   static Future<DailyStreak> fetch() async {
     await CloudBootstrap.ensureInitialized();
+    await AuthService.ensureGuestSignedIn();
     final response = await FirebaseFunctions.instanceFor(
       app: Firebase.app(),
       region: 'europe-west1',

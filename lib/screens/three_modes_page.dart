@@ -3,8 +3,8 @@ import '../widgets/letter_slot_reveal.dart';
 import '../widgets/paid_hint_button.dart';
 import '../widgets/hint_panel.dart';
 import 'dart:async';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../services/game_error.dart';
 import '../app/app_feedback.dart';
 import '../app/game_audio.dart';
 import '../data/country_flags.dart';
@@ -128,12 +128,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
     try {
       await body();
     } catch (e) {
-      if (mounted)
-        setState(
-          () => _error = e is FirebaseFunctionsException
-              ? e.message ?? 'Bağlantı kurulamadı. Yenile ile tekrar dene.'
-              : e.toString().replaceFirst('Bad state: ', ''),
-        );
+      if (mounted) setState(() => _error = gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../app/app_feedback.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../models/ucl_moment.dart';
+import '../services/game_error.dart';
 import '../services/ucl_moments_service.dart';
 
 class UclMomentsController extends ChangeNotifier {
@@ -98,7 +99,7 @@ class UclMomentsController extends ChangeNotifier {
   String _error(Object e) {
     if (e is StateError) return e.message;
     if (e is FirebaseFunctionsException && ['failed-precondition','permission-denied'].contains(e.code)) {
-      return e.message ?? 'Doğrulama yapılamadı.';
+      return gameErrorMessage(e);
     }
     return 'Şu an sunucuya ulaşılamıyor. Seçimlerin saklandı; bağlantı gelince “Eşitle” ile devam et.';
   }

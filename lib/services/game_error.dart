@@ -10,6 +10,8 @@ String gameErrorMessage(Object error) {
   if (error is FirebaseFunctionsException) {
     switch (error.code) {
       case 'not-found':
+        return _safeMessage(error.message) ??
+            'Oyun servisine şu anda ulaşılamıyor. Daha sonra tekrar dene.';
       case 'unimplemented':
         return 'Oyun servisine şu anda ulaşılamıyor. Daha sonra tekrar dene.';
       case 'unauthenticated':
@@ -55,9 +57,14 @@ bool isTransientGameError(Object error) =>
 const _connection = 'Bağlantı tamamlanamadı. İnternetini kontrol edip tekrar dene. '
     'Gönderilmiş bir yanıt varsa yeniden bağlanınca durumu kontrol edilir.';
 const _fallback = 'İşlem tamamlanamadı. Güncel oyun durumunu almak için tekrar dene.';
+final _rawStatusPattern = RegExp(
+  r'^(?:unauthenticated|permission[-_ ]denied|not[-_ ]found|internal|unavailable|deadline[-_ ]exceeded|failed[-_ ]precondition|invalid[-_ ]argument|resource[-_ ]exhausted|already[-_ ]exists|aborted|cancell?ed|unknown|unimplemented|data[-_ ]loss|out[-_ ]of[-_ ]range)$',
+  caseSensitive: false,
+);
 String? _safeMessage(String? value) {
   final text = value?.trim();
   if (text == null || text.isEmpty || text.length > 300 ||
+      _rawStatusPattern.hasMatch(text) ||
       RegExp(r'firebase|https?://|\.dart:|#\d|\bat\s+\w+\.|\n|^[A-Z_ ]+$', caseSensitive: true).hasMatch(text)) {
     return null;
   }

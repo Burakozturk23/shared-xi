@@ -60,7 +60,7 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = error.toString().replaceFirst('Bad state: ', '');
+        _error = AuthService.describeGoogleSignInError(error);
       });
     }
   }

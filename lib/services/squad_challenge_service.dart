@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/squad_challenge.dart';
 import 'auth_service.dart';
 import 'cloud_bootstrap.dart';
+import 'game_error.dart';
 import 'telemetry_service.dart';
 
 typedef SquadCatalogLoader = Future<SquadCatalog> Function();
@@ -104,7 +105,7 @@ class FirebaseSquadGateway extends SquadGateway {
           'Bağlantı kurulamadı. Aynı işlemi yeniden deneyebilirsin.',
         );
       }
-      throw StateError(e.message ?? 'Göreve bağlanılamadı. Yeniden dene.');
+      throw StateError(gameErrorMessage(e));
     }
   }
 

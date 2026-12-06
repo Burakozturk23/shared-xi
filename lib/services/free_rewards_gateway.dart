@@ -32,16 +32,28 @@ class FirebaseFreeRewardsGateway implements FreeRewardsGateway {
     required bool requireLinked,
   }) async {
     await CloudBootstrap.ensureInitialized();
-    await AuthService.ensureGuestSignedIn();
+    final user = await AuthService.ensureGuestSignedIn();
     if (requireLinked && !AuthService.isGoogleAccount) {
       throw StateError('Ödülleri almak için Google hesabını bağlaman gerekir.');
     }
-    final response = await _functions
+    Future<HttpsCallableResult<dynamic>> invoke() => _functions
         .httpsCallable(
           name,
           options: HttpsCallableOptions(timeout: const Duration(seconds: 20)),
         )
         .call(<String, dynamic>{'platform': _platform});
+    HttpsCallableResult<dynamic> response;
+    try {
+      response = await invoke();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code != 'unauthenticated' || AuthService.uid != user.uid) rethrow;
+      try {
+        await user.getIdToken(true);
+      } catch (_) {
+        throw e;
+      }
+      response = await invoke();
+    }
     final raw = response.data;
     if (raw is! Map || raw['ok'] != true) {
       throw StateError('Ödül bilgisi alınamadı.');

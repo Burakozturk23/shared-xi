@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/rewarded_ad_models.dart';
 import 'auth_service.dart';
 import 'energy_service.dart';
+import 'game_error.dart';
 
 /// Only server public projections are cached. Pending writes retain their exact
 /// ID/body across a lost response, restart and day boundary, always under the UID.
@@ -66,7 +67,7 @@ class DailyWordsService {
         try { await _replay(prefs, uid, mode); }
         on FirebaseFunctionsException catch (e) {
           if (_transient(e)) rethrow;
-          notice = e.message ?? 'Bekleyen işlem uygulanmadı; güncel kayıt yüklendi.';
+          notice = gameErrorMessage(e);
         }
       }
       final result = await _call(mode == 'anagram_practice' ? 'getAnagramPractice' : 'getDailyWords', {'mode': mode}); _check(uid);

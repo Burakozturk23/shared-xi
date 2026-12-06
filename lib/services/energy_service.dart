@@ -15,10 +15,23 @@ class EnergyService {
 
   Future<Map<String, dynamic>> call(String name, [Map<String, dynamic> input = const {}]) async {
     final user = await AuthService.ensureGuestSignedIn();
-    final result = await FirebaseFunctions.instanceFor(app: Firebase.app(), region: 'europe-west1')
-        .httpsCallable(name, options: HttpsCallableOptions(timeout: const Duration(seconds: 20)))
-        .call({...input, 'clientVersion': protocolVersion,
-          'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android'});
+    Future<HttpsCallableResult<dynamic>> invoke() =>
+        FirebaseFunctions.instanceFor(app: Firebase.app(), region: 'europe-west1')
+            .httpsCallable(name, options: HttpsCallableOptions(timeout: const Duration(seconds: 20)))
+            .call({...input, 'clientVersion': protocolVersion,
+              'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android'});
+    HttpsCallableResult<dynamic> result;
+    try {
+      result = await invoke();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code != 'unauthenticated' || AuthService.uid != user.uid) rethrow;
+      try {
+        await user.getIdToken(true);
+      } catch (_) {
+        throw e;
+      }
+      result = await invoke();
+    }
     if (AuthService.uid != user.uid) throw StateError('Hesap değişti. Ekranı yeniden aç.');
     return rewardMap(result.data);
   }

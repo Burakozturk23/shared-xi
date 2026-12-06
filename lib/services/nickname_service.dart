@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'cloud_bootstrap.dart';
+import 'game_error.dart';
 
 enum NicknameErrorCode {
   signedOut,
@@ -309,9 +310,7 @@ class NicknameService {
     if (error.code == 'unauthenticated') {
       return NicknameException(
         NicknameErrorCode.signedOut,
-        serverMessage?.isNotEmpty == true
-            ? serverMessage!
-            : 'Aktif Linkball hesabı gerekli.',
+        gameErrorMessage(error),
       );
     }
 
@@ -336,9 +335,7 @@ class NicknameService {
 
     return NicknameException(
       NicknameErrorCode.backend,
-      serverMessage?.isNotEmpty == true
-          ? serverMessage!
-          : 'Takma ad işlemi tamamlanamadı.',
+      gameErrorMessage(error),
     );
   }
 

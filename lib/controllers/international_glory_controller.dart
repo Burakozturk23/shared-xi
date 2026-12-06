@@ -3,6 +3,7 @@ import '../app/app_feedback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../models/international_match.dart';
+import '../services/game_error.dart';
 import '../services/international_glory_service.dart';
 
 class InternationalGloryController extends ChangeNotifier {
@@ -121,7 +122,7 @@ class InternationalGloryController extends ChangeNotifier {
   String _error(Object e) {
     if (e is StateError) return e.message;
     if (e is FirebaseFunctionsException && ['failed-precondition','permission-denied'].contains(e.code)) {
-      return e.message ?? 'Doğrulama yapılamadı.';
+      return gameErrorMessage(e);
     }
     return 'Şu an sunucuya ulaşılamıyor. Seçimlerin saklandı; bağlantı gelince “Eşitle” ile devam et.';
   }
