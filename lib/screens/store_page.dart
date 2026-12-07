@@ -6,10 +6,13 @@ import '../app/app_feedback.dart';
 import '../models/store_models.dart';
 import '../models/avatar_browser.dart';
 import '../models/avatar_store_catalog.dart';
+import '../models/cosmetics_models.dart';
 import '../widgets/avatar_filter_bar.dart';
 import '../models/user_avatar_catalog.dart';
 import '../models/economy_models.dart';
 import '../models/store_collection.dart';
+import '../services/auth_service.dart';
+import '../services/game_error.dart';
 import '../services/store_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/free_rewards_hub_dialog.dart';
@@ -17,23 +20,26 @@ import '../widgets/matchday_rarity.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
 import '../widgets/stadium_backdrop.dart';
+import '../widgets/store_dolabim_view.dart';
+import '../widgets/store_showcase_sheets.dart';
 import '../widgets/user_avatar_badge.dart';
 import '../widgets/profile_kit.dart';
 import 'premium_page.dart';
 import '../models/hint_menu.dart';
 import 'coin_packs_page.dart';
-import 'progression_center_page.dart';
 
 class StorePage extends StatefulWidget {
   const StorePage({
     super.key,
     this.gateway = const StoreGateway(),
-    this.initialTab = 'avatar',
+    this.initialTab = 'featured',
+    this.initialMode,
     this.initialAvatarId,
     this.embedded = false,
     this.onOpenFreeRewards,
   });
   final String initialTab;
+  final String? initialMode;
   final String? initialAvatarId;
   final StoreGateway gateway;
   final bool embedded;
@@ -45,7 +51,10 @@ class StorePage extends StatefulWidget {
 class _StorePageState extends State<StorePage> {
   StoreCatalogSnapshot? _data;
   bool _loading = false, _busy = false, _error = false, _ownedOnly = false;
-  late String _tab;
+  late String _mode; // 'vitrin' | 'dolabim'
+  late String _vitrinTab; // 'featured' | 'sets' | 'crates' | 'singles'
+  late String _tab; // singles sub-tab: 'boost' | 'avatar' | 'kit'
+  String _setCategory = 'all';
   String _kitCategory = 'all';
   String _boostCategory = 'all';
   String? _guideGroup, _guideMode;
@@ -57,14 +66,107 @@ class _StorePageState extends State<StorePage> {
     _scroll.dispose();
     super.dispose();
   }
+
   @override
   void initState() {
     super.initState();
-    _tab = widget.initialTab;
+    final wantsDolabim =
+        widget.initialMode == 'dolabim' || widget.initialTab == 'dolabim';
+    final wantsSingles =
+        widget.initialAvatarId != null ||
+        widget.initialTab == 'boost' ||
+        widget.initialTab == 'avatar' ||
+        widget.initialTab == 'kit';
+    _mode = wantsDolabim ? 'dolabim' : 'vitrin';
+    _vitrinTab = wantsDolabim
+        ? 'featured'
+        : wantsSingles
+        ? 'singles'
+        : (widget.initialTab == 'sets' || widget.initialTab == 'crates')
+        ? widget.initialTab
+        : 'featured';
+    _tab = widget.initialAvatarId != null
+        ? 'avatar'
+        : (widget.initialTab == 'boost' ||
+                  widget.initialTab == 'avatar' ||
+                  widget.initialTab == 'kit'
+              ? widget.initialTab
+              : 'avatar');
     final avatar = UserAvatarCatalog.byId(widget.initialAvatarId ?? '');
     if (avatar != null) _avatarFilter = AvatarBrowserFilter(query: avatar.title);
     unawaited(widget.gateway.view());
     _load();
+  }
+
+  StoreShowcaseSnapshot get _showcase => _data!.showcase.isEmpty
+      ? StoreShowcaseSnapshot.previewCatalog(_data!.inventory)
+      : _data!.showcase;
+
+  StoreShowcaseSnapshot _syncShowcaseWithInventory(
+    StoreShowcaseSnapshot base,
+    Map<String, EconomyInventoryItem> inventory,
+  ) {
+    if (!base.serverBacked) {
+      return StoreShowcaseSnapshot.previewCatalog(inventory);
+    }
+    bool owns(String id) =>
+        id == starterFrameId ||
+        id == starterVsCardId ||
+        (inventory[id]?.quantity ?? 0) > 0;
+    final bundles = <StoreBundleOffer>[];
+    for (final b in base.bundles) {
+      var remRaw = 0;
+      final ownedIds = <String>[];
+      final items = <StoreBundleItemRef>[];
+      for (final item in b.items) {
+        final owned = item.owned || owns(item.itemId);
+        if (owned) {
+          ownedIds.add(item.itemId);
+        } else {
+          remRaw += item.priceCoins;
+        }
+        items.add(
+          StoreBundleItemRef(
+            itemType: item.itemType,
+            itemId: item.itemId,
+            title: item.title,
+            rarity: item.rarity,
+            priceCoins: item.priceCoins,
+            owned: owned,
+          ),
+        );
+      }
+      final finalCoins = ((remRaw * (100 - b.discountPct)) / 100).round();
+      bundles.add(
+        StoreBundleOffer(
+          bundleId: b.bundleId,
+          title: b.title,
+          subtitle: b.subtitle,
+          category: b.category,
+          categoryLabel: b.categoryLabel,
+          rarity: b.rarity,
+          discountPct: b.discountPct,
+          items: items,
+          ownedItemIds: ownedIds,
+          totalPriceCoins: b.totalPriceCoins,
+          remainingPriceCoins: remRaw,
+          finalPriceCoins: finalCoins,
+          allOwned: ownedIds.length == items.length,
+        ),
+      );
+    }
+    return StoreShowcaseSnapshot(
+      version: base.version,
+      serverBacked: base.serverBacked,
+      serverNowMs: base.serverNowMs,
+      frames: base.frames,
+      vsCards: base.vsCards,
+      featuredBundle: base.featuredBundle,
+      dailyDeals: base.dailyDeals,
+      dailyResetsAtMs: base.dailyResetsAtMs,
+      bundles: bundles,
+      crates: base.crates,
+    );
   }
 
   Future<void> _load() async {
@@ -154,6 +256,7 @@ class _StorePageState extends State<StorePage> {
       final r = await widget.gateway.purchase(offer);
       if (!mounted) return;
       final old = _data!;
+      final nextInv = {...old.inventory, offer.itemId: r.item};
       setState(
         () => _data = old.copyWith(
           wallet: EconomyWallet(
@@ -162,7 +265,8 @@ class _StorePageState extends State<StorePage> {
             lifetimeSpent:
                 old.wallet.lifetimeSpent + (r.purchased ? r.priceCoins : 0),
           ),
-          inventory: {...old.inventory, offer.itemId: r.item},
+          inventory: nextInv,
+          showcase: _syncShowcaseWithInventory(old.showcase, nextInv),
         ),
       );
       if (r.purchased) {
@@ -194,6 +298,135 @@ class _StorePageState extends State<StorePage> {
     }
   }
 
+  Future<void> _buyCosmetic(String itemId, int priceCoins) async {
+    if (_busy || _loading || _data == null) return;
+    setState(() => _busy = true);
+    try {
+      final r = await widget.gateway.purchaseCosmetic(
+        itemId: itemId,
+        expectedPriceCoins: priceCoins,
+      );
+      if (!mounted) return;
+      final old = _data!;
+      final nextInv = {...old.inventory, itemId: r.item};
+      setState(() {
+        _data = old.copyWith(
+          wallet: EconomyWallet(
+            coins: r.coins,
+            lifetimeEarned: old.wallet.lifetimeEarned,
+            lifetimeSpent:
+                old.wallet.lifetimeSpent + (r.purchased ? r.priceCoins : 0),
+          ),
+          inventory: nextInv,
+          showcase: _syncShowcaseWithInventory(old.showcase, nextInv),
+        );
+      });
+      if (r.purchased) AppFeedback.answer(correct: true);
+      _notice(
+        r.alreadyOwned
+            ? 'Bu kozmetik zaten dolabında.'
+            : 'Dolabına eklendi! Hemen kuşanabilirsin.',
+      );
+    } catch (e) {
+      _notice(gameErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _buyBundle(StoreBundleOffer bundle) async {
+    if (_busy || _loading || _data == null || bundle.allOwned) return;
+    setState(() => _busy = true);
+    try {
+      final r = await widget.gateway.purchaseBundle(
+        bundleId: bundle.bundleId,
+        expectedPriceCoins: bundle.finalPriceCoins,
+      );
+      if (!mounted) return;
+      final old = _data!;
+      final nextInv = r.inventory.isNotEmpty
+          ? r.inventory
+          : {
+              ...old.inventory,
+              for (final item in bundle.items)
+                item.itemId: EconomyInventoryItem(
+                  itemId: item.itemId,
+                  itemType: item.itemType,
+                  sourceType: 'bundle',
+                  sourceId: bundle.bundleId,
+                  quantity: 1,
+                ),
+            };
+      setState(() {
+        _data = old.copyWith(
+          wallet: EconomyWallet(
+            coins: r.coins,
+            lifetimeEarned: old.wallet.lifetimeEarned,
+            lifetimeSpent:
+                old.wallet.lifetimeSpent + (r.purchased ? r.priceCoins : 0),
+          ),
+          inventory: nextInv,
+          showcase: _syncShowcaseWithInventory(old.showcase, nextInv),
+        );
+      });
+      if (r.purchased) AppFeedback.answer(correct: true);
+      _notice('${bundle.title} seti dolabına eklendi!');
+    } catch (e) {
+      _notice(gameErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _equipSet(StoreBundleOffer bundle) async {
+    for (final item in bundle.items) {
+      await _equip(item.itemId);
+    }
+  }
+
+  Future<void> _openCrate(StoreCrateOffer crate) async {
+    if (_busy || _loading || _data == null) return;
+    setState(() => _busy = true);
+    var completedOpen = false;
+    late StoreCrateOpenResult openedResult;
+    try {
+      openedResult = await widget.gateway.openCrate(
+        crateId: crate.crateId,
+        expectedPriceCoins: crate.priceCoins,
+      );
+      if (!mounted) return;
+      final old = _data!;
+      final nextInv = {...old.inventory, openedResult.rewardItemId: openedResult.item};
+      setState(() {
+        _data = old.copyWith(
+          wallet: EconomyWallet(
+            coins: openedResult.coins,
+            lifetimeEarned: old.wallet.lifetimeEarned,
+            lifetimeSpent:
+                old.wallet.lifetimeSpent +
+                (openedResult.opened ? openedResult.priceCoins : 0),
+          ),
+          inventory: nextInv,
+          showcase: _syncShowcaseWithInventory(old.showcase, nextInv),
+        );
+      });
+      completedOpen = true;
+      AppFeedback.answer(correct: true);
+    } catch (e) {
+      _notice(gameErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (completedOpen && mounted) {
+      await showStoreCrateRevealDialog(
+        context,
+        result: openedResult,
+        avatarForFrame: _data!.selectedAvatarId,
+        onEquip: _equip,
+      );
+    }
+  }
+
   Future<void> _equip(String id) async {
     if (_busy || _loading) return;
     setState(() => _busy = true);
@@ -203,17 +436,31 @@ class _StorePageState extends State<StorePage> {
       final old = _data!;
       setState(
         () => _data = old.copyWith(
-          selectedAvatarId: id.startsWith('kit_') ? old.selectedAvatarId : id,
+          selectedAvatarId: (!id.startsWith('kit_') &&
+                  !id.startsWith('frame_') &&
+                  !id.startsWith('vs_'))
+              ? id
+              : old.selectedAvatarId,
           selectedKitId: id == 'kit_none'
               ? ''
               : id.startsWith('kit_')
               ? id
               : old.selectedKitId,
+          selectedFrameId: id == 'frame_none'
+              ? ''
+              : id.startsWith('frame_')
+              ? id
+              : old.selectedFrameId,
+          selectedVsCardId: id == 'vs_none'
+              ? ''
+              : id.startsWith('vs_')
+              ? id
+              : old.selectedVsCardId,
         ),
       );
-      _notice('Profil görünümün güncellendi.');
-    } catch (_) {
-      _notice('Seçim kaydedilemedi. Yeniden dene.');
+      _notice('Maç kimliğin güncellendi.');
+    } catch (e) {
+      _notice(gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -261,10 +508,11 @@ class _StorePageState extends State<StorePage> {
   }
 
   void _notice(String message) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -304,19 +552,20 @@ class _StorePageState extends State<StorePage> {
             backgroundColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
-            title: const Text('Mağaza'),
+            title: Text(_mode == 'dolabim' ? 'Dolabım' : 'Mağaza'),
             actions: [
-              if (_tab == 'avatar')
+              if (_mode == 'vitrin' && _vitrinTab == 'singles' && _tab == 'avatar')
                 IconButton(
                   tooltip: 'Filtrelere dön',
                   icon: const Icon(Icons.tune_rounded),
                   onPressed: () {
-                    if (_scroll.hasClients)
+                    if (_scroll.hasClients) {
                       _scroll.animateTo(
                         0,
                         duration: const Duration(milliseconds: 250),
                         curve: Curves.easeOut,
                       );
+                    }
                   },
                 ),
               IconButton(
@@ -331,8 +580,584 @@ class _StorePageState extends State<StorePage> {
       ),
     );
   }
+
+  String _countdownText(int resetsAtMs, int serverNowMs, String fallback) {
+    if (resetsAtMs <= 0 || serverNowMs <= 0 || resetsAtMs <= serverNowMs) {
+      return fallback;
+    }
+    final diff = Duration(milliseconds: resetsAtMs - serverNowMs);
+    if (diff.inDays >= 1) {
+      return '${diff.inDays}g ${diff.inHours.remainder(24)}s kaldı';
+    }
+    final hours = diff.inHours;
+    final mins = diff.inMinutes.remainder(60);
+    return hours > 0 ? '${hours}sa ${mins}dk' : '${mins}dk kaldı';
+  }
+
   Widget _content() {
     final d = _data!;
+    final showcase = _showcase;
+    final p = PitchColors.of(context);
+    final rawDisplayName = AuthService.currentUser?.displayName?.trim() ?? '';
+    final playerDisplayName =
+        rawDisplayName.isNotEmpty ? rawDisplayName : 'Linkball Oyuncusu';
+
+    return CustomScrollView(
+      controller: _scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          sliver: SliverList.list(
+            children: [
+              if (_loading || (_busy && !_confirming))
+                const LinearProgressIndicator(),
+              PitchPanel(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.toll_rounded, size: 20, color: p.gold),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${d.wallet.coins} Link Coin',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _open(const CoinPacksPage()),
+                          icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                          label: const Text('Coin al'),
+                        ),
+                        if (widget.embedded)
+                          IconButton(
+                            tooltip: 'Yenile',
+                            onPressed: _loading || _busy ? null : _load,
+                            icon: const Icon(Icons.refresh_rounded),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (_error)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: SocialNotice(
+                    title: 'Yenilenemedi',
+                    message:
+                        'Son alınan fiyatları görüyorsun. Satın alırken güncel fiyat kontrol edilir.',
+                    onAction: _load,
+                  ),
+                ),
+              const SizedBox(height: 12),
+              _buildModeSwitcher(p),
+              const SizedBox(height: 12),
+              if (_mode == 'vitrin') ...[
+                _buildVitrinTabs(),
+                if (_vitrinTab == 'featured' ||
+                    (_vitrinTab == 'singles' && _tab != 'boost')) ...[
+                  const SizedBox(height: 12),
+                  FreeRewardsEntryBanner(
+                    key: const ValueKey('store-free-rewards-banner'),
+                    subtitle: 'Hediye kutusu, Maç Kumbarası ve Günlük Çark',
+                    onTap:
+                        widget.onOpenFreeRewards ??
+                        () => unawaited(
+                          showFreeRewardsHubDialog(
+                            context,
+                            onChanged: () => unawaited(_load()),
+                          ),
+                        ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+              ],
+            ],
+          ),
+        ),
+        if (_mode == 'dolabim')
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            sliver: SliverToBoxAdapter(
+              child: StoreDolabimView(
+                data: d,
+                showcase: showcase,
+                displayName: playerDisplayName,
+                identitySubtitle: 'Linkball Profili · ${d.wallet.coins} Coin',
+                busy: _busy,
+                onEquip: _equip,
+                onBuyCosmetic: _buyCosmetic,
+                onBuyOffer: _buy,
+                onOpenBundle: (bundleId) {
+                  final bundle = showcase.bundles
+                      .where((b) => b.bundleId == bundleId)
+                      .firstOrNull;
+                  if (bundle != null) {
+                    unawaited(_openBundleSheet(bundle, showcase, playerDisplayName));
+                  }
+                },
+              ),
+            ),
+          )
+        else if (_vitrinTab == 'featured')
+          ..._buildFeaturedSlivers(d, showcase, playerDisplayName)
+        else if (_vitrinTab == 'sets')
+          ..._buildSetsSlivers(d, showcase, playerDisplayName)
+        else if (_vitrinTab == 'crates')
+          ..._buildCratesSlivers(d, showcase)
+        else
+          ..._buildSinglesSlivers(d),
+      ],
+    );
+  }
+
+  Widget _buildModeSwitcher(PitchColors p) {
+    Widget btn(String id, String label, ValueKey<String> key) {
+      final active = _mode == id;
+      return Expanded(
+        child: Material(
+          color: active ? PitchColors.lime : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            key: key,
+            borderRadius: BorderRadius.circular(12),
+            onTap: _busy ? null : () => setState(() => _mode = id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: active ? PitchColors.onAction : p.muted,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        children: [
+          btn('vitrin', 'Vitrin', const ValueKey('store-mode-vitrin')),
+          btn('dolabim', 'Dolabım', const ValueKey('store-mode-dolabim')),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVitrinTabs() {
+    const tabs = [
+      ('featured', 'Öne Çıkanlar'),
+      ('sets', 'Setler'),
+      ('crates', 'Kasalar'),
+      ('singles', 'Tekli & Destek'),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < tabs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            ChoiceChip(
+              key: ValueKey('store-vtab-${tabs[i].$1}'),
+              label: Text(tabs[i].$2),
+              selected: _vitrinTab == tabs[i].$1,
+              onSelected: _busy
+                  ? null
+                  : (_) => setState(() => _vitrinTab = tabs[i].$1),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openBundleSheet(
+    StoreBundleOffer bundle,
+    StoreShowcaseSnapshot showcase,
+    String displayName,
+  ) => showStoreSetDetailSheet(
+    context,
+    bundle: bundle,
+    displayName: displayName,
+    subtitle: 'Linkball Profili · ${bundle.categoryLabel}',
+    equippedAvatarId: _data!.selectedAvatarId,
+    equippedFrameId: _data!.selectedFrameId,
+    equippedVsCardId: _data!.selectedVsCardId,
+    equippedKitId: _data!.selectedKitId,
+    coins: _data!.wallet.coins,
+    serverBacked: showcase.serverBacked,
+    onBuyBundle: _buyBundle,
+    onEquipSet: _equipSet,
+  );
+
+  List<Widget> _buildFeaturedSlivers(
+    StoreCatalogSnapshot d,
+    StoreShowcaseSnapshot showcase,
+    String playerDisplayName,
+  ) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final weeklyId = showcase.featuredBundle?.bundleId;
+    final weekly = showcase.bundles
+            .where((b) => b.bundleId == weeklyId)
+            .firstOrNull ??
+        showcase.bundles.firstOrNull;
+    final deals = showcase.dailyDeals;
+
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        sliver: SliverList.list(
+          children: [
+            if (weekly != null) ...[
+              _BundleShowcaseCard(
+                key: const ValueKey('store-weekly-bundle-card'),
+                bundle: weekly,
+                headerLabel: 'HAFTANIN MAÇ GÜNÜ SETİ',
+                timerText: _countdownText(
+                  showcase.featuredBundle?.resetsAtMs ?? 0,
+                  showcase.serverNowMs,
+                  'Haftalık',
+                ),
+                avatarForFrame: d.selectedAvatarId,
+                onTap: () => unawaited(
+                  _openBundleSheet(weekly, showcase, playerDisplayName),
+                ),
+              ),
+              const SizedBox(height: 18),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'GÜNÜN FIRSATLARI',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: p.raised,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Text(
+                    _countdownText(
+                      showcase.dailyResetsAtMs,
+                      showcase.serverNowMs,
+                      '24s rotasyon',
+                    ),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: p.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (ctx, c) {
+                final scaled = MediaQuery.textScalerOf(ctx).scale(14) >= 19;
+                final cols = c.maxWidth < 260 || scaled ? 1 : 2;
+                final tileW = (c.maxWidth - (cols - 1) * 10) / cols;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final deal in deals)
+                      SizedBox(
+                        width: tileW,
+                        child: _DailyDealCard(
+                          deal: deal,
+                          owned: (d.inventory[deal.itemId]?.quantity ?? 0) > 0,
+                          avatarForFrame: d.selectedAvatarId,
+                          style: MatchdayRarityStyle.fromKey(deal.rarity, p, dark: dark),
+                          onTap: () => unawaited(
+                            _openDailyDeal(deal, d, showcase, playerDisplayName),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (ctx, c) {
+                final two = c.maxWidth >= 300 && MediaQuery.textScalerOf(ctx).scale(14) < 19;
+                final setsBtn = _ShortcutCard(
+                  title: 'Tribün Setleri (${showcase.bundles.length})',
+                  subtitle: '4 Büyükler ve tema paketleri',
+                  accent: p.accent,
+                  onTap: () => setState(() => _vitrinTab = 'sets'),
+                );
+                final cratesBtn = _ShortcutCard(
+                  title: 'Kasalar (${showcase.crates.length})',
+                  subtitle: 'Şeffaf olasılıklı çekiliş',
+                  accent: p.gold,
+                  onTap: () => setState(() => _vitrinTab = 'crates'),
+                );
+                if (!two) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [setsBtn, const SizedBox(height: 10), cratesBtn],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: setsBtn),
+                    const SizedBox(width: 10),
+                    Expanded(child: cratesBtn),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Future<void> _openDailyDeal(
+    StoreDailyDeal deal,
+    StoreCatalogSnapshot d,
+    StoreShowcaseSnapshot showcase,
+    String displayName,
+  ) async {
+    final owned = (d.inventory[deal.itemId]?.quantity ?? 0) > 0;
+    final equipped = switch (deal.itemType) {
+      'frame' => d.selectedFrameId == deal.itemId,
+      'vs_card' => d.selectedVsCardId == deal.itemId,
+      'kit' => d.selectedKitId == deal.itemId,
+      _ => d.selectedAvatarId == deal.itemId,
+    };
+    final legacyOffer = (deal.discountPct == 0 &&
+            (deal.itemType == 'avatar' || deal.itemType == 'kit'))
+        ? d.offers.where((o) => o.itemId == deal.itemId).firstOrNull
+        : null;
+    await showStoreCosmeticItemSheet(
+      context,
+      itemType: deal.itemType,
+      itemId: deal.itemId,
+      title: deal.title,
+      subtitle: deal.subtitle,
+      rarity: deal.rarity,
+      priceCoins: deal.priceCoins,
+      originalPriceCoins: deal.originalPriceCoins,
+      owned: owned,
+      equipped: equipped,
+      serverBacked: showcase.serverBacked || legacyOffer != null,
+      displayName: displayName,
+      identitySubtitle: 'Linkball Profili',
+      equippedAvatarId: d.selectedAvatarId,
+      equippedFrameId: d.selectedFrameId,
+      equippedVsCardId: d.selectedVsCardId,
+      equippedKitId: d.selectedKitId,
+      coins: d.wallet.coins,
+      onBuy: () async {
+        if (legacyOffer != null) {
+          await _buy(legacyOffer);
+        } else {
+          await _buyCosmetic(deal.itemId, deal.priceCoins);
+        }
+      },
+      onEquip: () => _equip(deal.itemId),
+    );
+  }
+
+  List<Widget> _buildSetsSlivers(
+    StoreCatalogSnapshot d,
+    StoreShowcaseSnapshot showcase,
+    String playerDisplayName,
+  ) {
+    final sets = showcase.bundles
+        .where((b) => _setCategory == 'all' || b.category == _setCategory)
+        .toList();
+    const filters = [
+      ('all', 'Tümü'),
+      ('tribun', 'Tribün'),
+      ('milli', 'Millî'),
+      ('tema', 'Tema'),
+    ];
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        sliver: SliverList.list(
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (k, lbl) in filters)
+                  ChoiceChip(
+                    key: ValueKey('store-set-filter-$k'),
+                    label: Text(lbl),
+                    selected: _setCategory == k,
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() => _setCategory = k),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final bundle in sets) ...[
+              _BundleShowcaseCard(
+                key: ValueKey('store-bundle-${bundle.bundleId}'),
+                bundle: bundle,
+                headerLabel: bundle.categoryLabel.toUpperCase(),
+                avatarForFrame: d.selectedAvatarId,
+                onTap: () => unawaited(
+                  _openBundleSheet(bundle, showcase, playerDisplayName),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildCratesSlivers(
+    StoreCatalogSnapshot d,
+    StoreShowcaseSnapshot showcase,
+  ) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        sliver: SliverList.list(
+          children: [
+            PitchPanel(
+              child: Text(
+                'Linkball kasaları yalnızca dolabında henüz bulunmayan kozmetiklerden açılır; tüm oranlar şeffaftır.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final crate in showcase.crates) ...[
+              Builder(
+                builder: (_) {
+                  final style = MatchdayRarityStyle.fromKey(crate.rarity, p, dark: dark);
+                  final canOpen =
+                      !_busy &&
+                      !_loading &&
+                      showcase.serverBacked &&
+                      crate.unownedCount > 0 &&
+                      d.wallet.coins >= crate.priceCoins;
+                  return MatchdayRarityCard(
+                    key: ValueKey('store-crate-${crate.crateId}'),
+                    style: style,
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: style.badgeBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: style.borderColor.withValues(alpha: 0.65)),
+                              ),
+                              child: Icon(Icons.inventory_2_outlined, size: 28, color: style.badgeFg),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  MatchdayRarityBadge(style: style),
+                                  const SizedBox(height: 6),
+                                  Text(crate.title, style: Theme.of(context).textTheme.titleMedium),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    crate.subtitle,
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              key: ValueKey('store-crate-odds-${crate.crateId}'),
+                              onPressed: () => unawaited(
+                                showStoreCrateOddsSheet(
+                                  context,
+                                  crate: crate,
+                                  coins: d.wallet.coins,
+                                  serverBacked: showcase.serverBacked,
+                                  onOpenCrate: () => _openCrate(crate),
+                                ),
+                              ),
+                              icon: const Icon(Icons.info_outline_rounded, size: 18),
+                              label: const Text('Olasılıklar'),
+                            ),
+                            FilledButton.icon(
+                              key: ValueKey('store-crate-open-${crate.crateId}'),
+                              onPressed: canOpen ? () => unawaited(_openCrate(crate)) : null,
+                              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                              label: Text(
+                                crate.unownedCount == 0
+                                    ? 'Tamamlandı'
+                                    : 'Aç · ${crate.priceCoins} Coin',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildSinglesSlivers(StoreCatalogSnapshot d) {
     final avatarOffers = avatarStoreOffers(d.offers);
     final avatarDefinitions = [for (final o in avatarOffers) UserAvatarCatalog.byId(o.itemId)!];
     final ownedIds = {for (final entry in d.inventory.entries) if (entry.value.quantity > 0) entry.key};
@@ -352,273 +1177,188 @@ class _StorePageState extends State<StorePage> {
             (_tab != 'boost' || selectedGuide == null || guideItems.contains(o.itemId)) &&
             (!_ownedOnly || ownedIds.contains(o.itemId))).toList();
     final previewCount = avatarOffers.where((o) => o.isPreview).length;
-    return CustomScrollView(
-      controller: _scroll,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          sliver: SliverList.list(
-            children: [
-              if (_loading || (_busy && !_confirming))
-                const LinearProgressIndicator(),
-              if (_tab == 'avatar')
-                PitchPanel(child: Wrap(
-                  spacing: 12, runSpacing: 8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('${d.wallet.coins} Link Coin', style: Theme.of(context).textTheme.titleMedium),
-                    Wrap(
-                      spacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _busy ? null : () => _open(const CoinPacksPage()),
-                          icon: const Icon(Icons.toll_outlined), label: const Text('Coin al')),
-                        if (widget.embedded)
-                          IconButton(
-                            tooltip: 'Yenile',
-                            onPressed: _loading || _busy ? null : _load,
-                            icon: const Icon(Icons.refresh_rounded),
-                          ),
-                      ],
-                    ),
-                  ],
-                ))
-              else SocialHero(
-                icon: Icons.shopping_bag_outlined,
-                eyebrow: 'LINK COIN MAĞAZASI',
-                title: '${d.wallet.coins} Link Coin',
-                message: 'Çantana destek, profiline karakter kat.',
-                footer: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _open(const CoinPacksPage()),
-                      icon: const Icon(Icons.toll_outlined),
-                      label: const Text('Coin al'),
-                    ),
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _open(const ProgressionCenterPage()),
-                      child: const Text('Görevlerle kazan'),
-                    ),
-                    if (widget.embedded)
-                      IconButton(
-                        tooltip: 'Yenile',
-                        onPressed: _loading || _busy ? null : _load,
-                        icon: const Icon(Icons.refresh_rounded),
-                      ),
-                  ],
-                ),
-              ),
-              if (_error)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: SocialNotice(
-                    title: 'Yenilenemedi',
-                    message:
-                        'Son alınan fiyatları görüyorsun. Satın alırken güncel fiyat kontrol edilir.',
-                    onAction: _load,
+
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+        sliver: SliverList.list(
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final row in const [
+                  ('boost', 'Güçlendirmeler'),
+                  ('avatar', 'Avatarlar'),
+                  ('kit', 'Formalar'),
+                ])
+                  ChoiceChip(
+                    label: Text(row.$2),
+                    selected: _tab == row.$1,
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() => _tab = row.$1),
                   ),
+                if (_tab != 'avatar') FilterChip(
+                  label: const Text('Çantam'),
+                  selected: _ownedOnly,
+                  onSelected: _busy
+                      ? null
+                      : (v) => setState(() => _ownedOnly = v),
                 ),
-              const SizedBox(height: 14),
-              FreeRewardsEntryBanner(
-                key: const ValueKey('store-free-rewards-banner'),
-                subtitle: 'Hediye kutusu, Maç Kumbarası ve Günlük Çark',
-                onTap:
-                    widget.onOpenFreeRewards ??
-                    () => unawaited(
-                      showFreeRewardsHubDialog(
-                        context,
-                        onChanged: () => unawaited(_load()),
-                      ),
-                    ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_tab == 'boost') ...[
+              const Text(
+                'Destekler uyumlu tek kişilik oyunlarda kullanılır. Destek kullanılan sonuç Yardımlı olarak kaydedilir; online düellolarda ve sıralamada destek yoktur.',
               ),
-              const SizedBox(height: 20),
+              if (_legacyValue > 0 && guide.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _legacyCard(),
+              ],
+              if (guide.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _guidePanel(guide, groups, group, selectedGuide),
+              ],
+              const SizedBox(height: 12),
+              if (d.hintsVersion == 2) ...[
+                const SizedBox(height: 12),
+                _jokerCard(d.inventory['hint_joker']?.quantity ?? 0),
+              ],
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final category in d.hintsVersion == 2 ? const [
+                  ('all', 'Tümü'), ('Hafif', 'Hafif'), ('Güçlü', 'Güçlü'), ('packs', 'Paketler'),
+                ] : const [
+                  ('all', 'Tümü'), ('Temel', 'Temel'), ('Taktiksel', 'Taktiksel'),
+                  ('Güçlü', 'Güçlü'), ('packs', 'Paketler'),
+                ]) ChoiceChip(label: Text(category.$2), selected: _boostCategory == category.$1,
+                  onSelected: _busy ? null : (_) => setState(() => _boostCategory = category.$1)),
+              ]),
+            ],
+            if (_tab == 'avatar') ...[
+              const Text(
+                'Futbolcu, teknik direktör ve özel portrelerden avatarını seç. Satın aldıktan sonra profilinde kullanabilirsin.',
+              ),
+              const SizedBox(height: 12),
+              AvatarFilterBar(
+                filter: _avatarFilter, avatars: avatarDefinitions,
+                resultCount: visible.length, enabled: !_busy,
+                onChanged: (value) => setState(() => _avatarFilter = value),
+              ),
+              if (previewCount > 0) Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('$previewCount avatarın satışı henüz açılmadı. Görsellerini inceleyebilir, satış durumu için mağazayı yenileyebilirsin.',
+                  style: Theme.of(context).textTheme.bodySmall),
+              ),
+            ],
+            if (_tab == 'kit') ...[
+              const Text(
+                'Takım renklerini profiline taşı. Logosuz, sponsorsuz özgün tasarımlar; resmî takım ürünü değildir.',
+              ),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final row in const [
-                    ('boost', 'Güçlendirmeler'),
-                    ('avatar', 'Avatarlar'),
-                    ('kit', 'Formalar'),
+                  for (final category in const [
+                    ('all', 'Tüm formalar'),
+                    ('tr', 'Türkiye'),
+                    ('england', 'İngiltere'),
+                    ('spain', 'İspanya'),
+                    ('italy', 'İtalya'),
+                    ('germany', 'Almanya'),
+                    ('france', 'Fransa'),
+                    ('kits', 'Linkball'),
                   ])
                     ChoiceChip(
-                      label: Text(row.$2),
-                      selected: _tab == row.$1,
+                      label: Text(category.$2),
+                      selected: _kitCategory == category.$1,
                       onSelected: _busy
                           ? null
-                          : (_) => setState(() => _tab = row.$1),
+                          : (_) => setState(() => _kitCategory = category.$1),
                     ),
-                  if (_tab != 'avatar') FilterChip(
-                    label: const Text('Çantam'),
-                    selected: _ownedOnly,
-                    onSelected: _busy
-                        ? null
-                        : (v) => setState(() => _ownedOnly = v),
-                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              if (_tab == 'boost') ...[
-                const Text(
-                  'Destekler uyumlu tek kişilik oyunlarda kullanılır. Destek kullanılan sonuç Yardımlı olarak kaydedilir; online düellolarda ve sıralamada destek yoktur.',
+              if (d.selectedKitId.isNotEmpty)
+                TextButton.icon(
+                  onPressed: _busy ? null : () => _equip('kit_none'),
+                  icon: const Icon(Icons.checkroom_outlined),
+                  label: const Text('Profil formasını çıkar'),
                 ),
-                if (_legacyValue > 0 && guide.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _legacyCard(),
-                ],
-                if (guide.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _guidePanel(guide, groups, group, selectedGuide),
-                ],
-                const SizedBox(height: 12),
-                if (d.hintsVersion == 2) ...[
-                  const SizedBox(height: 12),
-                  _jokerCard(d.inventory['hint_joker']?.quantity ?? 0),
-                ],
-                const SizedBox(height: 12),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final category in d.hintsVersion == 2 ? const [
-                    ('all', 'Tümü'), ('Hafif', 'Hafif'), ('Güçlü', 'Güçlü'), ('packs', 'Paketler'),
-                  ] : const [
-                    ('all', 'Tümü'), ('Temel', 'Temel'), ('Taktiksel', 'Taktiksel'),
-                    ('Güçlü', 'Güçlü'), ('packs', 'Paketler'),
-                  ]) ChoiceChip(label: Text(category.$2), selected: _boostCategory == category.$1,
-                    onSelected: _busy ? null : (_) => setState(() => _boostCategory = category.$1)),
-                ]),
-              ],
-              if (_tab == 'avatar') ...[
-                const Text(
-                  'Futbolcu, teknik direktör ve özel portrelerden avatarını seç. Satın aldıktan sonra profilinde kullanabilirsin.',
-                ),
-                const SizedBox(height: 12),
-                AvatarFilterBar(
-                  filter: _avatarFilter, avatars: avatarDefinitions,
-                  resultCount: visible.length, enabled: !_busy,
-                  onChanged: (value) => setState(() => _avatarFilter = value),
-                ),
-                if (previewCount > 0) Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text('$previewCount avatarın satışı henüz açılmadı. Görsellerini inceleyebilir, satış durumu için mağazayı yenileyebilirsin.',
-                    style: Theme.of(context).textTheme.bodySmall),
-                ),
-              ],
-              if (_tab == 'kit') ...[
-                const Text(
-                  'Takım renklerini profiline taşı. Logosuz, sponsorsuz özgün tasarımlar; resmî takım ürünü değildir.',
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final category in const [
-                      ('all', 'Tüm formalar'),
-                      ('tr', 'Türkiye'),
-                      ('england', 'İngiltere'),
-                      ('spain', 'İspanya'),
-                      ('italy', 'İtalya'),
-                      ('germany', 'Almanya'),
-                      ('france', 'Fransa'),
-                      ('kits', 'Linkball'),
-                    ])
-                      ChoiceChip(
-                        label: Text(category.$2),
-                        selected: _kitCategory == category.$1,
-                        onSelected: _busy
-                            ? null
-                            : (_) => setState(() => _kitCategory = category.$1),
-                      ),
-                  ],
-                ),
-                if (d.selectedKitId.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: _busy ? null : () => _equip('kit_none'),
-                    icon: const Icon(Icons.checkroom_outlined),
-                    label: const Text('Profil formasını çıkar'),
-                  ),
-              ],
-              const SizedBox(height: 16),
             ],
-          ),
+            const SizedBox(height: 16),
+          ],
         ),
-        if (visible.isEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: SocialNotice(
-                title: _tab == 'avatar' ? 'Avatar bulunamadı' : 'Burada henüz ürün yok',
-                message: _tab == 'avatar' ? 'Başka bir isim ara veya filtrelerini temizle.' : 'Çanta filtresini kapatabilir veya diğer kategorilere bakabilirsin.',
-                actionLabel: 'Filtreleri temizle',
-                onAction: () => setState(() {
-                  _avatarFilter = const AvatarBrowserFilter();
-                  _ownedOnly = false;
-                  _kitCategory = 'all';
-                  _boostCategory = 'all';
-                  _guideMode = null;
-                }),
-              ),
-            ),
-          ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverList.builder(
-            itemCount: (visible.length / 2).ceil(),
-            itemBuilder: (context, row) => LayoutBuilder(
-              builder: (context, constraints) {
-                final two =
-                    constraints.maxWidth >= 340 &&
-                    MediaQuery.textScalerOf(context).scale(14) < 19;
-                final start = row * 2;
-                if (!two)
-                  return Column(
-                    children: [
-                      _card(visible[start]),
-                      if (start + 1 < visible.length) _card(visible[start + 1]),
-                    ],
-                  );
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _card(visible[start])),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: start + 1 < visible.length
-                            ? _card(visible[start + 1])
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
+      ),
+      if (visible.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            child: PitchRow(
-              title: 'Linkball Pro',
-              subtitle: 'Üyeliğini ve ayrıcalıklarını incele',
-              icon: Icons.workspace_premium_outlined,
-              onTap: _busy ? null : () => _open(const PremiumPage()),
+            padding: const EdgeInsets.all(20),
+            child: SocialNotice(
+              title: _tab == 'avatar' ? 'Avatar bulunamadı' : 'Burada henüz ürün yok',
+              message: _tab == 'avatar' ? 'Başka bir isim ara veya filtrelerini temizle.' : 'Çanta filtresini kapatabilir veya diğer kategorilere bakabilirsin.',
+              actionLabel: 'Filtreleri temizle',
+              onAction: () => setState(() {
+                _avatarFilter = const AvatarBrowserFilter();
+                _ownedOnly = false;
+                _kitCategory = 'all';
+                _boostCategory = 'all';
+                _guideMode = null;
+              }),
             ),
           ),
         ),
-      ],
-    );
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverList.builder(
+          itemCount: (visible.length / 2).ceil(),
+          itemBuilder: (context, row) => LayoutBuilder(
+            builder: (context, constraints) {
+              final two =
+                  constraints.maxWidth >= 340 &&
+                  MediaQuery.textScalerOf(context).scale(14) < 19;
+              final start = row * 2;
+              if (!two) {
+                return Column(
+                  children: [
+                    _card(visible[start]),
+                    if (start + 1 < visible.length) _card(visible[start + 1]),
+                  ],
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _card(visible[start])),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: start + 1 < visible.length
+                          ? _card(visible[start + 1])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          child: PitchRow(
+            title: 'Linkball Pro',
+            subtitle: 'Üyeliğini ve ayrıcalıklarını incele',
+            icon: Icons.workspace_premium_outlined,
+            onTap: _busy ? null : () => _open(const PremiumPage()),
+          ),
+        ),
+      ),
+    ];
   }
 
   /// İpucu v2: the Pro Joker is not sold; Pro players see their stock, others a way to Pro.
@@ -939,6 +1679,361 @@ class _BoostMedal extends StatelessWidget {
           ),
         ),
       ]),
+    );
+  }
+}
+
+class _BundleShowcaseCard extends StatelessWidget {
+  final StoreBundleOffer bundle;
+  final String headerLabel;
+  final String? timerText;
+  final String avatarForFrame;
+  final VoidCallback onTap;
+
+  const _BundleShowcaseCard({
+    super.key,
+    required this.bundle,
+    required this.headerLabel,
+    this.timerText,
+    required this.avatarForFrame,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final style = MatchdayRarityStyle.fromKey(bundle.rarity, p, dark: dark);
+
+    return MatchdayRarityCard(
+      style: style,
+      padding: const EdgeInsets.all(14),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                headerLabel,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: style.badgeFg,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  if (timerText != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: p.raised,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        timerText!,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: p.muted),
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: bundle.ownedItemIds.isNotEmpty && !bundle.allOwned
+                          ? p.success.withValues(alpha: 0.16)
+                          : p.goldSoft,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      bundle.ownedItemIds.isNotEmpty && !bundle.allOwned
+                          ? '${bundle.ownedItemIds.length}/${bundle.items.length} sende'
+                          : '%${bundle.discountPct} AVANTAJ',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: bundle.ownedItemIds.isNotEmpty && !bundle.allOwned
+                            ? p.success
+                            : p.gold,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            bundle.title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (bundle.subtitle.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              bundle.subtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
+            ),
+          ],
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (ctx, c) {
+              final cols = c.maxWidth < 260 || bundle.items.length <= 2 ? 2 : 3;
+              final tileW = (c.maxWidth - (cols - 1) * 8) / cols;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final item in bundle.items)
+                    SizedBox(
+                      width: tileW,
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: p.raised.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: item.owned
+                                ? p.success.withValues(alpha: 0.7)
+                                : p.border,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              height: 52,
+                              child: Center(
+                                child: buildCosmeticItemVisual(
+                                  itemType: item.itemType,
+                                  itemId: item.itemId,
+                                  avatarForFrame: avatarForFrame,
+                                  size: 48,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              item.owned
+                                  ? '✓ Sende'
+                                  : cosmeticItemTypeLabel(item.itemType),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: item.owned ? p.success : p.text,
+                                fontWeight: item.owned ? FontWeight.w800 : FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                bundle.allOwned
+                    ? 'Tüm parçalar dolabında'
+                    : 'Tekli toplam: ${bundle.remainingPriceCoins} Coin',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: bundle.allOwned
+                      ? p.success.withValues(alpha: 0.16)
+                      : PitchColors.lime,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  bundle.allOwned
+                      ? 'İncele'
+                      : '${bundle.finalPriceCoins} Coin',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: bundle.allOwned ? p.success : PitchColors.onAction,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DailyDealCard extends StatelessWidget {
+  final StoreDailyDeal deal;
+  final bool owned;
+  final String avatarForFrame;
+  final MatchdayRarityStyle style;
+  final VoidCallback onTap;
+
+  const _DailyDealCard({
+    required this.deal,
+    required this.owned,
+    required this.avatarForFrame,
+    required this.style,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    return MatchdayRarityCard(
+      key: ValueKey('store-daily-deal-${deal.itemId}'),
+      style: style,
+      padding: const EdgeInsets.all(12),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              MatchdayRarityBadge(style: style),
+              if (deal.discountPct > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: PitchColors.lime,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '-%${deal.discountPct}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: PitchColors.onAction,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 60,
+            child: Center(
+              child: buildCosmeticItemVisual(
+                itemType: deal.itemType,
+                itemId: deal.itemId,
+                avatarForFrame: avatarForFrame,
+                size: 56,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            deal.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            cosmeticItemTypeLabel(deal.itemType),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: p.muted),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: owned ? p.success.withValues(alpha: 0.14) : p.goldSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              owned ? '✓ Dolabında' : '${deal.priceCoins} Coin',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: owned ? p.success : p.gold,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortcutCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _ShortcutCard({
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    return Material(
+      color: p.glass,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: p.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: accent),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

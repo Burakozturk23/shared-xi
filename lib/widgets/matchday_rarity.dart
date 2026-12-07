@@ -130,6 +130,18 @@ class MatchdayRarityStyle {
     }
     return MatchdayRarityStyle.standard(p, dark: dark);
   }
+
+  /// Resolves rarity badge/card styling directly from a canonical tier string.
+  factory MatchdayRarityStyle.fromKey(
+    String key,
+    PitchColors p, {
+    required bool dark,
+  }) => switch (key.toLowerCase()) {
+    'legendary' || 'efsane' || 'efsanevi' => MatchdayRarityStyle.legendary(p, dark: dark),
+    'epic' || 'epik' => MatchdayRarityStyle.epic(p, dark: dark),
+    'rare' || 'nadir' => MatchdayRarityStyle.rare(p, dark: dark),
+    _ => MatchdayRarityStyle.standard(p, dark: dark),
+  };
 }
 
 /// Beveled frosted-glass card with metallic crown rim and tier spotlight.

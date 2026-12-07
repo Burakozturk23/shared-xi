@@ -64,6 +64,12 @@
         },
         "kitId": {
           ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "frameId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "vsCardId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         }
       }
     },

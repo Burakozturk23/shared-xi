@@ -1175,6 +1175,7 @@ exports.submitRankedResult = lbGuardedOnCall(
 const LB_SOCIAL_MAX_FRIENDS = 250;
 const LB_SOCIAL_MAX_OUTGOING_REQUESTS = 30;
 const storeCollection = require("./store_collection");
+const cosmeticsStore = require("./cosmetics_store");
 const LB_SOCIAL_AVATAR_IDS = new Set([
   ...storeCollection.avatarIds,
   "starter_ball",
@@ -1318,6 +1319,9 @@ async function lbSocialBuildPublicProfile(db, uid) {
     displayName: lbSocialDisplayName(user, normalizedName),
     normalizedName: normalizedName,
     avatarId: lbSocialAvatarId(user.avatarId),
+    kitId: typeof user.kitId === "string" ? user.kitId : "",
+    frameId: cosmeticsStore.isValidFrameId(user.frameId) ? user.frameId : "",
+    vsCardId: cosmeticsStore.isValidVsCardId(user.vsCardId) ? user.vsCardId : "",
     elo: trustedElo,
     updatedAt: Date.now(),
     profileVersion: 1,
@@ -6346,6 +6350,13 @@ exports.getStoreCatalog = lbGuardedOnCall(
         inventory: state.inventory,
         selectedAvatarId: profile.avatarId || "starter_ball",
         selectedKitId: profile.kitId || "",
+        selectedFrameId: cosmeticsStore.isValidFrameId(profile.frameId)
+          ? profile.frameId
+          : cosmeticsStore.starterFrameId,
+        selectedVsCardId: cosmeticsStore.isValidVsCardId(profile.vsCardId)
+          ? profile.vsCardId
+          : cosmeticsStore.starterVsCardId,
+        cosmetics: cosmeticsStore.catalogFor(state, Date.now()),
         economy: economyConfig.publicContract(config),
         boostGuide,
         legacyConverted,
@@ -6377,6 +6388,13 @@ async function lbHintStoreCatalog(db, uid, config, policy) {
     inventory: state.inventory,
     selectedAvatarId: profile.avatarId || "starter_ball",
     selectedKitId: profile.kitId || "",
+    selectedFrameId: cosmeticsStore.isValidFrameId(profile.frameId)
+      ? profile.frameId
+      : cosmeticsStore.starterFrameId,
+    selectedVsCardId: cosmeticsStore.isValidVsCardId(profile.vsCardId)
+      ? profile.vsCardId
+      : cosmeticsStore.starterVsCardId,
+    cosmetics: cosmeticsStore.catalogFor(state, Date.now()),
     economy: economyConfig.publicContract(config),
     boostGuide: HI.guide(policy.readyModes),
     hintsVersion: 2,
@@ -9241,6 +9259,31 @@ exports.consumeStoreBoost = lbGuardedOnCall({region: "europe-west1", maxInstance
 exports.equipStoreItem = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbStoreCollectionService().equip(request.auth.uid, request.data || {});
+});
+
+function lbCosmeticsStoreService() {
+  return cosmeticsStore.createCosmeticsStore({
+    db: getDatabase(),
+    normalize: lbEconomyState,
+    project: lbEconomyProject,
+    HttpsError: httpsV2.HttpsError,
+    now: () => Date.now(),
+  });
+}
+
+exports.purchaseCosmeticItem = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbCosmeticsStoreService().purchaseCosmetic(request.auth.uid, request.data || {});
+});
+
+exports.purchaseStoreBundle = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbCosmeticsStoreService().purchaseBundle(request.auth.uid, request.data || {});
+});
+
+exports.openStoreCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbCosmeticsStoreService().openCrate(request.auth.uid, request.data || {});
 });
 
 // Server-owned daily fixture sessions; clients never submit coin amounts or answer counts.

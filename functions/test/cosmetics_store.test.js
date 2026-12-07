@@ -1,0 +1,346 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {harness} = require("./support/economy_harness");
+const cosmetics = require("../cosmetics_store");
+const storeCatalog = require("../config/store_collection.json");
+const databaseRules = require("../../database.rules.json");
+
+const funded = (coins = 5000, extra = {}) =>
+  harness({economyState: {alice: {balances: {coins}, ...extra}}});
+
+test("cosmetics_v1 config integrity and all references resolve cleanly", () => {
+  const {frames, vsCards, bundles, crates} = cosmetics.config;
+  assert.equal(frames.length, 14);
+  assert.equal(vsCards.length, 12);
+  assert.equal(bundles.length, 8);
+  assert.equal(crates.length, 3);
+
+  const enabledOfferIds = new Set(
+      storeCatalog.offers.filter((o) => o.enabled === true).map((o) => o.itemId),
+  );
+  const frameIds = new Set(frames.map((f) => f.itemId));
+  const vsIds = new Set(vsCards.map((c) => c.itemId));
+
+  assert.equal(frameIds.size, 14);
+  assert.equal(vsIds.size, 12);
+
+  for (const bundle of bundles) {
+    assert.ok(bundle.items.length >= 2, bundle.bundleId + " has items");
+    for (const ref of bundle.items) {
+      if (ref.itemType === "frame") {
+        assert.ok(frameIds.has(ref.itemId), "missing frame " + ref.itemId);
+      } else if (ref.itemType === "vs_card") {
+        assert.ok(vsIds.has(ref.itemId), "missing vs_card " + ref.itemId);
+      } else {
+        assert.ok(enabledOfferIds.has(ref.itemId), "missing legacy item " + ref.itemId);
+      }
+    }
+  }
+
+  const allResolvableIds = new Set([...frameIds, ...vsIds, ...enabledOfferIds]);
+  assert.equal(crates[0].pool.length, 13);
+  assert.equal(crates[1].pool.length, 22);
+  assert.equal(crates[2].pool.length, 24);
+  for (const crate of crates) {
+    for (const id of crate.pool) {
+      assert.ok(allResolvableIds.has(id), crate.crateId + " unresolved pool item " + id);
+    }
+  }
+});
+
+test("getStoreCatalog exposes cosmetics showcase while preserving legacy contract", async () => {
+  const h = funded(1200);
+  const res = await h.call("getStoreCatalog");
+
+  assert.equal(res.catalogVersion, storeCatalog.version);
+  assert.equal(res.catalogVersion, 10);
+  const enabledLegacyCount = storeCatalog.offers.filter((o) => o.enabled === true).length;
+  assert.equal(res.offers.length, enabledLegacyCount);
+  assert.equal(res.selectedFrameId, cosmetics.starterFrameId);
+  assert.equal(res.selectedVsCardId, cosmetics.starterVsCardId);
+
+  assert.ok(res.cosmetics);
+  assert.equal(res.cosmetics.frames.length, 14);
+  assert.equal(res.cosmetics.vsCards.length, 12);
+  assert.equal(res.cosmetics.bundles.length, 8);
+  assert.equal(res.cosmetics.crates.length, 3);
+  assert.ok(res.cosmetics.featuredBundle.bundleId);
+
+  const deals = res.cosmetics.dailyDeals.items;
+  assert.equal(deals.length, 4);
+  assert.deepEqual(deals.map((d) => d.itemType), ["avatar", "frame", "vs_card", "kit"]);
+  const discounted = deals.filter((d) => d.discountPct === 25);
+  assert.equal(discounted.length, 1);
+  assert.equal(
+      discounted[0].priceCoins,
+      Math.round((discounted[0].originalPriceCoins * 75) / 100),
+  );
+});
+
+test("purchaseCosmeticItem handles normal purchase, daily deal discount, replay and errors", async () => {
+  const h = funded(1500);
+  const cat = await h.call("getStoreCatalog");
+  const deals = cat.cosmetics.dailyDeals.items;
+  const deal = deals.find((d) => d.discountPct === 25);
+  const reqDaily = "req_cosmetic_daily_001";
+
+  // Quote mismatch fails without debiting
+  await assert.rejects(
+      () => h.call("purchaseCosmeticItem", {
+        itemId: deal.itemId,
+        expectedPriceCoins: deal.priceCoins + 10,
+        requestId: "req_cosmetic_bad_quote",
+      }),
+      {code: "failed-precondition"},
+  );
+  assert.equal(h.read("economyState/alice/balances/coins"), 1500);
+
+  // Daily deal -25% purchase succeeds
+  const buyDeal = await h.call("purchaseCosmeticItem", {
+    itemId: deal.itemId,
+    expectedPriceCoins: deal.priceCoins,
+    requestId: reqDaily,
+  });
+  assert.equal(buyDeal.ok, true);
+  assert.equal(buyDeal.purchased, true);
+  assert.equal(buyDeal.replayed, false);
+  assert.equal(buyDeal.priceCoins, deal.priceCoins);
+  assert.equal(buyDeal.coins, 1500 - deal.priceCoins);
+  assert.ok(h.read("economyState/alice/inventory/" + deal.itemId));
+
+  // Idempotent replay with same requestId
+  const replay = await h.call("purchaseCosmeticItem", {
+    itemId: deal.itemId,
+    expectedPriceCoins: deal.priceCoins,
+    requestId: reqDaily,
+  });
+  assert.equal(replay.ok, true);
+  assert.equal(replay.purchased, false);
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.coins, 1500 - deal.priceCoins);
+
+  // Already owned with new requestId does not double debit
+  const dup = await h.call("purchaseCosmeticItem", {
+    itemId: deal.itemId,
+    expectedPriceCoins: deal.priceCoins,
+    requestId: "req_cosmetic_daily_002",
+  });
+  assert.equal(dup.ok, true);
+  assert.equal(dup.purchased, false);
+  assert.equal(dup.alreadyOwned, true);
+  assert.equal(dup.priceCoins, 0);
+  assert.equal(dup.coins, 1500 - deal.priceCoins);
+
+  // Non-discounted frame purchase
+  const normalFrame = cosmetics.config.frames.find(
+      (f) => !f.starter && f.itemId !== deal.itemId,
+  );
+  const buyNormal = await h.call("purchaseCosmeticItem", {
+    itemId: normalFrame.itemId,
+    expectedPriceCoins: normalFrame.priceCoins,
+    requestId: "req_cosmetic_normal_001",
+  });
+  assert.equal(buyNormal.purchased, true);
+  assert.equal(buyNormal.priceCoins, normalFrame.priceCoins);
+
+  // Insufficient balance fails cleanly without spending
+  const poor = funded(50);
+  const target = cosmetics.config.frames.find((f) => f.itemId === "frame_champion_gold");
+  const poorCat = await poor.call("getStoreCatalog");
+  const poorDeal = poorCat.cosmetics.dailyDeals.items.find((d) => d.itemId === target.itemId);
+  const expectedQuote = poorDeal ? poorDeal.priceCoins : target.priceCoins;
+  await assert.rejects(
+      () => poor.call("purchaseCosmeticItem", {
+        itemId: target.itemId,
+        expectedPriceCoins: expectedQuote,
+        requestId: "req_cosmetic_poor_001",
+      }),
+      {code: "failed-precondition"},
+  );
+  assert.equal(poor.read("economyState/alice/balances/coins"), 50);
+});
+
+test("purchaseStoreBundle supports full purchase, dynamic kit deduction, replay and all-owned", async () => {
+  // Full set_bjk purchase
+  const hFull = funded(3000);
+  const catFull = await hFull.call("getStoreCatalog");
+  const bjkQuoteFull = catFull.cosmetics.bundles.find((b) => b.bundleId === "set_bjk");
+  assert.equal(
+      bjkQuoteFull.finalPriceCoins,
+      Math.round((bjkQuoteFull.totalPriceCoins * 75) / 100),
+  );
+
+  const buyFull = await hFull.call("purchaseStoreBundle", {
+    bundleId: "set_bjk",
+    expectedPriceCoins: bjkQuoteFull.finalPriceCoins,
+    requestId: "req_bundle_full_001",
+  });
+  assert.equal(buyFull.purchased, true);
+  assert.equal(buyFull.grantedItemIds.length, 3);
+  assert.equal(buyFull.coins, 3000 - bjkQuoteFull.finalPriceCoins);
+
+  // Pre-owned kit_besiktas deducts kit cost before -25% discount
+  const hPartial = funded(2000, {
+    inventory: {
+      kit_besiktas: {itemId: "kit_besiktas", itemType: "kit", quantity: 1},
+    },
+  });
+  const catPartial = await hPartial.call("getStoreCatalog");
+  const bjkPartial = catPartial.cosmetics.bundles.find((b) => b.bundleId === "set_bjk");
+  assert.equal(bjkPartial.remainingPriceCoins, 800);
+  assert.equal(bjkPartial.finalPriceCoins, 600);
+  assert.deepEqual(bjkPartial.ownedItemIds, ["kit_besiktas"]);
+
+  const reqPartial = "req_bundle_partial_001";
+  const buyPartial = await hPartial.call("purchaseStoreBundle", {
+    bundleId: "set_bjk",
+    expectedPriceCoins: 600,
+    requestId: reqPartial,
+  });
+  assert.equal(buyPartial.ok, true);
+  assert.equal(buyPartial.purchased, true);
+  assert.equal(buyPartial.priceCoins, 600);
+  assert.equal(buyPartial.coins, 1400);
+  assert.deepEqual(buyPartial.grantedItemIds.sort(), ["frame_bjk_tribun", "vs_bjk_tribun"]);
+  assert.ok(hPartial.read("economyState/alice/inventory/frame_bjk_tribun"));
+  assert.ok(hPartial.read("economyState/alice/inventory/vs_bjk_tribun"));
+
+  // Idempotent replay
+  const replay = await hPartial.call("purchaseStoreBundle", {
+    bundleId: "set_bjk",
+    expectedPriceCoins: 600,
+    requestId: reqPartial,
+  });
+  assert.equal(replay.purchased, false);
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.coins, 1400);
+
+  // All owned -> zero debit
+  const allOwnedRes = await hPartial.call("purchaseStoreBundle", {
+    bundleId: "set_bjk",
+    expectedPriceCoins: 0,
+    requestId: "req_bundle_owned_002",
+  });
+  assert.equal(allOwnedRes.purchased, false);
+  assert.equal(allOwnedRes.alreadyOwned, true);
+  assert.equal(allOwnedRes.priceCoins, 0);
+  assert.equal(allOwnedRes.coins, 1400);
+});
+
+test("openStoreCrate enforces odds sum, duplicate protection, deterministic replay and full pool guard", async () => {
+  const h = funded(5000);
+  const cat = await h.call("getStoreCatalog");
+  const stadiumCrate = cat.cosmetics.crates.find((c) => c.crateId === "crate_stadium");
+  const tierSum = stadiumCrate.tiers.reduce((acc, t) => acc + t.chance, 0);
+  assert.ok(Math.abs(tierSum - 1.0) <= 0.01, "tier chance sum ~ 1.0, got " + tierSum);
+
+  // Open crate deterministically and verify replay returns identical reward
+  const req1 = "req_crate_stadium_001";
+  const open1 = await h.call("openStoreCrate", {
+    crateId: "crate_stadium",
+    expectedPriceCoins: 250,
+    requestId: req1,
+  });
+  assert.equal(open1.ok, true);
+  assert.equal(open1.opened, true);
+  assert.equal(open1.replayed, false);
+  assert.equal(open1.coins, 4750);
+  assert.ok(open1.reward.itemId);
+
+  const replay1 = await h.call("openStoreCrate", {
+    crateId: "crate_stadium",
+    expectedPriceCoins: 250,
+    requestId: req1,
+  });
+  assert.equal(replay1.opened, false);
+  assert.equal(replay1.replayed, true);
+  assert.equal(replay1.reward.itemId, open1.reward.itemId);
+  assert.equal(replay1.coins, 4750);
+
+  // Duplicate protection across full drain of stadium crate
+  const stadiumCfg = cosmetics.config.crates.find((c) => c.crateId === "crate_stadium");
+  const drawn = new Set([open1.reward.itemId]);
+  for (let i = 2; i <= stadiumCfg.pool.length; i += 1) {
+    const res = await h.call("openStoreCrate", {
+      crateId: "crate_stadium",
+      expectedPriceCoins: 250,
+      requestId: "req_crate_drain_" + String(i).padStart(3, "0"),
+    });
+    assert.equal(res.opened, true);
+    assert.equal(drawn.has(res.reward.itemId), false, "must never duplicate " + res.reward.itemId);
+    drawn.add(res.reward.itemId);
+  }
+  assert.equal(drawn.size, stadiumCfg.pool.length);
+
+  // Opening when 100% owned fails without debiting Coins
+  const coinsBefore = h.read("economyState/alice/balances/coins");
+  await assert.rejects(
+      () => h.call("openStoreCrate", {
+        crateId: "crate_stadium",
+        expectedPriceCoins: 250,
+        requestId: "req_crate_full_pool_err",
+      }),
+      {code: "failed-precondition"},
+  );
+  assert.equal(h.read("economyState/alice/balances/coins"), coinsBefore);
+});
+
+test("equipStoreItem equips owned and starter/none frames & vsCards and rejects unowned", async () => {
+  const h = funded(500, {
+    inventory: {
+      frame_bjk_tribun: {itemId: "frame_bjk_tribun", itemType: "frame", quantity: 1},
+      vs_bjk_tribun: {itemId: "vs_bjk_tribun", itemType: "vs_card", quantity: 1},
+    },
+  });
+
+  // Unowned items are rejected with permission-denied
+  await assert.rejects(
+      () => h.call("equipStoreItem", {itemId: "frame_gs_tribun"}),
+      {code: "permission-denied"},
+  );
+  await assert.rejects(
+      () => h.call("equipStoreItem", {itemId: "vs_gs_tribun"}),
+      {code: "permission-denied"},
+  );
+
+  // Owned frame & vsCard equip cleanly and project to users/
+  const eqFrame = await h.call("equipStoreItem", {itemId: "frame_bjk_tribun"});
+  assert.deepEqual(eqFrame, {ok: true});
+  assert.equal(h.read("users/alice/frameId"), "frame_bjk_tribun");
+
+  const eqVs = await h.call("equipStoreItem", {itemId: "vs_bjk_tribun"});
+  assert.deepEqual(eqVs, {ok: true});
+  assert.equal(h.read("users/alice/vsCardId"), "vs_bjk_tribun");
+
+  const eqCatalog = await h.call("getStoreCatalog");
+  assert.equal(eqCatalog.selectedFrameId, "frame_bjk_tribun");
+  assert.equal(eqCatalog.selectedVsCardId, "vs_bjk_tribun");
+
+  // Starter and none equip cleanly; *_none clears users/$uid field while catalog resolves to starter
+  await h.call("equipStoreItem", {itemId: "frame_none"});
+  assert.equal(h.read("users/alice/frameId"), "");
+
+  await h.call("equipStoreItem", {itemId: "vs_none"});
+  assert.equal(h.read("users/alice/vsCardId"), "");
+
+  const noneCatalog = await h.call("getStoreCatalog");
+  assert.equal(noneCatalog.selectedFrameId, "frame_stadium_ring");
+  assert.equal(noneCatalog.selectedVsCardId, "vs_pitch_default");
+
+  await h.call("equipStoreItem", {itemId: "frame_stadium_ring"});
+  assert.equal(h.read("users/alice/frameId"), "frame_stadium_ring");
+
+  await h.call("equipStoreItem", {itemId: "vs_pitch_default"});
+  assert.equal(h.read("users/alice/vsCardId"), "vs_pitch_default");
+});
+
+test("database.rules.json defines server-only validation for users/$uid frameId and vsCardId", () => {
+  const userRules = databaseRules.rules.users["$uid"];
+  assert.ok(userRules.frameId, "users/$uid/frameId rule missing");
+  assert.ok(userRules.vsCardId, "users/$uid/vsCardId rule missing");
+  assert.equal(typeof userRules.frameId[".validate"], "string");
+  assert.equal(typeof userRules.vsCardId[".validate"], "string");
+  assert.match(userRules.frameId[".validate"], /newData\.isString\(\)/);
+  assert.match(userRules.vsCardId[".validate"], /newData\.isString\(\)/);
+});

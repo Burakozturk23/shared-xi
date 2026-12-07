@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'hint_menu.dart';
-
+import 'cosmetics_models.dart';
 import 'economy_models.dart';
+import 'hint_menu.dart';
 
 /// Player-facing names for every mode a support can be used in. Covers the
 /// paid-support modes (functions/boosts.js) and the legacy letter-support
@@ -140,7 +140,8 @@ class StoreCatalogSnapshot {
   final EconomyWallet wallet;
   final List<StoreOffer> offers;
   final Map<String, EconomyInventoryItem> inventory;
-  final String selectedAvatarId, selectedKitId;
+  final String selectedAvatarId, selectedKitId, selectedFrameId, selectedVsCardId;
+  final StoreShowcaseSnapshot showcase;
   final List<StoreBoostGuide> boostGuide;
 
   /// Supports added when this load converted leftover letter stock (item → count).
@@ -156,6 +157,9 @@ class StoreCatalogSnapshot {
     this.inventory = const {},
     this.selectedAvatarId = 'starter_ball',
     this.selectedKitId = '',
+    this.selectedFrameId = starterFrameId,
+    this.selectedVsCardId = starterVsCardId,
+    this.showcase = const StoreShowcaseSnapshot.empty(),
     this.boostGuide = const [],
     this.legacyConverted = const {},
     this.hintsVersion = 0,
@@ -166,6 +170,9 @@ class StoreCatalogSnapshot {
     Map<String, EconomyInventoryItem>? inventory,
     String? selectedAvatarId,
     String? selectedKitId,
+    String? selectedFrameId,
+    String? selectedVsCardId,
+    StoreShowcaseSnapshot? showcase,
   }) => StoreCatalogSnapshot(
     catalogVersion: catalogVersion,
     wallet: wallet ?? this.wallet,
@@ -173,7 +180,11 @@ class StoreCatalogSnapshot {
     inventory: inventory ?? this.inventory,
     selectedAvatarId: selectedAvatarId ?? this.selectedAvatarId,
     selectedKitId: selectedKitId ?? this.selectedKitId,
+    selectedFrameId: selectedFrameId ?? this.selectedFrameId,
+    selectedVsCardId: selectedVsCardId ?? this.selectedVsCardId,
+    showcase: showcase ?? this.showcase,
     boostGuide: boostGuide,
+    legacyConverted: legacyConverted,
     hintsVersion: hintsVersion,
   );
 }

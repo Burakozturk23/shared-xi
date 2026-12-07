@@ -25,7 +25,7 @@ import '../services/profile_service.dart';
 import '../services/profile_runtime_audit_service.dart';
 import '../services/premium_service.dart';
 import '../widgets/achievement_profile_preview_card.dart';
-import '../widgets/user_avatar_badge.dart';
+import '../widgets/cosmetic_frame.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../app/route_appearance.dart';
 import '../widgets/empty_state.dart';
@@ -431,6 +431,12 @@ class PlayerProfileBody extends StatelessWidget {
                   Icons.shopping_bag_outlined,
                   const StorePage(),
                 ),
+                (
+                  'Dolabım (Koleksiyon)',
+                  'Çerçeve, maç kartı, avatar ve formalarını düzenle',
+                  Icons.style_outlined,
+                  const StorePage(initialMode: 'dolabim'),
+                ),
                 if (profile.isPersistent)
                   (
                     'Arkadaşlar',
@@ -578,9 +584,10 @@ class _ProfileHero extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: p.accent.withValues(alpha: .6)),
                   ),
-                  child: UserAvatarBadge(
+                  child: CosmeticAvatarFrame(
                     avatarId: profile.avatarId,
-                    radius: 32,
+                    frameId: profile.frameId,
+                    radius: profile.frameId.isEmpty ? 32 : 27,
                   ),
                 )
               else
@@ -603,7 +610,11 @@ class _ProfileHero extends StatelessWidget {
                           ),
                         ),
                       ),
-                      UserAvatarBadge(avatarId: profile.avatarId, radius: 32),
+                      CosmeticAvatarFrame(
+                        avatarId: profile.avatarId,
+                        frameId: profile.frameId,
+                        radius: profile.frameId.isEmpty ? 32 : 27,
+                      ),
                     ],
                   ),
                 ),

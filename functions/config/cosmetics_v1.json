@@ -1,0 +1,552 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "itemId": "frame_stadium_ring",
+      "itemType": "frame",
+      "title": "Stadyum Çemberi",
+      "subtitle": "Klasik Linkball çerçevesi",
+      "rarity": "standard",
+      "priceCoins": 0,
+      "starter": true,
+      "category": "classic",
+      "motif": "ring",
+      "primaryColor": "#8EA298",
+      "secondaryColor": "#4A5E54"
+    },
+    {
+      "itemId": "frame_gs_tribun",
+      "itemType": "frame",
+      "title": "Altın Aslan Halesi",
+      "subtitle": "Sarı-Kırmızı Tribün özel çerçevesi",
+      "rarity": "legendary",
+      "priceCoins": 450,
+      "category": "tribun",
+      "motif": "crown",
+      "setId": "set_gs",
+      "primaryColor": "#E03C31",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "frame_fb_tribun",
+      "itemType": "frame",
+      "title": "Çubuklu Hale",
+      "subtitle": "Sarı-Lacivert Tribün özel çerçevesi",
+      "rarity": "legendary",
+      "priceCoins": 450,
+      "category": "tribun",
+      "motif": "chevrons",
+      "setId": "set_fb",
+      "primaryColor": "#1E4DB7",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "frame_bjk_tribun",
+      "itemType": "frame",
+      "title": "Siyah-Beyaz Kanat",
+      "subtitle": "Siyah-Beyaz Tribün özel çerçevesi",
+      "rarity": "legendary",
+      "priceCoins": 450,
+      "category": "tribun",
+      "motif": "wings",
+      "setId": "set_bjk",
+      "primaryColor": "#E5EDF0",
+      "secondaryColor": "#1D2528"
+    },
+    {
+      "itemId": "frame_ts_tribun",
+      "itemType": "frame",
+      "title": "Karadeniz Dalga",
+      "subtitle": "Bordo-Mavi Tribün özel çerçevesi",
+      "rarity": "epic",
+      "priceCoins": 320,
+      "category": "tribun",
+      "motif": "waves",
+      "setId": "set_ts",
+      "primaryColor": "#7B1E3B",
+      "secondaryColor": "#4CC3FF"
+    },
+    {
+      "itemId": "frame_ay_yildiz",
+      "itemType": "frame",
+      "title": "Ay-Yıldız Halesi",
+      "subtitle": "Millî seri özel çerçevesi",
+      "rarity": "legendary",
+      "priceCoins": 500,
+      "category": "milli",
+      "motif": "crescent",
+      "setId": "set_milli",
+      "primaryColor": "#E11D48",
+      "secondaryColor": "#F8FAFC"
+    },
+    {
+      "itemId": "frame_champion_gold",
+      "itemType": "frame",
+      "title": "Şampiyonluk Tacı",
+      "subtitle": "Altın Kupa teması çerçevesi",
+      "rarity": "legendary",
+      "priceCoins": 520,
+      "category": "tema",
+      "motif": "crown",
+      "setId": "set_gold",
+      "primaryColor": "#FFD86B",
+      "secondaryColor": "#B87B14"
+    },
+    {
+      "itemId": "frame_emerald_night",
+      "itemType": "frame",
+      "title": "Gece Stadyumu",
+      "subtitle": "Ortak Saha ışıklı çerçevesi",
+      "rarity": "epic",
+      "priceCoins": 320,
+      "category": "tema",
+      "motif": "stadium",
+      "setId": "set_night",
+      "primaryColor": "#20D47B",
+      "secondaryColor": "#C8FF3D"
+    },
+    {
+      "itemId": "frame_glacial",
+      "itemType": "frame",
+      "title": "Buzul Kristali",
+      "subtitle": "Buzul Derbi kış çerçevesi",
+      "rarity": "epic",
+      "priceCoins": 320,
+      "category": "tema",
+      "motif": "crystal",
+      "setId": "set_ice",
+      "primaryColor": "#7BE3FF",
+      "secondaryColor": "#2563EB"
+    },
+    {
+      "itemId": "frame_floodlight",
+      "itemType": "frame",
+      "title": "Projektör Halkası",
+      "subtitle": "Stadyum ışık huzmeleri",
+      "rarity": "rare",
+      "priceCoins": 240,
+      "category": "tema",
+      "motif": "rays",
+      "primaryColor": "#33E6FF",
+      "secondaryColor": "#0E4B5A"
+    },
+    {
+      "itemId": "frame_derby_spark",
+      "itemType": "frame",
+      "title": "Derbi Kıvılcımı",
+      "subtitle": "Yüksek tempo rekabet çerçevesi",
+      "rarity": "rare",
+      "priceCoins": 220,
+      "category": "tema",
+      "motif": "chevrons",
+      "primaryColor": "#FB923C",
+      "secondaryColor": "#DC2626"
+    },
+    {
+      "itemId": "frame_tactic_grid",
+      "itemType": "frame",
+      "title": "Taktik Izgara",
+      "subtitle": "Teknik kadro geometrisi",
+      "rarity": "rare",
+      "priceCoins": 200,
+      "category": "tema",
+      "motif": "ring",
+      "primaryColor": "#33E6FF",
+      "secondaryColor": "#C8FF3D"
+    },
+    {
+      "itemId": "frame_captain_armband",
+      "itemType": "frame",
+      "title": "Kaptan Pazubandı",
+      "subtitle": "Saha içi liderlik şeridi",
+      "rarity": "standard",
+      "priceCoins": 140,
+      "category": "classic",
+      "motif": "ring",
+      "primaryColor": "#FBBF24",
+      "secondaryColor": "#374151"
+    },
+    {
+      "itemId": "frame_pitch_turf",
+      "itemType": "frame",
+      "title": "Orta Yuvarlak",
+      "subtitle": "Santra çizgisi sadeliği",
+      "rarity": "standard",
+      "priceCoins": 120,
+      "category": "classic",
+      "motif": "stadium",
+      "primaryColor": "#34D399",
+      "secondaryColor": "#14532D"
+    }
+  ],
+  "vsCards": [
+    {
+      "itemId": "vs_pitch_default",
+      "itemType": "vs_card",
+      "title": "Ortak Saha Zemin",
+      "subtitle": "Varsayılan maç girişi kartı",
+      "rarity": "standard",
+      "priceCoins": 0,
+      "starter": true,
+      "category": "classic",
+      "pattern": "pitch",
+      "primaryColor": "#152A22",
+      "secondaryColor": "#33E6FF"
+    },
+    {
+      "itemId": "vs_gs_tribun",
+      "itemType": "vs_card",
+      "title": "Sarı-Kırmızı Podyum",
+      "subtitle": "Sarı-Kırmızı Tribün maç kartı",
+      "rarity": "epic",
+      "priceCoins": 350,
+      "category": "tribun",
+      "pattern": "split",
+      "setId": "set_gs",
+      "primaryColor": "#5C1111",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "vs_fb_tribun",
+      "itemType": "vs_card",
+      "title": "Sarı-Lacivert Podyum",
+      "subtitle": "Sarı-Lacivert Tribün maç kartı",
+      "rarity": "epic",
+      "priceCoins": 350,
+      "category": "tribun",
+      "pattern": "stripes",
+      "setId": "set_fb",
+      "primaryColor": "#10255E",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "vs_bjk_tribun",
+      "itemType": "vs_card",
+      "title": "Obsidyen Kart",
+      "subtitle": "Siyah-Beyaz Tribün maç kartı",
+      "rarity": "epic",
+      "priceCoins": 350,
+      "category": "tribun",
+      "pattern": "chevron",
+      "setId": "set_bjk",
+      "primaryColor": "#181C1E",
+      "secondaryColor": "#DCE5E8"
+    },
+    {
+      "itemId": "vs_ts_tribun",
+      "itemType": "vs_card",
+      "title": "Fırtına Tribünü",
+      "subtitle": "Bordo-Mavi Tribün maç kartı",
+      "rarity": "rare",
+      "priceCoins": 260,
+      "category": "tribun",
+      "pattern": "diagonal",
+      "setId": "set_ts",
+      "primaryColor": "#4C1023",
+      "secondaryColor": "#5ED3FF"
+    },
+    {
+      "itemId": "vs_ay_yildiz",
+      "itemType": "vs_card",
+      "title": "Millî Arena Kartı",
+      "subtitle": "Ay-Yıldız Gecesi maç kartı",
+      "rarity": "legendary",
+      "priceCoins": 480,
+      "category": "milli",
+      "pattern": "star",
+      "setId": "set_milli",
+      "primaryColor": "#7F1D1D",
+      "secondaryColor": "#F8FAFC"
+    },
+    {
+      "itemId": "vs_champion_gold",
+      "itemType": "vs_card",
+      "title": "Şampiyonlar Altını",
+      "subtitle": "Altın Kupa maç girişi kartı",
+      "rarity": "legendary",
+      "priceCoins": 550,
+      "category": "tema",
+      "pattern": "crown",
+      "setId": "set_gold",
+      "primaryColor": "#3A280A",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "vs_emerald_night",
+      "itemType": "vs_card",
+      "title": "Projektör Gecesi",
+      "subtitle": "Gece Stadyumu maç girişi kartı",
+      "rarity": "rare",
+      "priceCoins": 250,
+      "category": "tema",
+      "pattern": "beams",
+      "setId": "set_night",
+      "primaryColor": "#0D2923",
+      "secondaryColor": "#C8FF3D"
+    },
+    {
+      "itemId": "vs_glacial",
+      "itemType": "vs_card",
+      "title": "Buzul Arena",
+      "subtitle": "Buzul Derbi maç girişi kartı",
+      "rarity": "epic",
+      "priceCoins": 340,
+      "category": "tema",
+      "pattern": "diagonal",
+      "setId": "set_ice",
+      "primaryColor": "#0F2B46",
+      "secondaryColor": "#7BE3FF"
+    },
+    {
+      "itemId": "vs_cobalt_tunnel",
+      "itemType": "vs_card",
+      "title": "Tünel Çıkışı",
+      "subtitle": "Maç önü koridor ışıkları",
+      "rarity": "rare",
+      "priceCoins": 220,
+      "category": "tema",
+      "pattern": "beams",
+      "primaryColor": "#16283D",
+      "secondaryColor": "#38BDF8"
+    },
+    {
+      "itemId": "vs_tactic_board",
+      "itemType": "vs_card",
+      "title": "Soyunma Odası",
+      "subtitle": "Saha tahtası çizimleri",
+      "rarity": "standard",
+      "priceCoins": 150,
+      "category": "classic",
+      "pattern": "pitch",
+      "primaryColor": "#143326",
+      "secondaryColor": "#6EE7B7"
+    },
+    {
+      "itemId": "vs_flood_grid",
+      "itemType": "vs_card",
+      "title": "Skorboard",
+      "subtitle": "Klasik tribün panosu",
+      "rarity": "standard",
+      "priceCoins": 140,
+      "category": "classic",
+      "pattern": "stripes",
+      "primaryColor": "#1D2935",
+      "secondaryColor": "#94A3B8"
+    }
+  ],
+  "bundles": [
+    {
+      "bundleId": "set_gs",
+      "title": "Sarı-Kırmızı Tribün",
+      "subtitle": "Özel çerçeve, maç kartı ve özgün tribün forması",
+      "category": "tribun",
+      "categoryLabel": "Tribün Serisi",
+      "rarity": "legendary",
+      "discountPct": 25,
+      "items": [
+        { "itemType": "frame", "itemId": "frame_gs_tribun" },
+        { "itemType": "vs_card", "itemId": "vs_gs_tribun" },
+        { "itemType": "kit", "itemId": "kit_galatasaray" }
+      ]
+    },
+    {
+      "bundleId": "set_fb",
+      "title": "Sarı-Lacivert Tribün",
+      "subtitle": "Özel çerçeve, maç kartı ve özgün tribün forması",
+      "category": "tribun",
+      "categoryLabel": "Tribün Serisi",
+      "rarity": "legendary",
+      "discountPct": 25,
+      "items": [
+        { "itemType": "frame", "itemId": "frame_fb_tribun" },
+        { "itemType": "vs_card", "itemId": "vs_fb_tribun" },
+        { "itemType": "kit", "itemId": "kit_fenerbahce" }
+      ]
+    },
+    {
+      "bundleId": "set_bjk",
+      "title": "Siyah-Beyaz Tribün",
+      "subtitle": "Özel çerçeve, maç kartı ve özgün tribün forması",
+      "category": "tribun",
+      "categoryLabel": "Tribün Serisi",
+      "rarity": "legendary",
+      "discountPct": 25,
+      "items": [
+        { "itemType": "frame", "itemId": "frame_bjk_tribun" },
+        { "itemType": "vs_card", "itemId": "vs_bjk_tribun" },
+        { "itemType": "kit", "itemId": "kit_besiktas" }
+      ]
+    },
+    {
+      "bundleId": "set_ts",
+      "title": "Bordo-Mavi Tribün",
+      "subtitle": "Özel çerçeve, maç kartı ve özgün tribün forması",
+      "category": "tribun",
+      "categoryLabel": "Tribün Serisi",
+      "rarity": "epic",
+      "discountPct": 25,
+      "items": [
+        { "itemType": "frame", "itemId": "frame_ts_tribun" },
+        { "itemType": "vs_card", "itemId": "vs_ts_tribun" },
+        { "itemType": "kit", "itemId": "kit_trabzonspor" }
+      ]
+    },
+    {
+      "bundleId": "set_milli",
+      "title": "Ay-Yıldız Gecesi",
+      "subtitle": "Ay-Yıldız halesi ve Millî Arena maç kartı",
+      "category": "milli",
+      "categoryLabel": "Millî Seri",
+      "rarity": "legendary",
+      "discountPct": 25,
+      "items": [
+        { "itemType": "frame", "itemId": "frame_ay_yildiz" },
+        { "itemType": "vs_card", "itemId": "vs_ay_yildiz" }
+      ]
+    },
+    {
+      "bundleId": "set_gold",
+      "title": "Altın Kupa",
+      "subtitle": "Şampiyonluk tacı, altın kart ve Retro Kaptan forması",
+      "category": "tema",
+      "categoryLabel": "Şampiyonluk Teması",
+      "rarity": "legendary",
+      "discountPct": 25,
+      "items": [
+        { "itemType": "frame", "itemId": "frame_champion_gold" },
+        { "itemType": "vs_card", "itemId": "vs_champion_gold" },
+        { "itemType": "kit", "itemId": "kit_retro" }
+      ]
+    },
+    {
+      "bundleId": "set_night",
+      "title": "Gece Stadyumu",
+      "subtitle": "Işıklı zümrüt çerçeve, kart ve Gece Sahası forması",
+      "category": "tema",
+      "categoryLabel": "Maç Günü Teması",
+      "rarity": "epic",
+      "discountPct": 25,
+      "items": [
+        { "itemType": "frame", "itemId": "frame_emerald_night" },
+        { "itemType": "vs_card", "itemId": "vs_emerald_night" },
+        { "itemType": "kit", "itemId": "kit_midnight" }
+      ]
+    },
+    {
+      "bundleId": "set_ice",
+      "title": "Buzul Derbi",
+      "subtitle": "Kış temalı kristal çerçeve, kart ve Buz Mavisi forma",
+      "category": "tema",
+      "categoryLabel": "Kış Teması",
+      "rarity": "epic",
+      "discountPct": 25,
+      "items": [
+        { "itemType": "frame", "itemId": "frame_glacial" },
+        { "itemType": "vs_card", "itemId": "vs_glacial" },
+        { "itemType": "kit", "itemId": "kit_ice" }
+      ]
+    }
+  ],
+  "crates": [
+    {
+      "crateId": "crate_stadium",
+      "title": "Stadyum Kasası",
+      "subtitle": "Sahip olmadığın 1 kozmetik · Standart, Nadir veya Epik",
+      "rarity": "rare",
+      "priceCoins": 250,
+      "tierWeights": {
+        "standard": 55,
+        "rare": 35,
+        "epic": 10
+      },
+      "pool": [
+        "frame_captain_armband",
+        "frame_pitch_turf",
+        "vs_tactic_board",
+        "vs_flood_grid",
+        "frame_floodlight",
+        "frame_derby_spark",
+        "frame_tactic_grid",
+        "vs_cobalt_tunnel",
+        "vs_emerald_night",
+        "speedster_bolt",
+        "tactician_board",
+        "kit_sunrise",
+        "kit_forest"
+      ]
+    },
+    {
+      "crateId": "crate_derby",
+      "title": "Derbi Kasası",
+      "subtitle": "Tribün & Nadir/Epik ağırlıklı çekiliş",
+      "rarity": "epic",
+      "priceCoins": 500,
+      "tierWeights": {
+        "rare": 50,
+        "epic": 38,
+        "legendary": 12
+      },
+      "pool": [
+        "frame_floodlight",
+        "frame_derby_spark",
+        "frame_tactic_grid",
+        "vs_ts_tribun",
+        "vs_emerald_night",
+        "vs_cobalt_tunnel",
+        "frame_ts_tribun",
+        "frame_emerald_night",
+        "frame_glacial",
+        "vs_gs_tribun",
+        "vs_fb_tribun",
+        "vs_bjk_tribun",
+        "vs_glacial",
+        "kit_galatasaray",
+        "kit_fenerbahce",
+        "kit_besiktas",
+        "kit_trabzonspor",
+        "kit_ice",
+        "frame_gs_tribun",
+        "frame_fb_tribun",
+        "night_owl",
+        "champion_cup"
+      ]
+    },
+    {
+      "crateId": "crate_champions",
+      "title": "Şampiyonlar Kasası",
+      "subtitle": "Yalnızca Epik & Efsanevi elit kozmetik havuzu",
+      "rarity": "legendary",
+      "priceCoins": 900,
+      "tierWeights": {
+        "epic": 65,
+        "legendary": 35
+      },
+      "pool": [
+        "frame_ts_tribun",
+        "frame_emerald_night",
+        "frame_glacial",
+        "vs_gs_tribun",
+        "vs_fb_tribun",
+        "vs_bjk_tribun",
+        "vs_glacial",
+        "persona_cristiano_ronaldo",
+        "persona_lionel_messi",
+        "persona_neymar",
+        "frame_gs_tribun",
+        "frame_fb_tribun",
+        "frame_bjk_tribun",
+        "frame_ay_yildiz",
+        "frame_champion_gold",
+        "vs_ay_yildiz",
+        "vs_champion_gold",
+        "kit_retro",
+        "persona_ronaldinho",
+        "persona_zlatan_ibrahimovic",
+        "persona_ricardo_quaresma",
+        "persona_alex_de_souza",
+        "persona_pele",
+        "persona_diego_maradona"
+      ]
+    }
+  ]
+}

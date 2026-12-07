@@ -1,0 +1,514 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_xi/models/cosmetics_models.dart';
+import 'package:shared_xi/models/economy_models.dart';
+import 'package:shared_xi/models/store_models.dart';
+import 'package:shared_xi/screens/store_page.dart';
+import 'package:shared_xi/services/store_gateway.dart';
+import 'package:shared_xi/theme/ortak_saha_theme.dart';
+import 'package:shared_xi/widgets/cosmetic_frame.dart';
+import 'package:shared_xi/widgets/matchday_vs_card.dart';
+
+class _Phase1FakeGateway extends StoreGateway {
+  _Phase1FakeGateway({
+    this.coins = 2000,
+    Map<String, EconomyInventoryItem>? initialItems,
+  }) : items = Map<String, EconomyInventoryItem>.from(initialItems ?? const {});
+
+  int coins;
+  final Map<String, EconomyInventoryItem> items;
+  String selectedAvatar = 'starter_ball';
+  String selectedKit = '';
+  String selectedFrame = starterFrameId;
+  String selectedVsCard = starterVsCardId;
+  final List<String> equippedCalls = [];
+
+  @override
+  bool get connected => true;
+
+  @override
+  Future<void> view() async {}
+
+  @override
+  Future<void> started(StoreOffer o) async {}
+
+  @override
+  Future<void> completed(StoreOffer o) async {}
+
+  static const _legacyOffers = <StoreOffer>[
+    StoreOffer(
+      offerId: 'boost_first_letter_3',
+      title: 'İlk Harf ×3',
+      subtitle: 'Solo destek paketi',
+      badge: '×3',
+      priceCoins: 65,
+      itemId: 'boost_first_letter',
+      itemType: 'boost',
+      oneTime: false,
+      sortOrder: 1,
+      units: 3,
+      modes: ['futbol_lingo'],
+    ),
+    StoreOffer(
+      offerId: 'avatar_speedster_bolt',
+      title: 'Şimşek',
+      subtitle: 'Hız tutkunları için Linkball avatarı.',
+      badge: 'Epik',
+      priceCoins: 300,
+      itemId: 'speedster_bolt',
+      itemType: 'avatar',
+      oneTime: true,
+      sortOrder: 10,
+    ),
+    StoreOffer(
+      offerId: 'kit_besiktas',
+      title: 'Siyah-Beyaz',
+      subtitle: 'Profil forması',
+      badge: 'Epik',
+      priceCoins: 300,
+      itemId: 'kit_besiktas',
+      itemType: 'kit',
+      oneTime: true,
+      sortOrder: 20,
+    ),
+    StoreOffer(
+      offerId: 'kit_galatasaray',
+      title: 'Sarı-Kırmızı',
+      subtitle: 'Profil forması',
+      badge: 'Epik',
+      priceCoins: 300,
+      itemId: 'kit_galatasaray',
+      itemType: 'kit',
+      oneTime: true,
+      sortOrder: 21,
+    ),
+    StoreOffer(
+      offerId: 'kit_retro',
+      title: 'Retro Kaptan',
+      subtitle: 'Profil forması',
+      badge: 'Efsanevi',
+      priceCoins: 350,
+      itemId: 'kit_retro',
+      itemType: 'kit',
+      oneTime: true,
+      sortOrder: 22,
+    ),
+  ];
+
+  StoreShowcaseSnapshot _buildServerShowcase() {
+    final p = StoreShowcaseSnapshot.previewCatalog(items);
+    return StoreShowcaseSnapshot(
+      version: p.version,
+      serverBacked: true,
+      serverNowMs: 1700000000000,
+      frames: p.frames,
+      vsCards: p.vsCards,
+      featuredBundle: p.featuredBundle,
+      dailyDeals: p.dailyDeals,
+      dailyResetsAtMs: p.dailyResetsAtMs,
+      bundles: p.bundles,
+      crates: p.crates,
+    );
+  }
+
+  @override
+  Future<StoreCatalogSnapshot> load() async {
+    return StoreCatalogSnapshot(
+      catalogVersion: 10,
+      wallet: EconomyWallet(
+        coins: coins,
+        lifetimeEarned: coins,
+        lifetimeSpent: 0,
+      ),
+      offers: _legacyOffers,
+      inventory: Map<String, EconomyInventoryItem>.from(items),
+      selectedAvatarId: selectedAvatar,
+      selectedKitId: selectedKit,
+      selectedFrameId: selectedFrame,
+      selectedVsCardId: selectedVsCard,
+      showcase: _buildServerShowcase(),
+    );
+  }
+
+  @override
+  Future<EconomyPurchaseResult> purchase(StoreOffer offer) async {
+    coins -= offer.priceCoins;
+    final item = EconomyInventoryItem(
+      itemId: offer.itemId,
+      itemType: offer.itemType,
+      sourceType: 'purchase',
+      sourceId: offer.offerId,
+      quantity: offer.oneTime ? 1 : (items[offer.itemId]?.quantity ?? 0) + offer.units,
+    );
+    items[offer.itemId] = item;
+    return EconomyPurchaseResult(
+      purchased: true,
+      alreadyOwned: false,
+      priceCoins: offer.priceCoins,
+      coins: coins,
+      item: item,
+    );
+  }
+
+  @override
+  Future<EconomyPurchaseResult> purchaseCosmetic({
+    required String itemId,
+    required int expectedPriceCoins,
+  }) async {
+    coins -= expectedPriceCoins;
+    final type = itemId.startsWith('vs_')
+        ? 'vs_card'
+        : itemId.startsWith('kit_')
+        ? 'kit'
+        : itemId.startsWith('frame_')
+        ? 'frame'
+        : 'avatar';
+    final item = EconomyInventoryItem(
+      itemId: itemId,
+      itemType: type,
+      sourceType: 'purchase',
+      sourceId: 'cosmetic_$itemId',
+    );
+    items[itemId] = item;
+    return EconomyPurchaseResult(
+      purchased: true,
+      alreadyOwned: false,
+      priceCoins: expectedPriceCoins,
+      coins: coins,
+      item: item,
+    );
+  }
+
+  @override
+  Future<StoreBundlePurchaseResult> purchaseBundle({
+    required String bundleId,
+    required int expectedPriceCoins,
+  }) async {
+    final preview = _buildServerShowcase();
+    final bundle = preview.bundles.firstWhere((b) => b.bundleId == bundleId);
+    coins -= expectedPriceCoins;
+    final granted = <String>[];
+    for (final ref in bundle.items) {
+      if (!items.containsKey(ref.itemId)) {
+        items[ref.itemId] = EconomyInventoryItem(
+          itemId: ref.itemId,
+          itemType: ref.itemType,
+          sourceType: 'bundle',
+          sourceId: bundleId,
+        );
+        granted.add(ref.itemId);
+      }
+    }
+    return StoreBundlePurchaseResult(
+      purchased: true,
+      alreadyOwned: false,
+      replayed: false,
+      priceCoins: expectedPriceCoins,
+      coins: coins,
+      bundleId: bundleId,
+      grantedItemIds: granted,
+      inventory: Map<String, EconomyInventoryItem>.from(items),
+    );
+  }
+
+  @override
+  Future<StoreCrateOpenResult> openCrate({
+    required String crateId,
+    required int expectedPriceCoins,
+  }) async {
+    coins -= expectedPriceCoins;
+    const rewardId = 'frame_floodlight';
+    const item = EconomyInventoryItem(
+      itemId: rewardId,
+      itemType: 'frame',
+      sourceType: 'crate',
+      sourceId: 'crate_stadium',
+    );
+    items[rewardId] = item;
+    return StoreCrateOpenResult(
+      opened: true,
+      replayed: false,
+      priceCoins: expectedPriceCoins,
+      coins: coins,
+      crateId: crateId,
+      rewardItemId: rewardId,
+      rewardItemType: 'frame',
+      rewardTitle: 'Projektör Halkası',
+      rewardRarity: 'rare',
+      item: item,
+    );
+  }
+
+  @override
+  Future<void> equip(String itemId) async {
+    equippedCalls.add(itemId);
+    if (itemId == 'frame_none' || itemId == starterFrameId || itemId.startsWith('frame_')) {
+      selectedFrame = itemId == 'frame_none' ? starterFrameId : itemId;
+    } else if (itemId == 'vs_none' || itemId == starterVsCardId || itemId.startsWith('vs_')) {
+      selectedVsCard = itemId == 'vs_none' ? starterVsCardId : itemId;
+    } else if (itemId == 'kit_none' || itemId.startsWith('kit_')) {
+      selectedKit = itemId == 'kit_none' ? '' : itemId;
+    } else {
+      selectedAvatar = itemId;
+    }
+  }
+}
+
+Future<void> _pumpApp(
+  WidgetTester tester,
+  Widget child, {
+  ThemeMode themeMode = ThemeMode.dark,
+  Size viewport = const Size(390, 844),
+  double textScale = 1.0,
+}) async {
+  tester.view.physicalSize = viewport;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: OrtakSahaTheme.light,
+      darkTheme: OrtakSahaTheme.dark,
+      themeMode: themeMode,
+      builder: (context, widget) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(textScale),
+        ),
+        child: widget!,
+      ),
+      home: child,
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    for (final (family, path) in [
+      ('Satoshi', 'assets/fonts/Satoshi-Variable.ttf'),
+      ('Inter', 'assets/fonts/Inter-Body-Variable.ttf'),
+      ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load(path))).load();
+    }
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets(
+    'Vitrin Öne Çıkanlar renders showcase, 4 daily deals, and free rewards cleanly in dark/light and 320px 1.8x',
+    (tester) async {
+      final errors = <FlutterErrorDetails>[];
+      final origOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        errors.add(details);
+        origOnError?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = origOnError);
+
+      for (final scenario in [
+        (theme: ThemeMode.dark, size: const Size(390, 844), scale: 1.0),
+        (theme: ThemeMode.light, size: const Size(390, 844), scale: 1.0),
+        (theme: ThemeMode.dark, size: const Size(320, 640), scale: 1.8),
+      ]) {
+        final fake = _Phase1FakeGateway();
+        await _pumpApp(
+          tester,
+          StorePage(key: UniqueKey(), gateway: fake),
+          themeMode: scenario.theme,
+          viewport: scenario.size,
+          textScale: scenario.scale,
+        );
+
+        Future<void> expectScrolled(Key key) async {
+          final target = find.byKey(key);
+          await tester.scrollUntilVisible(
+            target,
+            240,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .first,
+            maxScrolls: 30,
+          );
+          await tester.pumpAndSettle();
+          expect(target, findsOneWidget);
+        }
+
+        await expectScrolled(const ValueKey('store-free-rewards-banner'));
+        await expectScrolled(const ValueKey('store-weekly-bundle-card'));
+        await expectScrolled(const ValueKey('store-daily-deal-speedster_bolt'));
+        await expectScrolled(const ValueKey('store-daily-deal-frame_floodlight'));
+        await expectScrolled(const ValueKey('store-daily-deal-vs_champion_gold'));
+        await expectScrolled(const ValueKey('store-daily-deal-kit_retro'));
+        expect(tester.takeException(), isNull);
+      }
+
+      expect(errors, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Setler tab filters tribün sets and applies dynamic bundle deduction for owned kit_besiktas',
+    (tester) async {
+      final fake = _Phase1FakeGateway(
+        coins: 2000,
+        initialItems: {
+          'kit_besiktas': const EconomyInventoryItem(
+            itemId: 'kit_besiktas',
+            itemType: 'kit',
+            sourceType: 'purchase',
+            sourceId: 'kit_besiktas',
+          ),
+        },
+      );
+      await _pumpApp(tester, StorePage(gateway: fake));
+
+      await _tapVisible(tester, find.byKey(const ValueKey('store-vtab-sets')));
+      await _tapVisible(tester, find.byKey(const ValueKey('store-set-filter-tribun')));
+
+      final bjkCard = find.byKey(const ValueKey('store-bundle-set_bjk'));
+      expect(bjkCard, findsOneWidget);
+      await _tapVisible(tester, bjkCard);
+
+      expect(find.text('SENDE ✓'), findsOneWidget);
+      expect(find.text('600 Coin'), findsAtLeastNWidgets(1));
+
+      await _tapVisible(tester, find.byKey(const ValueKey('sheet-buy-set-btn')));
+
+      expect(fake.coins, 1400);
+      expect(fake.items.containsKey('frame_bjk_tribun'), isTrue);
+      expect(fake.items.containsKey('vs_bjk_tribun'), isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Kasalar tab opens transparent odds sheet, draws crate reward, and equips via reveal dialog',
+    (tester) async {
+      final fake = _Phase1FakeGateway(coins: 1500);
+      await _pumpApp(tester, StorePage(gateway: fake));
+
+      await _tapVisible(tester, find.byKey(const ValueKey('store-vtab-crates')));
+      await _tapVisible(tester, find.byKey(const ValueKey('store-crate-odds-crate_stadium')));
+
+      expect(find.text('ŞEFFAF KASA OLASILIKLARI'), findsOneWidget);
+      await _tapVisible(tester, find.text('Kapat'));
+
+      await _tapVisible(tester, find.byKey(const ValueKey('store-crate-open-crate_stadium')));
+
+      expect(find.byKey(const ValueKey('crate-reveal-equip-btn')), findsOneWidget);
+      expect(fake.coins, 1250);
+      expect(fake.items.containsKey('frame_floodlight'), isTrue);
+
+      await _tapVisible(tester, find.byKey(const ValueKey('crate-reveal-equip-btn')));
+      expect(fake.selectedFrame, 'frame_floodlight');
+      expect(fake.equippedCalls, contains('frame_floodlight'));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Dolabım renders live MatchIdentityCard, VS preview, categories, filters, equip and purchase flow',
+    (tester) async {
+      final fake = _Phase1FakeGateway(
+        coins: 2000,
+        initialItems: {
+          'frame_bjk_tribun': const EconomyInventoryItem(
+            itemId: 'frame_bjk_tribun',
+            itemType: 'frame',
+            sourceType: 'purchase',
+            sourceId: 'cosmetic_frame_bjk_tribun',
+          ),
+          'kit_besiktas': const EconomyInventoryItem(
+            itemId: 'kit_besiktas',
+            itemType: 'kit',
+            sourceType: 'purchase',
+            sourceId: 'kit_besiktas',
+          ),
+        },
+      );
+
+      // Verify switching from Vitrin mode to Dolabım mode works.
+      await _pumpApp(tester, StorePage(gateway: fake));
+      await _tapVisible(tester, find.byKey(const ValueKey('store-mode-dolabim')));
+      expect(find.byType(MatchIdentityCard), findsOneWidget);
+
+      // Re-open directly with initialMode: 'dolabim' and inspect VS preview & categories.
+      await _pumpApp(tester, StorePage(gateway: fake, initialMode: 'dolabim'));
+
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-match-preview-btn')));
+      expect(find.text('Rakiplerin seni böyle görür'), findsOneWidget);
+      await _tapVisible(tester, find.text('Kapat'));
+
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-cat-vs_card')));
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-cat-avatar')));
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-cat-kit')));
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-cat-frame')));
+
+      // Toggle owned + legendary filters cleanly.
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-owned-filter')));
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-rarity-legendary')));
+      expect(find.byKey(const ValueKey('dolabim-item-frame_bjk_tribun')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dolabim-item-frame_stadium_ring')), findsNothing);
+
+      // Equip owned frame_bjk_tribun cleanly.
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-item-frame_bjk_tribun')));
+      expect(fake.selectedFrame, 'frame_bjk_tribun');
+      expect(fake.equippedCalls, contains('frame_bjk_tribun'));
+      expect(find.text('Kuşanıldı'), findsAtLeastNWidgets(1));
+
+      // Uncheck owned filter so locked legendary frame_gs_tribun appears, then purchase it.
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-owned-filter')));
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-item-frame_gs_tribun')));
+      await _tapVisible(tester, find.byKey(const ValueKey('sheet-buy-item-btn')));
+
+      expect(fake.coins, 1550);
+      expect(fake.items.containsKey('frame_gs_tribun'), isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CosmeticAvatarFrame paints starter, tribün and themed frames without exceptions',
+    (tester) async {
+      await _pumpApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final f in allCosmeticFrames)
+                  CosmeticAvatarFrame(
+                    avatarId: 'starter_ball',
+                    frameId: f.itemId,
+                    radius: 26,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(CosmeticAvatarFrame), findsNWidgets(allCosmeticFrames.length));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

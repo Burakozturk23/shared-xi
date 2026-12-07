@@ -1,3 +1,4 @@
+import '../models/cosmetics_models.dart';
 import '../models/store_models.dart';
 import '../models/economy_models.dart';
 import 'auth_service.dart';
@@ -10,6 +11,27 @@ class StoreGateway {
   Future<StoreCatalogSnapshot> load() => StoreService.fetchCatalog();
   Future<EconomyPurchaseResult> purchase(StoreOffer offer) =>
       StoreService.purchase(offer);
+  Future<EconomyPurchaseResult> purchaseCosmetic({
+    required String itemId,
+    required int expectedPriceCoins,
+  }) => StoreService.purchaseCosmetic(
+    itemId: itemId,
+    expectedPriceCoins: expectedPriceCoins,
+  );
+  Future<StoreBundlePurchaseResult> purchaseBundle({
+    required String bundleId,
+    required int expectedPriceCoins,
+  }) => StoreService.purchaseBundle(
+    bundleId: bundleId,
+    expectedPriceCoins: expectedPriceCoins,
+  );
+  Future<StoreCrateOpenResult> openCrate({
+    required String crateId,
+    required int expectedPriceCoins,
+  }) => StoreService.openCrate(
+    crateId: crateId,
+    expectedPriceCoins: expectedPriceCoins,
+  );
   Future<void> equip(String itemId) => StoreService.equip(itemId);
   Future<Map<String, int>> convertLegacy() =>
       StoreService.convertLegacyBoosts();

@@ -175,13 +175,34 @@ function createStore({db, normalize, project, HttpsError, now = Date.now, getPri
       await db.ref("users/" + uid).update({kitId: "", updatedAt: now()});
       return {ok: true};
     }
+    if (itemId === "frame_none" || itemId === "frame_stadium_ring") {
+      await db.ref("users/" + uid).update({
+        frameId: itemId === "frame_none" ? "" : "frame_stadium_ring",
+        updatedAt: now(),
+      });
+      return {ok: true};
+    }
+    if (itemId === "vs_none" || itemId === "vs_pitch_default") {
+      await db.ref("users/" + uid).update({
+        vsCardId: itemId === "vs_none" ? "" : "vs_pitch_default",
+        updatedAt: now(),
+      });
+      return {ok: true};
+    }
     const state = normalize((await db.ref("economyState/" + uid).get()).val());
     const item = state.inventory[itemId];
-    if (!item || !["avatar", "kit"].includes(item.itemType)) error("permission-denied", "Item not owned.");
+    if (!item || !["avatar", "kit", "frame", "vs_card"].includes(item.itemType)) {
+      error("permission-denied", "Item not owned.");
+    }
+    const field = {
+      avatar: "avatarId",
+      kit: "kitId",
+      frame: "frameId",
+      vs_card: "vsCardId",
+    }[item.itemType];
     // Repair ownership projections before selecting; inventory is canonical and server-only.
     await project(db, uid, state);
-    await db.ref("users/" + uid).update({[item.itemType === "avatar" ? "avatarId" : "kitId"]: itemId,
-      updatedAt: now()});
+    await db.ref("users/" + uid).update({[field]: itemId, updatedAt: now()});
     return {ok: true};
   }
   return {purchase, consume, equip, convertLegacy};
