@@ -78,9 +78,9 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
   // The rematch or next series game: roles swap so the other side starts.
   function next(s, r, id, time, series, seed) {
     s.rooms[id] = E.hydrate({id, mode: r.mode, playKind: "friend", host: r.guest, guest: r.host,
-      names: r.names, status: "ready", revision: 0, createdAt: time, seed: hash([seed, id]), schemaVersion: 1,
-      ruleVersion: E.RULE, dataRevision: catalog.version, profile: r.profile, series, rankedEligible: false,
-      rewardPolicy: {rewardsEnabled: false, eloEnabled: false}});
+      names: r.names, cosmetics: r.cosmetics || {}, status: "ready", revision: 0, createdAt: time,
+      seed: hash([seed, id]), schemaVersion: 1, ruleVersion: E.RULE, dataRevision: catalog.version,
+      profile: r.profile, series, rankedEligible: false, rewardPolicy: {rewardsEnabled: false, eloEnabled: false}});
     for (const u of [r.host, r.guest]) if (!s.active[u] || s.active[u] === r.id) s.active[u] = id;
     r.nextRoom = id;
   }
@@ -124,7 +124,20 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
       fail("invalid-argument",
           "Geçersiz kural profili.");
     }
-    const name = (await profile(uid)).displayName || "Oyuncu";
+    const playerCosmetic = (u) => {
+      const p0 = u && typeof u === "object" ? u : {};
+      return {
+        avatarId: typeof p0.avatarId === "string" && p0.avatarId.trim() ?
+          p0.avatarId.trim().slice(0, 64) : "starter_ball",
+        frameId: typeof p0.frameId === "string" ? p0.frameId.trim().slice(0, 64) : "",
+        vsCardId: typeof p0.vsCardId === "string" ? p0.vsCardId.trim().slice(0, 64) : "",
+        kitId: typeof p0.kitId === "string" ? p0.kitId.trim().slice(0, 64) : "",
+        elo: Number.isFinite(Number(p0.elo)) ? Number(p0.elo) : 1000,
+      };
+    };
+    const prof = (await profile(uid)) || {};
+    const name = prof.displayName || "Oyuncu";
+    const cosmetic = playerCosmetic(prof);
     const denied = await blocked(uid); const seed = random();
     // Recheck both sides at join time: a host may block an account after opening a room.
     // Fresh queue candidates retain their creation-time checks so simultaneous arrivals can pair.
@@ -203,7 +216,8 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
         const code = hash([seed, uid, input.actionId]).slice(0, 8).toUpperCase();
         if (s.rooms[code]) fail("already-exists", "Yeni bir oda isteği oluştur.");
         room = E.hydrate({id: code, mode: input.mode, playKind: input.playKind, schemaVersion: 1, ruleVersion: E.RULE,
-          dataRevision: catalog.version, seed, host: uid, guest: null, names: {[uid]: name}, blocked: [...denied],
+          dataRevision: catalog.version, seed, host: uid, guest: null, names: {[uid]: name},
+          cosmetics: {[uid]: cosmetic}, blocked: [...denied],
           status: "waiting", revision: 0, createdAt: time, profile: input.profile || "standard",
           ...input.playKind === "ranked" && p.botEnabled !== false ? {botAt: time + BOT.BOT_AFTER_MS} : {},
           rankedEligible: input.playKind === "ranked" && p.rankedEnabled, rewardPolicy: {rewardsEnabled:
@@ -212,6 +226,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
         if (input.action === "search") s.queue[uid] = {id: code, expiresAt: time + 30000};
       } else {
         room.guest = uid; room.names[uid] = name; room.status = "ready"; room.revision++;
+        room.cosmetics = {...(room.cosmetics || {}), [uid]: cosmetic};
         room.presence = {[uid]: time, [room.host]: time};
       }
       s.rooms[room.id] = room; s.active[uid] = room.id; s.requests[key] = {id: room.id, fingerprint};

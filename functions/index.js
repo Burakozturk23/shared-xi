@@ -202,6 +202,8 @@ async function lbDailyPublicIdentity(uid) {
     displayName: "Oyuncu_" + uid.slice(0, 5),
     normalizedName: null,
     avatarId: "starter_ball",
+    frameId: "",
+    kitId: "",
   };
 
   try {
@@ -221,10 +223,17 @@ async function lbDailyPublicIdentity(uid) {
     const rawAvatar = String(profile.avatarId || "").trim();
     const avatarId = rawAvatar.slice(0, 64) || fallback.avatarId;
 
+    const frameId = cosmeticsStore.isValidFrameId(profile.frameId) ?
+      profile.frameId : "";
+    const kitId = typeof profile.kitId === "string" ?
+      profile.kitId.trim().slice(0, 64) : "";
+
     return {
       displayName: displayName,
       normalizedName: normalizedName,
       avatarId: avatarId,
+      frameId: frameId,
+      kitId: kitId,
     };
   } catch (err) {
     logger.warn("Daily public identity lookup failed", {
@@ -338,6 +347,8 @@ exports.submitDailyScore = lbGuardedOnCall(
           displayName: displayName,
           normalizedName: identity.normalizedName,
           avatarId: identity.avatarId,
+          frameId: identity.frameId,
+          kitId: identity.kitId,
           score: score,
           successRate: successRate,
           secondsLeft: secondsLeft,
@@ -393,6 +404,8 @@ exports.submitDailyScore = lbGuardedOnCall(
           displayName: displayName,
           normalizedName: identity.normalizedName,
           avatarId: identity.avatarId,
+          frameId: identity.frameId,
+          kitId: identity.kitId,
           score: weeklyScore,
           daysPlayed: Object.keys(dailyScores).length,
           bestDailyScore: bestDailyScore,
@@ -846,6 +859,10 @@ function lbRankedLeaderboardProjection(user, trusted, now) {
     displayName: String(profile.displayName || "Oyuncu").slice(0, 32),
     normalizedName: profile.normalizedName || null,
     avatarId: profile.avatarId || "starter_ball",
+    frameId: cosmeticsStore.isValidFrameId(profile.frameId) ?
+      profile.frameId : "",
+    kitId: typeof profile.kitId === "string" ?
+      profile.kitId.trim().slice(0, 64) : "",
     elo: trusted.elo,
     wins: trusted.wins,
     losses: trusted.losses,
@@ -2586,6 +2603,9 @@ exports.sendFriendMatchInvite = lbGuardedOnCall(
         senderUid: uid,
         senderDisplayName: senderProfile.displayName,
         senderAvatarId: senderProfile.avatarId,
+        senderFrameId: senderProfile.frameId || "",
+        senderKitId: senderProfile.kitId || "",
+        senderVsCardId: senderProfile.vsCardId || "",
         senderElo: senderProfile.elo,
         mode: mode,
         roomCode: roomCode,
@@ -9258,7 +9278,21 @@ exports.consumeStoreBoost = lbGuardedOnCall({region: "europe-west1", maxInstance
 });
 exports.equipStoreItem = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
   lbRequireGoogleLinked(request);
-  return lbStoreCollectionService().equip(request.auth.uid, request.data || {});
+  const uid = request.auth.uid;
+  const res = await lbStoreCollectionService().equip(uid, request.data || {});
+  const db = getDatabase();
+  await lbSocialSyncPublicProfile(db, uid).catch(() => {});
+  const lbRef = db.ref("globalLeaderboard/" + uid);
+  const lbSnap = await lbRef.get().catch(() => null);
+  if (lbSnap?.exists() && lbSnap.val()) {
+    const user = (await db.ref("users/" + uid).get()).val() || {};
+    await lbRef.update({
+      avatarId: lbSocialAvatarId(user.avatarId),
+      frameId: cosmeticsStore.isValidFrameId(user.frameId) ? user.frameId : "",
+      kitId: typeof user.kitId === "string" ? user.kitId.trim().slice(0, 64) : "",
+    }).catch(() => {});
+  }
+  return res;
 });
 
 function lbCosmeticsStoreService() {
@@ -10344,6 +10378,7 @@ function lbCareerTransferOnlineService() {
     blocked: async (uid) => new Set(Object.keys((await db.ref("blocks/" + uid).get()).val() || {})),
     getFakePolicy: async () => (await db.ref("runtimeConfig/fakeClub").get()).val() || {},
     settleRanked: lbSettleCareerTransferRanked,
+    profile: async (uid) => (await db.ref("users/" + uid).get()).val() || {},
     getBotEnabled: lbDuelBotEnabled});
 }
 // Duel bot switch (runtimeConfig/careerTransferOnline/botEnabled), read at most once a

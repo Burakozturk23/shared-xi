@@ -22,12 +22,14 @@ Widget buildCosmeticItemVisual({
   required String itemId,
   String avatarForFrame = 'starter_ball',
   double size = 56,
+  bool animateEntrance = false,
 }) {
   if (itemType == 'frame') {
     return CosmeticAvatarFrame(
       avatarId: avatarForFrame,
       frameId: itemId,
       radius: size * 0.36,
+      animateEntrance: animateEntrance,
     );
   }
   if (itemType == 'vs_card') {
@@ -655,11 +657,25 @@ Future<void> showStoreCrateRevealDialog(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 6),
-            buildCosmeticItemVisual(
-              itemType: result.rewardItemType,
-              itemId: result.rewardItemId,
-              avatarForFrame: avatarForFrame,
-              size: 76,
+            Builder(
+              builder: (ctx) {
+                final visual = buildCosmeticItemVisual(
+                  itemType: result.rewardItemType,
+                  itemId: result.rewardItemId,
+                  avatarForFrame: avatarForFrame,
+                  size: 76,
+                  animateEntrance: true,
+                );
+                if (MediaQuery.disableAnimationsOf(ctx)) return visual;
+                return TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.78, end: 1.0),
+                  duration: const Duration(milliseconds: 420),
+                  curve: Curves.easeOutBack,
+                  builder: (_, scale, child) =>
+                      Transform.scale(scale: scale, child: child),
+                  child: visual,
+                );
+              },
             ),
             const SizedBox(height: 12),
             Text(

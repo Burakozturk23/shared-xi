@@ -1129,7 +1129,7 @@ function view(c, r, uid, time) {
     ...r.bot ? {bot: {uid: r.bot.uid, name: r.names?.[r.bot.uid] || "Bot"}} : {},
     ...r.status === "waiting" && r.botAt ? {botAt: r.botAt} : {},
     dataRevision: r.dataRevision, seedId: r.seedId || null, revision: r.revision, status: r.status,
-    host: r.host, guest: r.guest || null, names: r.names, myUid: uid, serverNow: time,
+    host: r.host, guest: r.guest || null, names: r.names, cosmetics: r.cosmetics || {}, myUid: uid, serverNow: time,
     ready: r.ready, choices: r.status === "ready" || done ? r.choices : {}, scores: r.scores,
     startsAt: r.startsAt || null, endsAt: r.endsAt || null, turnUid: r.turnUid || null,
     turnDeadline: r.turnDeadline || null, owners: namedOwners(c, r.owners),

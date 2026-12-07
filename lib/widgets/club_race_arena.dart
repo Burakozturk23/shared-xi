@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/ortak_saha_theme.dart';
 import 'bot_arena.dart';
+import 'cosmetic_frame.dart';
 import 'hub_ui.dart';
 
 /// Online Club-Club / Club-Country race: both players name shared players of
@@ -25,6 +26,8 @@ class ClubRaceSide {
     required this.wrong,
     this.caption,
     this.display,
+    this.avatarId,
+    this.frameId,
   });
   final String name;
   final int score, wrong;
@@ -34,6 +37,9 @@ class ClubRaceSide {
 
   /// Replaces the wrong-move line (duels show right answers instead).
   final String? caption;
+
+  /// Optional equipped cosmetic identity rendered beside the player header.
+  final String? avatarId, frameId;
 }
 
 /// Me | clock ring | rival, with each side's wrong moves (as pips when the
@@ -87,26 +93,64 @@ class ClubRaceScoreCard extends StatelessWidget {
     Widget side(ClubRaceSide s, {required bool mine}) {
       final tone = mine ? Arena.lime : hubAmber(context);
       final scoreValue = s.display ?? '${s.score}';
+      final avatar = s.avatarId?.trim() ?? '';
+      final frame = s.frameId?.trim() ?? '';
+      final hasCosmetic = avatar.isNotEmpty || frame.isNotEmpty;
+      final identityLabels = Column(
+        crossAxisAlignment: mine
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            mine ? 'SEN' : rivalTag,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.labelSmall?.copyWith(
+              color: tone,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.1,
+            ),
+          ),
+          Text(
+            s.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ],
+      );
       return Expanded(
         child: Column(
           crossAxisAlignment: mine
               ? CrossAxisAlignment.start
               : CrossAxisAlignment.end,
           children: [
-            Text(
-              mine ? 'SEN' : rivalTag,
-              style: text.labelSmall?.copyWith(
-                color: tone,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.1,
+            if (!hasCosmetic)
+              identityLabels
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (mine) ...[
+                    CosmeticAvatarFrame(
+                      avatarId: avatar.isEmpty ? 'starter_ball' : avatar,
+                      frameId: frame,
+                      radius: 11,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(child: identityLabels),
+                  ] else ...[
+                    Expanded(child: identityLabels),
+                    const SizedBox(width: 6),
+                    CosmeticAvatarFrame(
+                      avatarId: avatar.isEmpty ? 'starter_ball' : avatar,
+                      frameId: frame,
+                      radius: 11,
+                    ),
+                  ],
+                ],
               ),
-            ),
-            Text(
-              s.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-            ),
             // Large type: the score shrinks to its side instead of wrapping.
             FittedBox(
               fit: BoxFit.scaleDown,

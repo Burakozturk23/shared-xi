@@ -5,7 +5,7 @@ import '../services/social/social_gateways.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/social_ui.dart';
-import '../widgets/user_avatar_badge.dart';
+import '../widgets/cosmetic_frame.dart';
 
 class LeaderboardPage extends StatefulWidget {
   const LeaderboardPage({
@@ -426,9 +426,10 @@ class _PodiumCard extends StatelessWidget {
           ),
           if (champion) Text('ŞAMPİYON', style: hubCaps(context, color: gold)),
           const SizedBox(height: 10),
-          UserAvatarBadge(
+          CosmeticAvatarFrame(
             avatarId: entry.avatarId ?? 'starter_ball',
-            radius: champion ? 28 : 24,
+            frameId: entry.frameId ?? '',
+            radius: champion ? 25 : 22,
           ),
           const SizedBox(height: 10),
           Text(
@@ -493,9 +494,10 @@ class _RankRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          UserAvatarBadge(
+          CosmeticAvatarFrame(
             avatarId: entry.avatarId ?? 'starter_ball',
-            radius: 20,
+            frameId: entry.frameId ?? '',
+            radius: 18,
           ),
           const SizedBox(width: 12),
           Expanded(

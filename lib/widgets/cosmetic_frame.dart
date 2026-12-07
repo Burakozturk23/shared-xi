@@ -13,6 +13,7 @@ class CosmeticAvatarFrame extends StatelessWidget {
   final double radius;
   final bool showLocked;
   final CosmeticFrameDef? frameOverride;
+  final bool animateEntrance;
 
   const CosmeticAvatarFrame({
     super.key,
@@ -21,6 +22,7 @@ class CosmeticAvatarFrame extends StatelessWidget {
     this.radius = 28,
     this.showLocked = false,
     this.frameOverride,
+    this.animateEntrance = false,
   });
 
   @override
@@ -34,7 +36,7 @@ class CosmeticAvatarFrame extends StatelessWidget {
       );
     }
     final outer = radius * 2.38;
-    return SizedBox(
+    final body = SizedBox(
       width: outer,
       height: outer,
       child: Stack(
@@ -53,6 +55,16 @@ class CosmeticAvatarFrame extends StatelessWidget {
         ],
       ),
     );
+    if (!animateEntrance || MediaQuery.disableAnimationsOf(context)) {
+      return body;
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.88, end: 1.0),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutBack,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: body,
+    );
   }
 }
 
@@ -64,33 +76,72 @@ class _FramePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final cy = size.height / 2;
+    final center = Offset(cx, cy);
     final baseR = size.shortestSide * 0.41;
     final primary = Color(frame.primaryColor);
     final secondary = Color(frame.secondaryColor);
+    final highTier = frame.rarity == 'epic' || frame.rarity == 'legendary';
+    final legendary = frame.rarity == 'legendary';
 
-    // Subtle stadium aura wash behind the ring.
+    // Subtle stadium aura wash behind non-starter rings.
     if (!frame.starter) {
       canvas.drawCircle(
-        Offset(cx, cy),
+        center,
         baseR + size.shortestSide * 0.05,
         Paint()
-          ..color = primary.withValues(alpha: 0.22)
+          ..color = primary.withValues(alpha: legendary ? 0.30 : 0.22)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = size.shortestSide * 0.08,
+          ..strokeWidth = size.shortestSide * (legendary ? 0.095 : 0.08),
+      );
+    }
+
+    final ringRect = Rect.fromCircle(center: center, radius: baseR);
+    final primaryRingPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.shortestSide * 0.075;
+    if (highTier) {
+      primaryRingPaint.shader = SweepGradient(
+        colors: [
+          primary,
+          secondary,
+          Colors.white.withValues(alpha: 0.92),
+          primary,
+        ],
+        stops: const [0.0, 0.36, 0.62, 1.0],
+        transform: const GradientRotation(-math.pi / 4),
+      ).createShader(ringRect);
+    } else {
+      primaryRingPaint.color = primary;
+    }
+    canvas.drawCircle(center, baseR, primaryRingPaint);
+
+    // Specular highlight arc & outer sheen on epic/legendary frames.
+    if (highTier) {
+      canvas.drawArc(
+        ringRect,
+        -math.pi * 0.82,
+        math.pi * 0.38,
+        false,
+        Paint()
+          ..color = Colors.white.withValues(alpha: legendary ? 0.55 : 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = size.shortestSide * 0.022,
+      );
+    }
+    if (legendary) {
+      canvas.drawCircle(
+        center,
+        baseR + size.shortestSide * 0.056,
+        Paint()
+          ..color = secondary.withValues(alpha: 0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.25,
       );
     }
 
     canvas.drawCircle(
-      Offset(cx, cy),
-      baseR,
-      Paint()
-        ..color = primary
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = size.shortestSide * 0.075,
-    );
-
-    canvas.drawCircle(
-      Offset(cx, cy),
+      center,
       baseR - size.shortestSide * 0.042,
       Paint()
         ..color = secondary
@@ -99,7 +150,7 @@ class _FramePainter extends CustomPainter {
     );
 
     canvas.drawCircle(
-      Offset(cx, cy),
+      center,
       baseR + size.shortestSide * 0.038,
       Paint()
         ..color = const Color(0xFF0B1210).withValues(alpha: 0.85)

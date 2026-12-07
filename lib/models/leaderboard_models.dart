@@ -11,6 +11,8 @@ class LeaderboardEntry {
   final String displayName;
   final String? normalizedName;
   final String? avatarId;
+  final String? frameId;
+  final String? kitId;
 
   /// Primary sortable value for the current board.
   ///
@@ -33,6 +35,8 @@ class LeaderboardEntry {
     required this.value,
     this.normalizedName,
     this.avatarId,
+    this.frameId,
+    this.kitId,
     this.successRate,
     this.secondsLeft,
     this.streak,

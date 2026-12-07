@@ -46,7 +46,24 @@ class _VsCardPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [primary, Color.lerp(primary, const Color(0xFF0A120F), 0.55) ?? primary],
+          colors: [
+            primary,
+            Color.lerp(primary, const Color(0xFF0A120F), 0.62) ?? primary,
+          ],
+        ).createShader(rect),
+    );
+
+    // Subtle stadium floodlight halo at top center.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0.15, -0.85),
+          radius: 1.05,
+          colors: [
+            secondary.withValues(alpha: card.starter ? 0.10 : 0.22),
+            Colors.transparent,
+          ],
         ).createShader(rect),
     );
 
@@ -108,6 +125,15 @@ class _VsCardPainter extends CustomPainter {
         );
     }
 
+    // Fine editorial pitch hairline near bottom.
+    canvas.drawLine(
+      Offset(size.width * 0.08, size.height * 0.88),
+      Offset(size.width * 0.92, size.height * 0.88),
+      Paint()
+        ..color = secondary.withValues(alpha: 0.16)
+        ..strokeWidth = 1,
+    );
+
     if (drawPlate) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -118,12 +144,26 @@ class _VsCardPainter extends CustomPainter {
       );
     }
 
+    final highTier = card.rarity == 'epic' || card.rarity == 'legendary';
+    final borderPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = card.rarity == 'legendary' ? 2.4 : 2.0;
+    if (highTier) {
+      borderPaint.shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          secondary,
+          Colors.white.withValues(alpha: 0.75),
+          secondary.withValues(alpha: 0.5),
+        ],
+      ).createShader(rect);
+    } else {
+      borderPaint.color = secondary.withValues(alpha: 0.65);
+    }
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect.deflate(1), const Radius.circular(11)),
-      Paint()
-        ..color = secondary.withValues(alpha: 0.65)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
+      borderPaint,
     );
   }
 

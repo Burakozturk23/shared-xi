@@ -28,6 +28,8 @@ import '../widgets/manager_draft.dart';
 import '../widgets/online_series.dart';
 import '../widgets/shared_grid_arena.dart';
 import '../widgets/stadium_backdrop.dart';
+import '../widgets/cosmetic_frame.dart';
+import '../widgets/matchday_vs_banner.dart';
 import '../widgets/friend_match_invite_button.dart';
 import 'online_mode_catalog.dart';
 
@@ -1063,6 +1065,36 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     );
   }
 
+  Map<String, dynamic> _cosmeticFor(String? playerUid) {
+    if (playerUid == null || playerUid == 'null') return const {};
+    return rewardMap(rewardMap(room['cosmetics'])[playerUid]);
+  }
+
+  bool get _hasCosmeticMap => rewardMap(room['cosmetics']).isNotEmpty;
+
+  MatchdayPlayerIdentity _playerIdentity(
+    String? playerUid,
+    String fallbackName, {
+    bool readyFlag = false,
+    bool waitingFlag = false,
+  }) {
+    final names = rewardMap(room['names']);
+    final botUid = rewardMap(room['bot'])['uid']?.toString();
+    final isBot =
+        playerUid != null && (playerUid == botUid || playerUid.startsWith('bot:'));
+    final rawName = (playerUid != null && playerUid != 'null')
+        ? '${names[playerUid] ?? fallbackName}'
+        : fallbackName;
+    return MatchdayPlayerIdentity.fromRoomCosmetic(
+      uid: playerUid ?? '',
+      displayName: rawName,
+      cosmetic: _cosmeticFor(playerUid),
+      ready: readyFlag,
+      isBot: isBot,
+      waiting: waitingFlag,
+    );
+  }
+
   Widget lobby() {
     final text = Theme.of(context).textTheme;
     final host = room['host'] == uid;
@@ -1082,26 +1114,35 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       final tone = mine ? Arena.lime : hubAmber(context);
       final here = id != null && id != 'null';
       final isReady = here && ready[id] == true;
+      final cosmetic = here ? _cosmeticFor(id) : const <String, dynamic>{};
       return Expanded(
         child: Column(
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tone.withValues(alpha: here ? .14 : .04),
-                border: Border.all(
-                  color: tone.withValues(alpha: here ? .8 : .3),
-                  width: 2,
+            if (here && cosmetic.isNotEmpty)
+              CosmeticAvatarFrame(
+                avatarId: '${cosmetic['avatarId'] ?? 'starter_ball'}',
+                frameId: '${cosmetic['frameId'] ?? ''}',
+                radius: 24,
+                animateEntrance: true,
+              )
+            else
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: tone.withValues(alpha: here ? .14 : .04),
+                  border: Border.all(
+                    color: tone.withValues(alpha: here ? .8 : .3),
+                    width: 2,
+                  ),
+                ),
+                child: Icon(
+                  here ? Icons.person_rounded : Icons.hourglass_empty_rounded,
+                  color: here ? tone : palette.muted,
                 ),
               ),
-              child: Icon(
-                here ? Icons.person_rounded : Icons.hourglass_empty_rounded,
-                color: here ? tone : palette.muted,
-              ),
-            ),
             const SizedBox(height: 6),
             Text(
               here ? '${names[id] ?? fallback}' : fallback,
@@ -1207,6 +1248,20 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             ],
           ),
         ),
+        if (!waiting && _hasCosmeticMap) ...[
+          const SizedBox(height: 12),
+          MatchdayVsBanner(
+            key: const ValueKey('pvp-vs-banner'),
+            me: _playerIdentity(uid, 'Sen', readyFlag: ready[uid] == true),
+            opponent: _playerIdentity(
+              rivalId == 'null' ? null : rivalId,
+              ranked ? 'Rakip' : 'Arkadaşın',
+              readyFlag: ready[rivalId] == true,
+            ),
+            modeTitle: widget.mode.title,
+            animateEntrance: true,
+          ),
+        ],
         if (series.active) ...[
           const SizedBox(height: 12),
           OnlineSeriesStrip(
@@ -1307,20 +1362,33 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     final names = rewardMap(room['names']), scores = rewardMap(room['scores']);
     final turn = room['turnUid'];
     final turnMode = ['grid_classic', 'grid_reverse', 'cinko'].contains(mode);
+    final hasCosmetics = _hasCosmeticMap;
     return panel([
       Wrap(
-        spacing: 16,
+        spacing: 10,
         runSpacing: 8,
         children: names.entries
-            .map(
-              (e) => Text(
-                '${e.value}: ${scores[e.key] ?? 0}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            )
+            .map((e) {
+              final scoreVal = (scores[e.key] as num?)?.toInt() ?? 0;
+              if (!hasCosmetics) {
+                return Text(
+                  '${e.value}: $scoreVal',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                );
+              }
+              final c = _cosmeticFor(e.key);
+              return MatchdayPlayerScoreChip(
+                displayName: '${e.value}',
+                score: scoreVal,
+                avatarId: '${c['avatarId'] ?? 'starter_ball'}',
+                frameId: '${c['frameId'] ?? ''}',
+                isMe: e.key == uid,
+                activeTurn: !done && turnMode && turn == e.key,
+              );
+            })
             .toList(),
       ),
       if (!done)
@@ -3917,48 +3985,53 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       ),
     };
     final manager = mode == 'club_manager';
-    ClubRaceSide side(String id, String fallback) => ClubRaceSide(
-      name: '${names[id] ?? fallback}',
-      score: (scores[id] as num? ?? 0).toInt(),
-      wrong: (wrong[id] as num? ?? 0).toInt(),
-      caption: draftMode
-          ? 'Uyum ${rewardMap(rewardMap(room['chemistry'])[id])['score'] ?? 0}'
-          : fiveRounds
-          ? (room['roundClosed'] == true
-                ? 'Beşli açıldı'
-                : (id == uid
-                      ? room['myAnswer'] != null
-                      : room['rivalAnswered'] == true)
-                ? 'Tahmin yaptı'
-                : 'Düşünüyor')
-          : lotoCalls
-          ? (room['callClosed'] == true
-                ? 'Yanlış kutu ${(wrong[id] as num? ?? 0).toInt()}'
-                : (id == uid
-                      ? room['myMove'] != null
-                      : room['rivalMoved'] == true)
-                ? 'Oynadı'
-                : 'Düşünüyor')
-          : cinkoV2
-          ? 'Kutu ${rewardMap(room['owners']).values.where((o) => rewardMap(o)['uid'] == id).length}'
-                '${room['secondBonusUid'] == id ? ' · +${room['secondBonus'] ?? 1} ikinci başlama' : ''}'
-          : manager
-          ? ((id == uid
-                    ? room['submitted'] == true
-                    : room['rivalLocked'] == true)
-                ? 'Kilitledi'
-                : 'Kuruyor')
-          : null,
-      display: !manager
-          ? null
-          : draftMode
-          ? '${(rewardMap(room['picks'])[id] as List? ?? const []).length}/11'
-          : id == uid
-          ? '${xi.length}/11'
-          : room['rivalLocked'] == true
-          ? '✓'
-          : '…',
-    );
+    ClubRaceSide side(String id, String fallback) {
+      final cos = _cosmeticFor(id);
+      return ClubRaceSide(
+        name: '${names[id] ?? fallback}',
+        score: (scores[id] as num? ?? 0).toInt(),
+        wrong: (wrong[id] as num? ?? 0).toInt(),
+        avatarId: cos.isNotEmpty ? '${cos['avatarId'] ?? 'starter_ball'}' : null,
+        frameId: cos.isNotEmpty ? '${cos['frameId'] ?? ''}' : null,
+        caption: draftMode
+            ? 'Uyum ${rewardMap(rewardMap(room['chemistry'])[id])['score'] ?? 0}'
+            : fiveRounds
+            ? (room['roundClosed'] == true
+                  ? 'Beşli açıldı'
+                  : (id == uid
+                        ? room['myAnswer'] != null
+                        : room['rivalAnswered'] == true)
+                  ? 'Tahmin yaptı'
+                  : 'Düşünüyor')
+            : lotoCalls
+            ? (room['callClosed'] == true
+                  ? 'Yanlış kutu ${(wrong[id] as num? ?? 0).toInt()}'
+                  : (id == uid
+                        ? room['myMove'] != null
+                        : room['rivalMoved'] == true)
+                  ? 'Oynadı'
+                  : 'Düşünüyor')
+            : cinkoV2
+            ? 'Kutu ${rewardMap(room['owners']).values.where((o) => rewardMap(o)['uid'] == id).length}'
+                  '${room['secondBonusUid'] == id ? ' · +${room['secondBonus'] ?? 1} ikinci başlama' : ''}'
+            : manager
+            ? ((id == uid
+                      ? room['submitted'] == true
+                      : room['rivalLocked'] == true)
+                  ? 'Kilitledi'
+                  : 'Kuruyor')
+            : null,
+        display: !manager
+            ? null
+            : draftMode
+            ? '${(rewardMap(room['picks'])[id] as List? ?? const []).length}/11'
+            : id == uid
+            ? '${xi.length}/11'
+            : room['rivalLocked'] == true
+            ? '✓'
+            : '…',
+      );
+    }
     final rules = modeRules();
     return Column(
       children: [
@@ -4079,11 +4152,27 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                   ),
                 ),
               const SizedBox(height: 12),
-              if (countdown)
+              if (countdown) ...[
+                if (_hasCosmeticMap) ...[
+                  MatchdayVsBanner(
+                    key: const ValueKey('pvp-countdown-vs-banner'),
+                    me: _playerIdentity(uid, 'Sen', readyFlag: true),
+                    opponent: _playerIdentity(
+                      rival,
+                      ranked ? 'Rakip' : 'Arkadaşın',
+                      readyFlag: true,
+                    ),
+                    modeTitle: widget.mode.title,
+                    eyebrow: 'MAÇ BAŞLIYOR',
+                    animateEntrance: true,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 const ArenaNote(
                   icon: Icons.timer_outlined,
                   text: 'Hazır ol: ikiniz aynı anda başlayacaksınız.',
-                )
+                ),
+              ]
               else if (mode == 'grid_classic')
                 classicBoard()
               else if (mode == 'grid_reverse')
@@ -4395,10 +4484,39 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                               else if (done)
                                 outcome()
                               else if (room['status'] == 'countdown')
-                                panel([
-                                  heading('Hazır ol'),
-                                  note('Aynı anda başlayacaksınız.'),
-                                ])
+                                Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (_hasCosmeticMap) ...[
+                                      MatchdayVsBanner(
+                                        key: const ValueKey(
+                                          'pvp-countdown-vs-banner',
+                                        ),
+                                        me: _playerIdentity(
+                                          uid,
+                                          'Sen',
+                                          readyFlag: true,
+                                        ),
+                                        opponent: _playerIdentity(
+                                          room['host'] == uid
+                                              ? '${room['guest']}'
+                                              : '${room['host']}',
+                                          ranked ? 'Rakip' : 'Arkadaşın',
+                                          readyFlag: true,
+                                        ),
+                                        modeTitle: widget.mode.title,
+                                        eyebrow: 'MAÇ BAŞLIYOR',
+                                        animateEntrance: true,
+                                      ),
+                                      const SizedBox(height: 12),
+                                    ],
+                                    panel([
+                                      heading('Hazır ol'),
+                                      note('Aynı anda başlayacaksınız.'),
+                                    ]),
+                                  ],
+                                )
                               else
                                 play(),
                               if (!done &&

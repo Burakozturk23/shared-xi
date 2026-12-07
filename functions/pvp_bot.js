@@ -44,6 +44,8 @@ function join(r, time) {
   const uid = BOT_PREFIX + r.id;
   r.guest = uid; r.names[uid] = BOT_NAME; r.status = "ready"; r.revision++;
   r.bot = {uid, steps: 0};
+  r.cosmetics = {...(r.cosmetics || {}), [uid]: {avatarId: "tactician_board",
+    frameId: "frame_tactic_grid", vsCardId: "vs_tactic_board", kitId: "", elo: 1150}};
   r.ready = {...r.ready, [uid]: true};
   r.presence = {[uid]: time, [r.host]: time};
   return uid;

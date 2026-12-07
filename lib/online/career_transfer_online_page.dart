@@ -16,6 +16,8 @@ import '../theme/ortak_saha_theme.dart';
 import '../widgets/fake_club_options.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
+import '../widgets/cosmetic_frame.dart';
+import '../widgets/matchday_vs_banner.dart';
 import '../services/warm_up.dart';
 import 'online_mode_catalog.dart';
 
@@ -787,10 +789,17 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     ];
   }
 
+  Map<String, dynamic> _cosmeticFor(String? playerUid) {
+    if (playerUid == null || playerUid == 'null') return const {};
+    return rewardMap(rewardMap(_room['cosmetics'])[playerUid]);
+  }
+
   /// Waiting for a rival: the seats, the room code and the time left.
   List<Widget> _waitingRoom() {
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
+    final myUid = _room['myUid']?.toString() ?? _observedUid ?? '';
+    final myCosmetic = _cosmeticFor(myUid);
     // Ranked: the server says when the bot takes the seat (none when it is off).
     final botAt = _room['botAt'] is num ? _room['botAt'] as num : null;
     final until = botAt ?? (_room['expiresAt'] is num ? _room['expiresAt'] as num : null);
@@ -800,22 +809,30 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     Widget seat(String name, Color tone, bool here) => Expanded(
       child: Column(
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: tone.withValues(alpha: here ? .14 : .04),
-              border: Border.all(
-                color: tone.withValues(alpha: here ? .8 : .3),
-                width: 2,
+          if (here && myCosmetic.isNotEmpty)
+            CosmeticAvatarFrame(
+              avatarId: '${myCosmetic['avatarId'] ?? 'starter_ball'}',
+              frameId: '${myCosmetic['frameId'] ?? ''}',
+              radius: 24,
+              animateEntrance: true,
+            )
+          else
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: tone.withValues(alpha: here ? .14 : .04),
+                border: Border.all(
+                  color: tone.withValues(alpha: here ? .8 : .3),
+                  width: 2,
+                ),
+              ),
+              child: Icon(
+                here ? Icons.person_rounded : Icons.hourglass_empty_rounded,
+                color: here ? tone : p.muted,
               ),
             ),
-            child: Icon(
-              here ? Icons.person_rounded : Icons.hourglass_empty_rounded,
-              color: here ? tone : p.muted,
-            ),
-          ),
           const SizedBox(height: 6),
           Text(
             name,
@@ -993,6 +1010,17 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     final seconds = (((_room['deadline'] as num? ?? _now) - _now) / 1000)
         .ceil()
         .clamp(0, 60);
+    final myUid = _room['myUid']?.toString() ?? _observedUid ?? '';
+    final oppUid = _room['opponent']?.toString();
+    final names = rewardMap(_room['names']);
+    final hasCosmetics = rewardMap(_room['cosmetics']).isNotEmpty;
+    final myCosmetic = _cosmeticFor(myUid);
+    final oppCosmetic = _cosmeticFor(oppUid);
+    final myName = '${names[myUid] ?? 'Sen'}';
+    final oppName = _room['opponentBot']?.toString() ??
+        (oppUid != null ? '${names[oppUid] ?? 'Rakip'}' : 'Rakip');
+    final isBotOpp = (oppUid?.startsWith('bot:') ?? false) ||
+        _room['opponentBot'] != null;
     final locked =
         _busy ||
         !_connected ||
@@ -1057,16 +1085,59 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              'Sen ${rewardMap(_room['mine'])['score'] ?? 0} · Rakip ${rewardMap(_room['theirs'])['score'] ?? 0}',
+            Row(
+              children: [
+                if (hasCosmetics) ...[
+                  CosmeticAvatarFrame(
+                    avatarId: '${myCosmetic['avatarId'] ?? 'starter_ball'}',
+                    frameId: '${myCosmetic['frameId'] ?? ''}',
+                    radius: 13,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Expanded(
+                  child: Text(
+                    'Sen ${rewardMap(_room['mine'])['score'] ?? 0} · Rakip ${rewardMap(_room['theirs'])['score'] ?? 0}',
+                  ),
+                ),
+                if (hasCosmetics && oppCosmetic.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  CosmeticAvatarFrame(
+                    avatarId: '${oppCosmetic['avatarId'] ?? 'starter_ball'}',
+                    frameId: '${oppCosmetic['frameId'] ?? ''}',
+                    radius: 13,
+                  ),
+                ],
+              ],
             ),
           ],
         ),
       ),
       const SizedBox(height: 16),
-      if (before || q.isEmpty)
-        const Text('Tur başlıyor…')
-      else ...[
+      if (before || q.isEmpty) ...[
+        if (hasCosmetics && oppUid != null && oppUid.isNotEmpty) ...[
+          MatchdayVsBanner(
+            key: const ValueKey('duel-vs-banner'),
+            me: MatchdayPlayerIdentity.fromRoomCosmetic(
+              uid: myUid,
+              displayName: myName,
+              cosmetic: myCosmetic,
+              ready: true,
+            ),
+            opponent: MatchdayPlayerIdentity.fromRoomCosmetic(
+              uid: oppUid,
+              displayName: oppName,
+              cosmetic: oppCosmetic,
+              ready: true,
+              isBot: isBotOpp,
+            ),
+            eyebrow: 'DÜELLO BAŞLIYOR',
+            animateEntrance: true,
+          ),
+          const SizedBox(height: 12),
+        ],
+        const Text('Tur başlıyor…'),
+      ] else ...[
         if (q['kind'] == 'mystery_duel') ...[
           PitchPanel(
             child: Column(

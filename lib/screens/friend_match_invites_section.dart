@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/friend_models.dart';
 import '../services/friends_service.dart';
 import '../widgets/player_safety_actions.dart';
-import '../widgets/user_avatar_badge.dart';
+import '../widgets/cosmetic_frame.dart';
 import '../widgets/social_ui.dart';
 import 'friend_match_invite_joiner.dart';
 
@@ -167,9 +167,10 @@ class _FriendMatchInvitesSectionState extends State<FriendMatchInvitesSection> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
                   child: ListTile(
-                    leading: UserAvatarBadge(
+                    leading: CosmeticAvatarFrame(
                       avatarId: invite.senderAvatarId,
-                      radius: 24,
+                      frameId: invite.senderFrameId,
+                      radius: 20,
                     ),
                     title: Text(
                       invite.senderDisplayName,

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/friend_models.dart';
 import '../online/online_mode_catalog.dart';
 import '../services/friends_service.dart';
-import 'user_avatar_badge.dart';
+import 'cosmetic_frame.dart';
 
 class FriendMatchInviteButton extends StatelessWidget {
   final OnlinePlayMode mode;
@@ -197,10 +197,11 @@ class _FriendInviteSheetState extends State<_FriendInviteSheet> {
                           return Card(
                             child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [ListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: UserAvatarBadge(
+                              leading: CosmeticAvatarFrame(
                                 avatarId:
                                     profile?.avatarId ?? 'starter_ball',
-                                radius: 23,
+                                frameId: profile?.frameId ?? '',
+                                radius: 20,
                               ),
                               title: Text(
                                 profile?.displayName ?? 'Linkball oyuncusu',

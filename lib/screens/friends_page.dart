@@ -9,7 +9,8 @@ import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../services/nickname_service.dart';
 import '../widgets/player_safety_actions.dart';
-import '../widgets/user_avatar_badge.dart';
+import '../widgets/cosmetic_frame.dart';
+import '../widgets/matchday_vs_card.dart';
 import 'friend_match_invites_section.dart';
 import 'social_safety_center_page.dart';
 
@@ -904,27 +905,51 @@ class _SearchResultCard extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         child: Column(
           children: [
-            UserAvatarBadge(avatarId: profile.avatarId, radius: 38),
-            const SizedBox(height: 12),
-            Text(
-              profile.displayName,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-            ),
-            if (profile.normalizedName.isNotEmpty) ...[
-              const SizedBox(height: 2),
+            if (profile.vsCardId.isNotEmpty ||
+                profile.frameId.isNotEmpty ||
+                profile.kitId.isNotEmpty)
+              MatchIdentityCard(
+                compact: true,
+                eyebrow: 'OYUNCU KARTI',
+                displayName: profile.displayName,
+                subtitle: [
+                  if (profile.normalizedName.isNotEmpty)
+                    '@${profile.normalizedName}',
+                  '${profile.elo} Elo',
+                ].join(' · '),
+                avatarId: profile.avatarId,
+                frameId: profile.frameId,
+                vsCardId: profile.vsCardId,
+                kitId: profile.kitId,
+              )
+            else ...[
+              CosmeticAvatarFrame(
+                avatarId: profile.avatarId,
+                frameId: profile.frameId,
+                radius: 34,
+              ),
+              const SizedBox(height: 12),
               Text(
-                '@${profile.normalizedName}',
-                style: TextStyle(color: Theme.of(context).hintColor),
+                profile.displayName,
+                style:
+                    const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              ),
+              if (profile.normalizedName.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  '@${profile.normalizedName}',
+                  style: TextStyle(color: Theme.of(context).hintColor),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                '${profile.elo} Elo',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ],
-            const SizedBox(height: 8),
-            Text(
-              '${profile.elo} Elo',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
             const SizedBox(height: 16),
             if (busy)
               const CircularProgressIndicator()
@@ -1133,9 +1158,10 @@ class _HydratedProfileCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  UserAvatarBadge(
+                  CosmeticAvatarFrame(
                     avatarId: profile?.avatarId ?? 'starter_ball',
-                    radius: 24,
+                    frameId: profile?.frameId ?? '',
+                    radius: 22,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

@@ -400,9 +400,23 @@ function record(room, uid, round, answer, time) {
 const {BOT_AFTER_MS, BOT_NAME, BOT_PREFIX, roll: botRoll} = require("./pvp_bot");
 const BOT_RIGHT = {easy: 0.78, medium: 0.6, hard: 0.45};
 let playerIds = null; // every career player id, for a wrong transfer guess
+function playerCosmetic(p) {
+  const u = p && typeof p === "object" ? p : {};
+  return {
+    avatarId: typeof u.avatarId === "string" && u.avatarId.trim() ?
+      u.avatarId.trim().slice(0, 64) : "starter_ball",
+    frameId: typeof u.frameId === "string" ? u.frameId.trim().slice(0, 64) : "",
+    vsCardId: typeof u.vsCardId === "string" ? u.vsCardId.trim().slice(0, 64) : "",
+    kitId: typeof u.kitId === "string" ? u.kitId.trim().slice(0, 64) : "",
+    elo: Number.isFinite(Number(u.elo)) ? Number(u.elo) : 1000,
+  };
+}
 function botJoin(room, time) {
   const uid = BOT_PREFIX + room.id;
   room.guest = uid; room.bot = {uid, name: BOT_NAME}; room.status = "playing"; room.startedAt = time + 5000;
+  room.names = {...(room.names || {}), [uid]: BOT_NAME};
+  room.cosmetics = {...(room.cosmetics || {}), [uid]: {avatarId: "tactician_board",
+    frameId: "frame_tactic_grid", vsCardId: "vs_tactic_board", kitId: "", elo: 1150}};
   room.presence = {[uid]: time, [room.host]: time};
 }
 function botStep(room, time) {
@@ -451,7 +465,8 @@ function advance(room, time) {
 function view(room, uid, time) {
   const other = uid === room.host ? room.guest : room.host;
   const v = {id: room.id, code: room.code, mode: room.mode, ranked: room.ranked, status: room.status,
-    serverNow: time, expiresAt: expiresAt(room), host: uid === room.host,
+    serverNow: time, expiresAt: expiresAt(room), host: uid === room.host, myUid: uid,
+    names: room.names || {}, cosmetics: room.cosmetics || {},
     opponent: other || null, version: room.version, ...room.bot ? {opponentBot: room.bot.name} : {},
     ...room.status === "waiting" && room.botAt ? {botAt: room.botAt} : {},
     totalRounds: room.questions.length, startedAt: room.startedAt || null,
@@ -492,7 +507,7 @@ function view(room, uid, time) {
   return v;
 }
 function createService({db, isLinked, blocked, settleRanked, getFakePolicy = async () => ({}),
-  getBotEnabled = async () => true, now = Date.now,
+  getBotEnabled = async () => true, profile = async () => ({}), now = Date.now,
   random = () => crypto.randomBytes(16).toString("hex")}) {
   async function change(mode, fn) {
     let error; const time = now();
@@ -529,6 +544,9 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
       fail("failed-precondition", "Sahte Kulüp Düellosu bu eşleşme türünde henüz açılmadı.");
     }
     const seed = random(); const bank = input.action === "resume" ? [] : questions(input.mode, seed, policy);
+    const prof = input.action === "resume" ? {} : ((await profile(uid)) || {});
+    const playerName = String(prof.displayName || "").trim().slice(0, 32) || "Oyuncu";
+    const cosmetic = playerCosmetic(prof);
     // Block lists are read server-side; clients cannot choose opponents in ranked.
     const denied = await blocked(uid);
     const peers = new Set();
@@ -590,12 +608,15 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
       }
       if (room) {
         room.guest = uid; room.status = "playing"; room.startedAt = time + 5000;
+        room.names = {...(room.names || {}), [uid]: playerName};
+        room.cosmetics = {...(room.cosmetics || {}), [uid]: cosmetic};
         room.presence = {[uid]: time, [room.host]: time};
         delete s.queue[uid];
       } else {
         const code = hash(uid + input.requestId).slice(0, 8).toUpperCase();
         if (s.rooms[code]) fail("already-exists", "Yeni oda isteği oluştur.");
         room = {id: code, code, host: uid, guest: null, ranked: input.action === "ranked", blocked: [...denied],
+          names: {[uid]: playerName}, cosmetics: {[uid]: cosmetic},
           status: "waiting", mode: input.mode, version: modeVersion(input.mode), questions: bank, createdAt: time,
           answers: {}, receipts: {}, presence: {[uid]: time}, ...botOn ? {botAt: time + BOT_AFTER_MS} : {}};
         if (room.ranked) s.queue[uid] = {id: code, at: time};

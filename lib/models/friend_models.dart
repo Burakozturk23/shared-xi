@@ -25,6 +25,9 @@ class PublicFriendProfile {
   final String displayName;
   final String normalizedName;
   final String avatarId;
+  final String kitId;
+  final String frameId;
+  final String vsCardId;
   final int elo;
   final int? updatedAtMs;
 
@@ -33,6 +36,9 @@ class PublicFriendProfile {
     required this.displayName,
     required this.normalizedName,
     required this.avatarId,
+    this.kitId = '',
+    this.frameId = '',
+    this.vsCardId = '',
     required this.elo,
     this.updatedAtMs,
   });
@@ -46,6 +52,9 @@ class PublicFriendProfile {
       displayName: data['displayName']?.toString() ?? 'Oyuncu',
       normalizedName: data['normalizedName']?.toString() ?? '',
       avatarId: data['avatarId']?.toString() ?? 'starter_ball',
+      kitId: data['kitId']?.toString() ?? '',
+      frameId: data['frameId']?.toString() ?? '',
+      vsCardId: data['vsCardId']?.toString() ?? '',
       elo: _toInt(data['elo']) ?? 1000,
       updatedAtMs: _toInt(data['updatedAt']),
     );
@@ -135,6 +144,9 @@ class FriendMatchInvite {
   final String senderUid;
   final String senderDisplayName;
   final String senderAvatarId;
+  final String senderFrameId;
+  final String senderKitId;
+  final String senderVsCardId;
   final int senderElo;
   final String mode;
   final String roomCode;
@@ -146,6 +158,9 @@ class FriendMatchInvite {
     required this.senderUid,
     required this.senderDisplayName,
     required this.senderAvatarId,
+    this.senderFrameId = '',
+    this.senderKitId = '',
+    this.senderVsCardId = '',
     required this.senderElo,
     required this.mode,
     required this.roomCode,
@@ -163,6 +178,9 @@ class FriendMatchInvite {
       senderDisplayName:
           data['senderDisplayName']?.toString() ?? 'Linkball oyuncusu',
       senderAvatarId: data['senderAvatarId']?.toString() ?? 'starter_ball',
+      senderFrameId: data['senderFrameId']?.toString() ?? '',
+      senderKitId: data['senderKitId']?.toString() ?? '',
+      senderVsCardId: data['senderVsCardId']?.toString() ?? '',
       senderElo: _toInt(data['senderElo']) ?? 1000,
       mode: data['mode']?.toString() ?? '',
       roomCode: data['roomCode']?.toString() ?? '',
