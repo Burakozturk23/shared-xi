@@ -177,6 +177,21 @@
       "motif": "stadium",
       "primaryColor": "#34D399",
       "secondaryColor": "#14532D"
+    },
+    {
+      "itemId": "frame_sezon_elit",
+      "itemType": "frame",
+      "title": "Sezon Elit Halesi",
+      "subtitle": "Sezon Rotası Kademe 10 Pro özel çerçevesi",
+      "rarity": "legendary",
+      "priceCoins": 0,
+      "unlockSource": "season_pass",
+      "seasonStep": 10,
+      "seasonLane": "pro",
+      "category": "sezon",
+      "motif": "season_crest",
+      "primaryColor": "#FFD86B",
+      "secondaryColor": "#33E6FF"
     }
   ],
   "vsCards": [
@@ -332,6 +347,21 @@
       "pattern": "stripes",
       "primaryColor": "#1D2935",
       "secondaryColor": "#94A3B8"
+    },
+    {
+      "itemId": "vs_sezon_arena",
+      "itemType": "vs_card",
+      "title": "Sezon Finali Arenası",
+      "subtitle": "Sezon Rotası Kademe 15 Pro özel maç kartı",
+      "rarity": "legendary",
+      "priceCoins": 0,
+      "unlockSource": "season_pass",
+      "seasonStep": 15,
+      "seasonLane": "pro",
+      "category": "sezon",
+      "pattern": "trophy",
+      "primaryColor": "#12263A",
+      "secondaryColor": "#FFD86B"
     }
   ],
   "stages": [
@@ -442,6 +472,20 @@
       "setId": "set_ice",
       "primaryColor": "#0F2B46",
       "secondaryColor": "#7BE3FF"
+    },
+    {
+      "itemId": "stage_sezon_kupa",
+      "itemType": "stage",
+      "title": "Sezon Kupa Kürsüsü",
+      "subtitle": "Sezon Rotası Kademe 20 Pro özel maç sonu sahnesi",
+      "rarity": "legendary",
+      "priceCoins": 0,
+      "unlockSource": "season_pass",
+      "seasonStep": 20,
+      "seasonLane": "pro",
+      "category": "sezon",
+      "primaryColor": "#1A2438",
+      "secondaryColor": "#FFD86B"
     }
   ],
   "victories": [
@@ -770,6 +814,21 @@
       "motif": "crown",
       "primaryColor": "#3A280A",
       "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "emote_sezon_atesi",
+      "itemType": "emote",
+      "title": "Sezon Ateşi!",
+      "subtitle": "Sezon Rotası Kademe 5 ücretsiz özel tepkisi",
+      "rarity": "epic",
+      "priceCoins": 0,
+      "unlockSource": "season_pass",
+      "seasonStep": 5,
+      "seasonLane": "free",
+      "category": "sezon",
+      "motif": "flame",
+      "primaryColor": "#4A1809",
+      "secondaryColor": "#FFB020"
     }
   ],
   "bundles": [

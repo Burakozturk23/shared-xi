@@ -159,6 +159,16 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     _lastEmoteSeq = seq;
     final isMine = senderUid == uid;
     if (_emotesMuted && !isMine) return;
+    final cueRoom = (roomId != null && roomId.isNotEmpty)
+        ? roomId
+        : (_emoteRoomId ?? 'room');
+    unawaited(
+      AppFeedback.emoteCue(
+        emoteId: emoteId,
+        isMine: isMine,
+        eventId: 'pvp_emote_${cueRoom}_$seq',
+      ),
+    );
     final names = rewardMap(rawRoom['names']);
     final senderName = isMine
         ? 'Sen'
@@ -226,7 +236,10 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     icon: _emotesMuted
         ? Icons.speaker_notes_off_outlined
         : Icons.mood_rounded,
-    onPressed: () => setState(() => _emotePickerOpen = !_emotePickerOpen),
+    onPressed: () {
+      AppFeedback.selection();
+      setState(() => _emotePickerOpen = !_emotePickerOpen);
+    },
   );
 
   List<Widget> _emoteOverlayChildren() => [
@@ -265,21 +278,41 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             cooldownRemainingMs: _emoteCooldownRemainingMs,
             sending: _emoteSending,
             onSelectEmote: _sendEmote,
-            onToggleMute: () => setState(() {
-              _emotesMuted = !_emotesMuted;
-              if (_emotesMuted &&
-                  _activeEmote != null &&
-                  _activeEmote!.uid != uid) {
-                _activeEmote = null;
-                _emoteHideTimer?.cancel();
-              }
-            }),
+            onToggleMute: () {
+              AppFeedback.selection();
+              setState(() {
+                _emotesMuted = !_emotesMuted;
+                if (_emotesMuted &&
+                    _activeEmote != null &&
+                    _activeEmote!.uid != uid) {
+                  _activeEmote = null;
+                  _emoteHideTimer?.cancel();
+                }
+              });
+            },
             onClose: () => setState(() => _emotePickerOpen = false),
           ),
         ),
       ),
     ],
   ];
+
+  String? _winnerVictoryIdForRoom(Map<String, dynamic> rawRoom) {
+    final cosmetics = rewardMap(rawRoom['cosmetics']);
+    if (cosmetics.isEmpty) return null;
+    final myUid = rawRoom['myUid']?.toString() ?? uid;
+    final rival = rawRoom['host'] == myUid
+        ? '${rawRoom['guest']}'
+        : '${rawRoom['host']}';
+    final winnerUid = rawRoom['result'] == 'win'
+        ? myUid
+        : rawRoom['result'] == 'loss'
+        ? rival
+        : null;
+    if (winnerUid == null || winnerUid.isEmpty) return null;
+    final victoryId = rewardMap(cosmetics[winnerUid])['victoryId']?.toString();
+    return (victoryId == null || victoryId.isEmpty) ? null : victoryId;
+  }
 
   ({
     String winnerUid,
@@ -789,9 +822,12 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         before['id'] == id &&
         before['status'] != status &&
         rewardMap(after['simulation'])['rules'] != 3) {
-      AppFeedback.sfx(
-        after['result'] == 'win' ? Sfx.champion : Sfx.whistle,
-        eventId: 'pvp:$id:end',
+      unawaited(
+        AppFeedback.victoryCelebration(
+          victoryId: _winnerVictoryIdForRoom(after),
+          viewerWon: after['result'] == 'win',
+          eventId: 'pvp:$id:end',
+        ),
       );
     }
   }
@@ -2011,9 +2047,12 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             picks: rewardMap(room['picks']),
             onFinished: () {
               final id = '${room['id']}';
-              AppFeedback.sfx(
-                room['result'] == 'win' ? Sfx.champion : Sfx.whistle,
-                eventId: 'pvp:$id:end',
+              unawaited(
+                AppFeedback.victoryCelebration(
+                  victoryId: _winnerVictoryIdForRoom(room),
+                  viewerWon: room['result'] == 'win',
+                  eventId: 'pvp:$id:end',
+                ),
               );
               setState(() => playbackDone.add(id));
             },
@@ -4822,6 +4861,8 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                               viewerWon: winMeta.winnerUid == uid,
                               scoreLine: winMeta.scoreText,
                               isFullscreen: true,
+                              playAudio: true,
+                              audioEventId: 'pvp:${room['id'] ?? roomKey}:end',
                               onDismiss: () => setState(
                                 () => _victoryOverlayDismissed.add(roomKey),
                               ),

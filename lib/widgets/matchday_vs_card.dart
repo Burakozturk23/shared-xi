@@ -162,6 +162,41 @@ class _VsCardPainter extends CustomPainter {
           size.shortestSide * 0.12,
           Paint()..color = secondary.withValues(alpha: 0.45),
         );
+      case 'trophy':
+        final leftBeam = Path()
+          ..moveTo(0, 0)
+          ..lineTo(size.width * 0.42, 0)
+          ..lineTo(size.width * 0.65, size.height)
+          ..lineTo(size.width * 0.28, size.height)
+          ..close();
+        final rightBeam = Path()
+          ..moveTo(size.width, 0)
+          ..lineTo(size.width * 0.58, 0)
+          ..lineTo(size.width * 0.35, size.height)
+          ..lineTo(size.width * 0.72, size.height)
+          ..close();
+        canvas.drawPath(leftBeam, accent);
+        canvas.drawPath(rightBeam, accent);
+        final cupCenter = Offset(size.width * 0.50, size.height * 0.42);
+        final r = size.shortestSide * 0.22;
+        final cup = Path()
+          ..moveTo(cupCenter.dx - r, cupCenter.dy - r * 0.7)
+          ..lineTo(cupCenter.dx + r, cupCenter.dy - r * 0.7)
+          ..quadraticBezierTo(cupCenter.dx + r * 0.85, cupCenter.dy + r * 0.45, cupCenter.dx, cupCenter.dy + r * 0.6)
+          ..quadraticBezierTo(cupCenter.dx - r * 0.85, cupCenter.dy + r * 0.45, cupCenter.dx - r, cupCenter.dy - r * 0.7)
+          ..close();
+        canvas.drawPath(cup, Paint()..color = secondary.withValues(alpha: 0.42));
+        canvas.drawPath(cup, linePaint);
+        canvas.drawLine(
+          Offset(cupCenter.dx, cupCenter.dy + r * 0.6),
+          Offset(cupCenter.dx, cupCenter.dy + r * 1.1),
+          linePaint,
+        );
+        canvas.drawLine(
+          Offset(cupCenter.dx - r * 0.5, cupCenter.dy + r * 1.1),
+          Offset(cupCenter.dx + r * 0.5, cupCenter.dy + r * 1.1),
+          linePaint,
+        );
       default:
         canvas.drawCircle(
           Offset(size.width * 0.50, size.height * 0.50),

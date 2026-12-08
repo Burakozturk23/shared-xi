@@ -7,8 +7,10 @@ import '../models/season_pass.dart';
 import '../services/experience/season_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/hub_ui.dart';
+import '../widgets/matchday_rarity.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/store_showcase_sheets.dart';
 import 'premium_page.dart';
 
 class SeasonPassPage extends StatefulWidget {
@@ -69,6 +71,15 @@ class _SeasonPassPageState extends State<SeasonPassPage>
         orElse: () => t,
       );
       final avatar = lane == 'pro' && t.proAvatar ? after.proRewardTitle : '';
+      final cosmetic = lane == 'pro'
+          ? (after.proCosmetic ?? t.proCosmetic)
+          : (after.freeCosmetic ?? t.freeCosmetic);
+      final cosmeticSuffix = cosmetic != null
+          ? c(
+              ' + ${cosmetic.title} dolabında!',
+              ' + ${cosmetic.title} unlocked!',
+            )
+          : '';
       final supports = lane == 'pro' && t.proSupports.isNotEmpty
           ? seasonSupportLine(
               after.proRewardSupports.isNotEmpty
@@ -76,12 +87,17 @@ class _SeasonPassPageState extends State<SeasonPassPage>
                   : t.proSupports,
             )
           : '';
-      AppFeedback.reward(avatar.isNotEmpty ? Sfx.levelUp : Sfx.coinReward);
+      AppFeedback.reward(
+        avatar.isNotEmpty || cosmetic != null ? Sfx.levelUp : Sfx.coinReward,
+      );
       if (supports.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              c('$supports destek çantanda.', '$supports added to your bag.'),
+              c(
+                '$supports destek çantanda$cosmeticSuffix',
+                '$supports added to your bag$cosmeticSuffix',
+              ),
             ),
           ),
         );
@@ -91,7 +107,15 @@ class _SeasonPassPageState extends State<SeasonPassPage>
         SnackBar(
           content: Text(
             avatar.isNotEmpty
-                ? c('Yeni avatarın: $avatar', 'Your new avatar: $avatar')
+                ? c(
+                    'Yeni avatarın: $avatar$cosmeticSuffix',
+                    'Your new avatar: $avatar$cosmeticSuffix',
+                  )
+                : cosmetic != null
+                ? c(
+                    'Sezon ödülün cüzdanında · ${cosmetic.title} dolabında!',
+                    'Your season reward is in your wallet · ${cosmetic.title} unlocked!',
+                  )
                 : c(
                     'Sezon ödülün cüzdanında.',
                     'Your season reward is in your wallet.',
@@ -100,7 +124,7 @@ class _SeasonPassPageState extends State<SeasonPassPage>
         ),
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -111,6 +135,7 @@ class _SeasonPassPageState extends State<SeasonPassPage>
             ),
           ),
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -775,6 +800,14 @@ class _SeasonPassPageState extends State<SeasonPassPage>
     final color = pro ? gold : pc.accent;
     final missing = t.requiredSp - s.sp;
     final next = !t.unlocked && t.step == s.level + 1;
+    final cosmetic = pro ? t.proCosmetic : t.freeCosmetic;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final cosmeticStyle = cosmetic != null
+        ? MatchdayRarityStyle.fromKey(cosmetic.rarity, pc, dark: dark)
+        : null;
+    final compactLayout =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(12) >= 18;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Container(
@@ -857,6 +890,88 @@ class _SeasonPassPageState extends State<SeasonPassPage>
                 ),
               ),
               Text('Link Coin', style: text.labelSmall),
+            ],
+            if (cosmetic != null && cosmeticStyle != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: ValueKey('season-cosmetic-${t.step}-$lane'),
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: cosmeticStyle.badgeBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: cosmeticStyle.borderColor.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: compactLayout
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          buildCosmeticItemVisual(
+                            itemType: cosmetic.itemType,
+                            itemId: cosmetic.itemId,
+                            size: 32,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            c('BİLET ÖDÜLÜ', 'PASS REWARD'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: text.labelSmall?.copyWith(
+                              color: cosmeticStyle.badgeFg,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 9,
+                            ),
+                          ),
+                          Text(
+                            cosmetic.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: text.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          buildCosmeticItemVisual(
+                            itemType: cosmetic.itemType,
+                            itemId: cosmetic.itemId,
+                            size: 32,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  c('BİLET ÖDÜLÜ', 'PASS REWARD'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelSmall?.copyWith(
+                                    color: cosmeticStyle.badgeFg,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 9,
+                                  ),
+                                ),
+                                Text(
+                                  cosmetic.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ],
             const SizedBox(height: 10),
             FilledButton(

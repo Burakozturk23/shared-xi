@@ -49,8 +49,39 @@ const KIT_LIST = Object.freeze(
 
 const AVATAR_BY_ID = Object.fromEntries(AVATAR_LIST.map((a) => [a.itemId, a]));
 const KIT_BY_ID = Object.fromEntries(KIT_LIST.map((k) => [k.itemId, k]));
-const SHOP_FRAMES = Object.freeze(FRAMES.filter((f) => !f.starter && f.priceCoins > 0));
-const SHOP_VS_CARDS = Object.freeze(VS_CARDS.filter((c) => !c.starter && c.priceCoins > 0));
+const SHOP_FRAMES = Object.freeze(
+    FRAMES.filter((f) => !f.starter && f.priceCoins > 0 && f.unlockSource !== "season_pass"),
+);
+const SHOP_VS_CARDS = Object.freeze(
+    VS_CARDS.filter((c) => !c.starter && c.priceCoins > 0 && c.unlockSource !== "season_pass"),
+);
+
+const ALL_CONFIG_COSMETICS = [
+  ...FRAMES,
+  ...VS_CARDS,
+  ...STAGES,
+  ...VICTORIES,
+  ...EMOTES,
+];
+const SEASON_COSMETIC_ITEMS = Object.freeze(
+    ALL_CONFIG_COSMETICS
+        .filter((item) => item.unlockSource === "season_pass")
+        .map((item) => Object.freeze({
+          itemId: item.itemId,
+          itemType: item.itemType,
+          title: item.title,
+          subtitle: item.subtitle || "",
+          rarity: item.rarity,
+          seasonStep: item.seasonStep,
+          seasonLane: item.seasonLane,
+        })),
+);
+const SEASON_COSMETIC_BY_SLOT = Object.fromEntries(
+    SEASON_COSMETIC_ITEMS.map((item) => [`${item.seasonStep}__${item.seasonLane}`, item]),
+);
+function seasonCosmeticFor(step, lane) {
+  return SEASON_COSMETIC_BY_SLOT[`${step}__${lane}`] || null;
+}
 
 const STARTER_FRAME = FRAMES.find((f) => f.starter) || FRAMES[0];
 const STARTER_VS = VS_CARDS.find((c) => c.starter) || VS_CARDS[0];
@@ -376,7 +407,11 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
     const deals = dailyDealsFor(stamp);
     const deal = deals.items.find((d) => d.itemId === itemId);
     const item = resolveAnyItem(itemId);
-    if (!item || item.starter || item.priceCoins <= 0) error("not-found", "Öğe bulunamadı.");
+    if (!item || item.starter) error("not-found", "Öğe bulunamadı.");
+    if (item.unlockSource === "season_pass") {
+      error("failed-precondition", "Bu kozmetik yalnızca Sezon Rotası'ndan açılır.");
+    }
+    if (item.priceCoins <= 0) error("not-found", "Öğe bulunamadı.");
 
     const price = deal ? deal.priceCoins : item.priceCoins;
     const key = "cosmetic__" + data.requestId;
@@ -641,5 +676,7 @@ module.exports = {
   crateOdds,
   dailyDealsFor,
   featuredBundleFor,
+  SEASON_COSMETIC_ITEMS,
+  seasonCosmeticFor,
   createCosmeticsStore,
 };

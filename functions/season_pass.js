@@ -2,6 +2,7 @@
 // Season points are derived only from canonical, server-issued wallet receipts.
 // Buying coins, watching ads and claiming season rewards never generate points.
 const {dayKey, RewardError} = require("./rewarded_ads");
+const {seasonCosmeticFor, SEASON_COSMETIC_ITEMS} = require("./cosmetics_store");
 const STEPS = 20;
 const STEP_SP = 100;
 const DAILY_CAP = 150;
@@ -63,16 +64,23 @@ const avatarStep = (step, lane, avatars) => avatars && lane === "pro" && AVATAR_
 const supportStep = (step, lane, avatars) => avatars && lane === "pro" && !!SUPPORT_STEPS[step];
 const claimId = (id, step, lane) => `season_v1__${id}__${step}__${lane}`;
 function createService({db, isPro, grantCoins, now = Date.now, avatarsEnabled = async () => false,
-  grantAvatar = null, grantSupports = null}) {
+  grantAvatar = null, grantSupports = null, grantCosmetic = null}) {
+  const cosmeticOf = (step, lane, inventory) => {
+    const def = seasonCosmeticFor(step, lane);
+    if (!def) return null;
+    return {...def, owned: (inventory?.[def.itemId]?.quantity || 0) > 0};
+  };
   // A reward step is claimed when its receipt exists (or its coins were paid before the switch:
   // those keep their coins, nothing is paid twice).
-  const tiersOf = (claims, uses, season, level, avatars) => Array.from({length: STEPS}, (_, i) => {
+  const tiersOf = (claims, uses, inventory, season, level, avatars) => Array.from({length: STEPS}, (_, i) => {
     const step = i + 1; const proId = claimId(season.id, step, "pro");
     const proAvatar = avatarStep(step, "pro", avatars) && !claims[proId];
     const proSupport = supportStep(step, "pro", avatars) && !claims[proId];
     return {step, requiredSp: step * STEP_SP, unlocked: level >= step,
       freeCoins: reward(step, "free"), proCoins: proAvatar || proSupport ? 0 : reward(step, "pro"), proAvatar,
       proAvatarTier: proAvatar ? AVATAR_TIERS[step] : 0, proSupports: proSupport ? SUPPORT_STEPS[step] : null,
+      freeCosmetic: cosmeticOf(step, "free", inventory),
+      proCosmetic: cosmeticOf(step, "pro", inventory),
       proReward: uses[proId] || null,
       freeClaimed: !!claims[claimId(season.id, step, "free")],
       proClaimed: !!claims[proId] || !!uses[proId]};
@@ -84,16 +92,18 @@ function createService({db, isPro, grantCoins, now = Date.now, avatarsEnabled = 
     const season = seasonAt(time);
     const [snapshot, pro, avatars] = await Promise.all([db.ref("economyState/" + uid).get(), isPro(uid),
       grantAvatar && grantSupports ? avatarsEnabled(uid) : false]);
-    const claims = snapshot.val()?.claims || {}; const uses = snapshot.val()?.storeUses || {};
+    const claims = snapshot.val()?.claims || {};
+    const uses = snapshot.val()?.storeUses || {};
+    const inventory = snapshot.val()?.inventory || {};
     const score = points(claims, season, time);
     const level = Math.floor(score.sp / STEP_SP);
-    const tiers = tiersOf(claims, uses, season, level, avatars);
+    const tiers = tiersOf(claims, uses, inventory, season, level, avatars);
     // Last month's unlocked, unclaimed rewards during the grace days.
     const day = Number(season.day.slice(8)); let previous = null;
     if (day <= GRACE_DAYS) {
       const last = seasonById(previousId(season.id));
       const lastLevel = Math.floor(points(claims, last, time).sp / STEP_SP);
-      const lastTiers = tiersOf(claims, uses, last, lastLevel, avatars);
+      const lastTiers = tiersOf(claims, uses, inventory, last, lastLevel, avatars);
       if (open(lastTiers, pro)) {
         previous = {id: last.id, level: lastLevel, claimDaysLeft: GRACE_DAYS - day + 1,
           unclaimed: open(lastTiers, pro), tiers: lastTiers};
@@ -104,9 +114,13 @@ function createService({db, isPro, grantCoins, now = Date.now, avatarsEnabled = 
       unclaimed: open(tiers, pro), graceDays: GRACE_DAYS, previous, avatarSteps: avatars ? [...AVATAR_STEPS] : [],
       // Which pool each avatar step draws from and how many of it the player can still get.
       avatarPools: avatars ? Object.entries(AVATAR_TIERS).map(([step, tier]) => ({step: Number(step), tier,
-        count: require("./pro_crate").pool({inventory: snapshot.val()?.inventory || {}}, tier)
+        count: require("./pro_crate").pool({inventory}, tier)
             .filter((a) => a.price === tier).length})) : [],
-      supportSteps: avatars ? Object.keys(SUPPORT_STEPS).map(Number) : []};
+      supportSteps: avatars ? Object.keys(SUPPORT_STEPS).map(Number) : [],
+      seasonCosmetics: SEASON_COSMETIC_ITEMS.map((c) => ({
+        ...c,
+        owned: (inventory?.[c.itemId]?.quantity || 0) > 0,
+      }))};
   }
   async function claim(uid, input) {
     const profile = await status(uid);
@@ -124,17 +138,24 @@ function createService({db, isPro, grantCoins, now = Date.now, avatarsEnabled = 
       throw new RewardError("failed-precondition", "Bu ödül henüz açık değil.");
     }
     const id = claimId(seasonId, step, lane);
+    const cosmeticDef = seasonCosmeticFor(step, lane);
+    const maybeGrantCosmetic = async () =>
+      (cosmeticDef && grantCosmetic ? grantCosmetic(uid, id, cosmeticDef) : null);
     if (tier.proAvatar && lane === "pro") {
       const avatar = await grantAvatar(uid, id, AVATAR_TIERS[step]);
-      return {granted: !claimed, amount: 0, avatar, profile: await status(uid)};
+      const cosmetic = await maybeGrantCosmetic();
+      return {granted: !claimed, amount: 0, avatar, ...(cosmetic ? {cosmetic} : {}), profile: await status(uid)};
     }
     if (tier.proSupports && lane === "pro") {
       const supports = await grantSupports(uid, id, SUPPORT_STEPS[step]);
-      return {granted: !claimed, amount: 0, supports, profile: await status(uid)};
+      const cosmetic = await maybeGrantCosmetic();
+      return {granted: !claimed, amount: 0, supports, ...(cosmetic ? {cosmetic} : {}), profile: await status(uid)};
     }
     const result = await grantCoins(uid, id, "season_pass", `${seasonId}__${step}__${lane}`,
         reward(step, lane), "season-v1");
-    return {granted: result.granted, amount: reward(step, lane), profile: await status(uid)};
+    const cosmetic = await maybeGrantCosmetic();
+    return {granted: result.granted, amount: reward(step, lane), ...(cosmetic ? {cosmetic} : {}),
+      profile: await status(uid)};
   }
   return {status, claim};
 }

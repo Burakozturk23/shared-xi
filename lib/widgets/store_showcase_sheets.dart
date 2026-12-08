@@ -367,6 +367,10 @@ Future<void> showStoreCosmeticItemSheet(
   required bool owned,
   required bool equipped,
   required bool serverBacked,
+  String unlockSource = 'shop',
+  int? seasonStep,
+  String? seasonLane,
+  VoidCallback? onOpenSeasonPass,
   String? parentSetTitle,
   VoidCallback? onOpenParentSet,
   required String displayName,
@@ -387,7 +391,9 @@ Future<void> showStoreCosmeticItemSheet(
       final p = PitchColors.of(sheetCtx);
       final dark = Theme.of(sheetCtx).brightness == Brightness.dark;
       final rStyle = MatchdayRarityStyle.fromKey(rarity, p, dark: dark);
-      final canBuy = serverBacked && !owned && priceCoins > 0 && coins >= priceCoins;
+      final isSeasonPass = unlockSource == 'season_pass';
+      final canBuy =
+          serverBacked && !owned && !isSeasonPass && priceCoins > 0 && coins >= priceCoins;
 
       return SafeArea(
         child: Container(
@@ -559,7 +565,44 @@ Future<void> showStoreCosmeticItemSheet(
                     ),
                   ),
                 ],
-                if (!owned && priceCoins > 0 && coins < priceCoins)
+                if (!owned && isSeasonPass) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: p.goldSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.gold.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.confirmation_num_outlined, size: 18, color: p.gold),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Sezon Rotası Özel Ödülü',
+                                style: Theme.of(sheetCtx).textTheme.labelMedium?.copyWith(
+                                  color: p.gold,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Kademe ${seasonStep ?? ''} · ${seasonLane == 'pro' ? 'Pro Yol' : 'Ücretsiz Yol'} ile açılır',
+                                style: Theme.of(sheetCtx).textTheme.bodySmall?.copyWith(
+                                  color: p.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (!owned && !isSeasonPass && priceCoins > 0 && coins < priceCoins)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Text(
@@ -593,6 +636,18 @@ Future<void> showStoreCosmeticItemSheet(
                                     ? (equipped ? 'Desteden Çıkar' : 'Desteye Ekle')
                                     : (equipped ? 'Kuşanıldı' : 'Kuşan'),
                               ),
+                            )
+                          : isSeasonPass
+                          ? FilledButton.icon(
+                              key: const ValueKey('sheet-season-pass-btn'),
+                              onPressed: onOpenSeasonPass == null
+                                  ? null
+                                  : () {
+                                      Navigator.pop(sheetCtx);
+                                      onOpenSeasonPass();
+                                    },
+                              icon: const Icon(Icons.confirmation_num_outlined, size: 18),
+                              label: const Text("Sezon Rotası'na Git"),
                             )
                           : FilledButton(
                               key: const ValueKey('sheet-buy-item-btn'),

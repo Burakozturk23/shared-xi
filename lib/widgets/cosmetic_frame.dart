@@ -319,6 +319,36 @@ class _FramePainter extends CustomPainter {
             dashPaint,
           );
         }
+      case 'season_crest':
+        final crestR = size.shortestSide * 0.095;
+        final starTop = Offset(cx, size.height * 0.11);
+        final starPath = Path();
+        for (var i = 0; i < 10; i++) {
+          final rad = i.isEven ? crestR : crestR * 0.44;
+          final ang = -math.pi / 2 + i * math.pi / 5;
+          final px = starTop.dx + math.cos(ang) * rad;
+          final py = starTop.dy + math.sin(ang) * rad;
+          if (i == 0) {
+            starPath.moveTo(px, py);
+          } else {
+            starPath.lineTo(px, py);
+          }
+        }
+        starPath.close();
+        canvas.drawPath(starPath, fillPrimary);
+        canvas.drawPath(starPath, strokeOutline);
+        for (final sign in const [-1.0, 1.0]) {
+          final lx = cx + sign * (baseR + size.shortestSide * 0.035);
+          final d = size.shortestSide * 0.055;
+          final diamond = Path()
+            ..moveTo(lx, cy - d)
+            ..lineTo(lx + d * 0.7, cy)
+            ..lineTo(lx, cy + d)
+            ..lineTo(lx - d * 0.7, cy)
+            ..close();
+          canvas.drawPath(diamond, fillSecondary);
+          canvas.drawPath(diamond, strokeOutline);
+        }
       default:
         break;
     }

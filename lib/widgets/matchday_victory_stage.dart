@@ -363,6 +363,43 @@ class _StagePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4,
     );
+
+    if (stage.itemId == 'stage_sezon_kupa') {
+      final stepPaint = Paint()..color = secondary.withValues(alpha: 0.24);
+      final rimPaint = Paint()
+        ..color = secondary.withValues(alpha: 0.62)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3;
+      final midW = math.min(size.width * 0.22, 76.0);
+      final centerRect = Rect.fromLTWH(
+        size.width * 0.5 - midW * 0.5,
+        horizonY - size.height * 0.14,
+        midW,
+        size.height * 0.14,
+      );
+      canvas.drawRect(centerRect, stepPaint);
+      canvas.drawRect(centerRect, rimPaint);
+      for (final sign in const [-1.0, 1.0]) {
+        final sideRect = Rect.fromLTWH(
+          size.width * 0.5 + sign * midW * 0.85 - midW * 0.35,
+          horizonY - size.height * 0.08,
+          midW * 0.7,
+          size.height * 0.08,
+        );
+        canvas.drawRect(sideRect, stepPaint);
+        canvas.drawRect(sideRect, rimPaint);
+      }
+      final sparkPaint = Paint()..color = secondary.withValues(alpha: 0.65);
+      for (final pos in [
+        Offset(size.width * 0.28, size.height * 0.26),
+        Offset(size.width * 0.50, size.height * 0.18),
+        Offset(size.width * 0.72, size.height * 0.24),
+        Offset(size.width * 0.38, size.height * 0.38),
+        Offset(size.width * 0.64, size.height * 0.36),
+      ]) {
+        canvas.drawCircle(pos, math.max(1.4, size.shortestSide * 0.025), sparkPaint);
+      }
+    }
   }
 
   @override

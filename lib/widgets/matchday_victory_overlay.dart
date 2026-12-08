@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app/app_feedback.dart';
 import '../models/cosmetics_models.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'cosmetic_frame.dart';
@@ -75,7 +77,7 @@ class MatchdayVictoryEmblemArtwork extends StatelessWidget {
 
 /// Bounded one-shot Post-Match Victory Celebration overlay / preview scene.
 /// Runs a finite 2200ms TweenAnimationBuilder and respects reduce-motion.
-class MatchdayVictoryScene extends StatelessWidget {
+class MatchdayVictoryScene extends StatefulWidget {
   final String? victoryId;
   final String winnerName;
   final String avatarId;
@@ -84,6 +86,8 @@ class MatchdayVictoryScene extends StatelessWidget {
   final String? scoreLine;
   final VoidCallback? onDismiss;
   final bool isFullscreen;
+  final bool playAudio;
+  final String? audioEventId;
 
   const MatchdayVictoryScene({
     super.key,
@@ -95,10 +99,14 @@ class MatchdayVictoryScene extends StatelessWidget {
     this.scoreLine,
     this.onDismiss,
     this.isFullscreen = false,
+    this.playAudio = false,
+    this.audioEventId,
   });
 
   @override
-  Widget build(BuildContext context) {
+  State<MatchdayVictoryScene> createState() => _MatchdayVictorySceneState();
+
+  Widget _buildBody(BuildContext context) {
     final victory = cosmeticVictoryById(victoryId) ?? allCosmeticVictories.first;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (reduceMotion) {
@@ -313,6 +321,38 @@ class MatchdayVictoryScene extends StatelessWidget {
   }
 }
 
+class _MatchdayVictorySceneState extends State<MatchdayVictoryScene> {
+  void _triggerAudioIfNeeded() {
+    if (!widget.playAudio) return;
+    unawaited(
+      AppFeedback.victoryCelebration(
+        victoryId: widget.victoryId,
+        viewerWon: widget.viewerWon,
+        eventId: widget.audioEventId,
+      ),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _triggerAudioIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant MatchdayVictoryScene oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playAudio &&
+        (!oldWidget.playAudio ||
+            widget.audioEventId != oldWidget.audioEventId)) {
+      _triggerAudioIfNeeded();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget._buildBody(context);
+}
+
 /// Launches an interactive full-screen preview dialog of a Victory Celebration.
 Future<void> showMatchdayVictoryFullscreenPreview(
   BuildContext context, {
@@ -322,25 +362,31 @@ Future<void> showMatchdayVictoryFullscreenPreview(
   required String frameId,
   bool viewerWon = true,
   String? scoreLine,
-}) => showDialog<void>(
-  context: context,
-  barrierDismissible: true,
-  barrierColor: Colors.black87,
-  builder: (dialogCtx) => Dialog.fullscreen(
-    backgroundColor: Colors.transparent,
-    child: MatchdayVictoryScene(
-      key: const ValueKey('victory-fullscreen-scene'),
-      victoryId: victoryId,
-      winnerName: winnerName,
-      avatarId: avatarId,
-      frameId: frameId,
-      viewerWon: viewerWon,
-      scoreLine: scoreLine,
-      isFullscreen: true,
-      onDismiss: () => Navigator.of(dialogCtx).pop(),
+}) {
+  final previewEventId =
+      'preview:$victoryId:${DateTime.now().microsecondsSinceEpoch}';
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierColor: Colors.black87,
+    builder: (dialogCtx) => Dialog.fullscreen(
+      backgroundColor: Colors.transparent,
+      child: MatchdayVictoryScene(
+        key: const ValueKey('victory-fullscreen-scene'),
+        victoryId: victoryId,
+        winnerName: winnerName,
+        avatarId: avatarId,
+        frameId: frameId,
+        viewerWon: viewerWon,
+        scoreLine: scoreLine,
+        isFullscreen: true,
+        playAudio: true,
+        audioEventId: previewEventId,
+        onDismiss: () => Navigator.of(dialogCtx).pop(),
+      ),
     ),
-  ),
-);
+  );
+}
 
 class _VictoryEmblemPainter extends CustomPainter {
   const _VictoryEmblemPainter(this.victory);

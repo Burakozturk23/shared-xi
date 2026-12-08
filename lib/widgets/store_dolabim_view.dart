@@ -19,8 +19,13 @@ class _DolabimEntry {
   final String rarity;
   final int priceCoins;
   final bool starter;
+  final String unlockSource;
+  final int? seasonStep;
+  final String? seasonLane;
   final String? setId;
   final StoreOffer? legacyOffer;
+
+  bool get isSeasonPass => unlockSource == 'season_pass';
 
   const _DolabimEntry({
     required this.itemType,
@@ -30,6 +35,9 @@ class _DolabimEntry {
     required this.rarity,
     required this.priceCoins,
     this.starter = false,
+    this.unlockSource = 'shop',
+    this.seasonStep,
+    this.seasonLane,
     this.setId,
     this.legacyOffer,
   });
@@ -47,6 +55,7 @@ class StoreDolabimView extends StatefulWidget {
   final Future<void> Function(String itemId, int priceCoins) onBuyCosmetic;
   final Future<void> Function(StoreOffer offer) onBuyOffer;
   final void Function(String bundleId) onOpenBundle;
+  final VoidCallback? onOpenSeasonPass;
 
   const StoreDolabimView({
     super.key,
@@ -60,6 +69,7 @@ class StoreDolabimView extends StatefulWidget {
     required this.onBuyCosmetic,
     required this.onBuyOffer,
     required this.onOpenBundle,
+    this.onOpenSeasonPass,
   });
 
   @override
@@ -70,6 +80,25 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
   String _category = 'frame';
   bool _ownedOnly = false;
   String? _rarityFilter;
+  String _sortOrder = 'default';
+
+  static int _rarityRank(String rarity) => switch (rarity) {
+    'standard' => 0,
+    'rare' => 1,
+    'epic' => 2,
+    'legendary' => 3,
+    _ => 0,
+  };
+
+  void _cycleSortOrder() {
+    setState(() {
+      _sortOrder = switch (_sortOrder) {
+        'default' => 'rarity_asc',
+        'rarity_asc' => 'rarity_desc',
+        _ => 'default',
+      };
+    });
+  }
 
   bool _isOwned(String type, String id) {
     if (type == 'frame' && id == starterFrameId) return true;
@@ -122,6 +151,9 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
             rarity: f.rarity,
             priceCoins: f.priceCoins,
             starter: f.starter,
+            unlockSource: f.unlockSource,
+            seasonStep: f.seasonStep,
+            seasonLane: f.seasonLane,
             setId: f.setId,
           ),
       ];
@@ -137,6 +169,9 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
             rarity: c.rarity,
             priceCoins: c.priceCoins,
             starter: c.starter,
+            unlockSource: c.unlockSource,
+            seasonStep: c.seasonStep,
+            seasonLane: c.seasonLane,
             setId: c.setId,
           ),
       ];
@@ -152,6 +187,9 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
             rarity: s.rarity,
             priceCoins: s.priceCoins,
             starter: s.starter,
+            unlockSource: s.unlockSource,
+            seasonStep: s.seasonStep,
+            seasonLane: s.seasonLane,
             setId: s.setId,
           ),
       ];
@@ -182,6 +220,9 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
             rarity: e.rarity,
             priceCoins: e.priceCoins,
             starter: e.starter,
+            unlockSource: e.unlockSource,
+            seasonStep: e.seasonStep,
+            seasonLane: e.seasonLane,
           ),
       ];
     }
@@ -290,6 +331,10 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
       owned: owned,
       equipped: equipped,
       serverBacked: entry.legacyOffer != null || widget.showcase.serverBacked,
+      unlockSource: entry.unlockSource,
+      seasonStep: entry.seasonStep,
+      seasonLane: entry.seasonLane,
+      onOpenSeasonPass: widget.onOpenSeasonPass,
       parentSetTitle: parentSet?.title,
       onOpenParentSet: parentSet == null
           ? null
@@ -342,6 +387,16 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
       if (_rarityFilter != null && e.rarity != _rarityFilter) return false;
       return true;
     }).toList();
+    if (_sortOrder != 'default') {
+      final originalPos = <String, int>{
+        for (var i = 0; i < visible.length; i++) visible[i].itemId: i,
+      };
+      visible.sort((a, b) {
+        final cmp = _rarityRank(a.rarity).compareTo(_rarityRank(b.rarity));
+        if (cmp != 0) return _sortOrder == 'rarity_asc' ? cmp : -cmp;
+        return (originalPos[a.itemId] ?? 0).compareTo(originalPos[b.itemId] ?? 0);
+      });
+    }
 
     const cats = [
       ('frame', 'Çerçeve', Icons.motion_photos_on_outlined),
@@ -363,6 +418,12 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
     final emotes = widget.showcase.emotes.isNotEmpty
         ? widget.showcase.emotes
         : allCosmeticEmotes;
+
+    final (sortIcon, sortLabel) = switch (_sortOrder) {
+      'rarity_asc' => (Icons.arrow_upward_rounded, 'Sıradan önce'),
+      'rarity_desc' => (Icons.arrow_downward_rounded, 'Efsanevi önce'),
+      _ => (Icons.swap_vert_rounded, 'Sırala'),
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -466,6 +527,22 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
                     onSelected: widget.busy
                         ? null
                         : (v) => setState(() => _ownedOnly = v),
+                  ),
+                  ActionChip(
+                    key: const ValueKey('dolabim-sort-btn'),
+                    avatar: Icon(
+                      sortIcon,
+                      size: 16,
+                      color: _sortOrder == 'default' ? p.muted : p.accent,
+                    ),
+                    label: Text(
+                      sortLabel,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: _sortOrder == 'default' ? p.text : p.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: widget.busy ? null : _cycleSortOrder,
                   ),
                   for (final (key, label, dotColor) in rarityDots)
                     Tooltip(
@@ -625,6 +702,7 @@ class _DolabimTile extends StatelessWidget {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final style = MatchdayRarityStyle.fromKey(entry.rarity, p, dark: dark);
+    final showPassBadge = !owned && entry.isSeasonPass;
 
     return MatchdayRarityCard(
       style: style,
@@ -674,6 +752,7 @@ class _DolabimTile extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Container(
+            key: showPassBadge ? ValueKey('dolabim-pass-badge-${entry.itemId}') : null,
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
             decoration: BoxDecoration(
@@ -683,31 +762,54 @@ class _DolabimTile extends StatelessWidget {
                   ? p.success.withValues(alpha: 0.14)
                   : p.goldSoft,
               borderRadius: BorderRadius.circular(10),
+              border: showPassBadge
+                  ? Border.all(color: p.gold.withValues(alpha: 0.55))
+                  : null,
             ),
-            child: Text(
-              entry.itemType == 'emote'
-                  ? (equipped
-                        ? 'Destede ✓'
-                        : owned
-                        ? 'Desteye Ekle'
-                        : '${entry.priceCoins} Coin')
-                  : (equipped
-                        ? 'Kuşanıldı'
-                        : owned
-                        ? 'Seç'
-                        : '${entry.priceCoins} Coin'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: equipped
-                    ? PitchColors.onAction
-                    : owned
-                    ? p.success
-                    : p.gold,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            child: showPassBadge
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.confirmation_num_outlined, size: 12, color: p.gold),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'Bilet',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: p.gold,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
+                    entry.itemType == 'emote'
+                        ? (equipped
+                              ? 'Destede ✓'
+                              : owned
+                              ? 'Desteye Ekle'
+                              : '${entry.priceCoins} Coin')
+                        : (equipped
+                              ? 'Kuşanıldı'
+                              : owned
+                              ? 'Seç'
+                              : '${entry.priceCoins} Coin'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: equipped
+                          ? PitchColors.onAction
+                          : owned
+                          ? p.success
+                          : p.gold,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
           ),
         ],
       ),

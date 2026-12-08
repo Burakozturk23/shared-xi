@@ -27,6 +27,7 @@ import '../widgets/profile_kit.dart';
 import 'premium_page.dart';
 import '../models/hint_menu.dart';
 import 'coin_packs_page.dart';
+import 'season_pass_page.dart';
 
 class StorePage extends StatefulWidget {
   const StorePage({
@@ -37,6 +38,7 @@ class StorePage extends StatefulWidget {
     this.initialAvatarId,
     this.embedded = false,
     this.onOpenFreeRewards,
+    this.onOpenSeasonPass,
   });
   final String initialTab;
   final String? initialMode;
@@ -44,6 +46,7 @@ class StorePage extends StatefulWidget {
   final StoreGateway gateway;
   final bool embedded;
   final VoidCallback? onOpenFreeRewards;
+  final VoidCallback? onOpenSeasonPass;
   @override
   State<StorePage> createState() => _StorePageState();
 }
@@ -752,6 +755,7 @@ class _StorePageState extends State<StorePage> {
                 onSaveEmoteLoadout: _saveEmoteLoadout,
                 onBuyCosmetic: _buyCosmetic,
                 onBuyOffer: _buy,
+                onOpenSeasonPass: _openSeasonPass,
                 onOpenBundle: (bundleId) {
                   final bundle = showcase.bundles
                       .where((b) => b.bundleId == bundleId)
@@ -959,6 +963,7 @@ class _StorePageState extends State<StorePage> {
               },
             ),
             const SizedBox(height: 16),
+            _buildSeasonPassBridge(context, d, showcase, playerDisplayName),
             LayoutBuilder(
               builder: (ctx, c) {
                 final two = c.maxWidth >= 300 && MediaQuery.textScalerOf(ctx).scale(14) < 19;
@@ -993,6 +998,256 @@ class _StorePageState extends State<StorePage> {
         ),
       ),
     ];
+  }
+
+  void _openSeasonPass() {
+    final custom = widget.onOpenSeasonPass;
+    if (custom != null) {
+      custom();
+      return;
+    }
+    _open(const SeasonPassPage());
+  }
+
+  List<_SeasonExclusiveRef> _seasonPassShowcaseItems(
+    StoreShowcaseSnapshot showcase,
+  ) {
+    final frames = showcase.frames.isNotEmpty ? showcase.frames : allCosmeticFrames;
+    final cards = showcase.vsCards.isNotEmpty ? showcase.vsCards : allCosmeticVsCards;
+    final stages = showcase.stages.isNotEmpty ? showcase.stages : allCosmeticStages;
+    final victories =
+        showcase.victories.isNotEmpty ? showcase.victories : allCosmeticVictories;
+    final emotes = showcase.emotes.isNotEmpty ? showcase.emotes : allCosmeticEmotes;
+
+    final items = <_SeasonExclusiveRef>[
+      for (final e in emotes)
+        if (e.isSeasonPass)
+          _SeasonExclusiveRef(
+            itemType: 'emote',
+            itemId: e.itemId,
+            title: e.title,
+            subtitle: e.subtitle,
+            rarity: e.rarity,
+            priceCoins: e.priceCoins,
+            starter: e.starter,
+            seasonStep: e.seasonStep,
+            seasonLane: e.seasonLane,
+          ),
+      for (final f in frames)
+        if (f.isSeasonPass)
+          _SeasonExclusiveRef(
+            itemType: 'frame',
+            itemId: f.itemId,
+            title: f.title,
+            subtitle: f.subtitle,
+            rarity: f.rarity,
+            priceCoins: f.priceCoins,
+            starter: f.starter,
+            seasonStep: f.seasonStep,
+            seasonLane: f.seasonLane,
+          ),
+      for (final c in cards)
+        if (c.isSeasonPass)
+          _SeasonExclusiveRef(
+            itemType: 'vs_card',
+            itemId: c.itemId,
+            title: c.title,
+            subtitle: c.subtitle,
+            rarity: c.rarity,
+            priceCoins: c.priceCoins,
+            starter: c.starter,
+            seasonStep: c.seasonStep,
+            seasonLane: c.seasonLane,
+          ),
+      for (final s in stages)
+        if (s.isSeasonPass)
+          _SeasonExclusiveRef(
+            itemType: 'stage',
+            itemId: s.itemId,
+            title: s.title,
+            subtitle: s.subtitle,
+            rarity: s.rarity,
+            priceCoins: s.priceCoins,
+            starter: s.starter,
+            seasonStep: s.seasonStep,
+            seasonLane: s.seasonLane,
+          ),
+      for (final v in victories)
+        if (v.isSeasonPass)
+          _SeasonExclusiveRef(
+            itemType: 'victory',
+            itemId: v.itemId,
+            title: v.title,
+            subtitle: v.subtitle,
+            rarity: v.rarity,
+            priceCoins: v.priceCoins,
+            starter: v.starter,
+            seasonStep: v.seasonStep,
+            seasonLane: v.seasonLane,
+          ),
+    ];
+    items.sort((a, b) => (a.seasonStep ?? 999).compareTo(b.seasonStep ?? 999));
+    return items;
+  }
+
+  bool _isCosmeticEquipped(
+    StoreCatalogSnapshot d,
+    String itemType,
+    String itemId,
+  ) => switch (itemType) {
+    'frame' => d.selectedFrameId == itemId,
+    'vs_card' => d.selectedVsCardId == itemId,
+    'stage' => d.selectedStageId == itemId,
+    'victory' => d.selectedVictoryId == itemId,
+    'emote' => d.selectedEmotes.contains(itemId),
+    'kit' => d.selectedKitId == itemId,
+    _ => d.selectedAvatarId == itemId,
+  };
+
+  Widget _buildSeasonPassBridge(
+    BuildContext context,
+    StoreCatalogSnapshot d,
+    StoreShowcaseSnapshot showcase,
+    String playerDisplayName,
+  ) {
+    final items = _seasonPassShowcaseItems(showcase);
+    if (items.isEmpty) return const SizedBox.shrink();
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final cardWidth = MediaQuery.textScalerOf(context).scale(14) >= 19
+        ? 184.0
+        : 156.0;
+    return Column(
+      key: const ValueKey('store-season-exclusives-strip'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'BU SEZONUN ÖZEL ÖDÜLLERİ',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+              ),
+            ),
+            TextButton.icon(
+              key: const ValueKey('store-season-strip-cta'),
+              onPressed: _busy ? null : _openSeasonPass,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: p.gold,
+              ),
+              icon: const Icon(Icons.confirmation_num_outlined, size: 16),
+              label: const Text('Sezon Rotası'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  SizedBox(
+                    width: cardWidth,
+                    child: _SeasonExclusiveCard(
+                      item: items[i],
+                      owned:
+                          items[i].starter ||
+                          (d.inventory[items[i].itemId]?.quantity ?? 0) > 0,
+                      equipped: _isCosmeticEquipped(
+                        d,
+                        items[i].itemType,
+                        items[i].itemId,
+                      ),
+                      avatarForFrame: d.selectedAvatarId,
+                      style: MatchdayRarityStyle.fromKey(
+                        items[i].rarity,
+                        p,
+                        dark: dark,
+                      ),
+                      onTap: () => unawaited(
+                        _openSeasonExclusiveItem(
+                          items[i],
+                          d,
+                          showcase,
+                          playerDisplayName,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  Future<void> _openSeasonExclusiveItem(
+    _SeasonExclusiveRef item,
+    StoreCatalogSnapshot d,
+    StoreShowcaseSnapshot showcase,
+    String displayName,
+  ) async {
+    final owned =
+        item.starter || (d.inventory[item.itemId]?.quantity ?? 0) > 0;
+    final equipped = _isCosmeticEquipped(d, item.itemType, item.itemId);
+    await showStoreCosmeticItemSheet(
+      context,
+      itemType: item.itemType,
+      itemId: item.itemId,
+      title: item.title,
+      subtitle: item.subtitle,
+      rarity: item.rarity,
+      priceCoins: item.priceCoins,
+      owned: owned,
+      equipped: equipped,
+      serverBacked: showcase.serverBacked,
+      unlockSource: 'season_pass',
+      seasonStep: item.seasonStep,
+      seasonLane: item.seasonLane,
+      onOpenSeasonPass: _openSeasonPass,
+      displayName: displayName,
+      identitySubtitle: 'Linkball Profili · ${d.wallet.coins} Coin',
+      equippedAvatarId: d.selectedAvatarId,
+      equippedFrameId: d.selectedFrameId,
+      equippedVsCardId: d.selectedVsCardId,
+      equippedKitId: d.selectedKitId,
+      coins: d.wallet.coins,
+      onBuy: () async {},
+      onEquip: () async {
+        if (item.itemType == 'emote') {
+          if (equipped) {
+            if (d.selectedEmotes.length > 1) {
+              await _saveEmoteLoadout([
+                for (final id in d.selectedEmotes)
+                  if (id != item.itemId) id,
+              ]);
+            } else {
+              _notice('En az 1 tepki destede kalmalı.');
+            }
+          } else if (d.selectedEmotes.length < maxEmoteLoadout) {
+            await _saveEmoteLoadout([...d.selectedEmotes, item.itemId]);
+          } else {
+            await _equip(item.itemId);
+          }
+        } else {
+          await _equip(item.itemId);
+        }
+      },
+    );
   }
 
   Future<void> _openDailyDeal(
@@ -2086,6 +2341,152 @@ class _ShortcutCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SeasonExclusiveRef {
+  final String itemType;
+  final String itemId;
+  final String title;
+  final String subtitle;
+  final String rarity;
+  final int priceCoins;
+  final bool starter;
+  final int? seasonStep;
+  final String? seasonLane;
+
+  const _SeasonExclusiveRef({
+    required this.itemType,
+    required this.itemId,
+    required this.title,
+    required this.subtitle,
+    required this.rarity,
+    required this.priceCoins,
+    required this.starter,
+    required this.seasonStep,
+    required this.seasonLane,
+  });
+}
+
+class _SeasonExclusiveCard extends StatelessWidget {
+  final _SeasonExclusiveRef item;
+  final bool owned;
+  final bool equipped;
+  final String avatarForFrame;
+  final MatchdayRarityStyle style;
+  final VoidCallback onTap;
+
+  const _SeasonExclusiveCard({
+    required this.item,
+    required this.owned,
+    required this.equipped,
+    required this.avatarForFrame,
+    required this.style,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final isPro = item.seasonLane == 'pro';
+    final statusBg = equipped || owned
+        ? p.success.withValues(alpha: 0.14)
+        : isPro
+        ? p.goldSoft
+        : p.tint;
+    final statusFg = equipped || owned
+        ? p.success
+        : isPro
+        ? p.gold
+        : p.accent;
+    final statusLabel = equipped
+        ? '✓ Kuşanıldı'
+        : owned
+        ? '✓ Dolabında'
+        : 'Kademe ${item.seasonStep ?? '-'} · ${isPro ? 'Pro' : 'Ücretsiz'}';
+
+    return MatchdayRarityCard(
+      key: ValueKey('store-season-item-${item.itemId}'),
+      style: style,
+      padding: const EdgeInsets.all(10),
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              MatchdayRarityBadge(style: style),
+              if (item.seasonLane == 'pro' && !owned)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: p.goldSoft,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    'PRO',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: p.gold,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 54,
+            child: Center(
+              child: buildCosmeticItemVisual(
+                itemType: item.itemType,
+                itemId: item.itemId,
+                avatarForFrame: avatarForFrame,
+                size: 48,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            item.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            cosmeticItemTypeLabel(item.itemType),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: p.muted),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: statusBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              statusLabel,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: statusFg,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

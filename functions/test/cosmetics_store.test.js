@@ -11,11 +11,11 @@ const funded = (coins = 5000, extra = {}) =>
 
 test("cosmetics_v1 config integrity and all references resolve cleanly", () => {
   const {frames, vsCards, stages, victories, emotes, bundles, crates} = cosmetics.config;
-  assert.equal(frames.length, 14);
-  assert.equal(vsCards.length, 12);
-  assert.equal(stages.length, 9);
+  assert.equal(frames.length, 15);
+  assert.equal(vsCards.length, 13);
+  assert.equal(stages.length, 10);
   assert.equal(victories.length, 8);
-  assert.equal(emotes.length, 18);
+  assert.equal(emotes.length, 19);
   assert.equal(bundles.length, 8);
   assert.equal(crates.length, 3);
 
@@ -28,11 +28,11 @@ test("cosmetics_v1 config integrity and all references resolve cleanly", () => {
   const victoryIds = new Set(victories.map((v) => v.itemId));
   const emoteIds = new Set(emotes.map((e) => e.itemId));
 
-  assert.equal(frameIds.size, 14);
-  assert.equal(vsIds.size, 12);
-  assert.equal(stageIds.size, 9);
+  assert.equal(frameIds.size, 15);
+  assert.equal(vsIds.size, 13);
+  assert.equal(stageIds.size, 10);
   assert.equal(victoryIds.size, 8);
-  assert.equal(emoteIds.size, 18);
+  assert.equal(emoteIds.size, 19);
 
   for (const bundle of bundles) {
     assert.ok(bundle.items.length >= 2, bundle.bundleId + " has items");
@@ -64,9 +64,16 @@ test("cosmetics_v1 config integrity and all references resolve cleanly", () => {
   assert.equal(crates[0].pool.length, 17);
   assert.equal(crates[1].pool.length, 36);
   assert.equal(crates[2].pool.length, 35);
+  const seasonOnlyIds = new Set([
+    "frame_sezon_elit",
+    "vs_sezon_arena",
+    "stage_sezon_kupa",
+    "emote_sezon_atesi",
+  ]);
   for (const crate of crates) {
     for (const id of crate.pool) {
       assert.ok(allResolvableIds.has(id), crate.crateId + " unresolved pool item " + id);
+      assert.ok(!seasonOnlyIds.has(id), crate.crateId + " must exclude season pass item " + id);
     }
   }
 });
@@ -86,11 +93,11 @@ test("getStoreCatalog exposes cosmetics showcase while preserving legacy contrac
   assert.deepEqual(res.selectedEmotes, cosmetics.defaultEmoteLoadout);
 
   assert.ok(res.cosmetics);
-  assert.equal(res.cosmetics.frames.length, 14);
-  assert.equal(res.cosmetics.vsCards.length, 12);
-  assert.equal(res.cosmetics.stages.length, 9);
+  assert.equal(res.cosmetics.frames.length, 15);
+  assert.equal(res.cosmetics.vsCards.length, 13);
+  assert.equal(res.cosmetics.stages.length, 10);
   assert.equal(res.cosmetics.victories.length, 8);
-  assert.equal(res.cosmetics.emotes.length, 18);
+  assert.equal(res.cosmetics.emotes.length, 19);
   assert.equal(res.cosmetics.bundles.length, 8);
   assert.equal(res.cosmetics.crates.length, 3);
   assert.ok(res.cosmetics.featuredBundle.bundleId);
@@ -98,6 +105,15 @@ test("getStoreCatalog exposes cosmetics showcase while preserving legacy contrac
   const deals = res.cosmetics.dailyDeals.items;
   assert.equal(deals.length, 4);
   assert.deepEqual(deals.map((d) => d.itemType), ["avatar", "frame", "vs_card", "kit"]);
+  const seasonOnlyIds = new Set([
+    "frame_sezon_elit",
+    "vs_sezon_arena",
+    "stage_sezon_kupa",
+    "emote_sezon_atesi",
+  ]);
+  for (const d of deals) {
+    assert.ok(!seasonOnlyIds.has(d.itemId), "daily deals must exclude " + d.itemId);
+  }
   const discounted = deals.filter((d) => d.discountPct === 25);
   assert.equal(discounted.length, 1);
   assert.equal(
@@ -496,3 +512,18 @@ test(
       assert.match(userRules.emoteLoadout[".validate"], /newData\.isString\(\)/);
     },
 );
+
+test("purchaseCosmeticItem rejects season_pass exclusives without debiting coins", async () => {
+  const h = funded(2000);
+  for (const id of ["frame_sezon_elit", "vs_sezon_arena", "stage_sezon_kupa", "emote_sezon_atesi"]) {
+    await assert.rejects(
+        () => h.call("purchaseCosmeticItem", {
+          itemId: id,
+          expectedPriceCoins: 0,
+          requestId: "req_sp_block_" + id,
+        }),
+        {code: "failed-precondition"},
+    );
+  }
+  assert.equal(h.read("economyState/alice/balances/coins"), 2000);
+});

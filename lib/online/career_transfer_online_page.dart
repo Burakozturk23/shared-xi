@@ -154,6 +154,16 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     final myUid = rawRoom['myUid']?.toString() ?? _observedUid ?? '';
     final isMine = senderUid == myUid;
     if (_emotesMuted && !isMine) return;
+    final cueRoom = (roomId != null && roomId.isNotEmpty)
+        ? roomId
+        : (_emoteRoomId ?? 'room');
+    unawaited(
+      AppFeedback.emoteCue(
+        emoteId: emoteId,
+        isMine: isMine,
+        eventId: 'duel_emote_${cueRoom}_$seq',
+      ),
+    );
     final names = rewardMap(rawRoom['names']);
     final senderName = isMine
         ? 'Sen'
@@ -216,7 +226,10 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     icon: _emotesMuted
         ? Icons.speaker_notes_off_outlined
         : Icons.mood_rounded,
-    onPressed: () => setState(() => _emotePickerOpen = !_emotePickerOpen),
+    onPressed: () {
+      AppFeedback.selection();
+      setState(() => _emotePickerOpen = !_emotePickerOpen);
+    },
   );
 
   List<Widget> _emoteOverlayChildren(String myUid) => [
@@ -255,15 +268,18 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
             cooldownRemainingMs: _emoteCooldownRemainingMs,
             sending: _emoteSending,
             onSelectEmote: _sendEmote,
-            onToggleMute: () => setState(() {
-              _emotesMuted = !_emotesMuted;
-              if (_emotesMuted &&
-                  _activeEmote != null &&
-                  _activeEmote!.uid != myUid) {
-                _activeEmote = null;
-                _emoteHideTimer?.cancel();
-              }
-            }),
+            onToggleMute: () {
+              AppFeedback.selection();
+              setState(() {
+                _emotesMuted = !_emotesMuted;
+                if (_emotesMuted &&
+                    _activeEmote != null &&
+                    _activeEmote!.uid != myUid) {
+                  _activeEmote = null;
+                  _emoteHideTimer?.cancel();
+                }
+              });
+            },
             onClose: () => setState(() => _emotePickerOpen = false),
           ),
         ),
@@ -739,6 +755,8 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                             viewerWon: winMeta.winnerUid == myUid,
                             scoreLine: winMeta.scoreText,
                             isFullscreen: true,
+                            playAudio: true,
+                            audioEventId: 'duel:$roomKey:end',
                             onDismiss: () => setState(
                               () => _victoryOverlayDismissed.add(roomKey),
                             ),

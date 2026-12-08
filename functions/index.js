@@ -9416,7 +9416,24 @@ function lbSeasonService() {
         e.storeUses[id] = {kind: "supports", supports, overflowCoins, usedAt: now};
         return e.storeUses[id];
       });
-    }});
+    },
+    grantCosmetic: (uid, id, cosmetic) => lbProDraw(db, uid, (e, now) => {
+      e.inventory ||= {};
+      if (!e.inventory[cosmetic.itemId]) {
+        e.inventory[cosmetic.itemId] = {
+          itemId: cosmetic.itemId,
+          itemType: cosmetic.itemType,
+          quantity: 1,
+          sourceType: "season_pass",
+          sourceId: id,
+          acquiredAt: now,
+        };
+        e.createdAt ||= now;
+        e.updatedAt = now;
+        return {granted: true, ...cosmetic};
+      }
+      return {granted: false, ...cosmetic};
+    })});
 }
 // Faz 4: one wallet transaction for a Pro draw (Sezon avatar or the monthly Kasa).
 async function lbProDraw(db, uid, run) {

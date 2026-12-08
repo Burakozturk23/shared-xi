@@ -61,6 +61,7 @@ flutter:
     - assets/cosmetics/vs_cards/
     - assets/cosmetics/stages/
     - assets/cosmetics/victories/
+    - assets/cosmetics/emotes/
     # Canonical player/club runtime data is V4 SQLite only.
     # Small coach/transfer/meta JSON assets remain for legacy side-data.
     - assets/data/coaches_min.json

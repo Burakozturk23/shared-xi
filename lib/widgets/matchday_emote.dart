@@ -58,9 +58,18 @@ class MatchdayEmoteArtwork extends StatelessWidget {
           ],
         ),
         clipBehavior: Clip.antiAlias,
-        child: CustomPaint(
-          painter: _EmoteMotifPainter(emote: emote),
-        ),
+        child: emote.assetPath != null && emote.assetPath!.isNotEmpty
+            ? Image.asset(
+                emote.assetPath!,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, _, _) => CustomPaint(
+                  painter: _EmoteMotifPainter(emote: emote),
+                ),
+              )
+            : CustomPaint(
+                painter: _EmoteMotifPainter(emote: emote),
+              ),
       ),
     );
   }
@@ -78,15 +87,40 @@ class _EmoteMotifPainter extends CustomPainter {
     final cy = h / 2;
     final r = math.min(w, h) * 0.34;
     final accent = Color(emote.secondaryColor);
+    final primary = Color(emote.primaryColor);
 
+    // Subtle stadium-ball pentagon watermark + outer emblem halo
     final ringPaint = Paint()
-      ..color = accent.withValues(alpha: 0.22)
+      ..color = accent.withValues(alpha: emote.rarity == 'legendary' ? 0.36 : 0.24)
       ..style = PaintingStyle.stroke
       ..strokeWidth = math.max(1.2, w * 0.032);
     canvas.drawCircle(Offset(cx, cy), r * 1.18, ringPaint);
+    final pent = _polygonPath(cx, cy, 5, r * 0.68, rotation: -math.pi / 2);
+    canvas.drawPath(
+      pent,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.07)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.9, w * 0.022),
+    );
+    // Top-left glossy rim highlight
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(cx, cy), radius: r * 1.24),
+      -math.pi * 0.85,
+      math.pi * 0.36,
+      false,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.28)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = math.max(1.0, w * 0.028),
+    );
 
     final fillPaint = Paint()
-      ..color = accent.withValues(alpha: 0.24)
+      ..color = accent.withValues(alpha: 0.28)
+      ..style = PaintingStyle.fill;
+    final darkInk = Paint()
+      ..color = const Color(0xFF0B1410)
       ..style = PaintingStyle.fill;
     final stroke = Paint()
       ..color = accent
@@ -103,67 +137,65 @@ class _EmoteMotifPainter extends CustomPainter {
 
     switch (emote.motif) {
       case 'handshake':
-        // GG crest with twin overlapping shields + GG monogram
-        final rect = Rect.fromCenter(center: Offset(cx, cy), width: r * 1.65, height: r * 1.25);
-        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(r * 0.35)), fillPaint);
-        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(r * 0.35)), stroke);
-        _drawTag(canvas, size, 'GG', accent, scale: 0.31);
+        final rect = Rect.fromCenter(center: Offset(cx, cy), width: r * 1.72, height: r * 1.32);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(r * 0.36)), fillPaint);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(r * 0.36)), stroke);
+        _drawTag(canvas, size, 'GG', const Color(0xFFF8FAFC), scale: 0.30);
         break;
       case 'var':
         final screen = Rect.fromCenter(
-          center: Offset(cx, cy - r * 0.06),
-          width: r * 1.7,
-          height: r * 1.18,
+          center: Offset(cx, cy - r * 0.08),
+          width: r * 1.75,
+          height: r * 1.2,
         );
         canvas.drawRRect(RRect.fromRectAndRadius(screen, Radius.circular(r * 0.22)), fillPaint);
         canvas.drawRRect(RRect.fromRectAndRadius(screen, Radius.circular(r * 0.22)), stroke);
         canvas.drawLine(
-          Offset(cx - r * 0.45, cy + r * 0.78),
-          Offset(cx + r * 0.45, cy + r * 0.78),
-          stroke,
+          Offset(cx - r * 0.48, cy + r * 0.78),
+          Offset(cx + r * 0.48, cy + r * 0.78),
+          whiteStroke,
         );
-        _drawTag(canvas, size, 'VAR', const Color(0xFFF8FAFC), scale: 0.24);
+        canvas.drawCircle(Offset(cx + r * 0.58, cy - r * 0.42), r * 0.12, Paint()..color = const Color(0xFFEF4444));
+        _drawTag(canvas, size, 'VAR', const Color(0xFFF8FAFC), scale: 0.23);
         break;
       case 'goal':
-        // Net crossbar + curling ball trajectory
         final goalPath = Path()
-          ..moveTo(cx - r * 0.78, cy + r * 0.65)
-          ..lineTo(cx - r * 0.78, cy - r * 0.55)
-          ..lineTo(cx + r * 0.78, cy - r * 0.55)
-          ..lineTo(cx + r * 0.78, cy + r * 0.65);
+          ..moveTo(cx - r * 0.80, cy + r * 0.65)
+          ..lineTo(cx - r * 0.80, cy - r * 0.56)
+          ..lineTo(cx + r * 0.80, cy - r * 0.56)
+          ..lineTo(cx + r * 0.80, cy + r * 0.65);
         canvas.drawPath(goalPath, whiteStroke);
-        canvas.drawCircle(
-          Offset(cx + r * 0.35, cy - r * 0.16),
-          r * 0.28,
-          Paint()..color = accent,
-        );
+        canvas.drawCircle(Offset(cx + r * 0.34, cy - r * 0.16), r * 0.30, Paint()..color = const Color(0xFFF8FAFC));
+        canvas.drawCircle(Offset(cx + r * 0.34, cy - r * 0.16), r * 0.30, stroke);
         final arc = Path()
-          ..moveTo(cx - r * 0.45, cy + r * 0.52)
-          ..quadraticBezierTo(cx - r * 0.05, cy - r * 0.12, cx + r * 0.22, cy - r * 0.14);
+          ..moveTo(cx - r * 0.48, cy + r * 0.52)
+          ..quadraticBezierTo(cx - r * 0.06, cy - r * 0.12, cx + r * 0.20, cy - r * 0.14);
         canvas.drawPath(arc, stroke);
         break;
       case 'card':
         canvas.save();
         canvas.translate(cx, cy);
         canvas.rotate(-0.18);
-        final cardRect = Rect.fromCenter(center: Offset.zero, width: r * 1.08, height: r * 1.48);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(cardRect, Radius.circular(r * 0.18)),
-          Paint()..color = accent,
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(cardRect, Radius.circular(r * 0.18)),
-          whiteStroke,
+        final cardRect = Rect.fromCenter(center: Offset.zero, width: r * 1.12, height: r * 1.52);
+        canvas.drawRRect(RRect.fromRectAndRadius(cardRect, Radius.circular(r * 0.18)), Paint()..color = accent);
+        canvas.drawRRect(RRect.fromRectAndRadius(cardRect, Radius.circular(r * 0.18)), whiteStroke);
+        canvas.drawLine(
+          Offset(-r * 0.26, -r * 0.38),
+          Offset(r * 0.14, -r * 0.38),
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.72)
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = math.max(1.2, w * 0.036),
         );
         canvas.restore();
         break;
       case 'bolt':
         final bolt = Path()
-          ..moveTo(cx + r * 0.18, cy - r * 0.92)
-          ..lineTo(cx - r * 0.52, cy + r * 0.05)
+          ..moveTo(cx + r * 0.18, cy - r * 0.94)
+          ..lineTo(cx - r * 0.54, cy + r * 0.05)
           ..lineTo(cx + r * 0.06, cy + r * 0.05)
-          ..lineTo(cx - r * 0.2, cy + r * 0.92)
-          ..lineTo(cx + r * 0.54, cy - r * 0.12)
+          ..lineTo(cx - r * 0.20, cy + r * 0.94)
+          ..lineTo(cx + r * 0.56, cy - r * 0.12)
           ..lineTo(cx - r * 0.04, cy - r * 0.12)
           ..close();
         canvas.drawPath(bolt, fillPaint);
@@ -172,15 +204,11 @@ class _EmoteMotifPainter extends CustomPainter {
       case 'clap':
         for (var i = -1; i <= 1; i++) {
           final dx = i * r * 0.42;
-          final dy = i == 0 ? -r * 0.12 : r * 0.08;
-          canvas.drawLine(
-            Offset(cx + dx, cy - r * 0.72 + dy),
-            Offset(cx + dx, cy + r * 0.28 + dy),
-            stroke,
-          );
+          final dy = i == 0 ? -r * 0.14 : r * 0.08;
+          canvas.drawLine(Offset(cx + dx, cy - r * 0.74 + dy), Offset(cx + dx, cy + r * 0.26 + dy), stroke);
         }
         canvas.drawArc(
-          Rect.fromCenter(center: Offset(cx, cy + r * 0.18), width: r * 1.2, height: r * 0.9),
+          Rect.fromCenter(center: Offset(cx, cy + r * 0.20), width: r * 1.24, height: r * 0.92),
           0,
           math.pi,
           false,
@@ -188,30 +216,40 @@ class _EmoteMotifPainter extends CustomPainter {
         );
         break;
       case 'spark':
-        final star = _starPath(cx, cy, 4, r * 0.92, r * 0.34);
+        final star = _starPath(cx, cy, 4, r * 0.94, r * 0.34);
         canvas.drawPath(star, fillPaint);
         canvas.drawPath(star, stroke);
-        canvas.drawCircle(Offset(cx, cy), r * 0.2, Paint()..color = const Color(0xFFF8FAFC));
+        canvas.drawCircle(Offset(cx, cy), r * 0.22, Paint()..color = const Color(0xFFF8FAFC));
         break;
       case 'sweat':
-        canvas.drawCircle(Offset(cx, cy), r * 0.72, fillPaint);
-        canvas.drawCircle(Offset(cx, cy), r * 0.72, stroke);
-        canvas.drawLine(Offset(cx - r * 0.28, cy + r * 0.24), Offset(cx + r * 0.28, cy + r * 0.24), stroke);
+        // Expressive worried stadium-ball mascot face
+        canvas.drawCircle(Offset(cx, cy), r * 0.76, fillPaint);
+        canvas.drawCircle(Offset(cx, cy), r * 0.76, stroke);
+        canvas.drawLine(Offset(cx - r * 0.34, cy - r * 0.22), Offset(cx - r * 0.12, cy - r * 0.32), whiteStroke);
+        canvas.drawLine(Offset(cx + r * 0.34, cy - r * 0.22), Offset(cx + r * 0.12, cy - r * 0.32), whiteStroke);
+        canvas.drawCircle(Offset(cx - r * 0.22, cy - r * 0.04), r * 0.09, Paint()..color = const Color(0xFFF8FAFC));
+        canvas.drawCircle(Offset(cx + r * 0.22, cy - r * 0.04), r * 0.09, Paint()..color = const Color(0xFFF8FAFC));
+        canvas.drawLine(Offset(cx - r * 0.26, cy + r * 0.30), Offset(cx + r * 0.26, cy + r * 0.24), whiteStroke);
         final drop = Path()
-          ..moveTo(cx + r * 0.56, cy - r * 0.84)
-          ..quadraticBezierTo(cx + r * 0.85, cy - r * 0.32, cx + r * 0.56, cy - r * 0.24)
-          ..quadraticBezierTo(cx + r * 0.28, cy - r * 0.32, cx + r * 0.56, cy - r * 0.84)
+          ..moveTo(cx + r * 0.58, cy - r * 0.86)
+          ..quadraticBezierTo(cx + r * 0.88, cy - r * 0.34, cx + r * 0.58, cy - r * 0.24)
+          ..quadraticBezierTo(cx + r * 0.28, cy - r * 0.34, cx + r * 0.58, cy - r * 0.86)
           ..close();
         canvas.drawPath(drop, Paint()..color = const Color(0xFF38BDF8));
         break;
       case 'shades':
-        final l = Rect.fromCenter(center: Offset(cx - r * 0.42, cy - r * 0.08), width: r * 0.68, height: r * 0.46);
-        final rr = Rect.fromCenter(center: Offset(cx + r * 0.42, cy - r * 0.08), width: r * 0.68, height: r * 0.46);
-        canvas.drawRRect(RRect.fromRectAndRadius(l, Radius.circular(r * 0.14)), Paint()..color = accent);
-        canvas.drawRRect(RRect.fromRectAndRadius(rr, Radius.circular(r * 0.14)), Paint()..color = accent);
-        canvas.drawLine(Offset(cx - r * 0.08, cy - r * 0.1), Offset(cx + r * 0.08, cy - r * 0.1), whiteStroke);
+        // Cool stadium-ball mascot with sunglasses & confident grin
+        canvas.drawCircle(Offset(cx, cy), r * 0.78, fillPaint);
+        canvas.drawCircle(Offset(cx, cy), r * 0.78, ringPaint);
+        final l = Rect.fromCenter(center: Offset(cx - r * 0.38, cy - r * 0.10), width: r * 0.62, height: r * 0.42);
+        final rr = Rect.fromCenter(center: Offset(cx + r * 0.38, cy - r * 0.10), width: r * 0.62, height: r * 0.42);
+        canvas.drawRRect(RRect.fromRectAndRadius(l, Radius.circular(r * 0.14)), darkInk);
+        canvas.drawRRect(RRect.fromRectAndRadius(rr, Radius.circular(r * 0.14)), darkInk);
+        canvas.drawRRect(RRect.fromRectAndRadius(l, Radius.circular(r * 0.14)), stroke);
+        canvas.drawRRect(RRect.fromRectAndRadius(rr, Radius.circular(r * 0.14)), stroke);
+        canvas.drawLine(Offset(cx - r * 0.08, cy - r * 0.12), Offset(cx + r * 0.08, cy - r * 0.12), whiteStroke);
         canvas.drawArc(
-          Rect.fromCenter(center: Offset(cx, cy + r * 0.36), width: r * 0.75, height: r * 0.4),
+          Rect.fromCenter(center: Offset(cx, cy + r * 0.34), width: r * 0.72, height: r * 0.38),
           0.15,
           math.pi - 0.3,
           false,
@@ -219,21 +257,32 @@ class _EmoteMotifPainter extends CustomPainter {
         );
         break;
       case 'clock':
-        canvas.drawCircle(Offset(cx, cy), r * 0.78, fillPaint);
-        canvas.drawCircle(Offset(cx, cy), r * 0.78, stroke);
-        canvas.drawLine(Offset(cx, cy), Offset(cx, cy - r * 0.45), whiteStroke);
-        canvas.drawLine(Offset(cx, cy), Offset(cx + r * 0.38, cy + r * 0.12), stroke);
+        canvas.drawCircle(Offset(cx, cy), r * 0.80, fillPaint);
+        canvas.drawCircle(Offset(cx, cy), r * 0.80, stroke);
+        canvas.drawLine(Offset(cx, cy), Offset(cx, cy - r * 0.46), whiteStroke);
+        canvas.drawLine(Offset(cx, cy), Offset(cx + r * 0.40, cy + r * 0.12), stroke);
+        canvas.drawCircle(Offset(cx, cy), r * 0.10, Paint()..color = const Color(0xFFF8FAFC));
         break;
       case 'target':
-        canvas.drawCircle(Offset(cx, cy), r * 0.82, stroke);
-        canvas.drawCircle(Offset(cx, cy), r * 0.44, whiteStroke);
-        canvas.drawCircle(Offset(cx, cy), r * 0.18, Paint()..color = accent);
+        canvas.drawCircle(Offset(cx, cy), r * 0.84, stroke);
+        canvas.drawCircle(Offset(cx, cy), r * 0.46, whiteStroke);
+        canvas.drawCircle(Offset(cx, cy), r * 0.20, Paint()..color = accent);
         break;
       case 'smirk':
-        canvas.drawCircle(Offset(cx, cy), r * 0.74, fillPaint);
-        canvas.drawCircle(Offset(cx, cy), r * 0.74, stroke);
+        // Playful confident eyebrow + glint eyes + smirk
+        canvas.drawCircle(Offset(cx, cy), r * 0.76, fillPaint);
+        canvas.drawCircle(Offset(cx, cy), r * 0.76, stroke);
+        canvas.drawLine(Offset(cx - r * 0.38, cy - r * 0.26), Offset(cx - r * 0.10, cy - r * 0.32), whiteStroke);
+        canvas.drawCircle(Offset(cx - r * 0.22, cy - r * 0.08), r * 0.10, Paint()..color = const Color(0xFFF8FAFC));
         canvas.drawArc(
-          Rect.fromCenter(center: Offset(cx + r * 0.08, cy + r * 0.18), width: r * 0.76, height: r * 0.46),
+          Rect.fromCenter(center: Offset(cx + r * 0.24, cy - r * 0.08), width: r * 0.28, height: r * 0.18),
+          math.pi,
+          math.pi,
+          false,
+          whiteStroke,
+        );
+        canvas.drawArc(
+          Rect.fromCenter(center: Offset(cx + r * 0.08, cy + r * 0.22), width: r * 0.78, height: r * 0.44),
           0.25,
           math.pi * 0.65,
           false,
@@ -243,27 +292,28 @@ class _EmoteMotifPainter extends CustomPainter {
       case 'lion':
       case 'crown':
         final crown = Path()
-          ..moveTo(cx - r * 0.76, cy + r * 0.5)
-          ..lineTo(cx - r * 0.76, cy - r * 0.35)
-          ..lineTo(cx - r * 0.34, cy + r * 0.05)
-          ..lineTo(cx, cy - r * 0.65)
-          ..lineTo(cx + r * 0.34, cy + r * 0.05)
-          ..lineTo(cx + r * 0.76, cy - r * 0.35)
-          ..lineTo(cx + r * 0.76, cy + r * 0.5)
+          ..moveTo(cx - r * 0.78, cy + r * 0.52)
+          ..lineTo(cx - r * 0.78, cy - r * 0.36)
+          ..lineTo(cx - r * 0.35, cy + r * 0.04)
+          ..lineTo(cx, cy - r * 0.68)
+          ..lineTo(cx + r * 0.35, cy + r * 0.04)
+          ..lineTo(cx + r * 0.78, cy - r * 0.36)
+          ..lineTo(cx + r * 0.78, cy + r * 0.52)
           ..close();
         canvas.drawPath(crown, fillPaint);
         canvas.drawPath(crown, stroke);
+        canvas.drawCircle(Offset(cx, cy + r * 0.22), r * 0.13, Paint()..color = const Color(0xFFF8FAFC));
         break;
       case 'eagle':
         final wings = Path()
-          ..moveTo(cx - r * 0.88, cy - r * 0.32)
-          ..lineTo(cx - r * 0.25, cy - r * 0.08)
-          ..lineTo(cx, cy - r * 0.58)
-          ..lineTo(cx + r * 0.25, cy - r * 0.08)
-          ..lineTo(cx + r * 0.88, cy - r * 0.32)
-          ..lineTo(cx + r * 0.45, cy + r * 0.46)
+          ..moveTo(cx - r * 0.90, cy - r * 0.32)
+          ..lineTo(cx - r * 0.26, cy - r * 0.08)
+          ..lineTo(cx, cy - r * 0.62)
+          ..lineTo(cx + r * 0.26, cy - r * 0.08)
+          ..lineTo(cx + r * 0.90, cy - r * 0.32)
+          ..lineTo(cx + r * 0.46, cy + r * 0.48)
           ..lineTo(cx, cy + r * 0.22)
-          ..lineTo(cx - r * 0.45, cy + r * 0.46)
+          ..lineTo(cx - r * 0.46, cy + r * 0.48)
           ..close();
         canvas.drawPath(wings, fillPaint);
         canvas.drawPath(wings, stroke);
@@ -279,18 +329,31 @@ class _EmoteMotifPainter extends CustomPainter {
         }
         break;
       case 'crescent':
-        canvas.drawCircle(Offset(cx - r * 0.14, cy), r * 0.66, Paint()..color = accent);
-        canvas.drawCircle(
-          Offset(cx + r * 0.08, cy),
-          r * 0.52,
-          Paint()..color = Color(emote.primaryColor),
-        );
+        canvas.drawCircle(Offset(cx - r * 0.14, cy), r * 0.68, Paint()..color = accent);
+        canvas.drawCircle(Offset(cx + r * 0.08, cy), r * 0.53, Paint()..color = primary);
         final miniStar = _starPath(cx + r * 0.38, cy, 5, r * 0.28, r * 0.12);
         canvas.drawPath(miniStar, Paint()..color = accent);
         break;
+      case 'flame':
+        final outerFlame = Path()
+          ..moveTo(cx, cy - r * 0.95)
+          ..cubicTo(cx + r * 0.62, cy - r * 0.35, cx + r * 0.82, cy + r * 0.42, cx, cy + r * 0.85)
+          ..cubicTo(cx - r * 0.82, cy + r * 0.42, cx - r * 0.62, cy - r * 0.35, cx, cy - r * 0.95)
+          ..close();
+        canvas.drawPath(outerFlame, fillPaint);
+        canvas.drawPath(outerFlame, stroke);
+        final innerFlame = Path()
+          ..moveTo(cx, cy - r * 0.34)
+          ..quadraticBezierTo(cx + r * 0.36, cy + r * 0.12, cx, cy + r * 0.66)
+          ..quadraticBezierTo(cx - r * 0.36, cy + r * 0.12, cx, cy - r * 0.34)
+          ..close();
+        canvas.drawPath(innerFlame, Paint()..color = const Color(0xFFFFF3C4));
+        canvas.drawCircle(Offset(cx - r * 0.54, cy - r * 0.54), r * 0.10, Paint()..color = accent);
+        canvas.drawCircle(Offset(cx + r * 0.58, cy - r * 0.40), r * 0.08, Paint()..color = const Color(0xFFF8FAFC));
+        break;
       case 'star':
       default:
-        final p = _starPath(cx, cy, 5, r * 0.85, r * 0.38);
+        final p = _starPath(cx, cy, 5, r * 0.86, r * 0.38);
         canvas.drawPath(p, fillPaint);
         canvas.drawPath(p, stroke);
         break;
@@ -311,6 +374,23 @@ class _EmoteMotifPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+  }
+
+  Path _polygonPath(double cx, double cy, int sides, double radius, {double rotation = 0}) {
+    final path = Path();
+    final step = (math.pi * 2) / sides;
+    for (var i = 0; i < sides; i++) {
+      final a = rotation + i * step;
+      final x = cx + math.cos(a) * radius;
+      final y = cy + math.sin(a) * radius;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    path.close();
+    return path;
   }
 
   Path _starPath(double cx, double cy, int points, double outerR, double innerR) {
@@ -384,6 +464,22 @@ class _MatchdayEmoteDeckPanelState extends State<MatchdayEmoteDeckPanel> {
     await widget.onSaveLoadout(next);
   }
 
+  Future<void> _moveSlot(int from, int to) async {
+    if (widget.busy ||
+        from == to ||
+        from < 0 ||
+        to < 0 ||
+        from >= widget.loadout.length ||
+        to >= widget.loadout.length) {
+      return;
+    }
+    setState(() => _swapIndex = null);
+    final next = List<String>.from(widget.loadout);
+    final moved = next.removeAt(from);
+    next.insert(to, moved);
+    await widget.onSaveLoadout(next);
+  }
+
   Future<void> _removeSlot(int index) async {
     if (widget.busy || index >= widget.loadout.length || widget.loadout.length <= 1) {
       return;
@@ -427,7 +523,7 @@ class _MatchdayEmoteDeckPanelState extends State<MatchdayEmoteDeckPanel> {
                     Text(
                       swapActive
                           ? 'Yer değiştirmek için ikinci bir dolu yuvaya dokun.'
-                          : 'Maçta hızlı göndermek için 6’ya kadar tepki seç. Sırayı değiştirmek için dokun.',
+                          : 'Maçta hızlı göndermek için 6’ya kadar tepki seç. Sıralamak için basılı tutup sürükle veya dokun.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: p.muted,
                       ),
@@ -499,63 +595,116 @@ class _MatchdayEmoteDeckPanelState extends State<MatchdayEmoteDeckPanel> {
     final emote = cosmeticEmoteById(id, widget.emotes) ?? allCosmeticEmotes.first;
     final selected = _swapIndex == index;
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        InkWell(
-          key: ValueKey('emote-slot-$index'),
-          onTap: widget.busy ? null : () => _tapSlot(index),
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-            decoration: BoxDecoration(
-              color: selected ? p.tint : p.raised,
+    return DragTarget<int>(
+      onWillAcceptWithDetails: (details) =>
+          !widget.busy && details.data != index && index < widget.loadout.length,
+      onAcceptWithDetails: (details) => _moveSlot(details.data, index),
+      builder: (context, candidateData, rejectedData) {
+        final dropTarget = candidateData.isNotEmpty;
+        final tileBody = Stack(
+          clipBehavior: Clip.none,
+          children: [
+            InkWell(
+              key: ValueKey('emote-slot-$index'),
+              onTap: widget.busy ? null : () => _tapSlot(index),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? p.accent : p.border,
-                width: selected ? 1.8 : 1.0,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                MatchdayEmoteArtwork(emote: emote, size: 38),
-                const SizedBox(height: 5),
-                Text(
-                  emote.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+                decoration: BoxDecoration(
+                  color: dropTarget || selected ? p.tint : p.raised,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: dropTarget
+                        ? p.limeInk
+                        : selected
+                        ? p.accent
+                        : p.border,
+                    width: dropTarget || selected ? 1.8 : 1.0,
                   ),
                 ),
-              ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MatchdayEmoteArtwork(emote: emote, size: 38),
+                    const SizedBox(height: 5),
+                    Text(
+                      emote.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
-        if (widget.loadout.length > 1)
-          Positioned(
-            top: -5,
-            right: -4,
-            child: InkWell(
-              key: ValueKey('emote-slot-remove-$id'),
-              onTap: widget.busy ? null : () => _removeSlot(index),
-              borderRadius: BorderRadius.circular(12),
+            if (widget.loadout.length > 1)
+              Positioned(
+                top: -5,
+                right: -4,
+                child: InkWell(
+                  key: ValueKey('emote-slot-remove-$id'),
+                  onTap: widget.busy ? null : () => _removeSlot(index),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Icon(Icons.close_rounded, size: 13, color: p.muted),
+                  ),
+                ),
+              ),
+          ],
+        );
+
+        return LongPressDraggable<int>(
+          data: index,
+          delay: const Duration(milliseconds: 220),
+          maxSimultaneousDrags: widget.busy ? 0 : 1,
+          feedback: Material(
+            color: Colors.transparent,
+            elevation: 8,
+            borderRadius: BorderRadius.circular(14),
+            child: Transform.scale(
+              scale: 1.06,
               child: Container(
-                width: 22,
-                height: 22,
+                width: 72,
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
                 decoration: BoxDecoration(
                   color: p.surface,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: p.border),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.limeInk, width: 1.8),
                 ),
-                child: Icon(Icons.close_rounded, size: 13, color: p.muted),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MatchdayEmoteArtwork(emote: emote, size: 38),
+                    const SizedBox(height: 5),
+                    Text(
+                      emote.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-      ],
+          childWhenDragging: Opacity(opacity: 0.35, child: tileBody),
+          child: tileBody,
+        );
+      },
     );
   }
 }

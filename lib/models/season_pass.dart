@@ -22,6 +22,31 @@ String seasonSupportLine(Map<String, int> items) => [
     '${e.value} ${seasonSupportNames[e.key] ?? e.key}',
 ].join(' + ');
 
+class SeasonCosmeticReward {
+  const SeasonCosmeticReward({
+    required this.itemId,
+    required this.itemType,
+    required this.title,
+    required this.rarity,
+    this.owned = false,
+  });
+
+  final String itemId;
+  final String itemType;
+  final String title;
+  final String rarity;
+  final bool owned;
+
+  factory SeasonCosmeticReward.fromMap(Map<String, dynamic> m) =>
+      SeasonCosmeticReward(
+        itemId: m['itemId']?.toString() ?? '',
+        itemType: m['itemType']?.toString() ?? '',
+        title: m['title']?.toString() ?? '',
+        rarity: m['rarity']?.toString() ?? 'standard',
+        owned: m['owned'] == true,
+      );
+}
+
 class SeasonTier {
   const SeasonTier({
     required this.step,
@@ -36,6 +61,8 @@ class SeasonTier {
     this.proAvatarTier = 0,
     this.proSupports = const {},
     this.proRewardSupports = const {},
+    this.freeCosmetic,
+    this.proCosmetic,
   });
 
   /// Avatar steps: the price pool the avatar comes from (300 or 450).
@@ -51,6 +78,11 @@ class SeasonTier {
 
   /// What the avatar step gave, once claimed.
   final String proRewardTitle;
+
+  /// Faz 5: additive Season Pass exclusive cosmetic unlocked on this step/lane.
+  final SeasonCosmeticReward? freeCosmetic;
+  final SeasonCosmeticReward? proCosmetic;
+
   factory SeasonTier.fromMap(Map<String, dynamic> m) => SeasonTier(
     step: (m['step'] as num).toInt(),
     requiredSp: (m['requiredSp'] as num).toInt(),
@@ -78,6 +110,16 @@ class SeasonTier {
               e.key.toString(): (e.value as num).toInt(),
           }
         : const {},
+    freeCosmetic: m['freeCosmetic'] is Map
+        ? SeasonCosmeticReward.fromMap(
+            Map<String, dynamic>.from(m['freeCosmetic'] as Map),
+          )
+        : null,
+    proCosmetic: m['proCosmetic'] is Map
+        ? SeasonCosmeticReward.fromMap(
+            Map<String, dynamic>.from(m['proCosmetic'] as Map),
+          )
+        : null,
   );
 
   /// What a support step gave, once claimed.
@@ -129,6 +171,7 @@ class SeasonPass {
     this.avatarPools = const [],
     this.supportSteps = const [],
     this.proTotal = 1040,
+    this.seasonCosmetics = const [],
   });
 
   /// Pro steps that give a random avatar (empty while the switch is off).
@@ -142,6 +185,9 @@ class SeasonPass {
 
   /// Coins on the Pro lane (640 with the final lane, 1040 before).
   final int proTotal;
+
+  /// Season Pass exclusive cosmetic milestones.
+  final List<SeasonCosmeticReward> seasonCosmetics;
 
   /// "640 Link Coin + 5 destek + 2 avatar" for the final lane, else coins only.
   String get proLaneSummary {
@@ -222,6 +268,12 @@ class SeasonPass {
         ? [for (final v in m['supportSteps'] as List) (v as num).toInt()]
         : const [],
     proTotal: (m['proTotal'] as num?)?.toInt() ?? 1040,
+    seasonCosmetics: m['seasonCosmetics'] is List
+        ? [
+            for (final c in (m['seasonCosmetics'] as List).whereType<Map>())
+              SeasonCosmeticReward.fromMap(Map<String, dynamic>.from(c)),
+          ]
+        : const [],
     tiers: (m['tiers'] as List)
         .map((r) => SeasonTier.fromMap(Map<String, dynamic>.from(r)))
         .toList(),

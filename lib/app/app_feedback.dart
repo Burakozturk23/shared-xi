@@ -41,6 +41,62 @@ class AppFeedback {
     }
   }
 
+  /// Resolves a curated Sfx cue for an in-match reaction emote.
+  static Sfx sfxForEmote(String emoteId, {required bool isMine}) =>
+      switch (emoteId) {
+        'emote_var_inceleme' || 'emote_kirmizi_kart' => Sfx.whistle,
+        'emote_doksandan' || 'emote_tam_isabet' => Sfx.streak,
+        'emote_sezon_atesi' ||
+        'emote_aslan_kukrer' ||
+        'emote_fener_alevi' ||
+        'emote_kartal_pencesi' ||
+        'emote_firtina_kopar' ||
+        'emote_ay_yildiz_selam' ||
+        'emote_sampiyon_taci' => Sfx.cardSwipe,
+        _ => isMine ? Sfx.cardFlip : Sfx.softConfirm,
+      };
+
+  /// Plays haptic selection tap and deduplicated reaction SFX on live emote arrival.
+  static Future<void> emoteCue({
+    required String emoteId,
+    required bool isMine,
+    String? eventId,
+  }) async {
+    GameAudio.instance?.play(
+      sfxForEmote(emoteId, isMine: isMine),
+      eventId: eventId,
+    );
+    await _vibrate(preferences, selection: true);
+  }
+
+  /// Resolves a curated Sfx stinger for a post-match victory celebration theme.
+  static Sfx sfxForVictory(String? victoryId, {required bool viewerWon}) {
+    if (!viewerWon) return Sfx.whistle;
+    return switch (victoryId) {
+      'victory_gs_tribun' ||
+      'victory_fb_tribun' ||
+      'victory_bjk_tribun' => Sfx.goal,
+      'victory_ts_tribun' || 'victory_emerald_night' => Sfx.perfectCombo,
+      'victory_pitch_default' => Sfx.levelUp,
+      _ => Sfx.champion,
+    };
+  }
+
+  /// Plays victory celebration stinger and winner haptic (skips if recent answer haptic fired).
+  static Future<void> victoryCelebration({
+    required String? victoryId,
+    required bool viewerWon,
+    String? eventId,
+  }) async {
+    GameAudio.instance?.play(
+      sfxForVictory(victoryId, viewerWon: viewerWon),
+      eventId: eventId,
+    );
+    if (viewerWon) {
+      await _vibrate(preferences, skipIfRecent: true);
+    }
+  }
+
   /// Gap between the coin (or streak) cue and the XP cue that follows it.
   static const xpDelay = Duration(milliseconds: 450);
 

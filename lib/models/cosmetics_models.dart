@@ -29,6 +29,7 @@ const Set<String> _flagshipFrameIds = {
   'frame_champion_gold',
   'frame_emerald_night',
   'frame_glacial',
+  'frame_sezon_elit',
 };
 
 const Set<String> _flagshipVsCardIds = {
@@ -40,6 +41,7 @@ const Set<String> _flagshipVsCardIds = {
   'vs_champion_gold',
   'vs_emerald_night',
   'vs_glacial',
+  'vs_sezon_arena',
 };
 
 const Set<String> _flagshipStageIds = {
@@ -51,6 +53,7 @@ const Set<String> _flagshipStageIds = {
   'stage_champion_gold',
   'stage_emerald_night',
   'stage_glacial',
+  'stage_sezon_kupa',
 };
 
 const Set<String> _flagshipVictoryIds = {
@@ -61,6 +64,15 @@ const Set<String> _flagshipVictoryIds = {
   'victory_ay_yildiz',
   'victory_champion_gold',
   'victory_emerald_night',
+};
+
+const Set<String> _flagshipEmoteIds = {
+  'emote_gg',
+  'emote_hadi',
+  'emote_helal',
+  'emote_yok_artik',
+  'emote_eyvah',
+  'emote_sezon_atesi',
 };
 
 String? defaultFrameAssetPath(String itemId) =>
@@ -83,6 +95,11 @@ String? defaultVictoryAssetPath(String itemId) =>
         ? 'assets/cosmetics/victories/$itemId.webp'
         : null;
 
+String? defaultEmoteAssetPath(String itemId) =>
+    _flagshipEmoteIds.contains(itemId)
+        ? 'assets/cosmetics/emotes/$itemId.webp'
+        : null;
+
 class CosmeticFrameDef {
   final String itemId;
   final String title;
@@ -90,12 +107,17 @@ class CosmeticFrameDef {
   final String rarity;
   final int priceCoins;
   final bool starter;
+  final String unlockSource;
+  final int? seasonStep;
+  final String? seasonLane;
   final String category;
   final String motif;
   final String? setId;
   final String? assetPath;
   final int primaryColor;
   final int secondaryColor;
+
+  bool get isSeasonPass => unlockSource == 'season_pass';
 
   const CosmeticFrameDef({
     required this.itemId,
@@ -104,6 +126,9 @@ class CosmeticFrameDef {
     required this.rarity,
     required this.priceCoins,
     this.starter = false,
+    this.unlockSource = 'shop',
+    this.seasonStep,
+    this.seasonLane,
     this.category = 'classic',
     this.motif = 'ring',
     this.setId,
@@ -121,6 +146,9 @@ class CosmeticFrameDef {
       rarity: m['rarity']?.toString() ?? 'standard',
       priceCoins: _cInt(m['priceCoins']),
       starter: m['starter'] == true,
+      unlockSource: m['unlockSource']?.toString() ?? 'shop',
+      seasonStep: m['seasonStep'] is num ? (m['seasonStep'] as num).toInt() : null,
+      seasonLane: m['seasonLane']?.toString(),
       category: m['category']?.toString() ?? 'classic',
       motif: m['motif']?.toString() ?? 'ring',
       setId: m['setId']?.toString(),
@@ -138,12 +166,17 @@ class CosmeticVsCardDef {
   final String rarity;
   final int priceCoins;
   final bool starter;
+  final String unlockSource;
+  final int? seasonStep;
+  final String? seasonLane;
   final String category;
   final String pattern;
   final String? setId;
   final String? assetPath;
   final int primaryColor;
   final int secondaryColor;
+
+  bool get isSeasonPass => unlockSource == 'season_pass';
 
   const CosmeticVsCardDef({
     required this.itemId,
@@ -152,6 +185,9 @@ class CosmeticVsCardDef {
     required this.rarity,
     required this.priceCoins,
     this.starter = false,
+    this.unlockSource = 'shop',
+    this.seasonStep,
+    this.seasonLane,
     this.category = 'classic',
     this.pattern = 'pitch',
     this.setId,
@@ -169,6 +205,9 @@ class CosmeticVsCardDef {
       rarity: m['rarity']?.toString() ?? 'standard',
       priceCoins: _cInt(m['priceCoins']),
       starter: m['starter'] == true,
+      unlockSource: m['unlockSource']?.toString() ?? 'shop',
+      seasonStep: m['seasonStep'] is num ? (m['seasonStep'] as num).toInt() : null,
+      seasonLane: m['seasonLane']?.toString(),
       category: m['category']?.toString() ?? 'classic',
       pattern: m['pattern']?.toString() ?? 'pitch',
       setId: m['setId']?.toString(),
@@ -186,11 +225,16 @@ class CosmeticStageDef {
   final String rarity;
   final int priceCoins;
   final bool starter;
+  final String unlockSource;
+  final int? seasonStep;
+  final String? seasonLane;
   final String category;
   final String? setId;
   final String? assetPath;
   final int primaryColor;
   final int secondaryColor;
+
+  bool get isSeasonPass => unlockSource == 'season_pass';
 
   const CosmeticStageDef({
     required this.itemId,
@@ -199,6 +243,9 @@ class CosmeticStageDef {
     required this.rarity,
     required this.priceCoins,
     this.starter = false,
+    this.unlockSource = 'shop',
+    this.seasonStep,
+    this.seasonLane,
     this.category = 'classic',
     this.setId,
     this.assetPath,
@@ -215,6 +262,9 @@ class CosmeticStageDef {
       rarity: m['rarity']?.toString() ?? 'standard',
       priceCoins: _cInt(m['priceCoins']),
       starter: m['starter'] == true,
+      unlockSource: m['unlockSource']?.toString() ?? 'shop',
+      seasonStep: m['seasonStep'] is num ? (m['seasonStep'] as num).toInt() : null,
+      seasonLane: m['seasonLane']?.toString(),
       category: m['category']?.toString() ?? 'classic',
       setId: m['setId']?.toString(),
       assetPath: m['assetPath']?.toString() ?? defaultStageAssetPath(id),
@@ -231,12 +281,17 @@ class CosmeticVictoryDef {
   final String rarity;
   final int priceCoins;
   final bool starter;
+  final String unlockSource;
+  final int? seasonStep;
+  final String? seasonLane;
   final String category;
   final String effect;
   final String? setId;
   final String? assetPath;
   final int primaryColor;
   final int secondaryColor;
+
+  bool get isSeasonPass => unlockSource == 'season_pass';
 
   const CosmeticVictoryDef({
     required this.itemId,
@@ -245,6 +300,9 @@ class CosmeticVictoryDef {
     required this.rarity,
     required this.priceCoins,
     this.starter = false,
+    this.unlockSource = 'shop',
+    this.seasonStep,
+    this.seasonLane,
     this.category = 'classic',
     this.effect = 'burst',
     this.setId,
@@ -262,6 +320,9 @@ class CosmeticVictoryDef {
       rarity: m['rarity']?.toString() ?? 'standard',
       priceCoins: _cInt(m['priceCoins']),
       starter: m['starter'] == true,
+      unlockSource: m['unlockSource']?.toString() ?? 'shop',
+      seasonStep: m['seasonStep'] is num ? (m['seasonStep'] as num).toInt() : null,
+      seasonLane: m['seasonLane']?.toString(),
       category: m['category']?.toString() ?? 'classic',
       effect: m['effect']?.toString() ?? 'burst',
       setId: m['setId']?.toString(),
@@ -279,10 +340,16 @@ class CosmeticEmoteDef {
   final String rarity;
   final int priceCoins;
   final bool starter;
+  final String unlockSource;
+  final int? seasonStep;
+  final String? seasonLane;
   final String category;
   final String motif;
+  final String? assetPath;
   final int primaryColor;
   final int secondaryColor;
+
+  bool get isSeasonPass => unlockSource == 'season_pass';
 
   const CosmeticEmoteDef({
     required this.itemId,
@@ -291,24 +358,35 @@ class CosmeticEmoteDef {
     required this.rarity,
     required this.priceCoins,
     this.starter = false,
+    this.unlockSource = 'shop',
+    this.seasonStep,
+    this.seasonLane,
     this.category = 'classic',
     this.motif = 'handshake',
+    this.assetPath,
     required this.primaryColor,
     required this.secondaryColor,
   });
 
-  factory CosmeticEmoteDef.fromMap(Map<String, dynamic> m) => CosmeticEmoteDef(
-    itemId: m['itemId']?.toString() ?? '',
-    title: m['title']?.toString() ?? '',
-    subtitle: m['subtitle']?.toString() ?? '',
-    rarity: m['rarity']?.toString() ?? 'standard',
-    priceCoins: _cInt(m['priceCoins']),
-    starter: m['starter'] == true,
-    category: m['category']?.toString() ?? 'classic',
-    motif: m['motif']?.toString() ?? 'handshake',
-    primaryColor: _hexColor(m['primaryColor'], 0xFF132B22),
-    secondaryColor: _hexColor(m['secondaryColor'], 0xFF33E6FF),
-  );
+  factory CosmeticEmoteDef.fromMap(Map<String, dynamic> m) {
+    final id = m['itemId']?.toString() ?? '';
+    return CosmeticEmoteDef(
+      itemId: id,
+      title: m['title']?.toString() ?? '',
+      subtitle: m['subtitle']?.toString() ?? '',
+      rarity: m['rarity']?.toString() ?? 'standard',
+      priceCoins: _cInt(m['priceCoins']),
+      starter: m['starter'] == true,
+      unlockSource: m['unlockSource']?.toString() ?? 'shop',
+      seasonStep: m['seasonStep'] is num ? (m['seasonStep'] as num).toInt() : null,
+      seasonLane: m['seasonLane']?.toString(),
+      category: m['category']?.toString() ?? 'classic',
+      motif: m['motif']?.toString() ?? 'handshake',
+      assetPath: m['assetPath']?.toString() ?? defaultEmoteAssetPath(id),
+      primaryColor: _hexColor(m['primaryColor'], 0xFF132B22),
+      secondaryColor: _hexColor(m['secondaryColor'], 0xFF33E6FF),
+    );
+  }
 }
 
 const allCosmeticFrames = <CosmeticFrameDef>[
@@ -483,6 +561,21 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     primaryColor: 0xFF34D399,
     secondaryColor: 0xFF14532D,
   ),
+  CosmeticFrameDef(
+    itemId: 'frame_sezon_elit',
+    title: 'Sezon Elit Halesi',
+    subtitle: 'Sezon Rotası Kademe 10 Pro özel çerçevesi',
+    rarity: 'legendary',
+    priceCoins: 0,
+    unlockSource: 'season_pass',
+    seasonStep: 10,
+    seasonLane: 'pro',
+    category: 'sezon',
+    motif: 'season_crest',
+    assetPath: 'assets/cosmetics/frames/frame_sezon_elit.webp',
+    primaryColor: 0xFFFFD86B,
+    secondaryColor: 0xFF33E6FF,
+  ),
 ];
 
 const allCosmeticVsCards = <CosmeticVsCardDef>[
@@ -635,6 +728,21 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     primaryColor: 0xFF1D2935,
     secondaryColor: 0xFF94A3B8,
   ),
+  CosmeticVsCardDef(
+    itemId: 'vs_sezon_arena',
+    title: 'Sezon Finali Arenası',
+    subtitle: 'Sezon Rotası Kademe 15 Pro özel maç kartı',
+    rarity: 'legendary',
+    priceCoins: 0,
+    unlockSource: 'season_pass',
+    seasonStep: 15,
+    seasonLane: 'pro',
+    category: 'sezon',
+    pattern: 'trophy',
+    assetPath: 'assets/cosmetics/vs_cards/vs_sezon_arena.webp',
+    primaryColor: 0xFF12263A,
+    secondaryColor: 0xFFFFD86B,
+  ),
 ];
 
 const allCosmeticStages = <CosmeticStageDef>[
@@ -744,6 +852,20 @@ const allCosmeticStages = <CosmeticStageDef>[
     assetPath: 'assets/cosmetics/stages/stage_glacial.webp',
     primaryColor: 0xFF0F2B46,
     secondaryColor: 0xFF7BE3FF,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_sezon_kupa',
+    title: 'Sezon Kupa Kürsüsü',
+    subtitle: 'Sezon Rotası Kademe 20 Pro özel maç sonu sahnesi',
+    rarity: 'legendary',
+    priceCoins: 0,
+    unlockSource: 'season_pass',
+    seasonStep: 20,
+    seasonLane: 'pro',
+    category: 'sezon',
+    assetPath: 'assets/cosmetics/stages/stage_sezon_kupa.webp',
+    primaryColor: 0xFF1A2438,
+    secondaryColor: 0xFFFFD86B,
   ),
 ];
 
@@ -915,6 +1037,7 @@ const allCosmeticEmotes = <CosmeticEmoteDef>[
     starter: true,
     category: 'classic',
     motif: 'handshake',
+    assetPath: 'assets/cosmetics/emotes/emote_gg.webp',
     primaryColor: 0xFF132B22,
     secondaryColor: 0xFF33E6FF,
   ),
@@ -927,6 +1050,7 @@ const allCosmeticEmotes = <CosmeticEmoteDef>[
     starter: true,
     category: 'classic',
     motif: 'spark',
+    assetPath: 'assets/cosmetics/emotes/emote_hadi.webp',
     primaryColor: 0xFF1C252E,
     secondaryColor: 0xFFFBBF24,
   ),
@@ -939,6 +1063,7 @@ const allCosmeticEmotes = <CosmeticEmoteDef>[
     starter: true,
     category: 'classic',
     motif: 'clap',
+    assetPath: 'assets/cosmetics/emotes/emote_helal.webp',
     primaryColor: 0xFF123020,
     secondaryColor: 0xFFC8FF3D,
   ),
@@ -951,6 +1076,7 @@ const allCosmeticEmotes = <CosmeticEmoteDef>[
     starter: true,
     category: 'classic',
     motif: 'bolt',
+    assetPath: 'assets/cosmetics/emotes/emote_yok_artik.webp',
     primaryColor: 0xFF132938,
     secondaryColor: 0xFF33E6FF,
   ),
@@ -962,6 +1088,7 @@ const allCosmeticEmotes = <CosmeticEmoteDef>[
     priceCoins: 120,
     category: 'classic',
     motif: 'sweat',
+    assetPath: 'assets/cosmetics/emotes/emote_eyvah.webp',
     primaryColor: 0xFF1D2935,
     secondaryColor: 0xFF94A3B8,
   ),
@@ -1107,6 +1234,21 @@ const allCosmeticEmotes = <CosmeticEmoteDef>[
     motif: 'crown',
     primaryColor: 0xFF3A280A,
     secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_sezon_atesi',
+    title: 'Sezon Ateşi!',
+    subtitle: 'Sezon Rotası Kademe 5 ücretsiz özel tepkisi',
+    rarity: 'epic',
+    priceCoins: 0,
+    unlockSource: 'season_pass',
+    seasonStep: 5,
+    seasonLane: 'free',
+    category: 'sezon',
+    motif: 'flame',
+    assetPath: 'assets/cosmetics/emotes/emote_sezon_atesi.webp',
+    primaryColor: 0xFF4A1809,
+    secondaryColor: 0xFFFFB020,
   ),
 ];
 

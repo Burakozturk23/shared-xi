@@ -340,10 +340,10 @@ void main() {
   });
 
   group('Faz 4 Maç İçi Tepkiler', () {
-    test('allCosmeticEmotes defines 18 distinct items and 4 starters', () {
-      expect(allCosmeticEmotes.length, 18);
+    test('allCosmeticEmotes defines 19 distinct items and 4 starters', () {
+      expect(allCosmeticEmotes.length, 19);
       expect(defaultEmoteLoadout.length, 4);
-      expect(allCosmeticEmotes.map((e) => e.itemId).toSet().length, 18);
+      expect(allCosmeticEmotes.map((e) => e.itemId).toSet().length, 19);
       for (final id in defaultEmoteLoadout) {
         expect(isStarterEmoteId(id), isTrue);
       }

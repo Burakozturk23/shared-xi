@@ -387,7 +387,7 @@ void main() {
         final data = await rootBundle.load(path);
         expect(data.lengthInBytes, greaterThan(500), reason: path);
       }
-      expect(allCosmeticStages.length, 9);
+      expect(allCosmeticStages.length, 10);
       expect(allCosmeticVictories.length, 8);
       expect(
         cosmeticFrameById('frame_gs_tribun')?.assetPath,
