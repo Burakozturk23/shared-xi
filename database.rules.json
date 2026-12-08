@@ -70,6 +70,15 @@
         },
         "vsCardId": {
           ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "stageId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "victoryId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "emoteLoadout": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         }
       }
     },

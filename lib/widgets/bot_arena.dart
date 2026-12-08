@@ -172,7 +172,34 @@ class ArenaHeader extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final compactChrome = actions.length >= 2;
-    final actionGap = compactChrome ? 6.0 : 8.0;
+    final denseChrome = actions.length >= 3;
+    final narrowLargeText =
+        MediaQuery.sizeOf(context).width < 350 ||
+        MediaQuery.textScalerOf(context).scale(14) >= 18;
+    final actionGap = denseChrome ? 4.0 : (compactChrome ? 6.0 : 8.0);
+    final tagChip = tag == null
+        ? null
+        : Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: compactChrome ? 7 : 8,
+              vertical: 2,
+            ),
+            decoration: BoxDecoration(
+              color: p.tint,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: p.accent.withValues(alpha: .5),
+              ),
+            ),
+            child: Text(
+              tag!,
+              style: text.labelSmall?.copyWith(
+                color: p.accent,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
+          );
     return Container(
       color: p.glass.withValues(alpha: dark ? 0.55 : 0.72),
       padding: EdgeInsets.fromLTRB(
@@ -194,42 +221,42 @@ class ArenaHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: compactChrome ? 6 : 8,
-                  runSpacing: 2,
-                  children: [
-                    Text(
-                      title,
-                      style: text.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        fontSize: compactChrome ? 18 : null,
-                      ),
-                    ),
-                    if (tag != null)
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: compactChrome ? 7 : 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.tint,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: p.accent.withValues(alpha: .5),
-                          ),
-                        ),
+                if (denseChrome && !narrowLargeText)
+                  Row(
+                    children: [
+                      Flexible(
                         child: Text(
-                          tag!,
-                          style: text.labelSmall?.copyWith(
-                            color: p.accent,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1,
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16.5,
                           ),
                         ),
                       ),
-                  ],
-                ),
+                      if (tagChip != null) ...[
+                        const SizedBox(width: 6),
+                        tagChip,
+                      ],
+                    ],
+                  )
+                else
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: compactChrome ? 6 : 8,
+                    runSpacing: 2,
+                    children: [
+                      Text(
+                        title,
+                        style: text.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          fontSize: compactChrome ? 18 : null,
+                        ),
+                      ),
+                      ?tagChip,
+                    ],
+                  ),
                 Text(
                   subtitle,
                   maxLines: 1,

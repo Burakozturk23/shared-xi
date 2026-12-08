@@ -112,6 +112,9 @@ class _StorePageState extends State<StorePage> {
     bool owns(String id) =>
         id == starterFrameId ||
         id == starterVsCardId ||
+        id == starterStageId ||
+        id == starterVictoryId ||
+        isStarterEmoteId(id) ||
         (inventory[id]?.quantity ?? 0) > 0;
     final bundles = <StoreBundleOffer>[];
     for (final b in base.bundles) {
@@ -161,6 +164,9 @@ class _StorePageState extends State<StorePage> {
       serverNowMs: base.serverNowMs,
       frames: base.frames,
       vsCards: base.vsCards,
+      stages: base.stages,
+      victories: base.victories,
+      emotes: base.emotes,
       featuredBundle: base.featuredBundle,
       dailyDeals: base.dailyDeals,
       dailyResetsAtMs: base.dailyResetsAtMs,
@@ -438,7 +444,10 @@ class _StorePageState extends State<StorePage> {
         () => _data = old.copyWith(
           selectedAvatarId: (!id.startsWith('kit_') &&
                   !id.startsWith('frame_') &&
-                  !id.startsWith('vs_'))
+                  !id.startsWith('vs_') &&
+                  !id.startsWith('stage_') &&
+                  !id.startsWith('victory_') &&
+                  !id.startsWith('emote_'))
               ? id
               : old.selectedAvatarId,
           selectedKitId: id == 'kit_none'
@@ -456,9 +465,47 @@ class _StorePageState extends State<StorePage> {
               : id.startsWith('vs_')
               ? id
               : old.selectedVsCardId,
+          selectedStageId: id == 'stage_none'
+              ? ''
+              : id.startsWith('stage_')
+              ? id
+              : old.selectedStageId,
+          selectedVictoryId: id == 'victory_none'
+              ? ''
+              : id.startsWith('victory_')
+              ? id
+              : old.selectedVictoryId,
+          selectedEmotes: id.startsWith('emote_')
+              ? (() {
+                  final next = List<String>.from(old.selectedEmotes);
+                  if (!next.contains(id)) {
+                    if (next.length < maxEmoteLoadout) {
+                      next.add(id);
+                    } else {
+                      next[maxEmoteLoadout - 1] = id;
+                    }
+                  }
+                  return next;
+                })()
+              : old.selectedEmotes,
         ),
       );
       _notice('Maç kimliğin güncellendi.');
+    } catch (e) {
+      _notice(gameErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveEmoteLoadout(List<String> nextLoadout) async {
+    if (_busy || _loading || _data == null || nextLoadout.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final saved = await widget.gateway.saveEmoteLoadout(nextLoadout);
+      if (!mounted) return;
+      setState(() => _data = _data!.copyWith(selectedEmotes: saved));
+      _notice('Tepki desten güncellendi.');
     } catch (e) {
       _notice(gameErrorMessage(e));
     } finally {
@@ -702,6 +749,7 @@ class _StorePageState extends State<StorePage> {
                 identitySubtitle: 'Linkball Profili · ${d.wallet.coins} Coin',
                 busy: _busy,
                 onEquip: _equip,
+                onSaveEmoteLoadout: _saveEmoteLoadout,
                 onBuyCosmetic: _buyCosmetic,
                 onBuyOffer: _buy,
                 onOpenBundle: (bundleId) {
@@ -953,10 +1001,15 @@ class _StorePageState extends State<StorePage> {
     StoreShowcaseSnapshot showcase,
     String displayName,
   ) async {
-    final owned = (d.inventory[deal.itemId]?.quantity ?? 0) > 0;
+    final owned =
+        (deal.itemType == 'emote' && isStarterEmoteId(deal.itemId)) ||
+        (d.inventory[deal.itemId]?.quantity ?? 0) > 0;
     final equipped = switch (deal.itemType) {
       'frame' => d.selectedFrameId == deal.itemId,
       'vs_card' => d.selectedVsCardId == deal.itemId,
+      'stage' => d.selectedStageId == deal.itemId,
+      'victory' => d.selectedVictoryId == deal.itemId,
+      'emote' => d.selectedEmotes.contains(deal.itemId),
       'kit' => d.selectedKitId == deal.itemId,
       _ => d.selectedAvatarId == deal.itemId,
     };

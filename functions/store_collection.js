@@ -2,6 +2,7 @@
 const crypto = require("node:crypto");
 const catalog = require("./config/store_collection.json");
 const B = require("./boosts");
+const cosmeticsStore = require("./cosmetics_store");
 const offers = Object.fromEntries([...catalog.offers, ...B.offers].map((o) => [o.offerId, Object.freeze(o)]));
 const avatarIds = catalog.offers.filter((o) => o.itemType === "avatar").map((o) => o.itemId);
 const modes = new Set(["futbol_lingo", "mystery_player", "transfer_detective"]);
@@ -189,9 +190,66 @@ function createStore({db, normalize, project, HttpsError, now = Date.now, getPri
       });
       return {ok: true};
     }
+    if (itemId === "stage_none" || itemId === "stage_pitch_default") {
+      await db.ref("users/" + uid).update({
+        stageId: itemId === "stage_none" ? "" : "stage_pitch_default",
+        updatedAt: now(),
+      });
+      return {ok: true};
+    }
+    if (itemId === "victory_none" || itemId === "victory_pitch_default") {
+      await db.ref("users/" + uid).update({
+        victoryId: itemId === "victory_none" ? "" : "victory_pitch_default",
+        updatedAt: now(),
+      });
+      return {ok: true};
+    }
+    if (Array.isArray(data.emoteLoadout)) {
+      if (data.emoteLoadout.length < 1 || data.emoteLoadout.length > cosmeticsStore.MAX_EMOTE_LOADOUT) {
+        error("invalid-argument", "En az 1, en fazla 6 tepki seçilebilir.");
+      }
+      const state = normalize((await db.ref("economyState/" + uid).get()).val());
+      const clean = [];
+      const seen = new Set();
+      for (const rawId of data.emoteLoadout) {
+        const cleanId = typeof rawId === "string" ? rawId.trim() : "";
+        if (!cleanId || !cosmeticsStore.isValidEmoteId(cleanId)) {
+          error("invalid-argument", "Geçersiz tepki.");
+        }
+        if (!cosmeticsStore.isOwned(state, cleanId)) {
+          error("permission-denied", "Item not owned.");
+        }
+        if (!seen.has(cleanId)) {
+          seen.add(cleanId);
+          clean.push(cleanId);
+        }
+      }
+      if (!clean.length) {
+        error("invalid-argument", "En az 1 tepki seçilebilir.");
+      }
+      await db.ref("users/" + uid).update({emoteLoadout: clean.join(","), updatedAt: now()});
+      return {ok: true, selectedEmotes: clean, emoteLoadout: clean};
+    }
+    if (typeof itemId === "string" && cosmeticsStore.isValidEmoteId(itemId)) {
+      const state = normalize((await db.ref("economyState/" + uid).get()).val());
+      if (!cosmeticsStore.isOwned(state, itemId)) {
+        error("permission-denied", "Item not owned.");
+      }
+      const rawLoadout = (await db.ref("users/" + uid + "/emoteLoadout").get()).val();
+      const next = cosmeticsStore.normalizeEmoteLoadout(rawLoadout, state);
+      if (!next.includes(itemId)) {
+        if (next.length < cosmeticsStore.MAX_EMOTE_LOADOUT) {
+          next.push(itemId);
+        } else {
+          next[cosmeticsStore.MAX_EMOTE_LOADOUT - 1] = itemId;
+        }
+      }
+      await db.ref("users/" + uid).update({emoteLoadout: next.join(","), updatedAt: now()});
+      return {ok: true, selectedEmotes: next, emoteLoadout: next};
+    }
     const state = normalize((await db.ref("economyState/" + uid).get()).val());
     const item = state.inventory[itemId];
-    if (!item || !["avatar", "kit", "frame", "vs_card"].includes(item.itemType)) {
+    if (!item || !["avatar", "kit", "frame", "vs_card", "stage", "victory"].includes(item.itemType)) {
       error("permission-denied", "Item not owned.");
     }
     const field = {
@@ -199,6 +257,8 @@ function createStore({db, normalize, project, HttpsError, now = Date.now, getPri
       kit: "kitId",
       frame: "frameId",
       vs_card: "vsCardId",
+      stage: "stageId",
+      victory: "victoryId",
     }[item.itemType];
     // Repair ownership projections before selecting; inventory is canonical and server-only.
     await project(db, uid, state);

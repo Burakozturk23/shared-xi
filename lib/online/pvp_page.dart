@@ -28,7 +28,11 @@ import '../widgets/manager_draft.dart';
 import '../widgets/online_series.dart';
 import '../widgets/shared_grid_arena.dart';
 import '../widgets/stadium_backdrop.dart';
+import '../models/cosmetics_models.dart';
 import '../widgets/cosmetic_frame.dart';
+import '../widgets/matchday_emote.dart';
+import '../widgets/matchday_victory_overlay.dart';
+import '../widgets/matchday_victory_stage.dart';
 import '../widgets/matchday_vs_banner.dart';
 import '../widgets/friend_match_invite_button.dart';
 import 'online_mode_catalog.dart';
@@ -95,7 +99,230 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
 
   /// Draft results whose match was watched (or skipped): the result shows.
   final Set<String> playbackDone = {};
+  final Set<String> _victoryOverlayDismissed = {};
   String draftFilter = 'ALL';
+
+  bool _emotePickerOpen = false;
+  bool _emotesMuted = false;
+  bool _emoteSending = false;
+  int _lastEmoteSeq = 0;
+  String? _emoteRoomId;
+  ({String uid, String emoteId, String senderName, int seq})? _activeEmote;
+  DateTime? _emoteCooldownUntil;
+  Timer? _emoteHideTimer;
+
+  bool get _canUseEmotes =>
+      room.isNotEmpty &&
+      !accountChanged &&
+      ['ready', 'countdown', 'playing'].contains(room['status']);
+
+  int get _emoteCooldownRemainingMs {
+    final until = _emoteCooldownUntil;
+    if (until == null) return 0;
+    final ms = until.difference(DateTime.now()).inMilliseconds;
+    return ms > 0 ? ms : 0;
+  }
+
+  List<String> get _myEmoteLoadout {
+    final raw = _cosmeticFor(uid)['emoteLoadout'];
+    if (raw is List) {
+      final list = [
+        for (final e in raw)
+          if (e != null && e.toString().trim().isNotEmpty) e.toString().trim(),
+      ];
+      if (list.isNotEmpty) return list.take(maxEmoteLoadout).toList();
+    }
+    return defaultEmoteLoadout;
+  }
+
+  void _ingestEmote(
+    Map<String, dynamic> rawRoom, {
+    Map<String, dynamic>? signalEmote,
+  }) {
+    final roomId = rawRoom['id']?.toString();
+    if (roomId != null && roomId.isNotEmpty && roomId != _emoteRoomId) {
+      _emoteRoomId = roomId;
+      _lastEmoteSeq = 0;
+      _activeEmote = null;
+      _emoteHideTimer?.cancel();
+      _emoteCooldownUntil = null;
+      _emotePickerOpen = false;
+    }
+    final raw = (signalEmote != null && signalEmote.isNotEmpty)
+        ? signalEmote
+        : rewardMap(rawRoom['lastEmote']);
+    if (raw.isEmpty) return;
+    final seq = (raw['seq'] as num?)?.toInt() ?? 0;
+    final emoteId = raw['emoteId']?.toString() ?? '';
+    final senderUid = raw['uid']?.toString() ?? '';
+    if (seq <= _lastEmoteSeq || emoteId.isEmpty || senderUid.isEmpty) return;
+    _lastEmoteSeq = seq;
+    final isMine = senderUid == uid;
+    if (_emotesMuted && !isMine) return;
+    final names = rewardMap(rawRoom['names']);
+    final senderName = isMine
+        ? 'Sen'
+        : '${names[senderUid] ?? (ranked ? 'Rakip' : 'Arkadaşın')}';
+    _activeEmote = (
+      uid: senderUid,
+      emoteId: emoteId,
+      senderName: senderName,
+      seq: seq,
+    );
+    _emoteHideTimer?.cancel();
+    _emoteHideTimer = Timer(const Duration(milliseconds: 2800), () {
+      if (!mounted) return;
+      setState(() => _activeEmote = null);
+    });
+  }
+
+  Future<void> _sendEmote(String emoteId) async {
+    if (!_canUseEmotes || _emoteSending || _emoteCooldownRemainingMs > 0) {
+      return;
+    }
+    setState(() {
+      _emoteSending = true;
+      _emotePickerOpen = false;
+    });
+    try {
+      final res = await service.sendEmote(room, emoteId);
+      if (!mounted || accountChanged) return;
+      final next = rewardMap(res['room']);
+      final receiptEmote = rewardMap(rewardMap(res['receipt'])['emote']);
+      setState(() {
+        _emoteCooldownUntil = DateTime.now().add(
+          const Duration(milliseconds: 3500),
+        );
+        if (next.isNotEmpty) {
+          room = next;
+          _ingestEmote(next, signalEmote: receiptEmote);
+        } else {
+          _ingestEmote(room, signalEmote: receiptEmote);
+        }
+      });
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'resource-exhausted') {
+        setState(() {
+          _emoteCooldownUntil ??= DateTime.now().add(
+            const Duration(milliseconds: 2000),
+          );
+          feedback = gameErrorMessage(e);
+        });
+      } else {
+        setState(() => feedback = gameErrorMessage(e));
+      }
+    } catch (e) {
+      if (mounted) setState(() => feedback = gameErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _emoteSending = false);
+    }
+  }
+
+  Widget _emoteButton({double size = 40}) => ArenaIconButton(
+    key: const ValueKey('match-emote-btn'),
+    size: size,
+    tooltip: _emotesMuted ? 'Tepkiler (Susturuldu)' : 'Tepki Gönder',
+    icon: _emotesMuted
+        ? Icons.speaker_notes_off_outlined
+        : Icons.mood_rounded,
+    onPressed: () => setState(() => _emotePickerOpen = !_emotePickerOpen),
+  );
+
+  List<Widget> _emoteOverlayChildren() => [
+    if (_activeEmote != null)
+      Positioned(
+        top: 66,
+        right: 16,
+        left: 16,
+        child: Align(
+          alignment: Alignment.topRight,
+          child: MatchdayEmoteToast(
+            emoteId: _activeEmote!.emoteId,
+            senderName: _activeEmote!.senderName,
+            isMine: _activeEmote!.uid == uid,
+            seq: _activeEmote!.seq,
+          ),
+        ),
+      ),
+    if (_emotePickerOpen && _canUseEmotes) ...[
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => setState(() => _emotePickerOpen = false),
+          child: const SizedBox.expand(),
+        ),
+      ),
+      Positioned(
+        top: 62,
+        right: 12,
+        left: 12,
+        child: Align(
+          alignment: Alignment.topRight,
+          child: MatchdayEmotePickerOverlay(
+            loadout: _myEmoteLoadout,
+            muted: _emotesMuted,
+            cooldownRemainingMs: _emoteCooldownRemainingMs,
+            sending: _emoteSending,
+            onSelectEmote: _sendEmote,
+            onToggleMute: () => setState(() {
+              _emotesMuted = !_emotesMuted;
+              if (_emotesMuted &&
+                  _activeEmote != null &&
+                  _activeEmote!.uid != uid) {
+                _activeEmote = null;
+                _emoteHideTimer?.cancel();
+              }
+            }),
+            onClose: () => setState(() => _emotePickerOpen = false),
+          ),
+        ),
+      ),
+    ],
+  ];
+
+  ({
+    String winnerUid,
+    String winnerName,
+    String avatarId,
+    String frameId,
+    String kitId,
+    String stageId,
+    String victoryId,
+    String scoreText,
+  })? _winnerPostMatch() {
+    if (!done ||
+        !_hasCosmeticMap ||
+        (rewardMap(room['simulation'])['rules'] == 3 &&
+            !playbackDone.contains('${room['id']}')) ||
+        !['finished', 'forfeit'].contains(room['status'])) {
+      return null;
+    }
+    final rival = room['host'] == uid ? '${room['guest']}' : '${room['host']}';
+    final winnerUid = room['result'] == 'win'
+        ? uid
+        : room['result'] == 'loss'
+        ? rival
+        : null;
+    if (winnerUid == null || winnerUid.isEmpty) return null;
+    final c = _cosmeticFor(winnerUid);
+    if (c.isEmpty) return null;
+    final names = rewardMap(room['names']);
+    final scores = rewardMap(room['scores']);
+    final winnerName = winnerUid == uid
+        ? '${names[uid] ?? 'Sen'}'
+        : '${names[winnerUid] ?? 'Rakip'}';
+    return (
+      winnerUid: winnerUid,
+      winnerName: winnerName,
+      avatarId: '${c['avatarId'] ?? 'starter_ball'}',
+      frameId: '${c['frameId'] ?? ''}',
+      kitId: '${c['kitId'] ?? ''}',
+      stageId: '${c['stageId'] ?? ''}',
+      victoryId: '${c['victoryId'] ?? ''}',
+      scoreText: '${scores[uid] ?? 0} – ${scores[rival] ?? 0}',
+    );
+  }
 
   /// Random Five in rounds: a new five each round, one guess per player.
   bool get fiveRounds => mode == 'random_five' && room['fiveRules'] == 3;
@@ -186,7 +413,8 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             room['status'] == 'playing' &&
             (gridMode || cinkoV2 || clubRace) &&
             lock == 0 &&
-            !unlocked;
+            !unlocked &&
+            !_emotePickerOpen;
         if (isolatedClock) {
           _clockTick.value++;
         } else {
@@ -211,6 +439,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     ticker?.cancel();
     typing?.cancel();
     retryTimer?.cancel();
+    _emoteHideTimer?.cancel();
     unawaited(_signalSub?.cancel());
     _signalSub = null;
     _signalRoomId = null;
@@ -250,6 +479,10 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             if (!mounted || !foreground || !connected || accountChanged) return;
             final raw = event.snapshot.value;
             if (raw is! Map) return;
+            final sigEmote = rewardMap(raw['emote']);
+            if (sigEmote.isNotEmpty) {
+              setState(() => _ingestEmote(room, signalEmote: sigEmote));
+            }
             final rev = (raw['rev'] as num?)?.toInt() ?? -1;
             final curRev = (room['revision'] as num?)?.toInt() ?? -1;
             final sigStatus = raw['status']?.toString();
@@ -352,6 +585,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           }
           _sounds(room, next);
           room = next;
+          _ingestEmote(next);
           if (next['id'] != room['id']) {
             draftPick = draftPlan = draftCaptain = null;
             draftFilter = 'ALL';
@@ -1795,9 +2029,28 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     final setOver = set.active && set.over;
     final verified = ranked && reward['status'] != 'pending';
     final elo = (reward['eloDelta'] as num? ?? 0).toInt();
+    final winMeta = _winnerPostMatch();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (winMeta != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: MatchdayVictoryStageCard(
+              key: const ValueKey('pvp-victory-stage'),
+              stageId: winMeta.stageId.isNotEmpty
+                  ? winMeta.stageId
+                  : starterStageId,
+              winnerName: winMeta.winnerName,
+              avatarId: winMeta.avatarId,
+              frameId: winMeta.frameId,
+              kitId: winMeta.kitId,
+              scoreText: winMeta.scoreText,
+              eyebrow: winMeta.winnerUid == uid
+                  ? 'ZAFER SAHNEN'
+                  : 'RAKİBİN ZAFER SAHNESİ',
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: HubResultCard(
@@ -4044,6 +4297,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
               : 'Arkadaş maçı · Oda ${room['id'] ?? ''}',
           tag: 'CANLI 1v1',
           actions: [
+            if (_canUseEmotes) _emoteButton(size: 40),
             if (room.isNotEmpty)
               DataIssueReportButton.icon(
                 size: 40,
@@ -4387,153 +4641,197 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         child: _arena
             ? Scaffold(
                 backgroundColor: Colors.transparent,
-                body: SafeArea(child: GameContent(child: liveArena())),
-              )
-            : Scaffold(
-                backgroundColor: Colors.transparent,
-                body: SafeArea(
-                  child: GameContent(
-                    child: Column(
-                      children: [
-                        ArenaHeader(
-                          title: widget.mode.title,
-                          subtitle: room.isEmpty
-                              ? (ranked ? 'Dereceli eşleşme' : 'Arkadaş maçı')
-                              : done
-                              ? 'Maç sonucu · ${ranked ? 'Dereceli' : 'Arkadaş maçı'}'
-                              : ranked
-                              ? 'Rastgele eşleşme'
-                              : series.active
-                              ? 'Üç maçlık seri · ${series.game}. maç'
-                              : 'Arkadaş maçı · Oda ${room['id'] ?? ''}',
-                          tag: room.isEmpty
-                              ? 'ONLINE'
-                              : done
-                              ? 'SONUÇ'
-                              : 'LOBİ',
-                          actions: [
-                            if (room.isNotEmpty &&
-                                !['waiting', 'ready'].contains(room['status']))
-                              DataIssueReportButton.icon(
-                                size: 40,
-                                reportContext: _reportContext(),
-                                enabled: !accountChanged,
-                              ),
-                            ArenaIconButton(
-                              size:
-                                  room.isNotEmpty &&
-                                      ![
-                                        'waiting',
-                                        'ready',
-                                      ].contains(room['status'])
-                                  ? 40
-                                  : 44,
-                              tooltip: 'Yenile',
-                              icon: Icons.refresh_rounded,
-                              onPressed: busy || accountChanged
-                                  ? null
-                                  : () {
-                                      if (room.isEmpty)
-                                        load();
-                                      else
-                                        action('poll');
-                                    },
-                            ),
-                          ],
-                        ),
-                      Divider(height: 1, color: palette.border),
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            if (busy && data.isEmpty && room.isEmpty)
-                              const LinearProgressIndicator(),
-                            if (error != null)
-                              GameErrorPanel(
-                                message: error!,
-                                accountChanged: accountChanged,
-                                onRetry: busy || accountChanged
-                                    ? null
-                                    : () {
-                                        if (room.isEmpty)
-                                          load();
-                                        else
-                                          action('poll');
-                                      },
-                              ),
-                            if (feedback != null)
-                              panel([
-                                Semantics(
-                                  liveRegion: true,
-                                  child: note(feedback!),
-                                ),
-                              ]),
-                            if (room.isEmpty &&
-                                data.isNotEmpty &&
-                                error == null)
-                              setup(),
-                            if (room.isNotEmpty) ...[
-                              if (![
-                                    'waiting',
-                                    'ready',
-                                  ].contains(room['status']) &&
-                                  !done)
-                                hud(),
-                              if (['waiting', 'ready'].contains(room['status']))
-                                lobby()
-                              else if (done)
-                                outcome()
-                              else if (room['status'] == 'countdown')
-                                Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (_hasCosmeticMap) ...[
-                                      MatchdayVsBanner(
-                                        key: const ValueKey(
-                                          'pvp-countdown-vs-banner',
-                                        ),
-                                        me: _playerIdentity(
-                                          uid,
-                                          'Sen',
-                                          readyFlag: true,
-                                        ),
-                                        opponent: _playerIdentity(
-                                          room['host'] == uid
-                                              ? '${room['guest']}'
-                                              : '${room['host']}',
-                                          ranked ? 'Rakip' : 'Arkadaşın',
-                                          readyFlag: true,
-                                        ),
-                                        modeTitle: widget.mode.title,
-                                        eyebrow: 'MAÇ BAŞLIYOR',
-                                        animateEntrance: true,
-                                      ),
-                                      const SizedBox(height: 12),
-                                    ],
-                                    panel([
-                                      heading('Hazır ol'),
-                                      note('Aynı anda başlayacaksınız.'),
-                                    ]),
-                                  ],
-                                )
-                              else
-                                play(),
-                              if (!done &&
-                                  ![
-                                    'waiting',
-                                    'ready',
-                                  ].contains(room['status']))
-                                button('Maçtan ayrıl', leave, secondary: true),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                body: Stack(
+                  children: [
+                    SafeArea(child: GameContent(child: liveArena())),
+                    ..._emoteOverlayChildren(),
+                  ],
                 ),
+              )
+            : Builder(
+                builder: (context) {
+                  final winMeta = _winnerPostMatch();
+                  final roomKey = '${room['id'] ?? room['code'] ?? 'pvp'}';
+                  final showOverlay =
+                      winMeta != null &&
+                      winMeta.victoryId.isNotEmpty &&
+                      !_victoryOverlayDismissed.contains(roomKey);
+
+                  return Scaffold(
+                    backgroundColor: Colors.transparent,
+                    body: Stack(
+                      children: [
+                        SafeArea(
+                          child: GameContent(
+                            child: Column(
+                              children: [
+                                ArenaHeader(
+                                  title: widget.mode.title,
+                                  subtitle: room.isEmpty
+                                      ? (ranked ? 'Dereceli eşleşme' : 'Arkadaş maçı')
+                                      : done
+                                      ? 'Maç sonucu · ${ranked ? 'Dereceli' : 'Arkadaş maçı'}'
+                                      : ranked
+                                      ? 'Rastgele eşleşme'
+                                      : series.active
+                                      ? 'Üç maçlık seri · ${series.game}. maç'
+                                      : 'Arkadaş maçı · Oda ${room['id'] ?? ''}',
+                                  tag: room.isEmpty
+                                      ? 'ONLINE'
+                                      : done
+                                      ? 'SONUÇ'
+                                      : 'LOBİ',
+                                  actions: [
+                                    if (_canUseEmotes)
+                                      _emoteButton(
+                                        size: room.isNotEmpty &&
+                                                !['waiting', 'ready'].contains(room['status'])
+                                            ? 40
+                                            : 44,
+                                      ),
+                                    if (room.isNotEmpty &&
+                                        !['waiting', 'ready'].contains(room['status']))
+                                      DataIssueReportButton.icon(
+                                        size: 40,
+                                        reportContext: _reportContext(),
+                                        enabled: !accountChanged,
+                                      ),
+                                    ArenaIconButton(
+                                      size:
+                                          room.isNotEmpty &&
+                                              ![
+                                                'waiting',
+                                                'ready',
+                                              ].contains(room['status'])
+                                          ? 40
+                                          : 44,
+                                      tooltip: 'Yenile',
+                                      icon: Icons.refresh_rounded,
+                                      onPressed: busy || accountChanged
+                                          ? null
+                                          : () {
+                                              if (room.isEmpty)
+                                                load();
+                                              else
+                                                action('poll');
+                                            },
+                                    ),
+                                  ],
+                                ),
+                                Divider(height: 1, color: palette.border),
+                                Expanded(
+                                  child: ListView(
+                                    padding: const EdgeInsets.all(16),
+                                    children: [
+                                      if (busy && data.isEmpty && room.isEmpty)
+                                        const LinearProgressIndicator(),
+                                      if (error != null)
+                                        GameErrorPanel(
+                                          message: error!,
+                                          accountChanged: accountChanged,
+                                          onRetry: busy || accountChanged
+                                              ? null
+                                              : () {
+                                                  if (room.isEmpty)
+                                                    load();
+                                                  else
+                                                    action('poll');
+                                                },
+                                        ),
+                                      if (feedback != null)
+                                        panel([
+                                          Semantics(
+                                            liveRegion: true,
+                                            child: note(feedback!),
+                                          ),
+                                        ]),
+                                      if (room.isEmpty &&
+                                          data.isNotEmpty &&
+                                          error == null)
+                                        setup(),
+                                      if (room.isNotEmpty) ...[
+                                        if (![
+                                              'waiting',
+                                              'ready',
+                                            ].contains(room['status']) &&
+                                            !done)
+                                          hud(),
+                                        if (['waiting', 'ready'].contains(room['status']))
+                                          lobby()
+                                        else if (done)
+                                          outcome()
+                                        else if (room['status'] == 'countdown')
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              if (_hasCosmeticMap) ...[
+                                                MatchdayVsBanner(
+                                                  key: const ValueKey(
+                                                    'pvp-countdown-vs-banner',
+                                                  ),
+                                                  me: _playerIdentity(
+                                                    uid,
+                                                    'Sen',
+                                                    readyFlag: true,
+                                                  ),
+                                                  opponent: _playerIdentity(
+                                                    room['host'] == uid
+                                                        ? '${room['guest']}'
+                                                        : '${room['host']}',
+                                                    ranked ? 'Rakip' : 'Arkadaşın',
+                                                    readyFlag: true,
+                                                  ),
+                                                  modeTitle: widget.mode.title,
+                                                  eyebrow: 'MAÇ BAŞLIYOR',
+                                                  animateEntrance: true,
+                                                ),
+                                                const SizedBox(height: 12),
+                                              ],
+                                              panel([
+                                                heading('Hazır ol'),
+                                                note('Aynı anda başlayacaksınız.'),
+                                              ]),
+                                            ],
+                                          )
+                                        else
+                                          play(),
+                                        if (!done &&
+                                            ![
+                                              'waiting',
+                                              'ready',
+                                            ].contains(room['status']))
+                                          button('Maçtan ayrıl', leave, secondary: true),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        ..._emoteOverlayChildren(),
+                        if (showOverlay)
+                          Positioned.fill(
+                            child: MatchdayVictoryScene(
+                              key: const ValueKey('pvp-victory-overlay'),
+                              victoryId: winMeta.victoryId,
+                              winnerName: winMeta.winnerName,
+                              avatarId: winMeta.avatarId,
+                              frameId: winMeta.frameId,
+                              viewerWon: winMeta.winnerUid == uid,
+                              scoreLine: winMeta.scoreText,
+                              isFullscreen: true,
+                              onDismiss: () => setState(
+                                () => _victoryOverlayDismissed.add(roomKey),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            ),
       ),
     ),
   );

@@ -45,7 +45,9 @@ function join(r, time) {
   r.guest = uid; r.names[uid] = BOT_NAME; r.status = "ready"; r.revision++;
   r.bot = {uid, steps: 0};
   r.cosmetics = {...(r.cosmetics || {}), [uid]: {avatarId: "tactician_board",
-    frameId: "frame_tactic_grid", vsCardId: "vs_tactic_board", kitId: "", elo: 1150}};
+    frameId: "frame_tactic_grid", vsCardId: "vs_tactic_board",
+    stageId: "stage_emerald_night", victoryId: "victory_pitch_default",
+    emoteLoadout: ["emote_gg", "emote_helal"], kitId: "", elo: 1150}};
   r.ready = {...r.ready, [uid]: true};
   r.presence = {[uid]: time, [r.host]: time};
   return uid;

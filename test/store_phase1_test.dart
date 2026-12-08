@@ -23,6 +23,9 @@ class _Phase1FakeGateway extends StoreGateway {
   String selectedKit = '';
   String selectedFrame = starterFrameId;
   String selectedVsCard = starterVsCardId;
+  String selectedStage = starterStageId;
+  String selectedVictory = starterVictoryId;
+  List<String> selectedEmotes = List<String>.from(defaultEmoteLoadout);
   final List<String> equippedCalls = [];
 
   @override
@@ -105,6 +108,9 @@ class _Phase1FakeGateway extends StoreGateway {
       serverNowMs: 1700000000000,
       frames: p.frames,
       vsCards: p.vsCards,
+      stages: p.stages,
+      victories: p.victories,
+      emotes: p.emotes,
       featuredBundle: p.featuredBundle,
       dailyDeals: p.dailyDeals,
       dailyResetsAtMs: p.dailyResetsAtMs,
@@ -128,6 +134,9 @@ class _Phase1FakeGateway extends StoreGateway {
       selectedKitId: selectedKit,
       selectedFrameId: selectedFrame,
       selectedVsCardId: selectedVsCard,
+      selectedStageId: selectedStage,
+      selectedVictoryId: selectedVictory,
+      selectedEmotes: List<String>.from(selectedEmotes),
       showcase: _buildServerShowcase(),
     );
   }
@@ -160,10 +169,16 @@ class _Phase1FakeGateway extends StoreGateway {
     coins -= expectedPriceCoins;
     final type = itemId.startsWith('vs_')
         ? 'vs_card'
+        : itemId.startsWith('stage_')
+        ? 'stage'
+        : itemId.startsWith('victory_')
+        ? 'victory'
         : itemId.startsWith('kit_')
         ? 'kit'
         : itemId.startsWith('frame_')
         ? 'frame'
+        : itemId.startsWith('emote_')
+        ? 'emote'
         : 'avatar';
     final item = EconomyInventoryItem(
       itemId: itemId,
@@ -248,11 +263,32 @@ class _Phase1FakeGateway extends StoreGateway {
       selectedFrame = itemId == 'frame_none' ? starterFrameId : itemId;
     } else if (itemId == 'vs_none' || itemId == starterVsCardId || itemId.startsWith('vs_')) {
       selectedVsCard = itemId == 'vs_none' ? starterVsCardId : itemId;
+    } else if (itemId == 'stage_none' || itemId == starterStageId || itemId.startsWith('stage_')) {
+      selectedStage = itemId == 'stage_none' ? starterStageId : itemId;
+    } else if (itemId == 'victory_none' || itemId == starterVictoryId || itemId.startsWith('victory_')) {
+      selectedVictory = itemId == 'victory_none' ? starterVictoryId : itemId;
     } else if (itemId == 'kit_none' || itemId.startsWith('kit_')) {
       selectedKit = itemId == 'kit_none' ? '' : itemId;
+    } else if (itemId.startsWith('emote_')) {
+      if (!selectedEmotes.contains(itemId)) {
+        if (selectedEmotes.length < maxEmoteLoadout) {
+          selectedEmotes = [...selectedEmotes, itemId];
+        } else {
+          selectedEmotes = [
+            ...selectedEmotes.sublist(0, maxEmoteLoadout - 1),
+            itemId,
+          ];
+        }
+      }
     } else {
       selectedAvatar = itemId;
     }
+  }
+
+  @override
+  Future<List<String>> saveEmoteLoadout(List<String> emoteLoadout) async {
+    selectedEmotes = List<String>.from(emoteLoadout.take(maxEmoteLoadout));
+    return selectedEmotes;
   }
 }
 
@@ -383,17 +419,29 @@ void main() {
       await _tapVisible(tester, find.byKey(const ValueKey('store-set-filter-tribun')));
 
       final bjkCard = find.byKey(const ValueKey('store-bundle-set_bjk'));
+      await tester.scrollUntilVisible(
+        bjkCard,
+        260,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       expect(bjkCard, findsOneWidget);
       await _tapVisible(tester, bjkCard);
 
       expect(find.text('SENDE ✓'), findsOneWidget);
-      expect(find.text('600 Coin'), findsAtLeastNWidgets(1));
+      expect(find.text('1305 Coin'), findsAtLeastNWidgets(1));
 
       await _tapVisible(tester, find.byKey(const ValueKey('sheet-buy-set-btn')));
 
-      expect(fake.coins, 1400);
+      expect(fake.coins, 695);
       expect(fake.items.containsKey('frame_bjk_tribun'), isTrue);
       expect(fake.items.containsKey('vs_bjk_tribun'), isTrue);
+      expect(fake.items.containsKey('stage_bjk_tribun'), isTrue);
+      expect(fake.items.containsKey('victory_bjk_tribun'), isTrue);
       expect(tester.takeException(), isNull);
     },
   );

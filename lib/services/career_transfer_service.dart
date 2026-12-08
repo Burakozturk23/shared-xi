@@ -93,6 +93,14 @@ class CareerTransferService {
     _checkOwner(uid); return result;
   }
   Future<Map<String, dynamic>> poll(Map<String, dynamic> input) => _read('actCareerTransferOnline', input);
+  Future<Map<String, dynamic>> sendEmote(Map<String, dynamic> room, String emoteId) =>
+      _read('actCareerTransferOnline', {
+        'mode': room['mode'],
+        'version': room['version'],
+        'roomId': room['id'],
+        'action': 'emote',
+        'emoteId': emoteId,
+      });
   Future<Map<String, dynamic>> search(Map<String, dynamic> input) => _read(mysteryChain ? 'searchMysteryChain' : 'searchCareerTransfer', input);
   Future<void> watchHint(String mode, String sessionId, {String? boostId, String? itemId}) async {
     final status = await transport.call('getRewardedAdStatus');

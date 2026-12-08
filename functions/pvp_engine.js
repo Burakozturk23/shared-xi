@@ -173,7 +173,7 @@ function hydrate(raw) {
   return {...raw, ready: raw.ready || {}, choices: raw.choices || {}, presence: raw.presence || {},
     scores: raw.scores || {}, owners: raw.owners || {}, used: raw.used || {}, answers: raw.answers || {},
     squads: raw.squads || {}, receipts: raw.receipts || {}, audit: raw.audit || {}, rematch: raw.rematch || {},
-    moveStats: raw.moveStats || {},
+    moveStats: raw.moveStats || {}, emoteAt: raw.emoteAt || {}, lastEmote: raw.lastEmote || null,
     // RTDB drops empty lists and maps: the draft and plan keep their shape.
     ...raw.draft ? {draft: {...raw.draft, picks: raw.draft.picks || {}}} : {},
     ...raw.plan ? {plan: {...raw.plan, choices: raw.plan.choices || {}}} : {}};
@@ -1130,6 +1130,7 @@ function view(c, r, uid, time) {
     ...r.status === "waiting" && r.botAt ? {botAt: r.botAt} : {},
     dataRevision: r.dataRevision, seedId: r.seedId || null, revision: r.revision, status: r.status,
     host: r.host, guest: r.guest || null, names: r.names, cosmetics: r.cosmetics || {}, myUid: uid, serverNow: time,
+    ...r.lastEmote ? {lastEmote: r.lastEmote} : {},
     ready: r.ready, choices: r.status === "ready" || done ? r.choices : {}, scores: r.scores,
     startsAt: r.startsAt || null, endsAt: r.endsAt || null, turnUid: r.turnUid || null,
     turnDeadline: r.turnDeadline || null, owners: namedOwners(c, r.owners),

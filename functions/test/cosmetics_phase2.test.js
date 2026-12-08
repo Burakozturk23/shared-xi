@@ -46,6 +46,8 @@ test("equipStoreItem immediately syncs publicProfiles and existing globalLeaderb
         inventory: {
           frame_gs_tribun: {itemId: "frame_gs_tribun", itemType: "frame", quantity: 1},
           vs_gs_tribun: {itemId: "vs_gs_tribun", itemType: "vs_card", quantity: 1},
+          stage_gs_tribun: {itemId: "stage_gs_tribun", itemType: "stage", quantity: 1},
+          victory_gs_tribun: {itemId: "victory_gs_tribun", itemType: "victory", quantity: 1},
           kit_galatasaray: {itemId: "kit_galatasaray", itemType: "kit", quantity: 1},
         },
       },
@@ -54,11 +56,15 @@ test("equipStoreItem immediately syncs publicProfiles and existing globalLeaderb
 
   await h.call("equipStoreItem", {itemId: "frame_gs_tribun"}, auth("alice"));
   await h.call("equipStoreItem", {itemId: "vs_gs_tribun"}, auth("alice"));
+  await h.call("equipStoreItem", {itemId: "stage_gs_tribun"}, auth("alice"));
+  await h.call("equipStoreItem", {itemId: "victory_gs_tribun"}, auth("alice"));
   await h.call("equipStoreItem", {itemId: "kit_galatasaray"}, auth("alice"));
 
   const pub = h.read("publicProfiles/alice");
   assert.equal(pub.frameId, "frame_gs_tribun");
   assert.equal(pub.vsCardId, "vs_gs_tribun");
+  assert.equal(pub.stageId, "stage_gs_tribun");
+  assert.equal(pub.victoryId, "victory_gs_tribun");
   assert.equal(pub.kitId, "kit_galatasaray");
   assert.equal(pub.elo, 1320);
 
@@ -164,6 +170,8 @@ test("enterPvp and actPvp expose host, guest, and bot cosmetics in room view", a
         avatarId: "champion_cup",
         frameId: "frame_gs_tribun",
         vsCardId: "vs_gs_tribun",
+        stageId: "stage_gs_tribun",
+        victoryId: "victory_gs_tribun",
         kitId: "kit_galatasaray",
         elo: 1380,
       },
@@ -172,6 +180,8 @@ test("enterPvp and actPvp expose host, guest, and bot cosmetics in room view", a
         avatarId: "speedster_bolt",
         frameId: "frame_fb_tribun",
         vsCardId: "vs_fb_tribun",
+        stageId: "stage_fb_tribun",
+        victoryId: "victory_fb_tribun",
         kitId: "kit_fenerbahce",
         elo: 1290,
       },
@@ -192,6 +202,8 @@ test("enterPvp and actPvp expose host, guest, and bot cosmetics in room view", a
   }, auth("alice"));
   assert.equal(created.room.cosmetics.alice.frameId, "frame_gs_tribun");
   assert.equal(created.room.cosmetics.alice.vsCardId, "vs_gs_tribun");
+  assert.equal(created.room.cosmetics.alice.stageId, "stage_gs_tribun");
+  assert.equal(created.room.cosmetics.alice.victoryId, "victory_gs_tribun");
   assert.equal(created.room.cosmetics.alice.kitId, "kit_galatasaray");
 
   const joined = await h.call("enterPvp", {
@@ -204,6 +216,8 @@ test("enterPvp and actPvp expose host, guest, and bot cosmetics in room view", a
   assert.equal(joined.room.cosmetics.alice.frameId, "frame_gs_tribun");
   assert.equal(joined.room.cosmetics.bob.frameId, "frame_fb_tribun");
   assert.equal(joined.room.cosmetics.bob.vsCardId, "vs_fb_tribun");
+  assert.equal(joined.room.cosmetics.bob.stageId, "stage_fb_tribun");
+  assert.equal(joined.room.cosmetics.bob.victoryId, "victory_fb_tribun");
   assert.equal(joined.room.cosmetics.bob.kitId, "kit_fenerbahce");
 
   // Ranked fallback bot also brings server cosmetics
@@ -223,6 +237,8 @@ test("enterPvp and actPvp expose host, guest, and bot cosmetics in room view", a
   const botUid = botMatched.room.bot.uid;
   assert.equal(botMatched.room.cosmetics[botUid].frameId, "frame_tactic_grid");
   assert.equal(botMatched.room.cosmetics[botUid].vsCardId, "vs_tactic_board");
+  assert.equal(botMatched.room.cosmetics[botUid].stageId, "stage_emerald_night");
+  assert.equal(botMatched.room.cosmetics[botUid].victoryId, "victory_pitch_default");
 });
 
 test("career_transfer_online exposes names, myUid, and host/guest cosmetics", async () => {
@@ -233,6 +249,8 @@ test("career_transfer_online exposes names, myUid, and host/guest cosmetics", as
         avatarId: "night_owl",
         frameId: "frame_emerald_night",
         vsCardId: "vs_emerald_night",
+        stageId: "stage_emerald_night",
+        victoryId: "victory_emerald_night",
         kitId: "kit_midnight",
         elo: 1210,
       },
@@ -241,6 +259,8 @@ test("career_transfer_online exposes names, myUid, and host/guest cosmetics", as
         avatarId: "tactician_board",
         frameId: "frame_ts_tribun",
         vsCardId: "vs_ts_tribun",
+        stageId: "stage_ts_tribun",
+        victoryId: "victory_ts_tribun",
         kitId: "kit_trabzonspor",
         elo: 1185,
       },
@@ -263,6 +283,8 @@ test("career_transfer_online exposes names, myUid, and host/guest cosmetics", as
   assert.equal(hostRoom.myUid, "alice");
   assert.equal(hostRoom.names.alice, "KaptanAlice");
   assert.equal(hostRoom.cosmetics.alice.frameId, "frame_emerald_night");
+  assert.equal(hostRoom.cosmetics.alice.stageId, "stage_emerald_night");
+  assert.equal(hostRoom.cosmetics.alice.victoryId, "victory_emerald_night");
 
   const joinedRoom = (await h.call("enterCareerTransferOnline", {
     mode: "transfer_duel",
@@ -275,6 +297,8 @@ test("career_transfer_online exposes names, myUid, and host/guest cosmetics", as
   assert.equal(joinedRoom.names.bob, "SahaBob");
   assert.equal(joinedRoom.cosmetics.alice.vsCardId, "vs_emerald_night");
   assert.equal(joinedRoom.cosmetics.bob.vsCardId, "vs_ts_tribun");
+  assert.equal(joinedRoom.cosmetics.bob.stageId, "stage_ts_tribun");
+  assert.equal(joinedRoom.cosmetics.bob.victoryId, "victory_ts_tribun");
   assert.equal(joinedRoom.cosmetics.bob.kitId, "kit_trabzonspor");
 
   // Ranked fallback bot in career_transfer_online also receives bot cosmetics
@@ -297,5 +321,165 @@ test("career_transfer_online exposes names, myUid, and host/guest cosmetics", as
   assert.ok(BOT.isBot(botUid));
   assert.equal(botMatched.cosmetics[botUid].frameId, "frame_tactic_grid");
   assert.equal(botMatched.cosmetics[botUid].vsCardId, "vs_tactic_board");
+  assert.equal(botMatched.cosmetics[botUid].stageId, "stage_emerald_night");
+  assert.equal(botMatched.cosmetics[botUid].victoryId, "victory_pitch_default");
   assert.equal(BOT.BOT_NAME, "Linkball Botu");
+});
+
+test(
+    "actPvp and actCareerTransferOnline handle live emotes, ownership and cooldown without revision bump",
+    async () => {
+  const h = harness({
+    runtimeConfig: {pvp: {friendEnabled: true, rankedEnabled: true, botEnabled: true}},
+    users: {
+      alice: {displayName: "KaptanAlice", emoteLoadout: "emote_gg,emote_var_inceleme"},
+      bob: {displayName: "SahaBob"},
+    },
+    economyState: {
+      alice: {
+        balances: {coins: 500},
+        inventory: {emote_var_inceleme: {itemId: "emote_var_inceleme", itemType: "emote", quantity: 1}},
+      },
+    },
+  });
+
+  // PvP live match emote
+  const basePvp = {
+    mode: "grid_classic",
+    schemaVersion: 1,
+    ruleVersion: E.RULE,
+    dataRevision: E.catalog.version,
+  };
+  const createdPvp = await h.call("enterPvp", {
+    ...basePvp,
+    action: "create",
+    actionId: reqId(),
+    playKind: "friend",
+  }, auth("alice"));
+  assert.deepEqual(createdPvp.room.cosmetics.alice.emoteLoadout, ["emote_gg", "emote_var_inceleme"]);
+
+  const joinedPvp = await h.call("enterPvp", {
+    ...basePvp,
+    action: "join",
+    code: createdPvp.room.id,
+    actionId: reqId(),
+    playKind: "friend",
+  }, auth("bob"));
+  const revBeforeEmote = joinedPvp.room.revision;
+
+  // Unowned emote rejected
+  await assert.rejects(
+      () => h.call("actPvp", {
+        ...basePvp,
+        roomId: createdPvp.room.id,
+        revision: revBeforeEmote,
+        action: "emote",
+        emoteId: "emote_aslan_kukrer",
+      }, auth("bob")),
+      {code: "permission-denied"},
+  );
+
+  // Owned non-starter emote succeeds without revision increment and emits pvpSignals emote
+  const emoteRes = await h.call("actPvp", {
+    ...basePvp,
+    roomId: createdPvp.room.id,
+    revision: revBeforeEmote,
+    action: "emote",
+    emoteId: "emote_var_inceleme",
+  }, auth("alice"));
+  assert.equal(emoteRes.ok, true);
+  assert.equal(emoteRes.receipt.accepted, true);
+  assert.equal(emoteRes.room.revision, revBeforeEmote);
+  assert.equal(emoteRes.room.lastEmote.uid, "alice");
+  assert.equal(emoteRes.room.lastEmote.emoteId, "emote_var_inceleme");
+  assert.equal(emoteRes.room.lastEmote.seq, 1);
+
+  const signal = h.read(`pvpSignals/grid_classic/${createdPvp.room.id}`);
+  assert.equal(signal.emote.emoteId, "emote_var_inceleme");
+  assert.equal(signal.emote.uid, "alice");
+
+  // Spam inside 3500ms cooldown rejected
+  await assert.rejects(
+      () => h.call("actPvp", {
+        ...basePvp,
+        roomId: createdPvp.room.id,
+        revision: revBeforeEmote,
+        action: "emote",
+        emoteId: "emote_gg",
+      }, auth("alice")),
+      {code: "resource-exhausted"},
+  );
+
+  // After cooldown passes, starter emote succeeds
+  h.setTime(h.now + 3600);
+  const emoteRes2 = await h.call("actPvp", {
+    ...basePvp,
+    roomId: createdPvp.room.id,
+    revision: revBeforeEmote,
+    action: "emote",
+    emoteId: "emote_gg",
+  }, auth("alice"));
+  assert.equal(emoteRes2.room.lastEmote.seq, 2);
+  assert.equal(emoteRes2.room.lastEmote.emoteId, "emote_gg");
+
+  // Career transfer online live emote
+  const version = career.catalog.version;
+  const hostCt = (await h.call("enterCareerTransferOnline", {
+    mode: "transfer_duel",
+    version,
+    action: "create",
+    requestId: reqId(),
+  }, auth("alice"))).room;
+  await h.call("enterCareerTransferOnline", {
+    mode: "transfer_duel",
+    version,
+    action: "join",
+    code: hostCt.code,
+    requestId: reqId(),
+  }, auth("bob"));
+
+  await assert.rejects(
+      () => h.call("actCareerTransferOnline", {
+        mode: "transfer_duel",
+        version,
+        roomId: hostCt.id,
+        action: "emote",
+        emoteId: "emote_fener_alevi",
+      }, auth("bob")),
+      {code: "permission-denied"},
+  );
+
+  const ctEmote1 = await h.call("actCareerTransferOnline", {
+    mode: "transfer_duel",
+    version,
+    roomId: hostCt.id,
+    action: "emote",
+    emoteId: "emote_var_inceleme",
+  }, auth("alice"));
+  assert.equal(ctEmote1.room.lastEmote.uid, "alice");
+  assert.equal(ctEmote1.room.lastEmote.emoteId, "emote_var_inceleme");
+  assert.equal(ctEmote1.room.lastEmote.seq, 1);
+
+  await assert.rejects(
+      () => h.call("actCareerTransferOnline", {
+        mode: "transfer_duel",
+        version,
+        roomId: hostCt.id,
+        action: "emote",
+        emoteId: "emote_gg",
+      }, auth("alice")),
+      {code: "resource-exhausted"},
+  );
+
+  h.setTime(h.now + 3600);
+  const ctEmote2 = await h.call("actCareerTransferOnline", {
+    mode: "transfer_duel",
+    version,
+    roomId: hostCt.id,
+    action: "emote",
+    emoteId: "emote_helal",
+  }, auth("bob"));
+  assert.equal(ctEmote2.room.lastEmote.uid, "bob");
+  assert.equal(ctEmote2.room.lastEmote.emoteId, "emote_helal");
+  assert.equal(ctEmote2.room.lastEmote.seq, 2);
 });

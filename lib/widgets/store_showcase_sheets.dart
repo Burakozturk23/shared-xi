@@ -4,7 +4,10 @@ import '../models/cosmetics_models.dart';
 import '../models/store_collection.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'cosmetic_frame.dart';
+import 'matchday_emote.dart';
 import 'matchday_rarity.dart';
+import 'matchday_victory_overlay.dart';
+import 'matchday_victory_stage.dart';
 import 'matchday_vs_card.dart';
 import 'profile_kit.dart';
 import 'user_avatar_badge.dart';
@@ -12,6 +15,9 @@ import 'user_avatar_badge.dart';
 String cosmeticItemTypeLabel(String type) => switch (type) {
   'frame' => 'Profil Çerçevesi',
   'vs_card' => 'Maç Kartı',
+  'stage' => 'Maç Sonu Sahnesi',
+  'victory' => 'Galibiyet Kutlaması',
+  'emote' => 'Tepki',
   'avatar' => 'Avatar',
   'kit' => 'Forma',
   _ => 'Kozmetik',
@@ -40,6 +46,22 @@ Widget buildCosmeticItemVisual({
       height: size,
     );
   }
+  if (itemType == 'stage') {
+    final stage = cosmeticStageById(itemId) ?? allCosmeticStages.first;
+    return MatchdayVictoryStageArtwork(
+      stage: stage,
+      width: size * 1.12,
+      height: size * 0.72,
+    );
+  }
+  if (itemType == 'victory') {
+    final victory = cosmeticVictoryById(itemId) ?? allCosmeticVictories.first;
+    return MatchdayVictoryEmblemArtwork(victory: victory, size: size);
+  }
+  if (itemType == 'emote') {
+    final emote = cosmeticEmoteById(itemId) ?? allCosmeticEmotes.first;
+    return MatchdayEmoteArtwork(emote: emote, size: size);
+  }
   if (itemType == 'kit') {
     final kit = profileKit(itemId);
     if (kit != null) {
@@ -66,10 +88,14 @@ Future<void> showStoreSetDetailSheet(
   String previewFrame = equippedFrameId;
   String previewVs = equippedVsCardId;
   String previewKit = equippedKitId;
+  String? previewStage;
+  String? previewVictory;
   for (final item in bundle.items) {
     if (item.itemType == 'frame') previewFrame = item.itemId;
     if (item.itemType == 'vs_card') previewVs = item.itemId;
     if (item.itemType == 'kit') previewKit = item.itemId;
+    if (item.itemType == 'stage') previewStage = item.itemId;
+    if (item.itemType == 'victory') previewVictory = item.itemId;
   }
 
   await showModalBottomSheet<void>(
@@ -138,6 +164,35 @@ Future<void> showStoreSetDetailSheet(
                   vsCardId: previewVs,
                   kitId: previewKit,
                 ),
+                if (previewStage != null) ...[
+                  const SizedBox(height: 10),
+                  MatchdayVictoryStageCard(
+                    stageId: previewStage,
+                    winnerName: displayName,
+                    avatarId: equippedAvatarId,
+                    frameId: previewFrame,
+                    kitId: previewKit,
+                    scoreText: '3 – 1',
+                    eyebrow: 'SET ZAFER SAHNESİ',
+                    compact: true,
+                  ),
+                ],
+                if (previewVictory != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => showMatchdayVictoryFullscreenPreview(
+                      sheetCtx,
+                      victoryId: previewVictory!,
+                      winnerName: displayName,
+                      avatarId: equippedAvatarId,
+                      frameId: previewFrame,
+                      viewerWon: true,
+                      scoreLine: '3 – 1',
+                    ),
+                    icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                    label: const Text('Galibiyet Kutlamasını İzle'),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 LayoutBuilder(
                   builder: (ctx, c) {
@@ -386,16 +441,92 @@ Future<void> showStoreCosmeticItemSheet(
                   ],
                 ),
                 const SizedBox(height: 12),
-                MatchIdentityCard(
-                  compact: true,
-                  eyebrow: 'MAÇ KİMLİĞİNDE ÖNİZLEME',
-                  displayName: displayName,
-                  subtitle: identitySubtitle,
-                  avatarId: itemType == 'avatar' ? itemId : equippedAvatarId,
-                  frameId: itemType == 'frame' ? itemId : equippedFrameId,
-                  vsCardId: itemType == 'vs_card' ? itemId : equippedVsCardId,
-                  kitId: itemType == 'kit' ? itemId : equippedKitId,
-                ),
+                if (itemType == 'frame') ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A1410),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: rStyle.borderColor.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Center(
+                      child: CosmeticAvatarFrame(
+                        avatarId: equippedAvatarId,
+                        frameId: itemId,
+                        radius: 46,
+                        animateEntrance: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  MatchIdentityCard(
+                    compact: true,
+                    eyebrow: 'MAÇ KİMLİĞİNDE ÖNİZLEME',
+                    displayName: displayName,
+                    subtitle: identitySubtitle,
+                    avatarId: equippedAvatarId,
+                    frameId: itemId,
+                    vsCardId: equippedVsCardId,
+                    kitId: equippedKitId,
+                  ),
+                ] else if (itemType == 'stage')
+                  MatchdayVictoryStageCard(
+                    stageId: itemId,
+                    winnerName: displayName,
+                    avatarId: equippedAvatarId,
+                    frameId: equippedFrameId,
+                    kitId: equippedKitId,
+                    scoreText: '3 – 1',
+                    eyebrow: 'MAÇ SONU SAHNESİ ÖNİZLEME',
+                    compact: true,
+                  )
+                else if (itemType == 'victory')
+                  _VictorySheetPreview(
+                    victoryId: itemId,
+                    displayName: displayName,
+                    avatarId: equippedAvatarId,
+                    frameId: equippedFrameId,
+                  )
+                else if (itemType == 'emote')
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A1410),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: rStyle.borderColor.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MatchdayEmoteArtwork(
+                          emote: cosmeticEmoteById(itemId) ?? allCosmeticEmotes.first,
+                          size: 72,
+                        ),
+                        const SizedBox(height: 12),
+                        MatchdayEmoteToast(
+                          emoteId: itemId,
+                          senderName: displayName,
+                          isMine: true,
+                          seq: 1,
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  MatchIdentityCard(
+                    compact: true,
+                    eyebrow: 'MAÇ KİMLİĞİNDE ÖNİZLEME',
+                    displayName: displayName,
+                    subtitle: identitySubtitle,
+                    avatarId: itemType == 'avatar' ? itemId : equippedAvatarId,
+                    frameId: equippedFrameId,
+                    vsCardId: itemType == 'vs_card' ? itemId : equippedVsCardId,
+                    kitId: itemType == 'kit' ? itemId : equippedKitId,
+                  ),
                 if (parentSetTitle != null && onOpenParentSet != null) ...[
                   const SizedBox(height: 10),
                   InkWell(
@@ -451,13 +582,17 @@ Future<void> showStoreCosmeticItemSheet(
                       child: owned
                           ? FilledButton(
                               key: const ValueKey('sheet-equip-item-btn'),
-                              onPressed: equipped
+                              onPressed: (equipped && itemType != 'emote')
                                   ? null
                                   : () async {
                                       Navigator.pop(sheetCtx);
                                       await onEquip();
                                     },
-                              child: Text(equipped ? 'Kuşanıldı' : 'Kuşan'),
+                              child: Text(
+                                itemType == 'emote'
+                                    ? (equipped ? 'Desteden Çıkar' : 'Desteye Ekle')
+                                    : (equipped ? 'Kuşanıldı' : 'Kuşan'),
+                              ),
                             )
                           : FilledButton(
                               key: const ValueKey('sheet-buy-item-btn'),
@@ -768,4 +903,87 @@ Future<void> showMatchIdentityPreviewDialog(
       );
     },
   );
+}
+
+class _VictorySheetPreview extends StatefulWidget {
+  final String victoryId;
+  final String displayName;
+  final String avatarId;
+  final String frameId;
+
+  const _VictorySheetPreview({
+    required this.victoryId,
+    required this.displayName,
+    required this.avatarId,
+    required this.frameId,
+  });
+
+  @override
+  State<_VictorySheetPreview> createState() => _VictorySheetPreviewState();
+}
+
+class _VictorySheetPreviewState extends State<_VictorySheetPreview> {
+  bool _previewAsWin = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final winnerName = _previewAsWin ? widget.displayName : 'Kaan';
+    final avatarId = _previewAsWin ? widget.avatarId : 'speedster_bolt';
+    final frameId = _previewAsWin ? widget.frameId : 'frame_gs_tribun';
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ChoiceChip(
+              key: const ValueKey('victory-preview-win'),
+              label: const Text('Sen kazanınca'),
+              selected: _previewAsWin,
+              onSelected: (_) => setState(() => _previewAsWin = true),
+            ),
+            ChoiceChip(
+              key: const ValueKey('victory-preview-rival'),
+              label: const Text('Rakibin ekranında'),
+              selected: !_previewAsWin,
+              onSelected: (_) => setState(() => _previewAsWin = false),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('victory-preview-fullscreen'),
+              onPressed: () => showMatchdayVictoryFullscreenPreview(
+                context,
+                victoryId: widget.victoryId,
+                winnerName: winnerName,
+                avatarId: avatarId,
+                frameId: frameId,
+                viewerWon: _previewAsWin,
+                scoreLine: '3 – 1',
+              ),
+              icon: const Icon(Icons.fullscreen_rounded, size: 18),
+              label: const Text('Tam ekran'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 292,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: MatchdayVictoryScene(
+              victoryId: widget.victoryId,
+              winnerName: winnerName,
+              avatarId: avatarId,
+              frameId: frameId,
+              viewerWon: _previewAsWin,
+              scoreLine: '3 – 1',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

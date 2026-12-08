@@ -103,6 +103,19 @@ class StoreService {
       selectedKitId: data['selectedKitId']?.toString() ?? '',
       selectedFrameId: data['selectedFrameId']?.toString() ?? starterFrameId,
       selectedVsCardId: data['selectedVsCardId']?.toString() ?? starterVsCardId,
+      selectedStageId: data['selectedStageId']?.toString() ?? starterStageId,
+      selectedVictoryId:
+          data['selectedVictoryId']?.toString() ?? starterVictoryId,
+      selectedEmotes: (() {
+        final rawList = data['selectedEmotes'];
+        if (rawList is! List) return defaultEmoteLoadout;
+        final cleaned = [
+          for (final item in rawList)
+            if (item != null && item.toString().trim().isNotEmpty)
+              item.toString().trim(),
+        ];
+        return cleaned.isEmpty ? defaultEmoteLoadout : cleaned;
+      })(),
       showcase: showcase,
       catalogVersion: _int(data['catalogVersion'], fallback: 1),
       wallet: EconomyWallet.fromMap(Map<String, dynamic>.from(rawWallet)),
@@ -287,6 +300,23 @@ class StoreService {
       'itemId': itemId,
     });
     if (data['ok'] != true) throw StateError('Ürün seçilemedi.');
+  }
+
+  static Future<List<String>> saveEmoteLoadout(List<String> emoteLoadout) async {
+    final data = await _callWithTokenRetry('equipStoreItem', {
+      'emoteLoadout': emoteLoadout,
+    });
+    if (data['ok'] != true) throw StateError('Tepki destesi kaydedilemedi.');
+    final raw = data['selectedEmotes'];
+    if (raw is List) {
+      final parsed = [
+        for (final e in raw)
+          if (e != null && e.toString().trim().isNotEmpty)
+            e.toString().trim(),
+      ];
+      if (parsed.isNotEmpty) return List<String>.unmodifiable(parsed);
+    }
+    return List<String>.unmodifiable(emoteLoadout);
   }
 
   static void _requireGoogleAccount() {

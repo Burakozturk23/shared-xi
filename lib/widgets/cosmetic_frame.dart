@@ -35,35 +35,88 @@ class CosmeticAvatarFrame extends StatelessWidget {
         showLocked: showLocked,
       );
     }
-    final outer = radius * 2.38;
-    final body = SizedBox(
-      width: outer,
-      height: outer,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          UserAvatarBadge(
-            avatarId: avatarId,
-            radius: radius,
-            showLocked: showLocked,
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(painter: _FramePainter(frame)),
+    final assetPath = frame.assetPath;
+    final Widget body;
+    if (assetPath != null && assetPath.isNotEmpty) {
+      final outer = radius >= 16 ? radius * 2.52 : radius * 2.42;
+      final avatarRadius = radius * (radius >= 16 ? 0.84 : 0.82);
+      body = SizedBox(
+        width: outer,
+        height: outer,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        Color(frame.secondaryColor).withValues(alpha: 0.26),
+                        Color(frame.primaryColor).withValues(alpha: 0.10),
+                        Colors.transparent,
+                      ],
+                      stops: const [0.45, 0.78, 1.0],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
-    );
+            UserAvatarBadge(
+              avatarId: avatarId,
+              radius: avatarRadius,
+              showLocked: showLocked,
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Image.asset(
+                  assetPath,
+                  width: outer,
+                  height: outer,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => CustomPaint(
+                    painter: _FramePainter(frame),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      final outer = radius * 2.38;
+      body = SizedBox(
+        width: outer,
+        height: outer,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            UserAvatarBadge(
+              avatarId: avatarId,
+              radius: radius,
+              showLocked: showLocked,
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _FramePainter(frame)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final gated = showLocked ? Opacity(opacity: 0.56, child: body) : body;
     if (!animateEntrance || MediaQuery.disableAnimationsOf(context)) {
-      return body;
+      return gated;
     }
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.88, end: 1.0),
       duration: const Duration(milliseconds: 420),
       curve: Curves.easeOutBack,
       builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
-      child: body,
+      child: gated,
     );
   }
 }

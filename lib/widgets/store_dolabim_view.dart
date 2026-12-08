@@ -6,6 +6,7 @@ import '../models/store_collection.dart';
 import '../models/store_models.dart';
 import '../models/user_avatar_catalog.dart';
 import '../theme/ortak_saha_theme.dart';
+import 'matchday_emote.dart';
 import 'matchday_rarity.dart';
 import 'matchday_vs_card.dart';
 import 'store_showcase_sheets.dart';
@@ -42,6 +43,7 @@ class StoreDolabimView extends StatefulWidget {
   final String identitySubtitle;
   final bool busy;
   final Future<void> Function(String itemId) onEquip;
+  final Future<void> Function(List<String> nextLoadout)? onSaveEmoteLoadout;
   final Future<void> Function(String itemId, int priceCoins) onBuyCosmetic;
   final Future<void> Function(StoreOffer offer) onBuyOffer;
   final void Function(String bundleId) onOpenBundle;
@@ -54,6 +56,7 @@ class StoreDolabimView extends StatefulWidget {
     required this.identitySubtitle,
     required this.busy,
     required this.onEquip,
+    this.onSaveEmoteLoadout,
     required this.onBuyCosmetic,
     required this.onBuyOffer,
     required this.onOpenBundle,
@@ -71,6 +74,9 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
   bool _isOwned(String type, String id) {
     if (type == 'frame' && id == starterFrameId) return true;
     if (type == 'vs_card' && id == starterVsCardId) return true;
+    if (type == 'stage' && id == starterStageId) return true;
+    if (type == 'victory' && id == starterVictoryId) return true;
+    if (type == 'emote' && isStarterEmoteId(id)) return true;
     if (type == 'avatar' && UserAvatarCatalog.byId(id)?.isStarter == true) {
       return true;
     }
@@ -80,6 +86,9 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
   bool _isEquipped(String type, String id) => switch (type) {
     'frame' => widget.data.selectedFrameId == id,
     'vs_card' => widget.data.selectedVsCardId == id,
+    'stage' => widget.data.selectedStageId == id,
+    'victory' => widget.data.selectedVictoryId == id,
+    'emote' => widget.data.selectedEmotes.contains(id),
     'avatar' => widget.data.selectedAvatarId == id,
     'kit' => widget.data.selectedKitId == id,
     _ => false,
@@ -92,6 +101,15 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
     final cards = widget.showcase.vsCards.isNotEmpty
         ? widget.showcase.vsCards
         : allCosmeticVsCards;
+    final stages = widget.showcase.stages.isNotEmpty
+        ? widget.showcase.stages
+        : allCosmeticStages;
+    final victories = widget.showcase.victories.isNotEmpty
+        ? widget.showcase.victories
+        : allCosmeticVictories;
+    final emotes = widget.showcase.emotes.isNotEmpty
+        ? widget.showcase.emotes
+        : allCosmeticEmotes;
 
     if (cat == 'frame') {
       return [
@@ -120,6 +138,50 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
             priceCoins: c.priceCoins,
             starter: c.starter,
             setId: c.setId,
+          ),
+      ];
+    }
+    if (cat == 'stage') {
+      return [
+        for (final s in stages)
+          _DolabimEntry(
+            itemType: 'stage',
+            itemId: s.itemId,
+            title: s.title,
+            subtitle: s.subtitle,
+            rarity: s.rarity,
+            priceCoins: s.priceCoins,
+            starter: s.starter,
+            setId: s.setId,
+          ),
+      ];
+    }
+    if (cat == 'victory') {
+      return [
+        for (final v in victories)
+          _DolabimEntry(
+            itemType: 'victory',
+            itemId: v.itemId,
+            title: v.title,
+            subtitle: v.subtitle,
+            rarity: v.rarity,
+            priceCoins: v.priceCoins,
+            starter: v.starter,
+            setId: v.setId,
+          ),
+      ];
+    }
+    if (cat == 'emote') {
+      return [
+        for (final e in emotes)
+          _DolabimEntry(
+            itemType: 'emote',
+            itemId: e.itemId,
+            title: e.title,
+            subtitle: e.subtitle,
+            rarity: e.rarity,
+            priceCoins: e.priceCoins,
+            starter: e.starter,
           ),
       ];
     }
@@ -187,11 +249,26 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
     ];
   }
 
+  Future<void> _saveEmoteLoadout(List<String> next) async {
+    if (next.isEmpty) return;
+    if (widget.onSaveEmoteLoadout != null) {
+      await widget.onSaveEmoteLoadout!(next);
+    } else {
+      await widget.onEquip(next.last);
+    }
+  }
+
   Future<void> _handleTap(_DolabimEntry entry) async {
     if (widget.busy) return;
     final owned = _isOwned(entry.itemType, entry.itemId);
     final equipped = _isEquipped(entry.itemType, entry.itemId);
-    if (owned && !equipped) {
+    if (entry.itemType == 'emote') {
+      if (owned && !equipped && widget.data.selectedEmotes.length < maxEmoteLoadout) {
+        final next = [...widget.data.selectedEmotes, entry.itemId];
+        await _saveEmoteLoadout(next);
+        return;
+      }
+    } else if (owned && !equipped) {
       await widget.onEquip(entry.itemId);
       return;
     }
@@ -231,7 +308,22 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
           await widget.onBuyCosmetic(entry.itemId, entry.priceCoins);
         }
       },
-      onEquip: () => widget.onEquip(entry.itemId),
+      onEquip: () async {
+        if (entry.itemType == 'emote') {
+          final current = List<String>.from(widget.data.selectedEmotes);
+          if (current.contains(entry.itemId)) {
+            if (current.length <= 1) return;
+            current.remove(entry.itemId);
+          } else if (current.length < maxEmoteLoadout) {
+            current.add(entry.itemId);
+          } else {
+            current[maxEmoteLoadout - 1] = entry.itemId;
+          }
+          await _saveEmoteLoadout(current);
+          return;
+        }
+        await widget.onEquip(entry.itemId);
+      },
     );
   }
 
@@ -254,8 +346,11 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
     const cats = [
       ('frame', 'Çerçeve', Icons.motion_photos_on_outlined),
       ('vs_card', 'Maç Kartı', Icons.style_outlined),
+      ('stage', 'Sahne', Icons.stadium_outlined),
+      ('victory', 'Kutlama', Icons.auto_awesome_outlined),
       ('avatar', 'Avatar', Icons.face_retouching_natural_outlined),
       ('kit', 'Forma', Icons.checkroom_outlined),
+      ('emote', 'Tepkiler', Icons.mood_rounded),
     ];
 
     final rarityDots = [
@@ -264,6 +359,10 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
       ('rare', 'Nadir', p.accent),
       ('standard', 'Standart', p.muted),
     ];
+
+    final emotes = widget.showcase.emotes.isNotEmpty
+        ? widget.showcase.emotes
+        : allCosmeticEmotes;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,25 +385,38 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            for (var i = 0; i < cats.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(
-                child: _CategoryButton(
-                  key: ValueKey('dolabim-cat-${cats[i].$1}'),
-                  icon: cats[i].$3,
-                  label: cats[i].$2,
-                  selected: _category == cats[i].$1,
-                  onTap: widget.busy
-                      ? null
-                      : () => setState(() => _category = cats[i].$1),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < cats.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 74),
+                  child: _CategoryButton(
+                    key: ValueKey('dolabim-cat-${cats[i].$1}'),
+                    icon: cats[i].$3,
+                    label: cats[i].$2,
+                    selected: _category == cats[i].$1,
+                    onTap: widget.busy
+                        ? null
+                        : () => setState(() => _category = cats[i].$1),
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
         const SizedBox(height: 10),
+        if (_category == 'emote') ...[
+          MatchdayEmoteDeckPanel(
+            loadout: widget.data.selectedEmotes,
+            emotes: emotes,
+            busy: widget.busy,
+            onSaveLoadout: _saveEmoteLoadout,
+          ),
+          const SizedBox(height: 10),
+        ],
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
@@ -573,11 +685,17 @@ class _DolabimTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
-              equipped
-                  ? 'Kuşanıldı'
-                  : owned
-                  ? 'Seç'
-                  : '${entry.priceCoins} Coin',
+              entry.itemType == 'emote'
+                  ? (equipped
+                        ? 'Destede ✓'
+                        : owned
+                        ? 'Desteye Ekle'
+                        : '${entry.priceCoins} Coin')
+                  : (equipped
+                        ? 'Kuşanıldı'
+                        : owned
+                        ? 'Seç'
+                        : '${entry.priceCoins} Coin'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,

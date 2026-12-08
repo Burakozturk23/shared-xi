@@ -334,11 +334,449 @@
       "secondaryColor": "#94A3B8"
     }
   ],
+  "stages": [
+    {
+      "itemId": "stage_pitch_default",
+      "itemType": "stage",
+      "title": "Ortak Saha Podyumu",
+      "subtitle": "Varsayılan maç sonu zafer sahnesi",
+      "rarity": "standard",
+      "priceCoins": 0,
+      "starter": true,
+      "category": "classic",
+      "primaryColor": "#132920",
+      "secondaryColor": "#33E6FF"
+    },
+    {
+      "itemId": "stage_gs_tribun",
+      "itemType": "stage",
+      "title": "Aslan Sahnesi",
+      "subtitle": "Sarı-Kırmızı meşaleli maç sonu kürsüsü",
+      "rarity": "epic",
+      "priceCoins": 380,
+      "category": "tribun",
+      "setId": "set_gs",
+      "primaryColor": "#6E1313",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "stage_fb_tribun",
+      "itemType": "stage",
+      "title": "Fener Tribün Sahnesi",
+      "subtitle": "Sarı-Lacivert projektörlü maç sonu kürsüsü",
+      "rarity": "epic",
+      "priceCoins": 380,
+      "category": "tribun",
+      "setId": "set_fb",
+      "primaryColor": "#102866",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "stage_bjk_tribun",
+      "itemType": "stage",
+      "title": "Kartal Kanatları",
+      "subtitle": "Siyah-Beyaz anıtsal maç sonu kürsüsü",
+      "rarity": "epic",
+      "priceCoins": 380,
+      "category": "tribun",
+      "setId": "set_bjk",
+      "primaryColor": "#171C1F",
+      "secondaryColor": "#DCE5E8"
+    },
+    {
+      "itemId": "stage_ts_tribun",
+      "itemType": "stage",
+      "title": "Fırtına Kürsüsü",
+      "subtitle": "Bordo-Mavi dalga ışıklı maç sonu sahnesi",
+      "rarity": "rare",
+      "priceCoins": 290,
+      "category": "tribun",
+      "setId": "set_ts",
+      "primaryColor": "#531127",
+      "secondaryColor": "#4CC3FF"
+    },
+    {
+      "itemId": "stage_ay_yildiz",
+      "itemType": "stage",
+      "title": "Millî Zafer Sahnesi",
+      "subtitle": "Ay-Yıldız özel gece tören kürsüsü",
+      "rarity": "legendary",
+      "priceCoins": 520,
+      "category": "milli",
+      "setId": "set_milli",
+      "primaryColor": "#7B1124",
+      "secondaryColor": "#F8FAFC"
+    },
+    {
+      "itemId": "stage_champion_gold",
+      "itemType": "stage",
+      "title": "Altın Şampiyon Podyumu",
+      "subtitle": "Altın Kupa ışıklı büyük final kürsüsü",
+      "rarity": "legendary",
+      "priceCoins": 580,
+      "category": "tema",
+      "setId": "set_gold",
+      "primaryColor": "#3A280A",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "stage_emerald_night",
+      "itemType": "stage",
+      "title": "Gece Stadyumu Podyumu",
+      "subtitle": "Zümrüt çim ve neon projektörlü kürsü",
+      "rarity": "rare",
+      "priceCoins": 280,
+      "category": "tema",
+      "setId": "set_night",
+      "primaryColor": "#0D2923",
+      "secondaryColor": "#C8FF3D"
+    },
+    {
+      "itemId": "stage_glacial",
+      "itemType": "stage",
+      "title": "Buzul Arena Kürsüsü",
+      "subtitle": "Kutup kristalli kış derbisi sahnesi",
+      "rarity": "epic",
+      "priceCoins": 360,
+      "category": "tema",
+      "setId": "set_ice",
+      "primaryColor": "#0F2B46",
+      "secondaryColor": "#7BE3FF"
+    }
+  ],
+  "victories": [
+    {
+      "itemId": "victory_pitch_default",
+      "itemType": "victory",
+      "title": "Santra Patlaması",
+      "subtitle": "Varsayılan maç sonu zafer efekti",
+      "rarity": "standard",
+      "priceCoins": 0,
+      "starter": true,
+      "category": "classic",
+      "effect": "burst",
+      "primaryColor": "#152A22",
+      "secondaryColor": "#33E6FF"
+    },
+    {
+      "itemId": "victory_gs_tribun",
+      "itemType": "victory",
+      "title": "Sarı-Kırmızı Aslan",
+      "subtitle": "Maçı kazandığında iki ekranda ateşli aslan kutlaması oynar",
+      "rarity": "legendary",
+      "priceCoins": 560,
+      "category": "tribun",
+      "effect": "ember",
+      "setId": "set_gs",
+      "primaryColor": "#8C1515",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "victory_fb_tribun",
+      "itemType": "victory",
+      "title": "Altın Yıldız Şöleni",
+      "subtitle": "Maçı kazandığında iki ekranda şimşekli yıldız kutlaması oynar",
+      "rarity": "legendary",
+      "priceCoins": 560,
+      "category": "tribun",
+      "effect": "bolts",
+      "setId": "set_fb",
+      "primaryColor": "#102866",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "victory_bjk_tribun",
+      "itemType": "victory",
+      "title": "Siyah-Beyaz Kartal",
+      "subtitle": "Maçı kazandığında iki ekranda gümüş kanat kutlaması oynar",
+      "rarity": "legendary",
+      "priceCoins": 560,
+      "category": "tribun",
+      "effect": "feathers",
+      "setId": "set_bjk",
+      "primaryColor": "#171C1F",
+      "secondaryColor": "#DCE5E8"
+    },
+    {
+      "itemId": "victory_ts_tribun",
+      "itemType": "victory",
+      "title": "Karadeniz Fırtınası",
+      "subtitle": "Maçı kazandığında iki ekranda dalga kalkanı kutlaması oynar",
+      "rarity": "epic",
+      "priceCoins": 420,
+      "category": "tribun",
+      "effect": "waves",
+      "setId": "set_ts",
+      "primaryColor": "#531127",
+      "secondaryColor": "#4CC3FF"
+    },
+    {
+      "itemId": "victory_ay_yildiz",
+      "itemType": "victory",
+      "title": "Millî Zafer Madalyonu",
+      "subtitle": "Maçı kazandığında iki ekranda ay-yıldız töreni oynar",
+      "rarity": "legendary",
+      "priceCoins": 620,
+      "category": "milli",
+      "effect": "stars",
+      "setId": "set_milli",
+      "primaryColor": "#7B1124",
+      "secondaryColor": "#F8FAFC"
+    },
+    {
+      "itemId": "victory_champion_gold",
+      "itemType": "victory",
+      "title": "Altın Kupa Yağmuru",
+      "subtitle": "Maçı kazandığında iki ekranda altın konfeti kutlaması oynar",
+      "rarity": "legendary",
+      "priceCoins": 680,
+      "category": "tema",
+      "effect": "confetti",
+      "setId": "set_gold",
+      "primaryColor": "#3A280A",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "victory_emerald_night",
+      "itemType": "victory",
+      "title": "Ortak Saha Projektörü",
+      "subtitle": "Maçı kazandığında iki ekranda zümrüt stadyum şöleni oynar",
+      "rarity": "epic",
+      "priceCoins": 420,
+      "category": "tema",
+      "effect": "beams",
+      "setId": "set_night",
+      "primaryColor": "#0D2923",
+      "secondaryColor": "#C8FF3D"
+    }
+  ],
+  "emotes": [
+    {
+      "itemId": "emote_gg",
+      "itemType": "emote",
+      "title": "GG",
+      "subtitle": "Saygılı maç selamı",
+      "rarity": "standard",
+      "priceCoins": 0,
+      "starter": true,
+      "category": "classic",
+      "motif": "handshake",
+      "primaryColor": "#132B22",
+      "secondaryColor": "#33E6FF"
+    },
+    {
+      "itemId": "emote_hadi",
+      "itemType": "emote",
+      "title": "Hadi be!",
+      "subtitle": "Kaçan fırsat tepkisi",
+      "rarity": "standard",
+      "priceCoins": 0,
+      "starter": true,
+      "category": "classic",
+      "motif": "spark",
+      "primaryColor": "#1C252E",
+      "secondaryColor": "#FBBF24"
+    },
+    {
+      "itemId": "emote_helal",
+      "itemType": "emote",
+      "title": "Helal!",
+      "subtitle": "İyi hamleye alkış",
+      "rarity": "standard",
+      "priceCoins": 0,
+      "starter": true,
+      "category": "classic",
+      "motif": "clap",
+      "primaryColor": "#123020",
+      "secondaryColor": "#C8FF3D"
+    },
+    {
+      "itemId": "emote_yok_artik",
+      "itemType": "emote",
+      "title": "Yok artık!",
+      "subtitle": "Şaşırtıcı hamle tepkisi",
+      "rarity": "standard",
+      "priceCoins": 0,
+      "starter": true,
+      "category": "classic",
+      "motif": "bolt",
+      "primaryColor": "#132938",
+      "secondaryColor": "#33E6FF"
+    },
+    {
+      "itemId": "emote_eyvah",
+      "itemType": "emote",
+      "title": "Eyvah...",
+      "subtitle": "Zor pozisyon tepkisi",
+      "rarity": "standard",
+      "priceCoins": 120,
+      "category": "classic",
+      "motif": "sweat",
+      "primaryColor": "#1D2935",
+      "secondaryColor": "#94A3B8"
+    },
+    {
+      "itemId": "emote_rahat_ol",
+      "itemType": "emote",
+      "title": "Rahat ol",
+      "subtitle": "Soğukkanlı taktik mesajı",
+      "rarity": "standard",
+      "priceCoins": 140,
+      "category": "classic",
+      "motif": "shades",
+      "primaryColor": "#142D24",
+      "secondaryColor": "#6EE7B7"
+    },
+    {
+      "itemId": "emote_sure_bitiyor",
+      "itemType": "emote",
+      "title": "Süre!",
+      "subtitle": "Kronometre baskısı",
+      "rarity": "standard",
+      "priceCoins": 140,
+      "category": "classic",
+      "motif": "clock",
+      "primaryColor": "#2A1F14",
+      "secondaryColor": "#FB923C"
+    },
+    {
+      "itemId": "emote_tam_isabet",
+      "itemType": "emote",
+      "title": "Tam isabet!",
+      "subtitle": "Noktayı koyan hamle",
+      "rarity": "standard",
+      "priceCoins": 150,
+      "category": "classic",
+      "motif": "target",
+      "primaryColor": "#102B26",
+      "secondaryColor": "#20D47B"
+    },
+    {
+      "itemId": "emote_bunu_bilemezsin",
+      "itemType": "emote",
+      "title": "Bunu bilemezsin",
+      "subtitle": "Zor soru meydan okuması",
+      "rarity": "rare",
+      "priceCoins": 220,
+      "category": "tema",
+      "motif": "smirk",
+      "primaryColor": "#16283D",
+      "secondaryColor": "#38BDF8"
+    },
+    {
+      "itemId": "emote_var_inceleme",
+      "itemType": "emote",
+      "title": "VAR!",
+      "subtitle": "Hakem ekranına bakış",
+      "rarity": "rare",
+      "priceCoins": 220,
+      "category": "tema",
+      "motif": "var",
+      "primaryColor": "#1A2234",
+      "secondaryColor": "#33E6FF"
+    },
+    {
+      "itemId": "emote_kirmizi_kart",
+      "itemType": "emote",
+      "title": "Kırmızı!",
+      "subtitle": "Sert hamleye kart tepkisi",
+      "rarity": "rare",
+      "priceCoins": 240,
+      "category": "tema",
+      "motif": "card",
+      "primaryColor": "#4A1419",
+      "secondaryColor": "#FF5C68"
+    },
+    {
+      "itemId": "emote_doksandan",
+      "itemType": "emote",
+      "title": "90'dan!",
+      "subtitle": "Son saniye gol sevinci",
+      "rarity": "rare",
+      "priceCoins": 240,
+      "category": "tema",
+      "motif": "goal",
+      "primaryColor": "#123124",
+      "secondaryColor": "#C8FF3D"
+    },
+    {
+      "itemId": "emote_aslan_kukrer",
+      "itemType": "emote",
+      "title": "Aslan!",
+      "subtitle": "Sarı-Kırmızı tribün tepkisi",
+      "rarity": "epic",
+      "priceCoins": 320,
+      "category": "tribun",
+      "motif": "lion",
+      "primaryColor": "#6E1313",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "emote_fener_alevi",
+      "itemType": "emote",
+      "title": "Fener!",
+      "subtitle": "Sarı-Lacivert tribün tepkisi",
+      "rarity": "epic",
+      "priceCoins": 320,
+      "category": "tribun",
+      "motif": "star",
+      "primaryColor": "#102866",
+      "secondaryColor": "#FFD86B"
+    },
+    {
+      "itemId": "emote_kartal_pencesi",
+      "itemType": "emote",
+      "title": "Kartal!",
+      "subtitle": "Siyah-Beyaz tribün tepkisi",
+      "rarity": "epic",
+      "priceCoins": 320,
+      "category": "tribun",
+      "motif": "eagle",
+      "primaryColor": "#171C1F",
+      "secondaryColor": "#DCE5E8"
+    },
+    {
+      "itemId": "emote_firtina_kopar",
+      "itemType": "emote",
+      "title": "Fırtına!",
+      "subtitle": "Bordo-Mavi tribün tepkisi",
+      "rarity": "epic",
+      "priceCoins": 300,
+      "category": "tribun",
+      "motif": "wave",
+      "primaryColor": "#531127",
+      "secondaryColor": "#4CC3FF"
+    },
+    {
+      "itemId": "emote_ay_yildiz_selam",
+      "itemType": "emote",
+      "title": "Bizim Çocuklar!",
+      "subtitle": "Ay-Yıldız millî tepkisi",
+      "rarity": "legendary",
+      "priceCoins": 420,
+      "category": "milli",
+      "motif": "crescent",
+      "primaryColor": "#7B1124",
+      "secondaryColor": "#F8FAFC"
+    },
+    {
+      "itemId": "emote_sampiyon_taci",
+      "itemType": "emote",
+      "title": "Kupa Bizim!",
+      "subtitle": "Şampiyonluk tacı tepkisi",
+      "rarity": "legendary",
+      "priceCoins": 450,
+      "category": "tema",
+      "motif": "crown",
+      "primaryColor": "#3A280A",
+      "secondaryColor": "#FFD86B"
+    }
+  ],
   "bundles": [
     {
       "bundleId": "set_gs",
       "title": "Sarı-Kırmızı Tribün",
-      "subtitle": "Özel çerçeve, maç kartı ve özgün tribün forması",
+      "subtitle": "Çerçeve, maç kartı, forma, maç sonu sahnesi ve zafer kutlaması",
       "category": "tribun",
       "categoryLabel": "Tribün Serisi",
       "rarity": "legendary",
@@ -346,13 +784,15 @@
       "items": [
         { "itemType": "frame", "itemId": "frame_gs_tribun" },
         { "itemType": "vs_card", "itemId": "vs_gs_tribun" },
-        { "itemType": "kit", "itemId": "kit_galatasaray" }
+        { "itemType": "kit", "itemId": "kit_galatasaray" },
+        { "itemType": "stage", "itemId": "stage_gs_tribun" },
+        { "itemType": "victory", "itemId": "victory_gs_tribun" }
       ]
     },
     {
       "bundleId": "set_fb",
       "title": "Sarı-Lacivert Tribün",
-      "subtitle": "Özel çerçeve, maç kartı ve özgün tribün forması",
+      "subtitle": "Çerçeve, maç kartı, forma, maç sonu sahnesi ve zafer kutlaması",
       "category": "tribun",
       "categoryLabel": "Tribün Serisi",
       "rarity": "legendary",
@@ -360,13 +800,15 @@
       "items": [
         { "itemType": "frame", "itemId": "frame_fb_tribun" },
         { "itemType": "vs_card", "itemId": "vs_fb_tribun" },
-        { "itemType": "kit", "itemId": "kit_fenerbahce" }
+        { "itemType": "kit", "itemId": "kit_fenerbahce" },
+        { "itemType": "stage", "itemId": "stage_fb_tribun" },
+        { "itemType": "victory", "itemId": "victory_fb_tribun" }
       ]
     },
     {
       "bundleId": "set_bjk",
       "title": "Siyah-Beyaz Tribün",
-      "subtitle": "Özel çerçeve, maç kartı ve özgün tribün forması",
+      "subtitle": "Çerçeve, maç kartı, forma, maç sonu sahnesi ve zafer kutlaması",
       "category": "tribun",
       "categoryLabel": "Tribün Serisi",
       "rarity": "legendary",
@@ -374,13 +816,15 @@
       "items": [
         { "itemType": "frame", "itemId": "frame_bjk_tribun" },
         { "itemType": "vs_card", "itemId": "vs_bjk_tribun" },
-        { "itemType": "kit", "itemId": "kit_besiktas" }
+        { "itemType": "kit", "itemId": "kit_besiktas" },
+        { "itemType": "stage", "itemId": "stage_bjk_tribun" },
+        { "itemType": "victory", "itemId": "victory_bjk_tribun" }
       ]
     },
     {
       "bundleId": "set_ts",
       "title": "Bordo-Mavi Tribün",
-      "subtitle": "Özel çerçeve, maç kartı ve özgün tribün forması",
+      "subtitle": "Çerçeve, maç kartı, forma, maç sonu sahnesi ve zafer kutlaması",
       "category": "tribun",
       "categoryLabel": "Tribün Serisi",
       "rarity": "epic",
@@ -388,26 +832,30 @@
       "items": [
         { "itemType": "frame", "itemId": "frame_ts_tribun" },
         { "itemType": "vs_card", "itemId": "vs_ts_tribun" },
-        { "itemType": "kit", "itemId": "kit_trabzonspor" }
+        { "itemType": "kit", "itemId": "kit_trabzonspor" },
+        { "itemType": "stage", "itemId": "stage_ts_tribun" },
+        { "itemType": "victory", "itemId": "victory_ts_tribun" }
       ]
     },
     {
       "bundleId": "set_milli",
       "title": "Ay-Yıldız Gecesi",
-      "subtitle": "Ay-Yıldız halesi ve Millî Arena maç kartı",
+      "subtitle": "Ay-Yıldız halesi, Millî Arena kartı, zafer sahnesi ve kutlama",
       "category": "milli",
       "categoryLabel": "Millî Seri",
       "rarity": "legendary",
       "discountPct": 25,
       "items": [
         { "itemType": "frame", "itemId": "frame_ay_yildiz" },
-        { "itemType": "vs_card", "itemId": "vs_ay_yildiz" }
+        { "itemType": "vs_card", "itemId": "vs_ay_yildiz" },
+        { "itemType": "stage", "itemId": "stage_ay_yildiz" },
+        { "itemType": "victory", "itemId": "victory_ay_yildiz" }
       ]
     },
     {
       "bundleId": "set_gold",
       "title": "Altın Kupa",
-      "subtitle": "Şampiyonluk tacı, altın kart ve Retro Kaptan forması",
+      "subtitle": "Şampiyonluk tacı, altın kart, forma, podyum sahnesi ve zafer kutlaması",
       "category": "tema",
       "categoryLabel": "Şampiyonluk Teması",
       "rarity": "legendary",
@@ -415,13 +863,15 @@
       "items": [
         { "itemType": "frame", "itemId": "frame_champion_gold" },
         { "itemType": "vs_card", "itemId": "vs_champion_gold" },
-        { "itemType": "kit", "itemId": "kit_retro" }
+        { "itemType": "kit", "itemId": "kit_retro" },
+        { "itemType": "stage", "itemId": "stage_champion_gold" },
+        { "itemType": "victory", "itemId": "victory_champion_gold" }
       ]
     },
     {
       "bundleId": "set_night",
       "title": "Gece Stadyumu",
-      "subtitle": "Işıklı zümrüt çerçeve, kart ve Gece Sahası forması",
+      "subtitle": "Zümrüt çerçeve, kart, forma, projektör sahnesi ve kutlama",
       "category": "tema",
       "categoryLabel": "Maç Günü Teması",
       "rarity": "epic",
@@ -429,13 +879,15 @@
       "items": [
         { "itemType": "frame", "itemId": "frame_emerald_night" },
         { "itemType": "vs_card", "itemId": "vs_emerald_night" },
-        { "itemType": "kit", "itemId": "kit_midnight" }
+        { "itemType": "kit", "itemId": "kit_midnight" },
+        { "itemType": "stage", "itemId": "stage_emerald_night" },
+        { "itemType": "victory", "itemId": "victory_emerald_night" }
       ]
     },
     {
       "bundleId": "set_ice",
       "title": "Buzul Derbi",
-      "subtitle": "Kış temalı kristal çerçeve, kart ve Buz Mavisi forma",
+      "subtitle": "Kış temalı kristal çerçeve, kart, forma ve Buzul Arena kürsüsü",
       "category": "tema",
       "categoryLabel": "Kış Teması",
       "rarity": "epic",
@@ -443,7 +895,8 @@
       "items": [
         { "itemType": "frame", "itemId": "frame_glacial" },
         { "itemType": "vs_card", "itemId": "vs_glacial" },
-        { "itemType": "kit", "itemId": "kit_ice" }
+        { "itemType": "kit", "itemId": "kit_ice" },
+        { "itemType": "stage", "itemId": "stage_glacial" }
       ]
     }
   ],
@@ -472,7 +925,11 @@
         "speedster_bolt",
         "tactician_board",
         "kit_sunrise",
-        "kit_forest"
+        "kit_forest",
+        "emote_eyvah",
+        "emote_rahat_ol",
+        "emote_sure_bitiyor",
+        "emote_tam_isabet"
       ]
     },
     {
@@ -508,7 +965,21 @@
         "frame_gs_tribun",
         "frame_fb_tribun",
         "night_owl",
-        "champion_cup"
+        "champion_cup",
+        "stage_ts_tribun",
+        "stage_emerald_night",
+        "stage_gs_tribun",
+        "stage_fb_tribun",
+        "stage_bjk_tribun",
+        "stage_glacial",
+        "victory_ts_tribun",
+        "victory_emerald_night",
+        "emote_bunu_bilemezsin",
+        "emote_var_inceleme",
+        "emote_kirmizi_kart",
+        "emote_doksandan",
+        "emote_firtina_kopar",
+        "emote_kartal_pencesi"
       ]
     },
     {
@@ -545,7 +1016,18 @@
         "persona_ricardo_quaresma",
         "persona_alex_de_souza",
         "persona_pele",
-        "persona_diego_maradona"
+        "persona_diego_maradona",
+        "stage_ay_yildiz",
+        "stage_champion_gold",
+        "victory_gs_tribun",
+        "victory_fb_tribun",
+        "victory_bjk_tribun",
+        "victory_ay_yildiz",
+        "victory_champion_gold",
+        "emote_aslan_kukrer",
+        "emote_fener_alevi",
+        "emote_ay_yildiz_selam",
+        "emote_sampiyon_taci"
       ]
     }
   ]

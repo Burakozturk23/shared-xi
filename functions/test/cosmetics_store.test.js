@@ -10,9 +10,12 @@ const funded = (coins = 5000, extra = {}) =>
   harness({economyState: {alice: {balances: {coins}, ...extra}}});
 
 test("cosmetics_v1 config integrity and all references resolve cleanly", () => {
-  const {frames, vsCards, bundles, crates} = cosmetics.config;
+  const {frames, vsCards, stages, victories, emotes, bundles, crates} = cosmetics.config;
   assert.equal(frames.length, 14);
   assert.equal(vsCards.length, 12);
+  assert.equal(stages.length, 9);
+  assert.equal(victories.length, 8);
+  assert.equal(emotes.length, 18);
   assert.equal(bundles.length, 8);
   assert.equal(crates.length, 3);
 
@@ -21,9 +24,15 @@ test("cosmetics_v1 config integrity and all references resolve cleanly", () => {
   );
   const frameIds = new Set(frames.map((f) => f.itemId));
   const vsIds = new Set(vsCards.map((c) => c.itemId));
+  const stageIds = new Set(stages.map((s) => s.itemId));
+  const victoryIds = new Set(victories.map((v) => v.itemId));
+  const emoteIds = new Set(emotes.map((e) => e.itemId));
 
   assert.equal(frameIds.size, 14);
   assert.equal(vsIds.size, 12);
+  assert.equal(stageIds.size, 9);
+  assert.equal(victoryIds.size, 8);
+  assert.equal(emoteIds.size, 18);
 
   for (const bundle of bundles) {
     assert.ok(bundle.items.length >= 2, bundle.bundleId + " has items");
@@ -32,16 +41,29 @@ test("cosmetics_v1 config integrity and all references resolve cleanly", () => {
         assert.ok(frameIds.has(ref.itemId), "missing frame " + ref.itemId);
       } else if (ref.itemType === "vs_card") {
         assert.ok(vsIds.has(ref.itemId), "missing vs_card " + ref.itemId);
+      } else if (ref.itemType === "stage") {
+        assert.ok(stageIds.has(ref.itemId), "missing stage " + ref.itemId);
+      } else if (ref.itemType === "victory") {
+        assert.ok(victoryIds.has(ref.itemId), "missing victory " + ref.itemId);
+      } else if (ref.itemType === "emote") {
+        assert.ok(emoteIds.has(ref.itemId), "missing emote " + ref.itemId);
       } else {
         assert.ok(enabledOfferIds.has(ref.itemId), "missing legacy item " + ref.itemId);
       }
     }
   }
 
-  const allResolvableIds = new Set([...frameIds, ...vsIds, ...enabledOfferIds]);
-  assert.equal(crates[0].pool.length, 13);
-  assert.equal(crates[1].pool.length, 22);
-  assert.equal(crates[2].pool.length, 24);
+  const allResolvableIds = new Set([
+    ...frameIds,
+    ...vsIds,
+    ...stageIds,
+    ...victoryIds,
+    ...emoteIds,
+    ...enabledOfferIds,
+  ]);
+  assert.equal(crates[0].pool.length, 17);
+  assert.equal(crates[1].pool.length, 36);
+  assert.equal(crates[2].pool.length, 35);
   for (const crate of crates) {
     for (const id of crate.pool) {
       assert.ok(allResolvableIds.has(id), crate.crateId + " unresolved pool item " + id);
@@ -59,10 +81,16 @@ test("getStoreCatalog exposes cosmetics showcase while preserving legacy contrac
   assert.equal(res.offers.length, enabledLegacyCount);
   assert.equal(res.selectedFrameId, cosmetics.starterFrameId);
   assert.equal(res.selectedVsCardId, cosmetics.starterVsCardId);
+  assert.equal(res.selectedStageId, cosmetics.starterStageId);
+  assert.equal(res.selectedVictoryId, cosmetics.starterVictoryId);
+  assert.deepEqual(res.selectedEmotes, cosmetics.defaultEmoteLoadout);
 
   assert.ok(res.cosmetics);
   assert.equal(res.cosmetics.frames.length, 14);
   assert.equal(res.cosmetics.vsCards.length, 12);
+  assert.equal(res.cosmetics.stages.length, 9);
+  assert.equal(res.cosmetics.victories.length, 8);
+  assert.equal(res.cosmetics.emotes.length, 18);
   assert.equal(res.cosmetics.bundles.length, 8);
   assert.equal(res.cosmetics.crates.length, 3);
   assert.ok(res.cosmetics.featuredBundle.bundleId);
@@ -177,7 +205,7 @@ test("purchaseStoreBundle supports full purchase, dynamic kit deduction, replay 
     requestId: "req_bundle_full_001",
   });
   assert.equal(buyFull.purchased, true);
-  assert.equal(buyFull.grantedItemIds.length, 3);
+  assert.equal(buyFull.grantedItemIds.length, 5);
   assert.equal(buyFull.coins, 3000 - bjkQuoteFull.finalPriceCoins);
 
   // Pre-owned kit_besiktas deducts kit cost before -25% discount
@@ -188,33 +216,38 @@ test("purchaseStoreBundle supports full purchase, dynamic kit deduction, replay 
   });
   const catPartial = await hPartial.call("getStoreCatalog");
   const bjkPartial = catPartial.cosmetics.bundles.find((b) => b.bundleId === "set_bjk");
-  assert.equal(bjkPartial.remainingPriceCoins, 800);
-  assert.equal(bjkPartial.finalPriceCoins, 600);
+  assert.equal(bjkPartial.remainingPriceCoins, 1740);
+  assert.equal(bjkPartial.finalPriceCoins, 1305);
   assert.deepEqual(bjkPartial.ownedItemIds, ["kit_besiktas"]);
 
   const reqPartial = "req_bundle_partial_001";
   const buyPartial = await hPartial.call("purchaseStoreBundle", {
     bundleId: "set_bjk",
-    expectedPriceCoins: 600,
+    expectedPriceCoins: 1305,
     requestId: reqPartial,
   });
   assert.equal(buyPartial.ok, true);
   assert.equal(buyPartial.purchased, true);
-  assert.equal(buyPartial.priceCoins, 600);
-  assert.equal(buyPartial.coins, 1400);
-  assert.deepEqual(buyPartial.grantedItemIds.sort(), ["frame_bjk_tribun", "vs_bjk_tribun"]);
+  assert.equal(buyPartial.priceCoins, 1305);
+  assert.equal(buyPartial.coins, 695);
+  assert.deepEqual(
+      buyPartial.grantedItemIds.sort(),
+      ["frame_bjk_tribun", "stage_bjk_tribun", "victory_bjk_tribun", "vs_bjk_tribun"],
+  );
   assert.ok(hPartial.read("economyState/alice/inventory/frame_bjk_tribun"));
   assert.ok(hPartial.read("economyState/alice/inventory/vs_bjk_tribun"));
+  assert.ok(hPartial.read("economyState/alice/inventory/stage_bjk_tribun"));
+  assert.ok(hPartial.read("economyState/alice/inventory/victory_bjk_tribun"));
 
   // Idempotent replay
   const replay = await hPartial.call("purchaseStoreBundle", {
     bundleId: "set_bjk",
-    expectedPriceCoins: 600,
+    expectedPriceCoins: 1305,
     requestId: reqPartial,
   });
   assert.equal(replay.purchased, false);
   assert.equal(replay.replayed, true);
-  assert.equal(replay.coins, 1400);
+  assert.equal(replay.coins, 695);
 
   // All owned -> zero debit
   const allOwnedRes = await hPartial.call("purchaseStoreBundle", {
@@ -225,7 +258,7 @@ test("purchaseStoreBundle supports full purchase, dynamic kit deduction, replay 
   assert.equal(allOwnedRes.purchased, false);
   assert.equal(allOwnedRes.alreadyOwned, true);
   assert.equal(allOwnedRes.priceCoins, 0);
-  assert.equal(allOwnedRes.coins, 1400);
+  assert.equal(allOwnedRes.coins, 695);
 });
 
 test("openStoreCrate enforces odds sum, duplicate protection, deterministic replay and full pool guard", async () => {
@@ -286,61 +319,180 @@ test("openStoreCrate enforces odds sum, duplicate protection, deterministic repl
   assert.equal(h.read("economyState/alice/balances/coins"), coinsBefore);
 });
 
-test("equipStoreItem equips owned and starter/none frames & vsCards and rejects unowned", async () => {
-  const h = funded(500, {
+test(
+    "equipStoreItem equips owned and starter/none frames, vsCards, stages & victories and rejects unowned",
+    async () => {
+      const h = funded(500, {
+        inventory: {
+          frame_bjk_tribun: {itemId: "frame_bjk_tribun", itemType: "frame", quantity: 1},
+          vs_bjk_tribun: {itemId: "vs_bjk_tribun", itemType: "vs_card", quantity: 1},
+          stage_bjk_tribun: {itemId: "stage_bjk_tribun", itemType: "stage", quantity: 1},
+          victory_bjk_tribun: {itemId: "victory_bjk_tribun", itemType: "victory", quantity: 1},
+        },
+      });
+
+      // Unowned items are rejected with permission-denied
+      await assert.rejects(
+          () => h.call("equipStoreItem", {itemId: "frame_gs_tribun"}),
+          {code: "permission-denied"},
+      );
+      await assert.rejects(
+          () => h.call("equipStoreItem", {itemId: "vs_gs_tribun"}),
+          {code: "permission-denied"},
+      );
+      await assert.rejects(
+          () => h.call("equipStoreItem", {itemId: "stage_gs_tribun"}),
+          {code: "permission-denied"},
+      );
+      await assert.rejects(
+          () => h.call("equipStoreItem", {itemId: "victory_gs_tribun"}),
+          {code: "permission-denied"},
+      );
+
+      // Owned frame, vsCard, stage & victory equip cleanly and project to users/
+      const eqFrame = await h.call("equipStoreItem", {itemId: "frame_bjk_tribun"});
+      assert.deepEqual(eqFrame, {ok: true});
+      assert.equal(h.read("users/alice/frameId"), "frame_bjk_tribun");
+
+      const eqVs = await h.call("equipStoreItem", {itemId: "vs_bjk_tribun"});
+      assert.deepEqual(eqVs, {ok: true});
+      assert.equal(h.read("users/alice/vsCardId"), "vs_bjk_tribun");
+
+      const eqStage = await h.call("equipStoreItem", {itemId: "stage_bjk_tribun"});
+      assert.deepEqual(eqStage, {ok: true});
+      assert.equal(h.read("users/alice/stageId"), "stage_bjk_tribun");
+
+      const eqVictory = await h.call("equipStoreItem", {itemId: "victory_bjk_tribun"});
+      assert.deepEqual(eqVictory, {ok: true});
+      assert.equal(h.read("users/alice/victoryId"), "victory_bjk_tribun");
+
+      const eqCatalog = await h.call("getStoreCatalog");
+      assert.equal(eqCatalog.selectedFrameId, "frame_bjk_tribun");
+      assert.equal(eqCatalog.selectedVsCardId, "vs_bjk_tribun");
+      assert.equal(eqCatalog.selectedStageId, "stage_bjk_tribun");
+      assert.equal(eqCatalog.selectedVictoryId, "victory_bjk_tribun");
+
+      // Starter and none equip cleanly; *_none clears users/$uid field while catalog resolves to starter
+      await h.call("equipStoreItem", {itemId: "frame_none"});
+      assert.equal(h.read("users/alice/frameId"), "");
+
+      await h.call("equipStoreItem", {itemId: "vs_none"});
+      assert.equal(h.read("users/alice/vsCardId"), "");
+
+      await h.call("equipStoreItem", {itemId: "stage_none"});
+      assert.equal(h.read("users/alice/stageId"), "");
+
+      await h.call("equipStoreItem", {itemId: "victory_none"});
+      assert.equal(h.read("users/alice/victoryId"), "");
+
+      const noneCatalog = await h.call("getStoreCatalog");
+      assert.equal(noneCatalog.selectedFrameId, "frame_stadium_ring");
+      assert.equal(noneCatalog.selectedVsCardId, "vs_pitch_default");
+      assert.equal(noneCatalog.selectedStageId, "stage_pitch_default");
+      assert.equal(noneCatalog.selectedVictoryId, "victory_pitch_default");
+
+      await h.call("equipStoreItem", {itemId: "frame_stadium_ring"});
+      assert.equal(h.read("users/alice/frameId"), "frame_stadium_ring");
+
+      await h.call("equipStoreItem", {itemId: "vs_pitch_default"});
+      assert.equal(h.read("users/alice/vsCardId"), "vs_pitch_default");
+
+      await h.call("equipStoreItem", {itemId: "stage_pitch_default"});
+      assert.equal(h.read("users/alice/stageId"), "stage_pitch_default");
+
+      await h.call("equipStoreItem", {itemId: "victory_pitch_default"});
+      assert.equal(h.read("users/alice/victoryId"), "victory_pitch_default");
+    },
+);
+
+test("equipStoreItem saves, reorders, quick-equips and validates emoteLoadout", async () => {
+  const h = funded(5000, {
     inventory: {
-      frame_bjk_tribun: {itemId: "frame_bjk_tribun", itemType: "frame", quantity: 1},
-      vs_bjk_tribun: {itemId: "vs_bjk_tribun", itemType: "vs_card", quantity: 1},
+      emote_eyvah: {itemId: "emote_eyvah", itemType: "emote", quantity: 1},
+      emote_var_inceleme: {itemId: "emote_var_inceleme", itemType: "emote", quantity: 1},
+      emote_rahat_ol: {itemId: "emote_rahat_ol", itemType: "emote", quantity: 1},
+      emote_sure_bitiyor: {itemId: "emote_sure_bitiyor", itemType: "emote", quantity: 1},
     },
   });
 
-  // Unowned items are rejected with permission-denied
+  // Unowned emote loadout rejected
   await assert.rejects(
-      () => h.call("equipStoreItem", {itemId: "frame_gs_tribun"}),
-      {code: "permission-denied"},
-  );
-  await assert.rejects(
-      () => h.call("equipStoreItem", {itemId: "vs_gs_tribun"}),
+      () => h.call("equipStoreItem", {emoteLoadout: ["emote_gg", "emote_kartal_pencesi"]}),
       {code: "permission-denied"},
   );
 
-  // Owned frame & vsCard equip cleanly and project to users/
-  const eqFrame = await h.call("equipStoreItem", {itemId: "frame_bjk_tribun"});
-  assert.deepEqual(eqFrame, {ok: true});
-  assert.equal(h.read("users/alice/frameId"), "frame_bjk_tribun");
+  // Empty loadout rejected
+  await assert.rejects(
+      () => h.call("equipStoreItem", {emoteLoadout: []}),
+      {code: "invalid-argument"},
+  );
 
-  const eqVs = await h.call("equipStoreItem", {itemId: "vs_bjk_tribun"});
-  assert.deepEqual(eqVs, {ok: true});
-  assert.equal(h.read("users/alice/vsCardId"), "vs_bjk_tribun");
+  // >6 loadout rejected
+  await assert.rejects(
+      () => h.call("equipStoreItem", {
+        emoteLoadout: [
+          "emote_gg",
+          "emote_hadi",
+          "emote_helal",
+          "emote_yok_artik",
+          "emote_eyvah",
+          "emote_var_inceleme",
+          "emote_rahat_ol",
+        ],
+      }),
+      {code: "invalid-argument"},
+  );
 
-  const eqCatalog = await h.call("getStoreCatalog");
-  assert.equal(eqCatalog.selectedFrameId, "frame_bjk_tribun");
-  assert.equal(eqCatalog.selectedVsCardId, "vs_bjk_tribun");
+  // Save + reorder 6-slot loadout deduplicated
+  const saveRes = await h.call("equipStoreItem", {
+    emoteLoadout: [
+      "emote_var_inceleme",
+      "emote_gg",
+      "emote_var_inceleme",
+      "emote_helal",
+      "emote_eyvah",
+    ],
+  });
+  assert.deepEqual(saveRes.selectedEmotes, [
+    "emote_var_inceleme",
+    "emote_gg",
+    "emote_helal",
+    "emote_eyvah",
+  ]);
+  assert.equal(h.read("users/alice/emoteLoadout"), "emote_var_inceleme,emote_gg,emote_helal,emote_eyvah");
 
-  // Starter and none equip cleanly; *_none clears users/$uid field while catalog resolves to starter
-  await h.call("equipStoreItem", {itemId: "frame_none"});
-  assert.equal(h.read("users/alice/frameId"), "");
+  // Single-item equip appends when <6 and replaces slot 5 when already 6
+  const addAlk = await h.call("equipStoreItem", {itemId: "emote_rahat_ol"});
+  assert.equal(addAlk.selectedEmotes.length, 5);
+  assert.equal(addAlk.selectedEmotes[4], "emote_rahat_ol");
 
-  await h.call("equipStoreItem", {itemId: "vs_none"});
-  assert.equal(h.read("users/alice/vsCardId"), "");
+  await h.call("equipStoreItem", {itemId: "emote_yok_artik"});
+  const replaceSlot5 = await h.call("equipStoreItem", {itemId: "emote_sure_bitiyor"});
+  assert.equal(replaceSlot5.selectedEmotes.length, 6);
+  assert.equal(replaceSlot5.selectedEmotes[5], "emote_sure_bitiyor");
 
-  const noneCatalog = await h.call("getStoreCatalog");
-  assert.equal(noneCatalog.selectedFrameId, "frame_stadium_ring");
-  assert.equal(noneCatalog.selectedVsCardId, "vs_pitch_default");
-
-  await h.call("equipStoreItem", {itemId: "frame_stadium_ring"});
-  assert.equal(h.read("users/alice/frameId"), "frame_stadium_ring");
-
-  await h.call("equipStoreItem", {itemId: "vs_pitch_default"});
-  assert.equal(h.read("users/alice/vsCardId"), "vs_pitch_default");
+  const catAfter = await h.call("getStoreCatalog");
+  assert.deepEqual(catAfter.selectedEmotes, replaceSlot5.selectedEmotes);
 });
 
-test("database.rules.json defines server-only validation for users/$uid frameId and vsCardId", () => {
-  const userRules = databaseRules.rules.users["$uid"];
-  assert.ok(userRules.frameId, "users/$uid/frameId rule missing");
-  assert.ok(userRules.vsCardId, "users/$uid/vsCardId rule missing");
-  assert.equal(typeof userRules.frameId[".validate"], "string");
-  assert.equal(typeof userRules.vsCardId[".validate"], "string");
-  assert.match(userRules.frameId[".validate"], /newData\.isString\(\)/);
-  assert.match(userRules.vsCardId[".validate"], /newData\.isString\(\)/);
-});
+test(
+    "database.rules.json defines server-only validation for users/$uid cosmetic fields",
+    () => {
+      const userRules = databaseRules.rules.users["$uid"];
+      assert.ok(userRules.frameId, "users/$uid/frameId rule missing");
+      assert.ok(userRules.vsCardId, "users/$uid/vsCardId rule missing");
+      assert.ok(userRules.stageId, "users/$uid/stageId rule missing");
+      assert.ok(userRules.victoryId, "users/$uid/victoryId rule missing");
+      assert.ok(userRules.emoteLoadout, "users/$uid/emoteLoadout rule missing");
+      assert.equal(typeof userRules.frameId[".validate"], "string");
+      assert.equal(typeof userRules.vsCardId[".validate"], "string");
+      assert.equal(typeof userRules.stageId[".validate"], "string");
+      assert.equal(typeof userRules.victoryId[".validate"], "string");
+      assert.equal(typeof userRules.emoteLoadout[".validate"], "string");
+      assert.match(userRules.frameId[".validate"], /newData\.isString\(\)/);
+      assert.match(userRules.vsCardId[".validate"], /newData\.isString\(\)/);
+      assert.match(userRules.stageId[".validate"], /newData\.isString\(\)/);
+      assert.match(userRules.victoryId[".validate"], /newData\.isString\(\)/);
+      assert.match(userRules.emoteLoadout[".validate"], /newData\.isString\(\)/);
+    },
+);

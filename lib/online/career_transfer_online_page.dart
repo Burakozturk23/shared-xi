@@ -16,7 +16,11 @@ import '../theme/ortak_saha_theme.dart';
 import '../widgets/fake_club_options.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
+import '../models/cosmetics_models.dart';
 import '../widgets/cosmetic_frame.dart';
+import '../widgets/matchday_emote.dart';
+import '../widgets/matchday_victory_overlay.dart';
+import '../widgets/matchday_victory_stage.dart';
 import '../widgets/matchday_vs_banner.dart';
 import '../services/warm_up.dart';
 import 'online_mode_catalog.dart';
@@ -85,6 +89,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         fakeClub: widget.mode == 'fake_club_duel',
       );
   Map<String, dynamic> _room = {}, _availability = {};
+  final Set<String> _victoryOverlayDismissed = {};
   String? _revealFelt;
   String _version = '';
   String? _error, _feedback;
@@ -97,6 +102,174 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
       _accountChanged = false;
   final _code = TextEditingController(), _query = TextEditingController();
   Timer? _timer, _debounce, _retry;
+
+  bool _emotePickerOpen = false;
+  bool _emotesMuted = false;
+  bool _emoteSending = false;
+  int _lastEmoteSeq = 0;
+  String? _emoteRoomId;
+  ({String uid, String emoteId, String senderName, int seq})? _activeEmote;
+  DateTime? _emoteCooldownUntil;
+  Timer? _emoteHideTimer;
+
+  bool get _canUseEmotes =>
+      _room.isNotEmpty && !_accountChanged && (_playing || _waiting);
+
+  int get _emoteCooldownRemainingMs {
+    final until = _emoteCooldownUntil;
+    if (until == null) return 0;
+    final ms = until.difference(DateTime.now()).inMilliseconds;
+    return ms > 0 ? ms : 0;
+  }
+
+  List<String> _myEmoteLoadout(String myUid) {
+    final raw = _cosmeticFor(myUid)['emoteLoadout'];
+    if (raw is List) {
+      final list = [
+        for (final e in raw)
+          if (e != null && e.toString().trim().isNotEmpty) e.toString().trim(),
+      ];
+      if (list.isNotEmpty) return list.take(maxEmoteLoadout).toList();
+    }
+    return defaultEmoteLoadout;
+  }
+
+  void _ingestEmote(Map<String, dynamic> rawRoom) {
+    final roomId = rawRoom['id']?.toString();
+    if (roomId != null && roomId.isNotEmpty && roomId != _emoteRoomId) {
+      _emoteRoomId = roomId;
+      _lastEmoteSeq = 0;
+      _activeEmote = null;
+      _emoteHideTimer?.cancel();
+      _emoteCooldownUntil = null;
+      _emotePickerOpen = false;
+    }
+    final raw = rewardMap(rawRoom['lastEmote']);
+    if (raw.isEmpty) return;
+    final seq = (raw['seq'] as num?)?.toInt() ?? 0;
+    final emoteId = raw['emoteId']?.toString() ?? '';
+    final senderUid = raw['uid']?.toString() ?? '';
+    if (seq <= _lastEmoteSeq || emoteId.isEmpty || senderUid.isEmpty) return;
+    _lastEmoteSeq = seq;
+    final myUid = rawRoom['myUid']?.toString() ?? _observedUid ?? '';
+    final isMine = senderUid == myUid;
+    if (_emotesMuted && !isMine) return;
+    final names = rewardMap(rawRoom['names']);
+    final senderName = isMine
+        ? 'Sen'
+        : '${rawRoom['opponentBot'] ?? names[senderUid] ?? (_ranked ? 'Rakip' : 'Arkadaşın')}';
+    _activeEmote = (
+      uid: senderUid,
+      emoteId: emoteId,
+      senderName: senderName,
+      seq: seq,
+    );
+    _emoteHideTimer?.cancel();
+    _emoteHideTimer = Timer(const Duration(milliseconds: 2800), () {
+      if (!mounted) return;
+      setState(() => _activeEmote = null);
+    });
+  }
+
+  Future<void> _sendEmote(String emoteId) async {
+    if (!_canUseEmotes || _emoteSending || _emoteCooldownRemainingMs > 0) {
+      return;
+    }
+    setState(() {
+      _emoteSending = true;
+      _emotePickerOpen = false;
+    });
+    try {
+      final res = await _service.sendEmote(_room, emoteId);
+      if (!mounted || _accountChanged) return;
+      final next = rewardMap(res['room']);
+      setState(() {
+        _emoteCooldownUntil = DateTime.now().add(
+          const Duration(milliseconds: 3500),
+        );
+        if (next.isNotEmpty) {
+          _accept(next);
+        }
+      });
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'resource-exhausted') {
+        setState(() {
+          _emoteCooldownUntil ??= DateTime.now().add(
+            const Duration(milliseconds: 2000),
+          );
+          _feedback = gameErrorMessage(e);
+        });
+      } else {
+        setState(() => _feedback = gameErrorMessage(e));
+      }
+    } catch (e) {
+      if (mounted) setState(() => _feedback = gameErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _emoteSending = false);
+    }
+  }
+
+  Widget _emoteButton() => ArenaIconButton(
+    key: const ValueKey('match-emote-btn'),
+    tooltip: _emotesMuted ? 'Tepkiler (Susturuldu)' : 'Tepki Gönder',
+    icon: _emotesMuted
+        ? Icons.speaker_notes_off_outlined
+        : Icons.mood_rounded,
+    onPressed: () => setState(() => _emotePickerOpen = !_emotePickerOpen),
+  );
+
+  List<Widget> _emoteOverlayChildren(String myUid) => [
+    if (_activeEmote != null)
+      Positioned(
+        top: 66,
+        right: 16,
+        left: 16,
+        child: Align(
+          alignment: Alignment.topRight,
+          child: MatchdayEmoteToast(
+            emoteId: _activeEmote!.emoteId,
+            senderName: _activeEmote!.senderName,
+            isMine: _activeEmote!.uid == myUid,
+            seq: _activeEmote!.seq,
+          ),
+        ),
+      ),
+    if (_emotePickerOpen && _canUseEmotes) ...[
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => setState(() => _emotePickerOpen = false),
+          child: const SizedBox.expand(),
+        ),
+      ),
+      Positioned(
+        top: 62,
+        right: 12,
+        left: 12,
+        child: Align(
+          alignment: Alignment.topRight,
+          child: MatchdayEmotePickerOverlay(
+            loadout: _myEmoteLoadout(myUid),
+            muted: _emotesMuted,
+            cooldownRemainingMs: _emoteCooldownRemainingMs,
+            sending: _emoteSending,
+            onSelectEmote: _sendEmote,
+            onToggleMute: () => setState(() {
+              _emotesMuted = !_emotesMuted;
+              if (_emotesMuted &&
+                  _activeEmote != null &&
+                  _activeEmote!.uid != myUid) {
+                _activeEmote = null;
+                _emoteHideTimer?.cancel();
+              }
+            }),
+            onClose: () => setState(() => _emotePickerOpen = false),
+          ),
+        ),
+      ),
+    ],
+  ];
 
   /// Quiet retries after a brief connection drop; reset by any good reply.
   int _linkMisses = 0;
@@ -192,6 +365,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     _timer?.cancel();
     _debounce?.cancel();
     _retry?.cancel();
+    _emoteHideTimer?.cancel();
     _code.dispose();
     _query.dispose();
     super.dispose();
@@ -221,6 +395,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
       AppFeedback.answer(correct: room['correct'] == true);
     }
     _room = room;
+    _ingestEmote(_room);
     _received = DateTime.now();
     if (changed) {
       _order = _rows(rewardMap(room['question'])['options']);
@@ -442,86 +617,137 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
       quiet: _waiting,
       child: _transferArena
           ? Scaffold(
-              body: SafeArea(child: GameContent(child: _transfer())),
+              body: Stack(
+                children: [
+                  SafeArea(child: GameContent(child: _transfer())),
+                  ..._emoteOverlayChildren(
+                    _room['myUid']?.toString() ?? _observedUid ?? '',
+                  ),
+                ],
+              ),
             )
-          : Scaffold(
-              body: SafeArea(
-                child: GameContent(
-                  child: Column(
+          : Builder(
+              builder: (context) {
+                final winMeta = _winnerPostMatch();
+                final myUid = _room['myUid']?.toString() ?? _observedUid ?? '';
+                final roomKey =
+                    '${_room['id'] ?? _room['code'] ?? 'duel'}';
+                final showOverlay =
+                    winMeta != null &&
+                    winMeta.victoryId.isNotEmpty &&
+                    !_victoryOverlayDismissed.contains(roomKey);
+
+                return Scaffold(
+                  body: Stack(
                     children: [
-                      ArenaHeader(
-                        title: _title,
-                        subtitle: _finished
-                            ? 'Maç sonucu · ${_ranked ? 'Dereceli' : 'Arkadaş maçı'}'
-                            : _waiting
-                            ? (_ranked
-                                  ? 'Rastgele eşleşme'
-                                  : 'Arkadaş maçı · Oda ${_room['code'] ?? ''}')
-                            : (_ranked ? 'Dereceli eşleşme' : 'Arkadaş maçı'),
-                        tag: _finished
-                            ? 'SONUÇ'
-                            : _waiting
-                            ? 'LOBİ'
-                            : 'ONLINE',
-                        actions: [
-                          ArenaIconButton(
-                            tooltip: 'Yeniden bağlan',
-                            icon: Icons.refresh_rounded,
-                            onPressed: _busy || _accountChanged ? null : _load,
+                      SafeArea(
+                        child: GameContent(
+                          child: Column(
+                            children: [
+                              ArenaHeader(
+                                title: _title,
+                                subtitle: _finished
+                                    ? 'Maç sonucu · ${_ranked ? 'Dereceli' : 'Arkadaş maçı'}'
+                                    : _waiting
+                                    ? (_ranked
+                                          ? 'Rastgele eşleşme'
+                                          : 'Arkadaş maçı · Oda ${_room['code'] ?? ''}')
+                                    : (_ranked
+                                          ? 'Dereceli eşleşme'
+                                          : 'Arkadaş maçı'),
+                                tag: _finished
+                                    ? 'SONUÇ'
+                                    : _waiting
+                                    ? 'LOBİ'
+                                    : 'ONLINE',
+                                actions: [
+                                  if (_canUseEmotes) _emoteButton(),
+                                  ArenaIconButton(
+                                    tooltip: 'Yeniden bağlan',
+                                    icon: Icons.refresh_rounded,
+                                    onPressed: _busy || _accountChanged
+                                        ? null
+                                        : _load,
+                                  ),
+                                ],
+                              ),
+                              Divider(
+                                height: 1,
+                                color: PitchColors.of(context).border,
+                              ),
+                              Expanded(
+                                child: ListView(
+                                  padding: const EdgeInsets.all(16),
+                                  children: [
+                                    if (_busy) const LinearProgressIndicator(),
+                                    if (_error != null)
+                                      GameErrorPanel(
+                                        message: _error!,
+                                        accountChanged: _accountChanged,
+                                        onRetry: _busy || _accountChanged
+                                            ? null
+                                            : _load,
+                                      ),
+                                    if (!_connected && (_playing || _waiting))
+                                      const Text(
+                                        'Sunucudaki süre devam eder. Yeniden bağlanabilir veya geri dönebilirsin.',
+                                      ),
+                                    if (_feedback != null)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 12,
+                                        ),
+                                        child: Semantics(
+                                          liveRegion: true,
+                                          child: Text(_feedback!),
+                                        ),
+                                      ),
+                                    if ((_room.isEmpty || _finished) &&
+                                        _version.isNotEmpty &&
+                                        _error == null)
+                                      ..._lobby(),
+                                    if ((_playing || _waiting) &&
+                                        _ranked != widget.ranked)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 12,
+                                        ),
+                                        child: Text(
+                                          _ranked
+                                              ? 'Kayıtlı dereceli maçına devam ediyorsun.'
+                                              : 'Kayıtlı arkadaş maçına devam ediyorsun.',
+                                        ),
+                                      ),
+                                    if (_waiting) ..._waitingRoom(),
+                                    if (_playing) ..._game(),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      Divider(height: 1, color: PitchColors.of(context).border),
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            if (_busy) const LinearProgressIndicator(),
-                            if (_error != null)
-                              GameErrorPanel(
-                                message: _error!,
-                                accountChanged: _accountChanged,
-                                onRetry: _busy || _accountChanged
-                                    ? null
-                                    : _load,
-                              ),
-                            if (!_connected && (_playing || _waiting))
-                              const Text(
-                                'Sunucudaki süre devam eder. Yeniden bağlanabilir veya geri dönebilirsin.',
-                              ),
-                            if (_feedback != null)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                child: Semantics(
-                                  liveRegion: true,
-                                  child: Text(_feedback!),
-                                ),
-                              ),
-                            if ((_room.isEmpty || _finished) &&
-                                _version.isNotEmpty &&
-                                _error == null)
-                              ..._lobby(),
-                            if ((_playing || _waiting) &&
-                                _ranked != widget.ranked)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Text(
-                                  _ranked
-                                      ? 'Kayıtlı dereceli maçına devam ediyorsun.'
-                                      : 'Kayıtlı arkadaş maçına devam ediyorsun.',
-                                ),
-                              ),
-                            if (_waiting) ..._waitingRoom(),
-                            if (_playing) ..._game(),
-                          ],
                         ),
                       ),
+                      ..._emoteOverlayChildren(myUid),
+                      if (showOverlay)
+                        Positioned.fill(
+                          child: MatchdayVictoryScene(
+                            key: const ValueKey('duel-victory-overlay'),
+                            victoryId: winMeta.victoryId,
+                            winnerName: winMeta.winnerName,
+                            avatarId: winMeta.avatarId,
+                            frameId: winMeta.frameId,
+                            viewerWon: winMeta.winnerUid == myUid,
+                            scoreLine: winMeta.scoreText,
+                            isFullscreen: true,
+                            onDismiss: () => setState(
+                              () => _victoryOverlayDismissed.add(roomKey),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
-                ),
-              ),
+                );
+              },
             ),
     ),
   );
@@ -662,7 +888,27 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
     final rounds = _rows(_room['rounds']);
+    final winMeta = _winnerPostMatch();
+    final myUid = _room['myUid']?.toString() ?? _observedUid ?? '';
     return [
+      if (winMeta != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: MatchdayVictoryStageCard(
+            key: const ValueKey('duel-victory-stage'),
+            stageId: winMeta.stageId.isNotEmpty
+                ? winMeta.stageId
+                : starterStageId,
+            winnerName: winMeta.winnerName,
+            avatarId: winMeta.avatarId,
+            frameId: winMeta.frameId,
+            kitId: winMeta.kitId,
+            scoreText: winMeta.scoreText,
+            eyebrow: winMeta.winnerUid == myUid
+                ? 'ZAFER SAHNEN'
+                : 'RAKİBİN ZAFER SAHNESİ',
+          ),
+        ),
       HubResultCard(
         tone:
             _room['status'] != 'forfeit' &&
@@ -792,6 +1038,49 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
   Map<String, dynamic> _cosmeticFor(String? playerUid) {
     if (playerUid == null || playerUid == 'null') return const {};
     return rewardMap(rewardMap(_room['cosmetics'])[playerUid]);
+  }
+
+  ({
+    String winnerUid,
+    String winnerName,
+    String avatarId,
+    String frameId,
+    String kitId,
+    String stageId,
+    String victoryId,
+    String scoreText,
+  })? _winnerPostMatch() {
+    if (!_finished ||
+        rewardMap(_room['cosmetics']).isEmpty ||
+        _room['status'] == 'cancelled') {
+      return null;
+    }
+    final myUid = _room['myUid']?.toString() ?? _observedUid ?? '';
+    final oppUid = _room['opponent']?.toString();
+    final winnerUid = _room['result'] == 'win'
+        ? myUid
+        : _room['result'] == 'loss'
+        ? oppUid
+        : null;
+    if (winnerUid == null || winnerUid.isEmpty) return null;
+    final c = _cosmeticFor(winnerUid);
+    if (c.isEmpty) return null;
+    final names = rewardMap(_room['names']);
+    final winnerName = winnerUid == myUid
+        ? '${names[myUid] ?? 'Sen'}'
+        : (_room['opponentBot']?.toString() ?? '${names[winnerUid] ?? 'Rakip'}');
+    final myScore = rewardMap(_room['mine'])['score'] ?? 0;
+    final theirScore = rewardMap(_room['theirs'])['score'] ?? 0;
+    return (
+      winnerUid: winnerUid,
+      winnerName: winnerName,
+      avatarId: '${c['avatarId'] ?? 'starter_ball'}',
+      frameId: '${c['frameId'] ?? ''}',
+      kitId: '${c['kitId'] ?? ''}',
+      stageId: '${c['stageId'] ?? ''}',
+      victoryId: '${c['victoryId'] ?? ''}',
+      scoreText: '$myScore – $theirScore',
+    );
   }
 
   /// Waiting for a rival: the seats, the room code and the time left.
@@ -1941,6 +2230,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           tag: 'CANLI 1v1',
           canPop: false,
           actions: [
+            if (_canUseEmotes) _emoteButton(),
             ArenaIconButton(
               tooltip: 'Yeniden bağlan',
               icon: Icons.refresh_rounded,

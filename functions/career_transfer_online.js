@@ -2,8 +2,10 @@
 const crypto = require("node:crypto");
 const {RewardError} = require("./rewarded_ads");
 const {catalog, players, clubs, shuffled, validId, playerView} = require("./career_transfer");
+const cosmeticsStore = require("./cosmetics_store");
 const mysteryCatalog = require("./config/mystery_chain_catalog.json");
 const fakeClub = require("./fake_club");
+const EMOTE_COOLDOWN_MS = 3500;
 const MODES = ["career_race", "transfer_duel", "mystery_duel", "fake_club_duel"];
 const modeVersion = (mode) => mode === "fake_club_duel" ? fakeClub.catalog.version :
   mode === "mystery_duel" ? mysteryCatalog.version : catalog.version;
@@ -344,7 +346,14 @@ function questions(mode, seed, policy = fakeClub.policyOf({})) {
 const roundToken = (room, index) => hash(room.id + "|" + index + "|" + room.version + "|" + timing(room, index).start);
 function roomOf(raw) {
   if (!raw) return null;
-  return {...raw, answers: raw.answers || {}, receipts: raw.receipts || {}, presence: raw.presence || {}};
+  return {
+    ...raw,
+    answers: raw.answers || {},
+    receipts: raw.receipts || {},
+    presence: raw.presence || {},
+    emoteAt: raw.emoteAt || {},
+    lastEmote: raw.lastEmote || null,
+  };
 }
 // Rounds follow each other with 2 s between; a round both players
 // answered closes then (closedAt), so the next one starts 2 s after the second answer.
@@ -407,8 +416,11 @@ function playerCosmetic(p) {
       u.avatarId.trim().slice(0, 64) : "starter_ball",
     frameId: typeof u.frameId === "string" ? u.frameId.trim().slice(0, 64) : "",
     vsCardId: typeof u.vsCardId === "string" ? u.vsCardId.trim().slice(0, 64) : "",
+    stageId: typeof u.stageId === "string" ? u.stageId.trim().slice(0, 64) : "",
+    victoryId: typeof u.victoryId === "string" ? u.victoryId.trim().slice(0, 64) : "",
     kitId: typeof u.kitId === "string" ? u.kitId.trim().slice(0, 64) : "",
     elo: Number.isFinite(Number(u.elo)) ? Number(u.elo) : 1000,
+    emoteLoadout: cosmeticsStore.normalizeEmoteLoadout(u.emoteLoadout),
   };
 }
 function botJoin(room, time) {
@@ -416,7 +428,9 @@ function botJoin(room, time) {
   room.guest = uid; room.bot = {uid, name: BOT_NAME}; room.status = "playing"; room.startedAt = time + 5000;
   room.names = {...(room.names || {}), [uid]: BOT_NAME};
   room.cosmetics = {...(room.cosmetics || {}), [uid]: {avatarId: "tactician_board",
-    frameId: "frame_tactic_grid", vsCardId: "vs_tactic_board", kitId: "", elo: 1150}};
+    frameId: "frame_tactic_grid", vsCardId: "vs_tactic_board",
+    stageId: "stage_emerald_night", victoryId: "victory_pitch_default", kitId: "", elo: 1150,
+    emoteLoadout: ["emote_gg", "emote_helal"]}};
   room.presence = {[uid]: time, [room.host]: time};
 }
 function botStep(room, time) {
@@ -467,6 +481,7 @@ function view(room, uid, time) {
   const v = {id: room.id, code: room.code, mode: room.mode, ranked: room.ranked, status: room.status,
     serverNow: time, expiresAt: expiresAt(room), host: uid === room.host, myUid: uid,
     names: room.names || {}, cosmetics: room.cosmetics || {},
+    ...room.lastEmote ? {lastEmote: room.lastEmote} : {},
     opponent: other || null, version: room.version, ...room.bot ? {opponentBot: room.bot.name} : {},
     ...room.status === "waiting" && room.botAt ? {botAt: room.botAt} : {},
     totalRounds: room.questions.length, startedAt: room.startedAt || null,
@@ -629,10 +644,48 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
   }
   async function act(uid, input) {
     check(input);
-    if (!/^[A-F0-9]{8}$/.test(input.roomId || "") || !["poll", "answer", "leave"].includes(input.action)) {
+    if (!/^[A-F0-9]{8}$/.test(input.roomId || "") ||
+        !["poll", "answer", "leave", "emote"].includes(input.action)) {
       fail("invalid-argument", "Geçersiz maç işlemi.");
     }
-    if (input.action !== "poll" && !validId(input.requestId)) fail("invalid-argument", "İşlem kimliği gerekli.");
+    if (!["poll", "emote"].includes(input.action) && !validId(input.requestId)) {
+      fail("invalid-argument", "İşlem kimliği gerekli.");
+    }
+    if (input.action === "emote") {
+      if (!cosmeticsStore.isValidEmoteId(input.emoteId)) {
+        fail("invalid-argument", "Geçersiz tepki.");
+      }
+      if (!cosmeticsStore.isStarterEmoteId(input.emoteId)) {
+        const ownVal = (await db.ref(`economyState/${uid}/inventory/${input.emoteId}`).get()).val();
+        if (!ownVal || ownVal.itemType !== "emote" || !(ownVal.quantity > 0)) {
+          fail("permission-denied", "Bu tepkiye sahip değilsin.");
+        }
+      }
+      const s = await change(input.mode, (s, time) => {
+        const room = roomOf(s.rooms[input.roomId]);
+        if (!room || ![room.host, room.guest].includes(uid)) {
+          fail("permission-denied", "Bu maçın oyuncusu değilsin.");
+        }
+        advance(room, time);
+        if (["waiting", "cancelled"].includes(room.status)) {
+          fail("failed-precondition", "Bu aşamada tepki gönderilemez.");
+        }
+        const lastAt = room.emoteAt?.[uid] || 0;
+        if (time - lastAt < EMOTE_COOLDOWN_MS) {
+          fail("resource-exhausted", "Tepki için birkaç saniye bekle.");
+        }
+        room.emoteAt[uid] = time;
+        room.lastEmote = {
+          seq: (room.lastEmote?.seq || 0) + 1,
+          uid,
+          emoteId: input.emoteId,
+          at: time,
+        };
+        s.rooms[room.id] = room;
+      });
+      const room = roomOf(s.rooms[input.roomId]);
+      return {room: view(room, uid, now()), receipt: {accepted: true, emote: room.lastEmote}};
+    }
     const botOn = await getBotEnabled();
     const s = await change(input.mode, (s, time) => {
       const room = roomOf(s.rooms[input.roomId]);

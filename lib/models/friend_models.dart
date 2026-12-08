@@ -28,6 +28,8 @@ class PublicFriendProfile {
   final String kitId;
   final String frameId;
   final String vsCardId;
+  final String stageId;
+  final String victoryId;
   final int elo;
   final int? updatedAtMs;
 
@@ -39,6 +41,8 @@ class PublicFriendProfile {
     this.kitId = '',
     this.frameId = '',
     this.vsCardId = '',
+    this.stageId = '',
+    this.victoryId = '',
     required this.elo,
     this.updatedAtMs,
   });
@@ -55,6 +59,8 @@ class PublicFriendProfile {
       kitId: data['kitId']?.toString() ?? '',
       frameId: data['frameId']?.toString() ?? '',
       vsCardId: data['vsCardId']?.toString() ?? '',
+      stageId: data['stageId']?.toString() ?? '',
+      victoryId: data['victoryId']?.toString() ?? '',
       elo: _toInt(data['elo']) ?? 1000,
       updatedAtMs: _toInt(data['updatedAt']),
     );

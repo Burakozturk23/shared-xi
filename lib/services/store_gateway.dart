@@ -33,6 +33,8 @@ class StoreGateway {
     expectedPriceCoins: expectedPriceCoins,
   );
   Future<void> equip(String itemId) => StoreService.equip(itemId);
+  Future<List<String>> saveEmoteLoadout(List<String> emoteLoadout) =>
+      StoreService.saveEmoteLoadout(emoteLoadout);
   Future<Map<String, int>> convertLegacy() =>
       StoreService.convertLegacyBoosts();
   Future<int> consume(String itemId, String modeId, String roundId) =>

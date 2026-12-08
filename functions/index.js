@@ -1339,6 +1339,8 @@ async function lbSocialBuildPublicProfile(db, uid) {
     kitId: typeof user.kitId === "string" ? user.kitId : "",
     frameId: cosmeticsStore.isValidFrameId(user.frameId) ? user.frameId : "",
     vsCardId: cosmeticsStore.isValidVsCardId(user.vsCardId) ? user.vsCardId : "",
+    stageId: cosmeticsStore.isValidStageId(user.stageId) ? user.stageId : "",
+    victoryId: cosmeticsStore.isValidVictoryId(user.victoryId) ? user.victoryId : "",
     elo: trustedElo,
     updatedAt: Date.now(),
     profileVersion: 1,
@@ -6376,6 +6378,13 @@ exports.getStoreCatalog = lbGuardedOnCall(
         selectedVsCardId: cosmeticsStore.isValidVsCardId(profile.vsCardId)
           ? profile.vsCardId
           : cosmeticsStore.starterVsCardId,
+        selectedStageId: cosmeticsStore.isValidStageId(profile.stageId)
+          ? profile.stageId
+          : cosmeticsStore.starterStageId,
+        selectedVictoryId: cosmeticsStore.isValidVictoryId(profile.victoryId)
+          ? profile.victoryId
+          : cosmeticsStore.starterVictoryId,
+        selectedEmotes: cosmeticsStore.normalizeEmoteLoadout(profile.emoteLoadout, state),
         cosmetics: cosmeticsStore.catalogFor(state, Date.now()),
         economy: economyConfig.publicContract(config),
         boostGuide,
@@ -6414,6 +6423,13 @@ async function lbHintStoreCatalog(db, uid, config, policy) {
     selectedVsCardId: cosmeticsStore.isValidVsCardId(profile.vsCardId)
       ? profile.vsCardId
       : cosmeticsStore.starterVsCardId,
+    selectedStageId: cosmeticsStore.isValidStageId(profile.stageId)
+      ? profile.stageId
+      : cosmeticsStore.starterStageId,
+    selectedVictoryId: cosmeticsStore.isValidVictoryId(profile.victoryId)
+      ? profile.victoryId
+      : cosmeticsStore.starterVictoryId,
+    selectedEmotes: cosmeticsStore.normalizeEmoteLoadout(profile.emoteLoadout, state),
     cosmetics: cosmeticsStore.catalogFor(state, Date.now()),
     economy: economyConfig.publicContract(config),
     boostGuide: HI.guide(policy.readyModes),

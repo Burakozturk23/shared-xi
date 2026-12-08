@@ -5,7 +5,9 @@ const zlib = require("node:zlib");
 const E = require("./pvp_engine");
 const BOT = require("./pvp_bot");
 const {validId} = require("./career_transfer");
+const cosmeticsStore = require("./cosmetics_store");
 const {fail, hash, norm, catalog} = E;
+const EMOTE_COOLDOWN_MS = 3500;
 const catalogBody = JSON.stringify(catalog);
 const catalogArchive = {hash: hash(catalogBody), gzip: zlib.gzipSync(catalogBody).toString("base64")};
 const defaults = {friendEnabled: false, rankedEnabled: false, rewardsEnabled: false, eloEnabled: false};
@@ -72,6 +74,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
       host: r.host || null,
       guest: r.guest || null,
       nextRoom: r.nextRoom || null,
+      ...(r.lastEmote ? {emote: r.lastEmote} : {}),
       at: now(),
     }).catch(() => {});
   }
@@ -131,8 +134,11 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
           p0.avatarId.trim().slice(0, 64) : "starter_ball",
         frameId: typeof p0.frameId === "string" ? p0.frameId.trim().slice(0, 64) : "",
         vsCardId: typeof p0.vsCardId === "string" ? p0.vsCardId.trim().slice(0, 64) : "",
+        stageId: typeof p0.stageId === "string" ? p0.stageId.trim().slice(0, 64) : "",
+        victoryId: typeof p0.victoryId === "string" ? p0.victoryId.trim().slice(0, 64) : "",
         kitId: typeof p0.kitId === "string" ? p0.kitId.trim().slice(0, 64) : "",
         elo: Number.isFinite(Number(p0.elo)) ? Number(p0.elo) : 1000,
+        emoteLoadout: cosmeticsStore.normalizeEmoteLoadout(p0.emoteLoadout),
       };
     };
     const prof = (await profile(uid)) || {};
@@ -270,10 +276,43 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
       return {room: E.view(catalog, cancelled, uid, now()), receipt: null};
     }
     const p = await policy(input.mode);
+    if (input.action === "emote") {
+      if (!cosmeticsStore.isValidEmoteId(input.emoteId)) {
+        fail("invalid-argument", "Geçersiz tepki.");
+      }
+      if (!cosmeticsStore.isStarterEmoteId(input.emoteId)) {
+        const ownVal = (await db.ref(`economyState/${uid}/inventory/${input.emoteId}`).get()).val();
+        if (!ownVal || ownVal.itemType !== "emote" || !(ownVal.quantity > 0)) {
+          fail("permission-denied", "Bu tepkiye sahip değilsin.");
+        }
+      }
+      const s = await change(input.mode, (s, time) => {
+        const r = E.hydrate(s.rooms[input.roomId]);
+        if (!r || ![r.host, r.guest].includes(uid)) fail("permission-denied", "Maç yetkisi değişti.");
+        if (["waiting", "cancelled", "expired"].includes(r.status)) {
+          fail("failed-precondition", "Bu aşamada tepki gönderilemez.");
+        }
+        const lastAt = r.emoteAt?.[uid] || 0;
+        if (time - lastAt < EMOTE_COOLDOWN_MS) {
+          fail("resource-exhausted", "Tepki için birkaç saniye bekle.");
+        }
+        r.emoteAt[uid] = time;
+        r.lastEmote = {
+          seq: (r.lastEmote?.seq || 0) + 1,
+          uid,
+          emoteId: input.emoteId,
+          at: time,
+        };
+        s.rooms[r.id] = r;
+      });
+      const r = E.hydrate(s.rooms[input.roomId]);
+      await signalRoom(r);
+      return {ok: true, room: E.view(c, r, uid, now()), receipt: {accepted: true, emote: r.lastEmote}};
+    }
     const event = input.action !== "poll";
     if (event && !validId(input.actionId)) fail("invalid-argument", "Hamle kimliği gerekli.");
     const allowed = new Set(["mode", "schemaVersion", "ruleVersion", "dataRevision", "roomId",
-      "actionId", "action", "revision",
+      "actionId", "action", "revision", "emoteId",
       "playerId", "targetId", "criterionId", "round", "playerIds", "formation", "tactics", "choice", "cells", "swap",
       "plan", "captain",
       "clientVersion", "platform"]);

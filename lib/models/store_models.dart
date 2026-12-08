@@ -140,7 +140,13 @@ class StoreCatalogSnapshot {
   final EconomyWallet wallet;
   final List<StoreOffer> offers;
   final Map<String, EconomyInventoryItem> inventory;
-  final String selectedAvatarId, selectedKitId, selectedFrameId, selectedVsCardId;
+  final String selectedAvatarId,
+      selectedKitId,
+      selectedFrameId,
+      selectedVsCardId,
+      selectedStageId,
+      selectedVictoryId;
+  final List<String> selectedEmotes;
   final StoreShowcaseSnapshot showcase;
   final List<StoreBoostGuide> boostGuide;
 
@@ -159,6 +165,9 @@ class StoreCatalogSnapshot {
     this.selectedKitId = '',
     this.selectedFrameId = starterFrameId,
     this.selectedVsCardId = starterVsCardId,
+    this.selectedStageId = starterStageId,
+    this.selectedVictoryId = starterVictoryId,
+    this.selectedEmotes = defaultEmoteLoadout,
     this.showcase = const StoreShowcaseSnapshot.empty(),
     this.boostGuide = const [],
     this.legacyConverted = const {},
@@ -172,6 +181,9 @@ class StoreCatalogSnapshot {
     String? selectedKitId,
     String? selectedFrameId,
     String? selectedVsCardId,
+    String? selectedStageId,
+    String? selectedVictoryId,
+    List<String>? selectedEmotes,
     StoreShowcaseSnapshot? showcase,
   }) => StoreCatalogSnapshot(
     catalogVersion: catalogVersion,
@@ -182,6 +194,9 @@ class StoreCatalogSnapshot {
     selectedKitId: selectedKitId ?? this.selectedKitId,
     selectedFrameId: selectedFrameId ?? this.selectedFrameId,
     selectedVsCardId: selectedVsCardId ?? this.selectedVsCardId,
+    selectedStageId: selectedStageId ?? this.selectedStageId,
+    selectedVictoryId: selectedVictoryId ?? this.selectedVictoryId,
+    selectedEmotes: selectedEmotes ?? this.selectedEmotes,
     showcase: showcase ?? this.showcase,
     boostGuide: boostGuide,
     legacyConverted: legacyConverted,

@@ -9,11 +9,17 @@ const DAY_MS = 86400000;
 
 const FRAMES = Object.freeze(config.frames.map((f) => Object.freeze(f)));
 const VS_CARDS = Object.freeze(config.vsCards.map((c) => Object.freeze(c)));
+const STAGES = Object.freeze((config.stages || []).map((s) => Object.freeze(s)));
+const VICTORIES = Object.freeze((config.victories || []).map((v) => Object.freeze(v)));
+const EMOTES = Object.freeze((config.emotes || []).map((e) => Object.freeze(e)));
 const BUNDLES = Object.freeze(config.bundles.map((b) => Object.freeze(b)));
 const CRATES = Object.freeze(config.crates.map((c) => Object.freeze(c)));
 
 const FRAME_BY_ID = Object.fromEntries(FRAMES.map((f) => [f.itemId, f]));
 const VS_BY_ID = Object.fromEntries(VS_CARDS.map((c) => [c.itemId, c]));
+const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.itemId, s]));
+const VICTORY_BY_ID = Object.fromEntries(VICTORIES.map((v) => [v.itemId, v]));
+const EMOTE_BY_ID = Object.fromEntries(EMOTES.map((e) => [e.itemId, e]));
 const BUNDLE_BY_ID = Object.fromEntries(BUNDLES.map((b) => [b.bundleId, b]));
 const CRATE_BY_ID = Object.fromEntries(CRATES.map((c) => [c.crateId, c]));
 
@@ -48,8 +54,15 @@ const SHOP_VS_CARDS = Object.freeze(VS_CARDS.filter((c) => !c.starter && c.price
 
 const STARTER_FRAME = FRAMES.find((f) => f.starter) || FRAMES[0];
 const STARTER_VS = VS_CARDS.find((c) => c.starter) || VS_CARDS[0];
+const STARTER_STAGE = STAGES.find((s) => s.starter) || STAGES[0];
+const STARTER_VICTORY = VICTORIES.find((v) => v.starter) || VICTORIES[0];
+const MAX_EMOTE_LOADOUT = 6;
+const STARTER_EMOTE_IDS = Object.freeze(EMOTES.filter((e) => e.starter).map((e) => e.itemId));
+const STARTER_EMOTE_SET = new Set(STARTER_EMOTE_IDS);
 const starterFrameId = STARTER_FRAME ? STARTER_FRAME.itemId : "frame_stadium_ring";
 const starterVsCardId = STARTER_VS ? STARTER_VS.itemId : "vs_pitch_default";
+const starterStageId = STARTER_STAGE ? STARTER_STAGE.itemId : "stage_pitch_default";
+const starterVictoryId = STARTER_VICTORY ? STARTER_VICTORY.itemId : "victory_pitch_default";
 
 function avatarRarity(priceCoins) {
   if (priceCoins >= 450) return "legendary";
@@ -73,16 +86,67 @@ function isValidVsCardId(id) {
   return typeof id === "string" && Object.prototype.hasOwnProperty.call(VS_BY_ID, id);
 }
 
+function isValidStageId(id) {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(STAGE_BY_ID, id);
+}
+
+function isValidVictoryId(id) {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(VICTORY_BY_ID, id);
+}
+
+function isValidEmoteId(id) {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(EMOTE_BY_ID, id);
+}
+
+function isStarterEmoteId(id) {
+  return typeof id === "string" && STARTER_EMOTE_SET.has(id);
+}
+
 function resolveAnyItem(itemId) {
-  return FRAME_BY_ID[itemId] || VS_BY_ID[itemId] || KIT_BY_ID[itemId] || AVATAR_BY_ID[itemId] || null;
+  return (
+    FRAME_BY_ID[itemId] ||
+    VS_BY_ID[itemId] ||
+    STAGE_BY_ID[itemId] ||
+    VICTORY_BY_ID[itemId] ||
+    EMOTE_BY_ID[itemId] ||
+    KIT_BY_ID[itemId] ||
+    AVATAR_BY_ID[itemId] ||
+    null
+  );
 }
 
 function resolveTypedItem(itemType, itemId) {
   if (itemType === "frame") return FRAME_BY_ID[itemId] || null;
   if (itemType === "vs_card") return VS_BY_ID[itemId] || null;
+  if (itemType === "stage") return STAGE_BY_ID[itemId] || null;
+  if (itemType === "victory") return VICTORY_BY_ID[itemId] || null;
+  if (itemType === "emote") return EMOTE_BY_ID[itemId] || null;
   if (itemType === "kit") return KIT_BY_ID[itemId] || null;
   if (itemType === "avatar") return AVATAR_BY_ID[itemId] || null;
   return null;
+}
+
+function normalizeEmoteLoadout(raw, state = null) {
+  if (raw === undefined || raw === null) {
+    return [...STARTER_EMOTE_IDS];
+  }
+  const source = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+    ? (raw.trim() === "" ? [] : raw.split(","))
+    : null;
+  if (!source) return [...STARTER_EMOTE_IDS];
+  const out = [];
+  const seen = new Set();
+  for (const entry of source) {
+    const id = typeof entry === "string" ? entry.trim() : "";
+    if (!id || seen.has(id) || !isValidEmoteId(id)) continue;
+    if (state && !isOwned(state, id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= MAX_EMOTE_LOADOUT) break;
+  }
+  return out;
 }
 
 function istanbulDayInfo(ms) {
@@ -154,7 +218,15 @@ function dailyDealsFor(ms) {
 }
 
 function isOwned(state, itemId) {
-  if (itemId === starterFrameId || itemId === starterVsCardId) return true;
+  if (
+    itemId === starterFrameId ||
+    itemId === starterVsCardId ||
+    itemId === starterStageId ||
+    itemId === starterVictoryId ||
+    isStarterEmoteId(itemId)
+  ) {
+    return true;
+  }
   return (state?.inventory?.[itemId]?.quantity || 0) > 0;
 }
 
@@ -276,6 +348,9 @@ function catalogFor(state, ms = Date.now()) {
     serverNowMs: ms,
     frames: FRAMES,
     vsCards: VS_CARDS,
+    stages: STAGES,
+    victories: VICTORIES,
+    emotes: EMOTES,
     featuredBundle,
     dailyDeals,
     bundles,
@@ -549,8 +624,18 @@ module.exports = {
   config,
   isValidFrameId,
   isValidVsCardId,
+  isValidStageId,
+  isValidVictoryId,
+  isValidEmoteId,
+  isStarterEmoteId,
+  isOwned,
   starterFrameId,
   starterVsCardId,
+  starterStageId,
+  starterVictoryId,
+  defaultEmoteLoadout: STARTER_EMOTE_IDS,
+  MAX_EMOTE_LOADOUT,
+  normalizeEmoteLoadout,
   catalogFor,
   bundleQuote,
   crateOdds,

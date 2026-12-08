@@ -3,6 +3,85 @@ import 'store_collection.dart';
 
 const String starterFrameId = 'frame_stadium_ring';
 const String starterVsCardId = 'vs_pitch_default';
+const String starterStageId = 'stage_pitch_default';
+const String starterVictoryId = 'victory_pitch_default';
+const int maxEmoteLoadout = 6;
+const List<String> defaultEmoteLoadout = [
+  'emote_gg',
+  'emote_hadi',
+  'emote_helal',
+  'emote_yok_artik',
+];
+const Set<String> starterEmoteIds = {
+  'emote_gg',
+  'emote_hadi',
+  'emote_helal',
+  'emote_yok_artik',
+};
+bool isStarterEmoteId(String? id) => id != null && starterEmoteIds.contains(id);
+
+const Set<String> _flagshipFrameIds = {
+  'frame_gs_tribun',
+  'frame_fb_tribun',
+  'frame_bjk_tribun',
+  'frame_ts_tribun',
+  'frame_ay_yildiz',
+  'frame_champion_gold',
+  'frame_emerald_night',
+  'frame_glacial',
+};
+
+const Set<String> _flagshipVsCardIds = {
+  'vs_gs_tribun',
+  'vs_fb_tribun',
+  'vs_bjk_tribun',
+  'vs_ts_tribun',
+  'vs_ay_yildiz',
+  'vs_champion_gold',
+  'vs_emerald_night',
+  'vs_glacial',
+};
+
+const Set<String> _flagshipStageIds = {
+  'stage_gs_tribun',
+  'stage_fb_tribun',
+  'stage_bjk_tribun',
+  'stage_ts_tribun',
+  'stage_ay_yildiz',
+  'stage_champion_gold',
+  'stage_emerald_night',
+  'stage_glacial',
+};
+
+const Set<String> _flagshipVictoryIds = {
+  'victory_gs_tribun',
+  'victory_fb_tribun',
+  'victory_bjk_tribun',
+  'victory_ts_tribun',
+  'victory_ay_yildiz',
+  'victory_champion_gold',
+  'victory_emerald_night',
+};
+
+String? defaultFrameAssetPath(String itemId) =>
+    _flagshipFrameIds.contains(itemId)
+        ? 'assets/cosmetics/frames/$itemId.webp'
+        : null;
+
+String? defaultVsCardAssetPath(String itemId) =>
+    _flagshipVsCardIds.contains(itemId)
+        ? 'assets/cosmetics/vs_cards/$itemId.webp'
+        : null;
+
+String? defaultStageAssetPath(String itemId) =>
+    _flagshipStageIds.contains(itemId)
+        ? 'assets/cosmetics/stages/$itemId.webp'
+        : null;
+
+String? defaultVictoryAssetPath(String itemId) =>
+    _flagshipVictoryIds.contains(itemId)
+        ? 'assets/cosmetics/victories/$itemId.webp'
+        : null;
 
 class CosmeticFrameDef {
   final String itemId;
@@ -14,6 +93,7 @@ class CosmeticFrameDef {
   final String category;
   final String motif;
   final String? setId;
+  final String? assetPath;
   final int primaryColor;
   final int secondaryColor;
 
@@ -27,23 +107,28 @@ class CosmeticFrameDef {
     this.category = 'classic',
     this.motif = 'ring',
     this.setId,
+    this.assetPath,
     required this.primaryColor,
     required this.secondaryColor,
   });
 
-  factory CosmeticFrameDef.fromMap(Map<String, dynamic> m) => CosmeticFrameDef(
-    itemId: m['itemId']?.toString() ?? '',
-    title: m['title']?.toString() ?? '',
-    subtitle: m['subtitle']?.toString() ?? '',
-    rarity: m['rarity']?.toString() ?? 'standard',
-    priceCoins: _cInt(m['priceCoins']),
-    starter: m['starter'] == true,
-    category: m['category']?.toString() ?? 'classic',
-    motif: m['motif']?.toString() ?? 'ring',
-    setId: m['setId']?.toString(),
-    primaryColor: _hexColor(m['primaryColor'], 0xFF8EA298),
-    secondaryColor: _hexColor(m['secondaryColor'], 0xFF4A5E54),
-  );
+  factory CosmeticFrameDef.fromMap(Map<String, dynamic> m) {
+    final id = m['itemId']?.toString() ?? '';
+    return CosmeticFrameDef(
+      itemId: id,
+      title: m['title']?.toString() ?? '',
+      subtitle: m['subtitle']?.toString() ?? '',
+      rarity: m['rarity']?.toString() ?? 'standard',
+      priceCoins: _cInt(m['priceCoins']),
+      starter: m['starter'] == true,
+      category: m['category']?.toString() ?? 'classic',
+      motif: m['motif']?.toString() ?? 'ring',
+      setId: m['setId']?.toString(),
+      assetPath: m['assetPath']?.toString() ?? defaultFrameAssetPath(id),
+      primaryColor: _hexColor(m['primaryColor'], 0xFF8EA298),
+      secondaryColor: _hexColor(m['secondaryColor'], 0xFF4A5E54),
+    );
+  }
 }
 
 class CosmeticVsCardDef {
@@ -56,6 +141,7 @@ class CosmeticVsCardDef {
   final String category;
   final String pattern;
   final String? setId;
+  final String? assetPath;
   final int primaryColor;
   final int secondaryColor;
 
@@ -69,11 +155,149 @@ class CosmeticVsCardDef {
     this.category = 'classic',
     this.pattern = 'pitch',
     this.setId,
+    this.assetPath,
     required this.primaryColor,
     required this.secondaryColor,
   });
 
-  factory CosmeticVsCardDef.fromMap(Map<String, dynamic> m) => CosmeticVsCardDef(
+  factory CosmeticVsCardDef.fromMap(Map<String, dynamic> m) {
+    final id = m['itemId']?.toString() ?? '';
+    return CosmeticVsCardDef(
+      itemId: id,
+      title: m['title']?.toString() ?? '',
+      subtitle: m['subtitle']?.toString() ?? '',
+      rarity: m['rarity']?.toString() ?? 'standard',
+      priceCoins: _cInt(m['priceCoins']),
+      starter: m['starter'] == true,
+      category: m['category']?.toString() ?? 'classic',
+      pattern: m['pattern']?.toString() ?? 'pitch',
+      setId: m['setId']?.toString(),
+      assetPath: m['assetPath']?.toString() ?? defaultVsCardAssetPath(id),
+      primaryColor: _hexColor(m['primaryColor'], 0xFF152A22),
+      secondaryColor: _hexColor(m['secondaryColor'], 0xFF33E6FF),
+    );
+  }
+}
+
+class CosmeticStageDef {
+  final String itemId;
+  final String title;
+  final String subtitle;
+  final String rarity;
+  final int priceCoins;
+  final bool starter;
+  final String category;
+  final String? setId;
+  final String? assetPath;
+  final int primaryColor;
+  final int secondaryColor;
+
+  const CosmeticStageDef({
+    required this.itemId,
+    required this.title,
+    required this.subtitle,
+    required this.rarity,
+    required this.priceCoins,
+    this.starter = false,
+    this.category = 'classic',
+    this.setId,
+    this.assetPath,
+    required this.primaryColor,
+    required this.secondaryColor,
+  });
+
+  factory CosmeticStageDef.fromMap(Map<String, dynamic> m) {
+    final id = m['itemId']?.toString() ?? '';
+    return CosmeticStageDef(
+      itemId: id,
+      title: m['title']?.toString() ?? '',
+      subtitle: m['subtitle']?.toString() ?? '',
+      rarity: m['rarity']?.toString() ?? 'standard',
+      priceCoins: _cInt(m['priceCoins']),
+      starter: m['starter'] == true,
+      category: m['category']?.toString() ?? 'classic',
+      setId: m['setId']?.toString(),
+      assetPath: m['assetPath']?.toString() ?? defaultStageAssetPath(id),
+      primaryColor: _hexColor(m['primaryColor'], 0xFF132920),
+      secondaryColor: _hexColor(m['secondaryColor'], 0xFF33E6FF),
+    );
+  }
+}
+
+class CosmeticVictoryDef {
+  final String itemId;
+  final String title;
+  final String subtitle;
+  final String rarity;
+  final int priceCoins;
+  final bool starter;
+  final String category;
+  final String effect;
+  final String? setId;
+  final String? assetPath;
+  final int primaryColor;
+  final int secondaryColor;
+
+  const CosmeticVictoryDef({
+    required this.itemId,
+    required this.title,
+    required this.subtitle,
+    required this.rarity,
+    required this.priceCoins,
+    this.starter = false,
+    this.category = 'classic',
+    this.effect = 'burst',
+    this.setId,
+    this.assetPath,
+    required this.primaryColor,
+    required this.secondaryColor,
+  });
+
+  factory CosmeticVictoryDef.fromMap(Map<String, dynamic> m) {
+    final id = m['itemId']?.toString() ?? '';
+    return CosmeticVictoryDef(
+      itemId: id,
+      title: m['title']?.toString() ?? '',
+      subtitle: m['subtitle']?.toString() ?? '',
+      rarity: m['rarity']?.toString() ?? 'standard',
+      priceCoins: _cInt(m['priceCoins']),
+      starter: m['starter'] == true,
+      category: m['category']?.toString() ?? 'classic',
+      effect: m['effect']?.toString() ?? 'burst',
+      setId: m['setId']?.toString(),
+      assetPath: m['assetPath']?.toString() ?? defaultVictoryAssetPath(id),
+      primaryColor: _hexColor(m['primaryColor'], 0xFF152A22),
+      secondaryColor: _hexColor(m['secondaryColor'], 0xFF33E6FF),
+    );
+  }
+}
+
+class CosmeticEmoteDef {
+  final String itemId;
+  final String title;
+  final String subtitle;
+  final String rarity;
+  final int priceCoins;
+  final bool starter;
+  final String category;
+  final String motif;
+  final int primaryColor;
+  final int secondaryColor;
+
+  const CosmeticEmoteDef({
+    required this.itemId,
+    required this.title,
+    required this.subtitle,
+    required this.rarity,
+    required this.priceCoins,
+    this.starter = false,
+    this.category = 'classic',
+    this.motif = 'handshake',
+    required this.primaryColor,
+    required this.secondaryColor,
+  });
+
+  factory CosmeticEmoteDef.fromMap(Map<String, dynamic> m) => CosmeticEmoteDef(
     itemId: m['itemId']?.toString() ?? '',
     title: m['title']?.toString() ?? '',
     subtitle: m['subtitle']?.toString() ?? '',
@@ -81,9 +305,8 @@ class CosmeticVsCardDef {
     priceCoins: _cInt(m['priceCoins']),
     starter: m['starter'] == true,
     category: m['category']?.toString() ?? 'classic',
-    pattern: m['pattern']?.toString() ?? 'pitch',
-    setId: m['setId']?.toString(),
-    primaryColor: _hexColor(m['primaryColor'], 0xFF152A22),
+    motif: m['motif']?.toString() ?? 'handshake',
+    primaryColor: _hexColor(m['primaryColor'], 0xFF132B22),
     secondaryColor: _hexColor(m['secondaryColor'], 0xFF33E6FF),
   );
 }
@@ -110,6 +333,7 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     category: 'tribun',
     motif: 'crown',
     setId: 'set_gs',
+    assetPath: 'assets/cosmetics/frames/frame_gs_tribun.webp',
     primaryColor: 0xFFE03C31,
     secondaryColor: 0xFFFFD86B,
   ),
@@ -122,6 +346,7 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     category: 'tribun',
     motif: 'chevrons',
     setId: 'set_fb',
+    assetPath: 'assets/cosmetics/frames/frame_fb_tribun.webp',
     primaryColor: 0xFF1E4DB7,
     secondaryColor: 0xFFFFD86B,
   ),
@@ -134,6 +359,7 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     category: 'tribun',
     motif: 'wings',
     setId: 'set_bjk',
+    assetPath: 'assets/cosmetics/frames/frame_bjk_tribun.webp',
     primaryColor: 0xFFE5EDF0,
     secondaryColor: 0xFF1D2528,
   ),
@@ -146,6 +372,7 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     category: 'tribun',
     motif: 'waves',
     setId: 'set_ts',
+    assetPath: 'assets/cosmetics/frames/frame_ts_tribun.webp',
     primaryColor: 0xFF7B1E3B,
     secondaryColor: 0xFF4CC3FF,
   ),
@@ -158,6 +385,7 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     category: 'milli',
     motif: 'crescent',
     setId: 'set_milli',
+    assetPath: 'assets/cosmetics/frames/frame_ay_yildiz.webp',
     primaryColor: 0xFFE11D48,
     secondaryColor: 0xFFF8FAFC,
   ),
@@ -170,6 +398,7 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     category: 'tema',
     motif: 'crown',
     setId: 'set_gold',
+    assetPath: 'assets/cosmetics/frames/frame_champion_gold.webp',
     primaryColor: 0xFFFFD86B,
     secondaryColor: 0xFFB87B14,
   ),
@@ -182,6 +411,7 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     category: 'tema',
     motif: 'stadium',
     setId: 'set_night',
+    assetPath: 'assets/cosmetics/frames/frame_emerald_night.webp',
     primaryColor: 0xFF20D47B,
     secondaryColor: 0xFFC8FF3D,
   ),
@@ -194,6 +424,7 @@ const allCosmeticFrames = <CosmeticFrameDef>[
     category: 'tema',
     motif: 'crystal',
     setId: 'set_ice',
+    assetPath: 'assets/cosmetics/frames/frame_glacial.webp',
     primaryColor: 0xFF7BE3FF,
     secondaryColor: 0xFF2563EB,
   ),
@@ -276,6 +507,7 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     category: 'tribun',
     pattern: 'split',
     setId: 'set_gs',
+    assetPath: 'assets/cosmetics/vs_cards/vs_gs_tribun.webp',
     primaryColor: 0xFF5C1111,
     secondaryColor: 0xFFFFD86B,
   ),
@@ -288,6 +520,7 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     category: 'tribun',
     pattern: 'stripes',
     setId: 'set_fb',
+    assetPath: 'assets/cosmetics/vs_cards/vs_fb_tribun.webp',
     primaryColor: 0xFF10255E,
     secondaryColor: 0xFFFFD86B,
   ),
@@ -300,6 +533,7 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     category: 'tribun',
     pattern: 'chevron',
     setId: 'set_bjk',
+    assetPath: 'assets/cosmetics/vs_cards/vs_bjk_tribun.webp',
     primaryColor: 0xFF181C1E,
     secondaryColor: 0xFFDCE5E8,
   ),
@@ -312,6 +546,7 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     category: 'tribun',
     pattern: 'diagonal',
     setId: 'set_ts',
+    assetPath: 'assets/cosmetics/vs_cards/vs_ts_tribun.webp',
     primaryColor: 0xFF4C1023,
     secondaryColor: 0xFF5ED3FF,
   ),
@@ -324,6 +559,7 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     category: 'milli',
     pattern: 'star',
     setId: 'set_milli',
+    assetPath: 'assets/cosmetics/vs_cards/vs_ay_yildiz.webp',
     primaryColor: 0xFF7F1D1D,
     secondaryColor: 0xFFF8FAFC,
   ),
@@ -336,6 +572,7 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     category: 'tema',
     pattern: 'crown',
     setId: 'set_gold',
+    assetPath: 'assets/cosmetics/vs_cards/vs_champion_gold.webp',
     primaryColor: 0xFF3A280A,
     secondaryColor: 0xFFFFD86B,
   ),
@@ -348,6 +585,7 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     category: 'tema',
     pattern: 'beams',
     setId: 'set_night',
+    assetPath: 'assets/cosmetics/vs_cards/vs_emerald_night.webp',
     primaryColor: 0xFF0D2923,
     secondaryColor: 0xFFC8FF3D,
   ),
@@ -360,6 +598,7 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
     category: 'tema',
     pattern: 'diagonal',
     setId: 'set_ice',
+    assetPath: 'assets/cosmetics/vs_cards/vs_glacial.webp',
     primaryColor: 0xFF0F2B46,
     secondaryColor: 0xFF7BE3FF,
   ),
@@ -398,6 +637,222 @@ const allCosmeticVsCards = <CosmeticVsCardDef>[
   ),
 ];
 
+const allCosmeticStages = <CosmeticStageDef>[
+  CosmeticStageDef(
+    itemId: 'stage_pitch_default',
+    title: 'Ortak Saha Podyumu',
+    subtitle: 'Varsayılan maç sonu zafer sahnesi',
+    rarity: 'standard',
+    priceCoins: 0,
+    starter: true,
+    category: 'classic',
+    primaryColor: 0xFF132920,
+    secondaryColor: 0xFF33E6FF,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_gs_tribun',
+    title: 'Aslan Sahnesi',
+    subtitle: 'Sarı-Kırmızı meşaleli maç sonu kürsüsü',
+    rarity: 'epic',
+    priceCoins: 380,
+    category: 'tribun',
+    setId: 'set_gs',
+    assetPath: 'assets/cosmetics/stages/stage_gs_tribun.webp',
+    primaryColor: 0xFF6E1313,
+    secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_fb_tribun',
+    title: 'Fener Tribün Sahnesi',
+    subtitle: 'Sarı-Lacivert projektörlü maç sonu kürsüsü',
+    rarity: 'epic',
+    priceCoins: 380,
+    category: 'tribun',
+    setId: 'set_fb',
+    assetPath: 'assets/cosmetics/stages/stage_fb_tribun.webp',
+    primaryColor: 0xFF102866,
+    secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_bjk_tribun',
+    title: 'Kartal Kanatları',
+    subtitle: 'Siyah-Beyaz anıtsal maç sonu kürsüsü',
+    rarity: 'epic',
+    priceCoins: 380,
+    category: 'tribun',
+    setId: 'set_bjk',
+    assetPath: 'assets/cosmetics/stages/stage_bjk_tribun.webp',
+    primaryColor: 0xFF171C1F,
+    secondaryColor: 0xFFDCE5E8,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_ts_tribun',
+    title: 'Fırtına Kürsüsü',
+    subtitle: 'Bordo-Mavi dalga ışıklı maç sonu sahnesi',
+    rarity: 'rare',
+    priceCoins: 290,
+    category: 'tribun',
+    setId: 'set_ts',
+    assetPath: 'assets/cosmetics/stages/stage_ts_tribun.webp',
+    primaryColor: 0xFF531127,
+    secondaryColor: 0xFF4CC3FF,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_ay_yildiz',
+    title: 'Millî Zafer Sahnesi',
+    subtitle: 'Ay-Yıldız özel gece tören kürsüsü',
+    rarity: 'legendary',
+    priceCoins: 520,
+    category: 'milli',
+    setId: 'set_milli',
+    assetPath: 'assets/cosmetics/stages/stage_ay_yildiz.webp',
+    primaryColor: 0xFF7B1124,
+    secondaryColor: 0xFFF8FAFC,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_champion_gold',
+    title: 'Altın Şampiyon Podyumu',
+    subtitle: 'Altın Kupa ışıklı büyük final kürsüsü',
+    rarity: 'legendary',
+    priceCoins: 580,
+    category: 'tema',
+    setId: 'set_gold',
+    assetPath: 'assets/cosmetics/stages/stage_champion_gold.webp',
+    primaryColor: 0xFF3A280A,
+    secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_emerald_night',
+    title: 'Gece Stadyumu Podyumu',
+    subtitle: 'Zümrüt çim ve neon projektörlü kürsü',
+    rarity: 'rare',
+    priceCoins: 280,
+    category: 'tema',
+    setId: 'set_night',
+    assetPath: 'assets/cosmetics/stages/stage_emerald_night.webp',
+    primaryColor: 0xFF0D2923,
+    secondaryColor: 0xFFC8FF3D,
+  ),
+  CosmeticStageDef(
+    itemId: 'stage_glacial',
+    title: 'Buzul Arena Kürsüsü',
+    subtitle: 'Kutup kristalli kış derbisi sahnesi',
+    rarity: 'epic',
+    priceCoins: 360,
+    category: 'tema',
+    setId: 'set_ice',
+    assetPath: 'assets/cosmetics/stages/stage_glacial.webp',
+    primaryColor: 0xFF0F2B46,
+    secondaryColor: 0xFF7BE3FF,
+  ),
+];
+
+const allCosmeticVictories = <CosmeticVictoryDef>[
+  CosmeticVictoryDef(
+    itemId: 'victory_pitch_default',
+    title: 'Santra Patlaması',
+    subtitle: 'Varsayılan maç sonu zafer efekti',
+    rarity: 'standard',
+    priceCoins: 0,
+    starter: true,
+    category: 'classic',
+    effect: 'burst',
+    primaryColor: 0xFF152A22,
+    secondaryColor: 0xFF33E6FF,
+  ),
+  CosmeticVictoryDef(
+    itemId: 'victory_gs_tribun',
+    title: 'Sarı-Kırmızı Aslan',
+    subtitle: 'Maçı kazandığında iki ekranda ateşli aslan kutlaması oynar',
+    rarity: 'legendary',
+    priceCoins: 560,
+    category: 'tribun',
+    effect: 'ember',
+    setId: 'set_gs',
+    assetPath: 'assets/cosmetics/victories/victory_gs_tribun.webp',
+    primaryColor: 0xFF8C1515,
+    secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticVictoryDef(
+    itemId: 'victory_fb_tribun',
+    title: 'Altın Yıldız Şöleni',
+    subtitle: 'Maçı kazandığında iki ekranda şimşekli yıldız kutlaması oynar',
+    rarity: 'legendary',
+    priceCoins: 560,
+    category: 'tribun',
+    effect: 'bolts',
+    setId: 'set_fb',
+    assetPath: 'assets/cosmetics/victories/victory_fb_tribun.webp',
+    primaryColor: 0xFF102866,
+    secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticVictoryDef(
+    itemId: 'victory_bjk_tribun',
+    title: 'Siyah-Beyaz Kartal',
+    subtitle: 'Maçı kazandığında iki ekranda gümüş kanat kutlaması oynar',
+    rarity: 'legendary',
+    priceCoins: 560,
+    category: 'tribun',
+    effect: 'feathers',
+    setId: 'set_bjk',
+    assetPath: 'assets/cosmetics/victories/victory_bjk_tribun.webp',
+    primaryColor: 0xFF171C1F,
+    secondaryColor: 0xFFDCE5E8,
+  ),
+  CosmeticVictoryDef(
+    itemId: 'victory_ts_tribun',
+    title: 'Karadeniz Fırtınası',
+    subtitle: 'Maçı kazandığında iki ekranda dalga kalkanı kutlaması oynar',
+    rarity: 'epic',
+    priceCoins: 420,
+    category: 'tribun',
+    effect: 'waves',
+    setId: 'set_ts',
+    assetPath: 'assets/cosmetics/victories/victory_ts_tribun.webp',
+    primaryColor: 0xFF531127,
+    secondaryColor: 0xFF4CC3FF,
+  ),
+  CosmeticVictoryDef(
+    itemId: 'victory_ay_yildiz',
+    title: 'Millî Zafer Madalyonu',
+    subtitle: 'Maçı kazandığında iki ekranda ay-yıldız töreni oynar',
+    rarity: 'legendary',
+    priceCoins: 620,
+    category: 'milli',
+    effect: 'stars',
+    setId: 'set_milli',
+    assetPath: 'assets/cosmetics/victories/victory_ay_yildiz.webp',
+    primaryColor: 0xFF7B1124,
+    secondaryColor: 0xFFF8FAFC,
+  ),
+  CosmeticVictoryDef(
+    itemId: 'victory_champion_gold',
+    title: 'Altın Kupa Yağmuru',
+    subtitle: 'Maçı kazandığında iki ekranda altın konfeti kutlaması oynar',
+    rarity: 'legendary',
+    priceCoins: 680,
+    category: 'tema',
+    effect: 'confetti',
+    setId: 'set_gold',
+    assetPath: 'assets/cosmetics/victories/victory_champion_gold.webp',
+    primaryColor: 0xFF3A280A,
+    secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticVictoryDef(
+    itemId: 'victory_emerald_night',
+    title: 'Ortak Saha Projektörü',
+    subtitle: 'Maçı kazandığında iki ekranda zümrüt stadyum şöleni oynar',
+    rarity: 'epic',
+    priceCoins: 420,
+    category: 'tema',
+    effect: 'beams',
+    setId: 'set_night',
+    assetPath: 'assets/cosmetics/victories/victory_emerald_night.webp',
+    primaryColor: 0xFF0D2923,
+    secondaryColor: 0xFFC8FF3D,
+  ),
+];
+
 CosmeticFrameDef? cosmeticFrameById(String? id, [List<CosmeticFrameDef>? pool]) {
   if (id == null || id.isEmpty) return null;
   for (final f in (pool ?? allCosmeticFrames)) {
@@ -419,6 +874,250 @@ CosmeticVsCardDef? cosmeticVsCardById(String? id, [List<CosmeticVsCardDef>? pool
   if (pool != null) {
     for (final c in allCosmeticVsCards) {
       if (c.itemId == id) return c;
+    }
+  }
+  return null;
+}
+
+CosmeticStageDef? cosmeticStageById(String? id, [List<CosmeticStageDef>? pool]) {
+  if (id == null || id.isEmpty) return null;
+  for (final s in (pool ?? allCosmeticStages)) {
+    if (s.itemId == id) return s;
+  }
+  if (pool != null) {
+    for (final s in allCosmeticStages) {
+      if (s.itemId == id) return s;
+    }
+  }
+  return null;
+}
+
+CosmeticVictoryDef? cosmeticVictoryById(String? id, [List<CosmeticVictoryDef>? pool]) {
+  if (id == null || id.isEmpty) return null;
+  for (final v in (pool ?? allCosmeticVictories)) {
+    if (v.itemId == id) return v;
+  }
+  if (pool != null) {
+    for (final v in allCosmeticVictories) {
+      if (v.itemId == id) return v;
+    }
+  }
+  return null;
+}
+
+const allCosmeticEmotes = <CosmeticEmoteDef>[
+  CosmeticEmoteDef(
+    itemId: 'emote_gg',
+    title: 'GG',
+    subtitle: 'Saygılı maç selamı',
+    rarity: 'standard',
+    priceCoins: 0,
+    starter: true,
+    category: 'classic',
+    motif: 'handshake',
+    primaryColor: 0xFF132B22,
+    secondaryColor: 0xFF33E6FF,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_hadi',
+    title: 'Hadi be!',
+    subtitle: 'Kaçan fırsat tepkisi',
+    rarity: 'standard',
+    priceCoins: 0,
+    starter: true,
+    category: 'classic',
+    motif: 'spark',
+    primaryColor: 0xFF1C252E,
+    secondaryColor: 0xFFFBBF24,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_helal',
+    title: 'Helal!',
+    subtitle: 'İyi hamleye alkış',
+    rarity: 'standard',
+    priceCoins: 0,
+    starter: true,
+    category: 'classic',
+    motif: 'clap',
+    primaryColor: 0xFF123020,
+    secondaryColor: 0xFFC8FF3D,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_yok_artik',
+    title: 'Yok artık!',
+    subtitle: 'Şaşırtıcı hamle tepkisi',
+    rarity: 'standard',
+    priceCoins: 0,
+    starter: true,
+    category: 'classic',
+    motif: 'bolt',
+    primaryColor: 0xFF132938,
+    secondaryColor: 0xFF33E6FF,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_eyvah',
+    title: 'Eyvah...',
+    subtitle: 'Zor pozisyon tepkisi',
+    rarity: 'standard',
+    priceCoins: 120,
+    category: 'classic',
+    motif: 'sweat',
+    primaryColor: 0xFF1D2935,
+    secondaryColor: 0xFF94A3B8,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_rahat_ol',
+    title: 'Rahat ol',
+    subtitle: 'Soğukkanlı taktik mesajı',
+    rarity: 'standard',
+    priceCoins: 140,
+    category: 'classic',
+    motif: 'shades',
+    primaryColor: 0xFF142D24,
+    secondaryColor: 0xFF6EE7B7,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_sure_bitiyor',
+    title: 'Süre!',
+    subtitle: 'Kronometre baskısı',
+    rarity: 'standard',
+    priceCoins: 140,
+    category: 'classic',
+    motif: 'clock',
+    primaryColor: 0xFF2A1F14,
+    secondaryColor: 0xFFFB923C,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_tam_isabet',
+    title: 'Tam isabet!',
+    subtitle: 'Noktayı koyan hamle',
+    rarity: 'standard',
+    priceCoins: 150,
+    category: 'classic',
+    motif: 'target',
+    primaryColor: 0xFF102B26,
+    secondaryColor: 0xFF20D47B,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_bunu_bilemezsin',
+    title: 'Bunu bilemezsin',
+    subtitle: 'Zor soru meydan okuması',
+    rarity: 'rare',
+    priceCoins: 220,
+    category: 'tema',
+    motif: 'smirk',
+    primaryColor: 0xFF16283D,
+    secondaryColor: 0xFF38BDF8,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_var_inceleme',
+    title: 'VAR!',
+    subtitle: 'Hakem ekranına bakış',
+    rarity: 'rare',
+    priceCoins: 220,
+    category: 'tema',
+    motif: 'var',
+    primaryColor: 0xFF1A2234,
+    secondaryColor: 0xFF33E6FF,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_kirmizi_kart',
+    title: 'Kırmızı!',
+    subtitle: 'Sert hamleye kart tepkisi',
+    rarity: 'rare',
+    priceCoins: 240,
+    category: 'tema',
+    motif: 'card',
+    primaryColor: 0xFF4A1419,
+    secondaryColor: 0xFFFF5C68,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_doksandan',
+    title: "90'dan!",
+    subtitle: 'Son saniye gol sevinci',
+    rarity: 'rare',
+    priceCoins: 240,
+    category: 'tema',
+    motif: 'goal',
+    primaryColor: 0xFF123124,
+    secondaryColor: 0xFFC8FF3D,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_aslan_kukrer',
+    title: 'Aslan!',
+    subtitle: 'Sarı-Kırmızı tribün tepkisi',
+    rarity: 'epic',
+    priceCoins: 320,
+    category: 'tribun',
+    motif: 'lion',
+    primaryColor: 0xFF6E1313,
+    secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_fener_alevi',
+    title: 'Fener!',
+    subtitle: 'Sarı-Lacivert tribün tepkisi',
+    rarity: 'epic',
+    priceCoins: 320,
+    category: 'tribun',
+    motif: 'star',
+    primaryColor: 0xFF102866,
+    secondaryColor: 0xFFFFD86B,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_kartal_pencesi',
+    title: 'Kartal!',
+    subtitle: 'Siyah-Beyaz tribün tepkisi',
+    rarity: 'epic',
+    priceCoins: 320,
+    category: 'tribun',
+    motif: 'eagle',
+    primaryColor: 0xFF171C1F,
+    secondaryColor: 0xFFDCE5E8,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_firtina_kopar',
+    title: 'Fırtına!',
+    subtitle: 'Bordo-Mavi tribün tepkisi',
+    rarity: 'epic',
+    priceCoins: 300,
+    category: 'tribun',
+    motif: 'wave',
+    primaryColor: 0xFF531127,
+    secondaryColor: 0xFF4CC3FF,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_ay_yildiz_selam',
+    title: 'Bizim Çocuklar!',
+    subtitle: 'Ay-Yıldız millî tepkisi',
+    rarity: 'legendary',
+    priceCoins: 420,
+    category: 'milli',
+    motif: 'crescent',
+    primaryColor: 0xFF7B1124,
+    secondaryColor: 0xFFF8FAFC,
+  ),
+  CosmeticEmoteDef(
+    itemId: 'emote_sampiyon_taci',
+    title: 'Kupa Bizim!',
+    subtitle: 'Şampiyonluk tacı tepkisi',
+    rarity: 'legendary',
+    priceCoins: 450,
+    category: 'tema',
+    motif: 'crown',
+    primaryColor: 0xFF3A280A,
+    secondaryColor: 0xFFFFD86B,
+  ),
+];
+
+CosmeticEmoteDef? cosmeticEmoteById(String? id, [List<CosmeticEmoteDef>? pool]) {
+  if (id == null || id.isEmpty) return null;
+  for (final e in (pool ?? allCosmeticEmotes)) {
+    if (e.itemId == id) return e;
+  }
+  if (pool != null) {
+    for (final e in allCosmeticEmotes) {
+      if (e.itemId == id) return e;
     }
   }
   return null;
@@ -617,6 +1316,9 @@ class StoreShowcaseSnapshot {
   final int serverNowMs;
   final List<CosmeticFrameDef> frames;
   final List<CosmeticVsCardDef> vsCards;
+  final List<CosmeticStageDef> stages;
+  final List<CosmeticVictoryDef> victories;
+  final List<CosmeticEmoteDef> emotes;
   final StoreFeaturedBundle? featuredBundle;
   final List<StoreDailyDeal> dailyDeals;
   final int dailyResetsAtMs;
@@ -629,6 +1331,9 @@ class StoreShowcaseSnapshot {
     required this.serverNowMs,
     required this.frames,
     required this.vsCards,
+    this.stages = const [],
+    this.victories = const [],
+    this.emotes = const [],
     this.featuredBundle,
     required this.dailyDeals,
     required this.dailyResetsAtMs,
@@ -642,6 +1347,9 @@ class StoreShowcaseSnapshot {
       serverNowMs = 0,
       frames = const [],
       vsCards = const [],
+      stages = const [],
+      victories = const [],
+      emotes = const [],
       featuredBundle = null,
       dailyDeals = const [],
       dailyResetsAtMs = 0,
@@ -649,11 +1357,21 @@ class StoreShowcaseSnapshot {
       crates = const [];
 
   bool get isEmpty =>
-      frames.isEmpty && vsCards.isEmpty && bundles.isEmpty && crates.isEmpty;
+      frames.isEmpty &&
+      vsCards.isEmpty &&
+      stages.isEmpty &&
+      victories.isEmpty &&
+      emotes.isEmpty &&
+      bundles.isEmpty &&
+      crates.isEmpty;
 
   factory StoreShowcaseSnapshot.fromMap(Map<String, dynamic> m) {
     final rawFrames = m['frames'] is List ? m['frames'] as List : const [];
     final rawCards = m['vsCards'] is List ? m['vsCards'] as List : const [];
+    final rawStages = m['stages'] is List ? m['stages'] as List : const [];
+    final rawVictories =
+        m['victories'] is List ? m['victories'] as List : const [];
+    final rawEmotes = m['emotes'] is List ? m['emotes'] as List : const [];
     final rawBundles = m['bundles'] is List ? m['bundles'] as List : const [];
     final rawCrates = m['crates'] is List ? m['crates'] as List : const [];
     final rawFeatured = m['featuredBundle'] is Map
@@ -677,6 +1395,18 @@ class StoreShowcaseSnapshot {
       vsCards: [
         for (final c in rawCards.whereType<Map>())
           CosmeticVsCardDef.fromMap(Map<String, dynamic>.from(c)),
+      ],
+      stages: [
+        for (final s in rawStages.whereType<Map>())
+          CosmeticStageDef.fromMap(Map<String, dynamic>.from(s)),
+      ],
+      victories: [
+        for (final v in rawVictories.whereType<Map>())
+          CosmeticVictoryDef.fromMap(Map<String, dynamic>.from(v)),
+      ],
+      emotes: [
+        for (final e in rawEmotes.whereType<Map>())
+          CosmeticEmoteDef.fromMap(Map<String, dynamic>.from(e)),
       ],
       featuredBundle: rawFeatured == null
           ? null
@@ -709,6 +1439,9 @@ class StoreShowcaseSnapshot {
     bool owns(String id) =>
         id == starterFrameId ||
         id == starterVsCardId ||
+        id == starterStageId ||
+        id == starterVictoryId ||
+        isStarterEmoteId(id) ||
         (inventory[id]?.quantity ?? 0) > 0;
 
     StoreBundleOffer makeBundle(
@@ -739,6 +1472,21 @@ class StoreShowcaseSnapshot {
           itemTitle = c.title;
           itemRarity = c.rarity;
           itemPrice = c.priceCoins;
+        } else if (type == 'stage') {
+          final s = cosmeticStageById(itemId)!;
+          itemTitle = s.title;
+          itemRarity = s.rarity;
+          itemPrice = s.priceCoins;
+        } else if (type == 'victory') {
+          final v = cosmeticVictoryById(itemId)!;
+          itemTitle = v.title;
+          itemRarity = v.rarity;
+          itemPrice = v.priceCoins;
+        } else if (type == 'emote') {
+          final e = cosmeticEmoteById(itemId)!;
+          itemTitle = e.title;
+          itemRarity = e.rarity;
+          itemPrice = e.priceCoins;
         } else if (type == 'kit') {
           itemTitle = profileKit(itemId)?.title ?? itemId;
           itemPrice = itemId == 'kit_retro' ? 350 : itemId.contains('midnight') || itemId.contains('ice') ? 250 : 300;
@@ -780,44 +1528,59 @@ class StoreShowcaseSnapshot {
     }
 
     final bundles = <StoreBundleOffer>[
-      makeBundle('set_gs', 'Sarı-Kırmızı Tribün', 'Özel çerçeve, maç kartı ve özgün tribün forması', 'tribun', 'Tribün Serisi', 'legendary', [
+      makeBundle('set_gs', 'Sarı-Kırmızı Tribün', 'Çerçeve, maç kartı, forma, maç sonu sahnesi ve zafer kutlaması', 'tribun', 'Tribün Serisi', 'legendary', [
         ('frame', 'frame_gs_tribun'),
         ('vs_card', 'vs_gs_tribun'),
         ('kit', 'kit_galatasaray'),
+        ('stage', 'stage_gs_tribun'),
+        ('victory', 'victory_gs_tribun'),
       ]),
-      makeBundle('set_fb', 'Sarı-Lacivert Tribün', 'Özel çerçeve, maç kartı ve özgün tribün forması', 'tribun', 'Tribün Serisi', 'legendary', [
+      makeBundle('set_fb', 'Sarı-Lacivert Tribün', 'Çerçeve, maç kartı, forma, maç sonu sahnesi ve zafer kutlaması', 'tribun', 'Tribün Serisi', 'legendary', [
         ('frame', 'frame_fb_tribun'),
         ('vs_card', 'vs_fb_tribun'),
         ('kit', 'kit_fenerbahce'),
+        ('stage', 'stage_fb_tribun'),
+        ('victory', 'victory_fb_tribun'),
       ]),
-      makeBundle('set_bjk', 'Siyah-Beyaz Tribün', 'Özel çerçeve, maç kartı ve özgün tribün forması', 'tribun', 'Tribün Serisi', 'legendary', [
+      makeBundle('set_bjk', 'Siyah-Beyaz Tribün', 'Çerçeve, maç kartı, forma, maç sonu sahnesi ve zafer kutlaması', 'tribun', 'Tribün Serisi', 'legendary', [
         ('frame', 'frame_bjk_tribun'),
         ('vs_card', 'vs_bjk_tribun'),
         ('kit', 'kit_besiktas'),
+        ('stage', 'stage_bjk_tribun'),
+        ('victory', 'victory_bjk_tribun'),
       ]),
-      makeBundle('set_ts', 'Bordo-Mavi Tribün', 'Özel çerçeve, maç kartı ve özgün tribün forması', 'tribun', 'Tribün Serisi', 'epic', [
+      makeBundle('set_ts', 'Bordo-Mavi Tribün', 'Çerçeve, maç kartı, forma, maç sonu sahnesi ve zafer kutlaması', 'tribun', 'Tribün Serisi', 'epic', [
         ('frame', 'frame_ts_tribun'),
         ('vs_card', 'vs_ts_tribun'),
         ('kit', 'kit_trabzonspor'),
+        ('stage', 'stage_ts_tribun'),
+        ('victory', 'victory_ts_tribun'),
       ]),
-      makeBundle('set_milli', 'Ay-Yıldız Gecesi', 'Ay-Yıldız halesi ve Millî Arena maç kartı', 'milli', 'Millî Seri', 'legendary', [
+      makeBundle('set_milli', 'Ay-Yıldız Gecesi', 'Ay-Yıldız halesi, Millî Arena kartı, zafer sahnesi ve kutlama', 'milli', 'Millî Seri', 'legendary', [
         ('frame', 'frame_ay_yildiz'),
         ('vs_card', 'vs_ay_yildiz'),
+        ('stage', 'stage_ay_yildiz'),
+        ('victory', 'victory_ay_yildiz'),
       ]),
-      makeBundle('set_gold', 'Altın Kupa', 'Şampiyonluk tacı, altın kart ve Retro Kaptan forması', 'tema', 'Şampiyonluk Teması', 'legendary', [
+      makeBundle('set_gold', 'Altın Kupa', 'Şampiyonluk tacı, altın kart, forma, podyum sahnesi ve zafer kutlaması', 'tema', 'Şampiyonluk Teması', 'legendary', [
         ('frame', 'frame_champion_gold'),
         ('vs_card', 'vs_champion_gold'),
         ('kit', 'kit_retro'),
+        ('stage', 'stage_champion_gold'),
+        ('victory', 'victory_champion_gold'),
       ]),
-      makeBundle('set_night', 'Gece Stadyumu', 'Işıklı zümrüt çerçeve, kart ve Gece Sahası forması', 'tema', 'Maç Günü Teması', 'epic', [
+      makeBundle('set_night', 'Gece Stadyumu', 'Zümrüt çerçeve, kart, forma, projektör sahnesi ve kutlama', 'tema', 'Maç Günü Teması', 'epic', [
         ('frame', 'frame_emerald_night'),
         ('vs_card', 'vs_emerald_night'),
         ('kit', 'kit_midnight'),
+        ('stage', 'stage_emerald_night'),
+        ('victory', 'victory_emerald_night'),
       ]),
-      makeBundle('set_ice', 'Buzul Derbi', 'Kış temalı kristal çerçeve, kart ve Buz Mavisi forma', 'tema', 'Kış Teması', 'epic', [
+      makeBundle('set_ice', 'Buzul Derbi', 'Kış temalı kristal çerçeve, kart, forma ve Buzul Arena kürsüsü', 'tema', 'Kış Teması', 'epic', [
         ('frame', 'frame_glacial'),
         ('vs_card', 'vs_glacial'),
         ('kit', 'kit_ice'),
+        ('stage', 'stage_glacial'),
       ]),
     ];
 
@@ -828,9 +1591,9 @@ class StoreShowcaseSnapshot {
         subtitle: 'Sahip olmadığın 1 kozmetik · Standart, Nadir veya Epik',
         rarity: 'rare',
         priceCoins: 250,
-        unownedCount: 13,
+        unownedCount: 17,
         tiers: [
-          StoreCrateTierOdds(rarity: 'standard', count: 4, chance: 0.55),
+          StoreCrateTierOdds(rarity: 'standard', count: 8, chance: 0.55),
           StoreCrateTierOdds(rarity: 'rare', count: 5, chance: 0.35),
           StoreCrateTierOdds(rarity: 'epic', count: 4, chance: 0.10),
         ],
@@ -841,10 +1604,10 @@ class StoreShowcaseSnapshot {
         subtitle: 'Tribün & Nadir/Epik ağırlıklı çekiliş',
         rarity: 'epic',
         priceCoins: 500,
-        unownedCount: 22,
+        unownedCount: 36,
         tiers: [
-          StoreCrateTierOdds(rarity: 'rare', count: 6, chance: 0.50),
-          StoreCrateTierOdds(rarity: 'epic', count: 12, chance: 0.38),
+          StoreCrateTierOdds(rarity: 'rare', count: 12, chance: 0.50),
+          StoreCrateTierOdds(rarity: 'epic', count: 20, chance: 0.38),
           StoreCrateTierOdds(rarity: 'legendary', count: 4, chance: 0.12),
         ],
       ),
@@ -854,10 +1617,10 @@ class StoreShowcaseSnapshot {
         subtitle: 'Yalnızca Epik & Efsanevi elit kozmetik havuzu',
         rarity: 'legendary',
         priceCoins: 900,
-        unownedCount: 24,
+        unownedCount: 35,
         tiers: [
-          StoreCrateTierOdds(rarity: 'epic', count: 10, chance: 0.65),
-          StoreCrateTierOdds(rarity: 'legendary', count: 14, chance: 0.35),
+          StoreCrateTierOdds(rarity: 'epic', count: 12, chance: 0.65),
+          StoreCrateTierOdds(rarity: 'legendary', count: 23, chance: 0.35),
         ],
       ),
     ];
@@ -919,6 +1682,9 @@ class StoreShowcaseSnapshot {
       serverNowMs: 0,
       frames: allCosmeticFrames,
       vsCards: allCosmeticVsCards,
+      stages: allCosmeticStages,
+      victories: allCosmeticVictories,
+      emotes: allCosmeticEmotes,
       featuredBundle: const StoreFeaturedBundle(
         bundleId: 'set_gs',
         weekKey: 'preview',
