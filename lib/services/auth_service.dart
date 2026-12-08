@@ -193,17 +193,34 @@ class AuthService {
 
   /// Interactive Google sign-in / anonymous account upgrade.
   /// Returns null if the user cancels the account chooser.
-  static Future<LinkballGoogleSignInResult?> signInWithGoogle() async {
-    await CloudBootstrap.ensureInitialized();
-    await _ensureGoogleInitialized();
+  static Future<LinkballGoogleSignInResult?> signInWithGoogle({
+    void Function(String step)? onStep,
+  }) async {
+    onStep?.call('1/6');
+    await _withTimeout(
+      'G0a',
+      _initStepTimeout,
+      () => CloudBootstrap.ensureInitialized(),
+    );
+    onStep?.call('2/6');
+    await _withTimeout(
+      'G0b',
+      _initStepTimeout,
+      () => _ensureGoogleInitialized(),
+    );
 
     final before = _auth.currentUser;
     final beforeUid = before?.uid;
     final beforeDisplayName = before?.displayName?.trim();
 
+    onStep?.call('3/6');
     GoogleSignInAccount googleAccount;
     try {
-      googleAccount = await _googleSignIn.authenticate();
+      googleAccount = await _withTimeout(
+        'G0c',
+        _authenticateStepTimeout,
+        () => _googleSignIn.authenticate(),
+      );
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled &&
           !isGoogleConfigurationCancel(error)) {
@@ -224,6 +241,7 @@ class AuthService {
     var linkedAnonymous = false;
     var switchedToExisting = false;
 
+    onStep?.call('4/6');
     try {
       firebaseCredential = await _withTimeout('G1', _firebaseStepTimeout, () async {
         if (before != null && before.isAnonymous) {
@@ -257,11 +275,13 @@ class AuthService {
     // Phase 16.1F: refresh the Firebase ID token immediately after Google
     // link/sign-in so RTDB Security Rules see firebase.identities["google.com"]
     // before the user enters a competitive Online path.
-    await _withTimeout('G2', _firebaseStepTimeout, () => user.getIdToken(true));
+    onStep?.call('5/6');
+    await _withTimeout('G2', _initStepTimeout, () => user.getIdToken(true));
 
     // The Firebase account is linked at this point. Profile/nickname sync is
     // re-run on every app start (ensureGuestSignedIn), so a slow or failing
     // backend here must not leave the sign-in button spinning forever.
+    onStep?.call('6/6');
     await _bestEffortProfileSync(
       user,
       linkedAnonymous: linkedAnonymous,
@@ -276,8 +296,10 @@ class AuthService {
     );
   }
 
-  static const Duration _firebaseStepTimeout = Duration(seconds: 25);
-  static const Duration _profileStepTimeout = Duration(seconds: 15);
+  static const Duration _initStepTimeout = Duration(seconds: 15);
+  static const Duration _authenticateStepTimeout = Duration(seconds: 45);
+  static const Duration _firebaseStepTimeout = Duration(seconds: 20);
+  static const Duration _profileStepTimeout = Duration(seconds: 10);
 
   static Future<T> _withTimeout<T>(
     String step,

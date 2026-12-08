@@ -17,6 +17,7 @@ class LinkballSignInPage extends StatefulWidget {
 
 class _LinkballSignInPageState extends State<LinkballSignInPage> {
   bool _busy = false;
+  String? _step;
   String? _error;
   String c(String tr, String en) => appCopy(context, tr, en);
 
@@ -24,14 +25,23 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _step = '1/6';
       _error = null;
     });
 
     try {
-      final result = await AuthService.signInWithGoogle();
+      final result = await AuthService.signInWithGoogle(
+        onStep: (step) {
+          if (!mounted) return;
+          setState(() => _step = step);
+        },
+      );
       if (!mounted) return;
       if (result == null) {
-        setState(() => _busy = false);
+        setState(() {
+          _busy = false;
+          _step = null;
+        });
         return;
       }
 
@@ -60,6 +70,7 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _step = null;
         _error = AuthService.describeGoogleSignInError(error);
       });
     }
@@ -144,8 +155,14 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
                     icon: _busy
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.login_rounded),
-                    label: Text(_busy ? c('Bağlanıyor…', 'Connecting…') : c('Google ile devam et', 'Continue with Google'),
-                      textAlign: TextAlign.center),
+                    label: Text(
+                      _busy
+                          ? (_step != null
+                              ? c('Bağlanıyor ($_step)…', 'Connecting ($_step)…')
+                              : c('Bağlanıyor…', 'Connecting…'))
+                          : c('Google ile devam et', 'Continue with Google'),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                   if (widget.allowSkip) ...[
                     const SizedBox(height: 8),
