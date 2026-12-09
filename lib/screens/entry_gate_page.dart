@@ -66,11 +66,12 @@ class _EntryGatePageState extends State<EntryGatePage> {
       if (mounted) setState(() => _busy = false);
     } catch (error) {
       if (!mounted) return;
+      final detail = AuthService.describeGoogleSignInError(error);
       setState(() {
         _busy = false;
         _error = c(
-          'Google ile giriş tamamlanamadı. Bağlantını kontrol edip tekrar dene ya da misafir olarak devam et.',
-          'Google sign-in did not finish. Check your connection and retry, or continue as a guest.',
+          'Google ile giriş tamamlanamadı. Bağlantını kontrol edip tekrar dene ya da misafir olarak devam et.\n$detail',
+          'Google sign-in did not finish. Check your connection and retry, or continue as a guest.\n$detail',
         );
       });
     }

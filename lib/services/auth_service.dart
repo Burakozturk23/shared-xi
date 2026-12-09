@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -280,14 +282,15 @@ class AuthService {
 
     // The Firebase account is linked at this point. Profile/nickname sync is
     // re-run on every app start (ensureGuestSignedIn), so a slow or failing
-    // backend here must not leave the sign-in button spinning forever.
+    // backend here must not leave the sign-in button spinning forever, so it
+    // runs in the background (errors are caught and logged inside).
     onStep?.call('6/6');
-    await _bestEffortProfileSync(
+    unawaited(_bestEffortProfileSync(
       user,
       linkedAnonymous: linkedAnonymous,
       beforeUid: beforeUid,
       beforeDisplayName: beforeDisplayName,
-    );
+    ));
 
     return LinkballGoogleSignInResult(
       user: _auth.currentUser ?? user,
@@ -298,7 +301,7 @@ class AuthService {
 
   static const Duration _initStepTimeout = Duration(seconds: 15);
   static const Duration _authenticateStepTimeout = Duration(seconds: 45);
-  static const Duration _firebaseStepTimeout = Duration(seconds: 20);
+  static const Duration _firebaseStepTimeout = Duration(seconds: 30);
   static const Duration _profileStepTimeout = Duration(seconds: 10);
 
   static Future<T> _withTimeout<T>(
