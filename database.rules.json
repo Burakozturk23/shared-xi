@@ -64,6 +64,21 @@
         },
         "kitId": {
           ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "frameId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "vsCardId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "stageId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "victoryId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+        },
+        "emoteLoadout": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         }
       }
     },
@@ -368,6 +383,14 @@
     "pvpCatalogs": {
       ".read": false,
       ".write": false
+    },
+    "pvpSignals": {
+      "$mode": {
+        "$roomId": {
+          ".read": "auth != null && (data.child(\"host\").val() == auth.uid || data.child(\"guest\").val() == auth.uid)",
+          ".write": false
+        }
+      }
     }
   }
 }

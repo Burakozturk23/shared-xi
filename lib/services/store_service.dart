@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../models/cosmetics_models.dart';
 import '../models/economy_models.dart';
 import '../models/store_models.dart';
 import '../models/user_avatar_catalog.dart';
@@ -18,13 +19,36 @@ class StoreService {
     region: 'europe-west1',
   );
 
-  static Future<StoreCatalogSnapshot> fetchCatalog() async {
+  static Future<Map<String, dynamic>> _callWithTokenRetry(
+    String name, [
+    Map<String, dynamic>? payload,
+  ]) async {
     await CloudBootstrap.ensureInitialized();
     _requireGoogleAccount();
+    final user = AuthService.currentUser;
+    Future<HttpsCallableResult<dynamic>> invoke() =>
+        _functions.httpsCallable(name).call(payload);
+    HttpsCallableResult<dynamic> response;
+    try {
+      response = await invoke();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code != 'unauthenticated' ||
+          user == null ||
+          AuthService.uid != user.uid) {
+        rethrow;
+      }
+      try {
+        await user.getIdToken(true);
+      } catch (_) {
+        throw e;
+      }
+      response = await invoke();
+    }
+    return _map(response.data);
+  }
 
-    final callable = _functions.httpsCallable('getStoreCatalog');
-    final response = await callable.call();
-    final data = _map(response.data);
+  static Future<StoreCatalogSnapshot> fetchCatalog() async {
+    final data = await _callWithTokenRetry('getStoreCatalog');
 
     if (data['ok'] != true) {
       throw StateError('Mağaza kataloğu yüklenemedi.');
@@ -61,6 +85,11 @@ class StoreService {
       return a.offerId.compareTo(b.offerId);
     });
 
+    final rawCosmetics = data['cosmetics'];
+    final showcase = rawCosmetics is Map
+        ? StoreShowcaseSnapshot.fromMap(Map<String, dynamic>.from(rawCosmetics))
+        : const StoreShowcaseSnapshot.empty();
+
     return StoreCatalogSnapshot(
       inventory: {
         for (final entry in _map(data['inventory']).entries)
@@ -72,10 +101,42 @@ class StoreService {
       },
       selectedAvatarId: data['selectedAvatarId']?.toString() ?? 'starter_ball',
       selectedKitId: data['selectedKitId']?.toString() ?? '',
+      selectedFrameId: data['selectedFrameId']?.toString() ?? starterFrameId,
+      selectedVsCardId: data['selectedVsCardId']?.toString() ?? starterVsCardId,
+      selectedStageId: data['selectedStageId']?.toString() ?? starterStageId,
+      selectedVictoryId:
+          data['selectedVictoryId']?.toString() ?? starterVictoryId,
+      selectedEmotes: (() {
+        final rawList = data['selectedEmotes'];
+        if (rawList is! List) return defaultEmoteLoadout;
+        final cleaned = [
+          for (final item in rawList)
+            if (item != null && item.toString().trim().isNotEmpty)
+              item.toString().trim(),
+        ];
+        return cleaned.isEmpty ? defaultEmoteLoadout : cleaned;
+      })(),
+      showcase: showcase,
       catalogVersion: _int(data['catalogVersion'], fallback: 1),
       wallet: EconomyWallet.fromMap(Map<String, dynamic>.from(rawWallet)),
       offers: List<StoreOffer>.unmodifiable(offers),
+      boostGuide: StoreBoostGuide.listFrom(data['boostGuide']),
+      legacyConverted: {
+        for (final e in _map(data['legacyConverted']).entries)
+          if (_int(e.value) > 0) e.key: _int(e.value),
+      },
+      hintsVersion: _int(data['hintsVersion']),
     );
+  }
+
+  /// Turns leftover last-letter and anagram stock into Temel bilgi. Returns
+  /// the new inventory counts for the three items.
+  static Future<Map<String, int>> convertLegacyBoosts() async {
+    final data = await _callWithTokenRetry('convertLegacyBoosts');
+    if (data['ok'] != true) throw StateError('Destekler çevrilemedi.');
+    return {
+      for (final e in _map(data['inventory']).entries) e.key: _int(e.value),
+    };
   }
 
   static String newRequestId() {
@@ -106,31 +167,156 @@ class StoreService {
     return result;
   }
 
+  static Future<EconomyPurchaseResult> purchaseCosmetic({
+    required String itemId,
+    required int expectedPriceCoins,
+  }) async {
+    _requireGoogleAccount();
+    final uid = AuthService.uid!;
+    final store = await SharedPreferences.getInstance();
+    final key = 'linkball.cosmetic.pending.$uid.$itemId';
+    final requestId = store.getString(key) ?? newRequestId();
+    if (!await store.setString(key, requestId)) {
+      throw StateError('İşlem kaydedilemedi.');
+    }
+    if (AuthService.uid != uid) throw StateError('Hesabın değişti.');
+    final data = await _callWithTokenRetry('purchaseCosmeticItem', {
+      'itemId': itemId,
+      'expectedPriceCoins': expectedPriceCoins,
+      'requestId': requestId,
+    });
+    if (data['ok'] != true) {
+      throw StateError('Kozmetik satın alma doğrulanamadı.');
+    }
+    await store.remove(key);
+    return EconomyPurchaseResult(
+      purchased: data['purchased'] == true,
+      alreadyOwned: data['alreadyOwned'] == true,
+      priceCoins: _int(data['priceCoins']),
+      coins: _int(data['coins']),
+      item: EconomyInventoryItem.fromMap(itemId, _map(data['item'])),
+    );
+  }
+
+  static Future<StoreBundlePurchaseResult> purchaseBundle({
+    required String bundleId,
+    required int expectedPriceCoins,
+  }) async {
+    _requireGoogleAccount();
+    final uid = AuthService.uid!;
+    final store = await SharedPreferences.getInstance();
+    final key = 'linkball.bundle.pending.$uid.$bundleId';
+    final requestId = store.getString(key) ?? newRequestId();
+    if (!await store.setString(key, requestId)) {
+      throw StateError('İşlem kaydedilemedi.');
+    }
+    if (AuthService.uid != uid) throw StateError('Hesabın değişti.');
+    final data = await _callWithTokenRetry('purchaseStoreBundle', {
+      'bundleId': bundleId,
+      'expectedPriceCoins': expectedPriceCoins,
+      'requestId': requestId,
+    });
+    if (data['ok'] != true) {
+      throw StateError('Set satın alma doğrulanamadı.');
+    }
+    await store.remove(key);
+    final rawGranted = data['grantedItemIds'] is List
+        ? data['grantedItemIds'] as List
+        : const [];
+    return StoreBundlePurchaseResult(
+      purchased: data['purchased'] == true,
+      alreadyOwned: data['alreadyOwned'] == true,
+      replayed: data['replayed'] == true,
+      priceCoins: _int(data['priceCoins']),
+      coins: _int(data['coins']),
+      bundleId: data['bundleId']?.toString() ?? bundleId,
+      grantedItemIds: [for (final id in rawGranted) id.toString()],
+      inventory: {
+        for (final entry in _map(data['inventory']).entries)
+          if (entry.value is Map)
+            entry.key: EconomyInventoryItem.fromMap(
+              entry.key,
+              _map(entry.value),
+            ),
+      },
+    );
+  }
+
+  static Future<StoreCrateOpenResult> openCrate({
+    required String crateId,
+    required int expectedPriceCoins,
+  }) async {
+    _requireGoogleAccount();
+    final uid = AuthService.uid!;
+    final store = await SharedPreferences.getInstance();
+    final key = 'linkball.crate.pending.$uid.$crateId';
+    final requestId = store.getString(key) ?? newRequestId();
+    if (!await store.setString(key, requestId)) {
+      throw StateError('İşlem kaydedilemedi.');
+    }
+    if (AuthService.uid != uid) throw StateError('Hesabın değişti.');
+    final data = await _callWithTokenRetry('openStoreCrate', {
+      'crateId': crateId,
+      'expectedPriceCoins': expectedPriceCoins,
+      'requestId': requestId,
+    });
+    if (data['ok'] != true) {
+      throw StateError('Kasa açılamadı.');
+    }
+    await store.remove(key);
+    final reward = _map(data['reward']);
+    final itemId = reward['itemId']?.toString() ?? '';
+    return StoreCrateOpenResult(
+      opened: data['opened'] == true,
+      replayed: data['replayed'] == true,
+      priceCoins: _int(data['priceCoins']),
+      coins: _int(data['coins']),
+      crateId: data['crateId']?.toString() ?? crateId,
+      rewardItemId: itemId,
+      rewardItemType: reward['itemType']?.toString() ?? '',
+      rewardTitle: reward['title']?.toString() ?? '',
+      rewardRarity: reward['rarity']?.toString() ?? 'standard',
+      item: EconomyInventoryItem.fromMap(itemId, _map(data['item'])),
+    );
+  }
+
   static Future<int> consume({
     required String itemId,
     required String modeId,
     required String roundId,
   }) async {
-    await CloudBootstrap.ensureInitialized();
-    _requireGoogleAccount();
-    final result = await _functions.httpsCallable('consumeStoreBoost').call({
+    final data = await _callWithTokenRetry('consumeStoreBoost', {
       'itemId': itemId,
       'modeId': modeId,
       'roundId': roundId,
     });
-    final data = _map(result.data);
     if (data['ok'] != true || data['consumed'] != true)
       throw StateError('Destek kullanılamadı.');
     return _int(data['quantity']);
   }
 
   static Future<void> equip(String itemId) async {
-    await CloudBootstrap.ensureInitialized();
-    _requireGoogleAccount();
-    final result = await _functions.httpsCallable('equipStoreItem').call({
+    final data = await _callWithTokenRetry('equipStoreItem', {
       'itemId': itemId,
     });
-    if (_map(result.data)['ok'] != true) throw StateError('Ürün seçilemedi.');
+    if (data['ok'] != true) throw StateError('Ürün seçilemedi.');
+  }
+
+  static Future<List<String>> saveEmoteLoadout(List<String> emoteLoadout) async {
+    final data = await _callWithTokenRetry('equipStoreItem', {
+      'emoteLoadout': emoteLoadout,
+    });
+    if (data['ok'] != true) throw StateError('Tepki destesi kaydedilemedi.');
+    final raw = data['selectedEmotes'];
+    if (raw is List) {
+      final parsed = [
+        for (final e in raw)
+          if (e != null && e.toString().trim().isNotEmpty)
+            e.toString().trim(),
+      ];
+      if (parsed.isNotEmpty) return List<String>.unmodifiable(parsed);
+    }
+    return List<String>.unmodifiable(emoteLoadout);
   }
 
   static void _requireGoogleAccount() {

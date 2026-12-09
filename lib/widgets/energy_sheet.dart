@@ -1,12 +1,11 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import '../services/energy_service.dart';
+import '../services/game_error.dart';
 import '../models/rewarded_ad_models.dart';
 import 'pitch_ui.dart';
 
-String energyError(Object e) => e is FirebaseFunctionsException
-    ? e.message ?? 'Bağlantı kurulamadı. Tekrar dene.'
-    : e.toString().replaceFirst('Bad state: ', '');
+String energyError(Object e) => gameErrorMessage(e);
 
 Future<void> showEnergySheet(BuildContext context) => showModalBottomSheet<void>(
   context: context, isScrollControlled: true, showDragHandle: true,

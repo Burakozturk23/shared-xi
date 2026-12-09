@@ -10,6 +10,8 @@ class DailyLeaderboardEntry {
   final String displayName;
   final String? normalizedName;
   final String? avatarId;
+  final String? frameId;
+  final String? kitId;
   final int score;
   final double successRate;
   final int? secondsLeft;
@@ -23,6 +25,8 @@ class DailyLeaderboardEntry {
     required this.displayName,
     this.normalizedName,
     this.avatarId,
+    this.frameId,
+    this.kitId,
     required this.score,
     this.successRate = 0,
     this.secondsLeft,
@@ -38,6 +42,8 @@ class DailyLeaderboardEntry {
       displayName: data['displayName']?.toString() ?? 'Oyuncu',
       normalizedName: data['normalizedName']?.toString(),
       avatarId: data['avatarId']?.toString(),
+      frameId: data['frameId']?.toString(),
+      kitId: data['kitId']?.toString(),
       score: int.tryParse('${data['score'] ?? 0}') ?? 0,
       successRate:
           double.tryParse('${data['successRate'] ?? 0}') ?? 0,

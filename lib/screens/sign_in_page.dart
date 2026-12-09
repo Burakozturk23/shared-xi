@@ -17,6 +17,7 @@ class LinkballSignInPage extends StatefulWidget {
 
 class _LinkballSignInPageState extends State<LinkballSignInPage> {
   bool _busy = false;
+  String? _step;
   String? _error;
   String c(String tr, String en) => appCopy(context, tr, en);
 
@@ -24,14 +25,23 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _step = '1/6';
       _error = null;
     });
 
     try {
-      final result = await AuthService.signInWithGoogle();
+      final result = await AuthService.signInWithGoogle(
+        onStep: (step) {
+          if (!mounted) return;
+          setState(() => _step = step);
+        },
+      );
       if (!mounted) return;
       if (result == null) {
-        setState(() => _busy = false);
+        setState(() {
+          _busy = false;
+          _step = null;
+        });
         return;
       }
 
@@ -39,8 +49,8 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              c('Mevcut Google hesabın açıldı. Bu cihazdaki geçici misafir hesabı otomatik olarak birleştirilmedi.',
-                'Your existing Google account is now active. The guest account on this device was not automatically merged.'),
+              c('Mevcut Linkball hesabın açıldı. Bu cihazda misafir olarak oynadıkların ona eklenmedi.',
+                'Your existing Linkball account is open. Guest play on this device was not added to it.'),
             ),
           ),
         );
@@ -60,7 +70,8 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = error.toString().replaceFirst('Bad state: ', '');
+        _step = null;
+        _error = AuthService.describeGoogleSignInError(error);
       });
     }
   }
@@ -116,6 +127,22 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
                   )),
                   const SizedBox(height: 16),
                 ],
+                if (!connected && AuthService.isGuest) ...[
+                  // A Google account that already exists elsewhere opens as it is;
+                  // say so before the player chooses, not only afterwards.
+                  Container(
+                    key: const ValueKey('sign-in-merge-note'),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: colors.tint, borderRadius: BorderRadius.circular(14)),
+                    child: Text(c('Yeni bir Google hesabıyla bağlarsan bu cihazdaki misafir ilerlemen korunur. '
+                        'Daha önce başka bir cihazda kullandığın bir hesabı seçersen o hesap açılır; '
+                        'bu cihazdaki misafir ilerlemesi ona eklenmez.',
+                      'Link a new Google account and your guest progress here is kept. Pick an account you used '
+                        'on another device and that account opens; guest progress here is not added to it.'),
+                      style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (!connected) ...[
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
@@ -128,8 +155,14 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
                     icon: _busy
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.login_rounded),
-                    label: Text(_busy ? c('Bağlanıyor…', 'Connecting…') : c('Google ile devam et', 'Continue with Google'),
-                      textAlign: TextAlign.center),
+                    label: Text(
+                      _busy
+                          ? (_step != null
+                              ? c('Bağlanıyor ($_step)…', 'Connecting ($_step)…')
+                              : c('Bağlanıyor…', 'Connecting…'))
+                          : c('Google ile devam et', 'Continue with Google'),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                   if (widget.allowSkip) ...[
                     const SizedBox(height: 8),

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../theme/ortak_saha_theme.dart';
-import 'pitch_ui.dart';
+import 'hub_ui.dart';
 
-/// Compact destination card used by the games and online hubs.
+/// Destination poster card used by the games and online hubs: optional layered
+/// emblem and count pill, title and description, then a hairline above an
+/// accent footer link.
 class PitchTile extends StatelessWidget {
   const PitchTile({
     super.key,
@@ -12,48 +14,247 @@ class PitchTile extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.countLabel,
+    this.description,
+    this.footerColor,
+    this.featured = false,
+    this.preview,
+    this.accentColor,
+    this.emblem,
   });
 
   final String title, caption;
-  final String? countLabel;
+  final String? countLabel, description;
+
+  /// Short content hint above the footer, e.g. "Club Manager · +4".
+  final String? preview;
   final IconData icon;
   final VoidCallback onTap;
+  final Color? footerColor;
+
+  /// Optional signature category accent color.
+  final Color? accentColor;
+
+  /// Optional layered vector emblem displayed in place of the default icon box.
+  final Widget? emblem;
+
+  /// Full-width hero variant (championship gold atmosphere, larger title).
+  final bool featured;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 144),
-      child: PitchPanel(
-        onTap: onTap,
-        child: Column(
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final compactScale = textScale >= 1.5;
+    final gap = (featured && compactScale) ? 8.0 : 12.0;
+
+    final gold = dark ? PitchColors.goldBright : p.gold;
+    final tone = accentColor ?? (featured ? gold : p.accent);
+    final footer = featured ? gold : (footerColor ?? tone);
+
+    final iconBox =
+        emblem ??
+        HubIconBox(
+          icon,
+          size: featured ? (compactScale ? 44 : 50) : 46,
+          color: tone,
+          background: tone.withValues(alpha: dark ? 0.16 : 0.10),
+        );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 24, color: PitchColors.of(context).accent),
-                if (countLabel != null) ...[
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      countLabel!,
-                      textAlign: TextAlign.end,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ),
-                ],
-              ],
+            iconBox,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: countLabel == null
+                    ? null
+                    : HubPill(
+                        countLabel!,
+                        color: featured ? gold : tone,
+                        background: featured
+                            ? p.goldSoft
+                            : tone.withValues(alpha: dark ? 0.16 : 0.10),
+                      ),
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(title, style: Theme.of(context).textTheme.titleSmall),
-            const Spacer(),
-            const SizedBox(height: 16),
-            Text(caption, style: Theme.of(context).textTheme.labelSmall),
           ],
         ),
+        SizedBox(height: gap),
+        Text(
+          title,
+          style: (featured ? text.titleLarge : text.titleSmall)?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        if (description != null) ...[
+          const SizedBox(height: 4),
+          Text(description!, style: text.bodySmall?.copyWith(color: p.muted)),
+        ],
+        if (!featured) const Spacer(),
+        if (preview != null) ...[
+          SizedBox(height: compactScale && featured ? 6 : 10),
+          Text(
+            preview!,
+            style: text.labelMedium?.copyWith(
+              color: p.muted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+        SizedBox(height: gap),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: featured
+              ? p.gold.withValues(alpha: dark ? 0.28 : 0.22)
+              : p.border,
+        ),
+        SizedBox(height: gap),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                caption,
+                style: text.labelMedium?.copyWith(
+                  color: footer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (featured && !compactScale)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [PitchColors.lime, PitchColors.limeDeep],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'OYNA',
+                      style: text.labelSmall?.copyWith(
+                        color: PitchColors.onAction,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 14,
+                      color: PitchColors.onAction,
+                    ),
+                  ],
+                ),
+              )
+            else
+              Icon(
+                featured
+                    ? Icons.arrow_forward_rounded
+                    : Icons.chevron_right_rounded,
+                size: 20,
+                color: footer,
+              ),
+          ],
+        ),
+      ],
+    );
+
+    final radius = BorderRadius.circular(featured ? 24 : 20);
+    final card = Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: p.glass,
+        border: Border.all(
+          color: tone.withValues(
+            alpha: featured
+                ? (dark ? 0.62 : 0.44)
+                : (dark ? 0.42 : 0.26),
+          ),
+          width: featured ? 1.5 : 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (featured ? p.gold : Colors.black).withValues(
+              alpha: featured
+                  ? (dark ? 0.22 : 0.12)
+                  : (dark ? 0.28 : 0.05),
+            ),
+            blurRadius: featured ? 22 : 14,
+            offset: Offset(0, featured ? 8 : 5),
+          ),
+        ],
       ),
-    ),
-  );
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: featured
+                              ? const Alignment(0.75, -0.85)
+                              : const Alignment(-0.5, -0.95),
+                          radius: 1.25,
+                          colors: [
+                            tone.withValues(
+                              alpha: featured
+                                  ? (dark ? 0.22 : 0.11)
+                                  : (dark ? 0.18 : 0.08),
+                            ),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(
+                    featured ? (compactScale ? 14 : 16) : 16,
+                  ),
+                  child: body,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      child: featured
+          ? card
+          : ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 176),
+              child: card,
+            ),
+    );
+  }
 }
 
 /// At most two columns. Intrinsic row heights allow wrapped and enlarged text;

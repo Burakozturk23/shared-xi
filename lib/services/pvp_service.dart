@@ -61,6 +61,18 @@ class PvpService {
     send('enterPvp', mode, {'playKind': kind,'action': action,'profile': profile,if (code != null) 'code': code});
   Future<Map<String,dynamic>> act(Map<String,dynamic> room, String action, [Map<String,dynamic> extra = const {}]) =>
     send('actPvp', '${room['mode']}', {'roomId': room['id'],'revision': room['revision'],'action': action,...extra});
+  Future<Map<String,dynamic>> sendEmote(Map<String,dynamic> room, String emoteId) async {
+    final uid = currentUser(); check(uid);
+    final res = await transport.call('actPvp', {
+      ...protocol('${room['mode']}'),
+      'roomId': room['id'],
+      'revision': room['revision'],
+      'action': 'emote',
+      'emoteId': emoteId,
+    });
+    check(uid);
+    return res;
+  }
   Future<List<Map<String,dynamic>>> search(String mode, String query, {String? roomId}) async {
     final uid = currentUser(); check(uid);
     final r = await transport.call('searchPvp', {...protocol(mode),'query': query,if (roomId != null) 'roomId': roomId});

@@ -1,10 +1,26 @@
 "use strict";
 const crypto = require("node:crypto");
 const THREE_HINTS = ["burst_survival_hint", "fake_club_hint", "mystery_hint", "chain_hint", "career_hint",
-  "transfer_hint",
-  "coach11_hint", "letter11_hint", "vault_hint"];
-const PLACEMENTS = new Set(["loto_result", "cinko_result", "daily_hint", "daily_double", "daily_streak",
-  "story_hint", "story_double", "what_if_hint", "what_if_double", "energy_refill", "quiz_hint", ...THREE_HINTS]);
+  "transfer_hint", "daily_words_hint", "story_support_hint", "choice_training_hint", "daily_question_hint",
+  "squad_support_hint", "daily_match_hint", "anagram_practice_hint", "daily_footballer_hint", "grid_support_hint",
+  "bot_support_hint",
+  "letter11_hint", "vault_hint"];
+const PLACEMENTS = new Set(["loto_result", "cinko_result", "team_race_result", "random_five_result",
+  "grid_result", "daily_hint", "daily_double", "daily_streak", "free_rewards_daily_bonus", "free_gift_ad",
+  "piggy_bank_double", "story_hint", "story_double", "what_if_hint", "what_if_double", "energy_refill",
+  "quiz_hint", ...THREE_HINTS]);
+const FREE_REWARDS = ["free_gift_ad", "piggy_bank_double"];
+const HINT_PLACEMENTS = new Set([...THREE_HINTS, "daily_hint", "quiz_hint", "story_hint", "what_if_hint"]);
+// Retained legacy tickets count toward the same Istanbul-day assistance budget.
+function hintCount(state, key, time, includePending) {
+  const tickets = Object.values(state.tickets).filter((t) => t.dayKey === key && HINT_PLACEMENTS.has(t.placement));
+  const earned = tickets.filter((t) => ["verified", "credited"].includes(t.status));
+  const legacySolo = (state.days[key + "__solo_hints"]?.earned || 0) + THREE_HINTS.reduce((n, p) =>
+    n + (state.days[key + "__" + p]?.earned || 0), 0);
+  return Math.max(legacySolo, earned.filter((t) => THREE_HINTS.includes(t.placement)).length) +
+    earned.filter((t) => !THREE_HINTS.includes(t.placement)).length +
+    (includePending ? tickets.filter((t) => t.status === "pending" && t.expiresAt > time).length : 0);
+}
 const TICKET_MS = 20 * 60000;
 const RETENTION_MS = 48 * 3600000;
 class RewardError extends Error {
@@ -55,7 +71,7 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
   randomId = () => crypto.randomBytes(24).toString("hex"), prepareDailyReward, settleDailyReward,
   prepareStoryReward, settleStoryReward, prepareWhatIfReward, settleWhatIfReward,
   prepareEnergyReward, settleEnergyReward, prepareQuizReward, settleQuizReward,
-  prepareThreeReward, settleThreeReward}) {
+  prepareThreeReward, settleThreeReward, prepareFreeReward, settleFreeReward}) {
   const ref = (uid) => db.ref("rewardedAdState/" + uid);
   async function transact(uid, change) {
     let error;
@@ -98,6 +114,9 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
       } else if (receipt.placement.startsWith("daily_")) {
         if (!settleDailyReward) continue;
         await settleDailyReward(uid, receipt);
+      } else if (FREE_REWARDS.includes(receipt.placement)) {
+        if (!settleFreeReward) continue;
+        await settleFreeReward(uid, receipt);
       } else {
         if (!linked) continue;
         await grantCoins(uid, "reward_ad__" + id, receipt.sourceType, receipt.placement,
@@ -126,7 +145,7 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
     const ticket = ticketId ? state.tickets[ticketId] : Object.values(state.tickets)
         .filter((t) => !t.placement.startsWith("daily_") && !t.placement.startsWith("story_") &&
           !t.placement.startsWith("what_if_") &&
-          !["energy_refill", "quiz_hint", ...THREE_HINTS].includes(t.placement) &&
+          !["energy_refill", "quiz_hint", ...THREE_HINTS, ...FREE_REWARDS].includes(t.placement) &&
           (t.status === "verified" || t.status === "pending" && t.expiresAt > time))
         .sort((a, b) => b.createdAt - a.createdAt)[0];
     return {ok: true, dayKey: key, resetTimeZone: "Europe/Istanbul", pro,
@@ -141,9 +160,7 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
         typeof requestId !== "string" || !/^[a-f0-9]{32}$/.test(requestId)) {
       fail("invalid-argument", "Geçersiz reklam teklifi.");
     }
-    const existing = Object.values(stateOf((await ref(uid).get()).val()).tickets)
-        .find((t) => t.requestId === requestId);
-    if (existing) {
+    const checkExisting = (existing) => {
       if (existing.placement !== placement) fail("invalid-argument", "Reklam isteği eşleşmiyor.");
       if ((placement.startsWith("story_") || placement.startsWith("what_if_")) && Object.entries(existing.context || {})
           .some(([key, value]) => context?.[key] !== value)) {
@@ -152,20 +169,31 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
       if (THREE_HINTS.includes(placement) && existing.context?.sessionId !== context?.sessionId) {
         fail("invalid-argument", "Reklam oturumu eşleşmiyor.");
       }
+      if (THREE_HINTS.includes(placement) && context?.boostId &&
+          existing.context?.boostId !== context.boostId) {
+        fail("invalid-argument", "Reklam destek türü eşleşmiyor.");
+      }
+    };
+    const existing = Object.values(stateOf((await ref(uid).get()).val()).tickets)
+        .find((t) => t.requestId === requestId);
+    if (existing) {
+      checkExisting(existing);
       await settle(uid);
       return {ok: true, pro: existing.sourceType === "pro_daily_bonus", userId: uid, ticket: publicTicket(existing)};
     }
     const whatIf = placement.startsWith("what_if_");
     const story = placement.startsWith("story_") || whatIf;
-    if (story && !await isLinked(uid)) fail("permission-denied", "Google hesabına bağlan.");
+    const freeReward = FREE_REWARDS.includes(placement);
+    if ((story || freeReward) && !await isLinked(uid)) fail("permission-denied", "Google hesabına bağlan.");
     const special = ["energy_refill", "quiz_hint", ...THREE_HINTS].includes(placement);
     const benefit = THREE_HINTS.includes(placement) ? await prepareThreeReward?.(uid, placement, context) :
       placement === "energy_refill" ? await prepareEnergyReward?.(uid) :
       placement === "quiz_hint" ? await prepareQuizReward?.(uid) : whatIf ? await prepareWhatIfReward?.(uid,
           placement, context) :
-      story ? await prepareStoryReward?.(uid, placement, context) : placement.startsWith("daily_") ?
+      story ? await prepareStoryReward?.(uid, placement, context) : freeReward ?
+      await prepareFreeReward?.(uid, placement, context) : placement.startsWith("daily_") ?
       await prepareDailyReward?.(uid, placement, context) : null;
-    if ((special || story || placement.startsWith("daily_")) && !benefit) {
+    if ((special || story || freeReward || placement.startsWith("daily_")) && !benefit) {
       fail("failed-precondition",
           "Bonus hazır değil.");
     }
@@ -182,20 +210,32 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
         placement === "energy_refill" ? 2 : 1;
       policy.configId = THREE_HINTS.includes(placement) ? "three-modes-hints-v1" : "energy-quiz-v1";
     }
-    const pro = await isPro(uid);
+    if (freeReward) {
+      policy.enabled = true; policy.limit = 1; policy.configId = "free-rewards-v1";
+    }
+    const pro = !benefit?.requireVerifiedAd && await isPro(uid);
     if (!policy.enabled) fail("failed-precondition", "Bonuslar şu anda kapalı.");
     if (!pro && !policy.unitId) fail("failed-precondition", "Reklam bağlantısı henüz hazır değil.");
     const key = dayKey(time);
-    const counterKey = THREE_HINTS.includes(placement) ? key + "__solo_hints" : special ? key + "__" + placement : key;
+    // Ads that pay coins share the end-of-game bonus; streak repair and hints pay none, so
+    // spending the bonus must never block them (nor they use it up).
+    const ownCount = special || freeReward || placement === "daily_streak" || HINT_PLACEMENTS.has(placement);
+    const counterKey = THREE_HINTS.includes(placement) ? key + "__solo_hints" : ownCount ? key + "__" + placement : key;
     const id = randomId();
     const state = await transact(uid, (s) => {
       prune(s, time);
-      if (Object.values(s.tickets).some((t) => t.requestId === requestId)) return;
+      const prior = Object.values(s.tickets).find((t) => t.requestId === requestId);
+      if (prior) {
+        checkExisting(prior); return;
+      }
       if (benefit && Object.values(s.tickets).some((t) => t.claimKey === benefit.claimKey &&
         (["verified", "credited"].includes(t.status) || t.status === "pending" && t.expiresAt > time))) {
         fail("already-exists", "Bu bonus zaten alındı veya doğrulanıyor.");
       }
       const d = day(s, counterKey);
+      if (HINT_PLACEMENTS.has(placement) && hintCount(s, key, time, true) >= 4) {
+        fail("resource-exhausted", "Günlük dört reklamlı destek hakkın doldu.");
+      }
       // Include old per-placement counters during the shared-cap migration.
       const legacyHints = THREE_HINTS.includes(placement) ? THREE_HINTS.reduce((n, p) =>
         n + (s.days[key + "__" + p]?.earned || 0), 0) : 0;
@@ -216,7 +256,8 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
       d.issued += 1;
       const ticket = {id, requestId, placement, dayKey: key, counterKey,
         amount: benefit ? benefit.amount : policy.amount,
-        ...(benefit ? {context: benefit.context, claimKey: benefit.claimKey} : {}),
+        ...(benefit ? {context: benefit.context, claimKey: benefit.claimKey,
+          requireVerifiedAd: benefit.requireVerifiedAd === true} : {}),
         configId: policy.configId, dailyLimit: policy.limit, unitId: policy.unitId,
         createdAt: time, expiresAt: time + TICKET_MS, status: pro ? "verified" : "pending",
         sourceType: pro ? "pro_daily_bonus" : "rewarded_coin"};
@@ -252,7 +293,8 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
           time - event.timestamp > 24 * 3600000 || t.sourceType !== "rewarded_coin") {
         fail("permission-denied", "Reward ticket expired");
       }
-      if (t.status === "cancelled" && ["energy_refill", "quiz_hint", ...THREE_HINTS].includes(t.placement)) {
+      if (t.status === "cancelled" &&
+          ["energy_refill", "quiz_hint", ...THREE_HINTS, ...FREE_REWARDS].includes(t.placement)) {
         fail("permission-denied", "Reward ticket cancelled");
       }
       const transactionHash = hash(event.transaction_id);
@@ -264,6 +306,9 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
         fail("already-exists", "Transaction already used");
       }
       const d = day(s, t.counterKey || t.dayKey);
+      if (t.requireVerifiedAd && hintCount(s, t.dayKey, time, false) >= 4) {
+        fail("resource-exhausted", "Günlük reklamlı destek limiti doldu.");
+      }
       if (d.earned >= t.dailyLimit) fail("resource-exhausted", "Daily limit reached");
       d.earned += 1;
       t.status = "verified";
@@ -274,6 +319,13 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
     await settle(uid);
     return {ok: true};
   }
-  return {status, prepare, cancel, accept, settle};
+  async function hasPending(uid, placement) {
+    const time = now();
+    const state = stateOf((await ref(uid).get()).val());
+    return Object.values(state.tickets).some(
+        (t) => t.placement === placement && t.status === "pending" && t.expiresAt > time,
+    );
+  }
+  return {status, prepare, cancel, accept, settle, hasPending};
 }
 module.exports = {createService, RewardError, dayKey, policyOf, normalizeUnit};

@@ -55,6 +55,10 @@ class UserProfile {
   final bool nicknameNeedsSetup;
   final String avatarId;
   final String kitId;
+  final String frameId;
+  final String vsCardId;
+  final String stageId;
+  final String victoryId;
   final Set<String> ownedAvatarIds;
   final String accountType;
   final int profileVersion;
@@ -73,6 +77,10 @@ class UserProfile {
     this.nicknameNeedsSetup = false,
     this.avatarId = LinkballProfileSchema.defaultAvatarId,
     this.kitId = '',
+    this.frameId = '',
+    this.vsCardId = '',
+    this.stageId = '',
+    this.victoryId = '',
     this.ownedAvatarIds = const {},
     this.accountType = LinkballProfileSchema.guestAccountType,
     this.profileVersion = LinkballProfileSchema.version,
@@ -157,6 +165,10 @@ class UserProfile {
       nicknameNeedsSetup: data['nicknameNeedsSetup'] == true,
       avatarId: avatarId,
       kitId: data['kitId']?.toString() ?? '',
+      frameId: data['frameId']?.toString() ?? '',
+      vsCardId: data['vsCardId']?.toString() ?? '',
+      stageId: data['stageId']?.toString() ?? '',
+      victoryId: data['victoryId']?.toString() ?? '',
       ownedAvatarIds: Set<String>.unmodifiable(ownedAvatarIds),
       accountType: accountType,
       profileVersion:

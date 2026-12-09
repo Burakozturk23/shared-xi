@@ -1,15 +1,30 @@
 {
-  "version": "pvp-v1-c82b87953cb5404a",
-  "databaseSha256": "3a575b35a384c4e2c4f56b64695b9e5069a3d91f44ff9942950036225bfe5030",
-  "players": 36391,
-  "pairs": 724,
-  "grids": 60,
-  "cinko": 40,
-  "loto": 40,
+  "version": "pvp-v1-45ff8a86bc384a05",
+  "databaseSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
+  "players": 39600,
+  "pairs": 3058,
+  "grids": 300,
+  "cinko": 200,
+  "loto": 300,
+  "five": 300,
+  "coaches": 50,
+  "coachPairs": 1236,
+  "gridsByCoachCount": {
+    "0": 75,
+    "1": 180,
+    "2": 45
+  },
+  "cinkoLeagues": 8,
+  "cinkoCountries": 25,
+  "lotoValidCellsPerPlayer": {
+    "easy": 2.71,
+    "medium": 2.61,
+    "hard": 2.52
+  },
   "relationPolicy": "Same player_clubs/countries as V4 solo bridge, no inferred negative careers",
   "trustCounts": {
-    "1": 142479,
-    "2": 30255
+    "1": 130225,
+    "2": 48303
   },
   "sourceReview": "Canonical snapshot parity is not an independent external source audit."
 }
