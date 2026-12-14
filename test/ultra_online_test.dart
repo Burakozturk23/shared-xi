@@ -119,7 +119,7 @@ void main() {
     final first = t.getCenter(find.text('#1')).dx;
     expect(first, greaterThan(t.getCenter(find.text('#2')).dx));
     expect(first, lessThan(t.getCenter(find.text('#3')).dx));
-    expect(find.text('ŞAMPİYON'), findsOneWidget);
+    expect(find.text('ZİRVE'), findsOneWidget);
     // Ranked rows keep the score on the same line as the name.
     expect(
       (t.getCenter(find.text('Golcü')).dy - t.getCenter(find.text('1.270')).dy)

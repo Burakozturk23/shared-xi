@@ -247,7 +247,7 @@ void main() {
           onOpen: (_) {},
           onSignOut: onSignOut,
         );
-    await _show(t, body(onSignOut: () => signedOut++), height: 3200);
+    await _show(t, body(onSignOut: () => signedOut++), height: 4600);
     expect(find.text('FORM SERİSİ'), findsOneWidget);
     expect(find.text('Üst üste galibiyet'), findsOneWidget);
     expect(find.text('12G - 1B - 4M'), findsOneWidget);
@@ -263,7 +263,7 @@ void main() {
     expect(signedOut, 1);
 
     // Guests have nothing to sign out of.
-    await _show(t, body(onSignOut: () {}, type: 'guest'), height: 3200);
+    await _show(t, body(onSignOut: () {}, type: 'guest'), height: 4600);
     expect(find.text('Oturumu kapat'), findsNothing);
   });
 }
