@@ -10,6 +10,7 @@ class DailyStreak {
     this.repairStreak = 0,
     this.nextMilestone = 7,
     this.rewardsEnabled = false,
+    this.shieldConsumed = false,
   });
 
   factory DailyStreak.fromMap(Map<String, dynamic> map) {
@@ -26,6 +27,7 @@ class DailyStreak {
       repairStreak: n(map['repairStreak']),
       nextMilestone: map['nextMilestone'] == null ? 7 : n(map['nextMilestone']),
       rewardsEnabled: map['rewardsEnabled'] == true,
+      shieldConsumed: map['shieldConsumed'] == true,
     );
   }
 
@@ -43,6 +45,9 @@ class DailyStreak {
 
   /// Milestone and six-of-six rewards are paid only while this is on.
   final bool rewardsEnabled;
+
+  /// True when a Seri Kalkanı (`meta_streak_shield`) auto-saved the streak today.
+  final bool shieldConsumed;
 
   bool get full => played.length >= total;
 }

@@ -18,6 +18,8 @@ class FreeRewardPayload {
     required this.kind,
     required this.coins,
     this.supportItemId,
+    this.metaBoostId,
+    this.doubled = false,
     this.overflowCoins = 0,
   });
 
@@ -27,12 +29,15 @@ class FreeRewardPayload {
   final String kind;
   final int coins;
   final String? supportItemId;
+  final String? metaBoostId;
+  final bool doubled;
   final int overflowCoins;
 
   factory FreeRewardPayload.fromMap(Map<String, dynamic> map) {
     final label = map['label']?.toString() ?? '';
     final title = map['title']?.toString() ?? label;
     final sup = map['supportItemId']?.toString();
+    final mb = map['metaBoostId']?.toString();
     return FreeRewardPayload(
       id: map['id']?.toString() ?? '',
       label: label,
@@ -40,6 +45,8 @@ class FreeRewardPayload {
       kind: map['kind']?.toString() ?? 'coins',
       coins: _asInt(map['coins']),
       supportItemId: sup == null || sup.isEmpty ? null : sup,
+      metaBoostId: mb == null || mb.isEmpty ? null : mb,
+      doubled: map['doubled'] == true,
       overflowCoins: _asInt(map['overflowCoins']),
     );
   }
@@ -182,7 +189,7 @@ const List<WheelSlice> defaultWheelSlices = <WheelSlice>[
   WheelSlice(index: 3, id: 'hint_basic', label: 'İpucu', title: '+1 Temel İpucu', kind: 'support', coins: 0, supportItemId: 'boost_basic', weight: 11),
   WheelSlice(index: 4, id: 'coins_35', label: '+35', title: '+35 Link Coin', kind: 'coins', coins: 35, weight: 9),
   WheelSlice(index: 5, id: 'hint_strong', label: 'Güçlü', title: '+1 Güçlü İpucu', kind: 'support', coins: 0, supportItemId: 'boost_strong', weight: 6),
-  WheelSlice(index: 6, id: 'coins_50', label: '+50', title: '+50 Link Coin', kind: 'coins', coins: 50, weight: 4),
+  WheelSlice(index: 6, id: 'meta_boost', label: 'Takviye', title: '+1 Meta Takviye', kind: 'meta_boost', coins: 0, weight: 4),
   WheelSlice(index: 7, id: 'jackpot_100', label: '100 ★', title: '+100 Link Coin', kind: 'jackpot', coins: 100, weight: 2),
 ];
 
@@ -194,6 +201,8 @@ class DailyWheelState {
     required this.spunAt,
     this.sliceIndex,
     this.reward,
+    this.extraSpins = 0,
+    this.doubleActive = false,
     required this.slices,
   });
 
@@ -202,7 +211,11 @@ class DailyWheelState {
   final int spunAt;
   final int? sliceIndex;
   final FreeRewardPayload? reward;
+  final int extraSpins;
+  final bool doubleActive;
   final List<WheelSlice> slices;
+
+  bool get canSpinNow => !spun || extraSpins > 0;
 
   factory DailyWheelState.fromMap(Map<String, dynamic> map) {
     final rawSlices = map['slices'];
@@ -220,6 +233,8 @@ class DailyWheelState {
       spunAt: _asInt(map['spunAt']),
       sliceIndex: map['sliceIndex'] == null ? null : _asInt(map['sliceIndex']),
       reward: rewardMap.isEmpty ? null : FreeRewardPayload.fromMap(rewardMap),
+      extraSpins: _asInt(map['extraSpins']),
+      doubleActive: map['doubleActive'] == true,
       slices: slices.isEmpty ? defaultWheelSlices : slices,
     );
   }

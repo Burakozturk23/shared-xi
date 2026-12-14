@@ -9,7 +9,7 @@ let loaded = null;
 const loadCatalog = () => loaded ||=
   JSON.parse(zlib.gunzipSync(fs.readFileSync(__dirname + "/config/pvp_catalog.json.gz")));
 const MODES = ["club_club", "club_country", "grid_classic", "grid_random", "grid_reverse",
-  "random_five", "cinko", "loto", "club_manager"];
+  "random_five", "cinko", "loto", "club_manager", "letter_duel", "player_auction"];
 const RULE = "PVP_RULES_V1";
 const terminal = (r) => ["finished", "cancelled", "forfeit", "expired"].includes(r.status);
 const fail = (code, message) => {
@@ -111,6 +111,12 @@ function autoChoice(c, mode, side, other, seed) {
 }
 function puzzle(c, mode, seed, choices = {}) {
   if (!MODES.includes(mode)) fail("invalid-argument", "Geçersiz mod.");
+  if (mode === "letter_duel") {
+    const boards = Array.from({length: LETTER_MAX_ROUNDS}, (_, i) =>
+      letterBoards(c, hash([seed, "ld_round", i]), null, LETTER_PREGEN_POPULAR));
+    return {id: hash([seed, "letter_duel", boards]), boards};
+  }
+  if (mode === "player_auction") return auctionPool(c, seed);
   if (mode === "club_manager") return managerPool(c, seed);
   if (["club_club", "club_country", "grid_random"].includes(mode)) {
     let pairs = pairPool(c, mode);
@@ -176,7 +182,17 @@ function hydrate(raw) {
     moveStats: raw.moveStats || {}, emoteAt: raw.emoteAt || {}, lastEmote: raw.lastEmote || null,
     // RTDB drops empty lists and maps: the draft and plan keep their shape.
     ...raw.draft ? {draft: {...raw.draft, picks: raw.draft.picks || {}}} : {},
-    ...raw.plan ? {plan: {...raw.plan, choices: raw.plan.choices || {}}} : {}};
+    ...raw.plan ? {plan: {...raw.plan, choices: raw.plan.choices || {}}} : {},
+    ...raw.letterRounds ? {letterRounds: list(raw.letterRounds).map((x) => ({...x, picks: x?.picks || {}}))} : {},
+    ...raw.auction ? {auction: {
+      ...raw.auction,
+      bids: raw.auction.bids || {},
+      passed: raw.auction.passed || {},
+      budgets: raw.auction.budgets || {},
+      squads: Object.fromEntries(Object.entries(raw.auction.squads || {}).map(([k, v]) => [k, list(v)])),
+      history: list(raw.auction.history),
+      lastOutcome: raw.auction.lastOutcome || null,
+    }} : {}};
 }
 function start(r, c, time) {
   // Grid Random (randomBoard 1): no fixed rounds; pairs are drawn on the board.
@@ -186,6 +202,9 @@ function start(r, c, time) {
   r.seedId = hash([r.seed, r.puzzle.id, r.dataRevision, r.ruleVersion]);
   r.status = "countdown"; r.startsAt = time + 5000;
   const duration = r.mode === "loto" ? LOTO_CALLS * LOTO_CALL_MS + (LOTO_CALLS - 1) * LOTO_REVEAL_MS :
+    r.mode === "letter_duel" ?
+      LETTER_MAX_ROUNDS * (LETTER_PICK_MS + LETTER_GUESS_MS) + (LETTER_MAX_ROUNDS - 1) * LETTER_REVEAL_MS :
+    r.mode === "player_auction" ? AUCTION_DECK_SIZE * 45000 :
     r.mode === "club_manager" ? 180000 :
     r.mode === "grid_random" && !r.randomBoard ? 160000 :
     r.mode === "random_five" ? FIVE_ROUNDS * FIVE_ANSWER_MS + (FIVE_ROUNDS - 1) * FIVE_REVEAL_MS :
@@ -193,6 +212,22 @@ function start(r, c, time) {
   r.endsAt = r.startsAt + duration; r.turnUid = parseInt(hash(r.seed).slice(0, 8), 16) % 2 ? r.host : r.guest;
   r.turnDeadline = r.startsAt + 45000; r.scores = {[r.host]: 0, [r.guest]: 0};
   r.presence = {[r.host]: time, [r.guest]: time};
+  if (r.mode === "letter_duel") {
+    r.letterRules = 1; r.turnUid = null; r.turnDeadline = null;
+    r.letterRounds = [{round: 0, phase: "pick", pickStartsAt: r.startsAt,
+      pickDeadline: r.startsAt + LETTER_PICK_MS, picks: {}}];
+  }
+  if (r.mode === "player_auction") {
+    r.auctionRules = 1; r.turnUid = null; r.turnDeadline = null;
+    r.auction = {
+      index: 0, phase: "bid", openedAt: r.startsAt, deadline: r.startsAt + AUCTION_OPEN_MS,
+      windowMs: AUCTION_OPEN_MS, lastBidAt: null, highBid: 0, highBidder: null,
+      bids: {}, passed: {},
+      budgets: {[r.host]: AUCTION_BUDGET, [r.guest]: AUCTION_BUDGET},
+      squads: {[r.host]: [], [r.guest]: []},
+      history: [], lastOutcome: null,
+    };
+  }
   if (r.mode === "random_five") {
     r.fiveRules = 3; r.fiveStarts = [r.startsAt];
   }
@@ -399,7 +434,10 @@ function finish(r, status, reason, time, winner) {
   if (terminal(r)) return;
   r.status = status; r.reason = reason; r.finishedAt = time;
   r.winnerUid = winner === undefined ? r.scores[r.host] > r.scores[r.guest] ? r.host :
-    r.scores[r.host] < r.scores[r.guest] ? r.guest : r.fiveRules === 3 ? fiveTieBreak(r) :
+    r.scores[r.host] < r.scores[r.guest] ? r.guest :
+    r.mode === "letter_duel" ? letterTieBreak(r) :
+    r.mode === "player_auction" ? auctionTieBreak(r) :
+    r.fiveRules === 3 ? fiveTieBreak(r) :
     r.lotoRules === 3 ? lotoTieBreak(r) :
     PENALTY[r.mode] ? raceTieBreak(r) :
     r.gridRules === 2 && (r.mode !== "grid_random" || r.randomBoard) ? gridTieBreak(r) : null : winner;
@@ -410,7 +448,9 @@ function finish(r, status, reason, time, winner) {
     if (r.series.limit > 1) r.series.results = [...r.series.results || [], r.winnerUid || null];
   }
   if (r.series?.limit > 1) seriesClose(r.series, status);
-  r.resultHash = hash([r.seedId, r.scores, r.owners, r.answers, r.squads, r.status, r.reason, r.winnerUid]);
+  r.resultHash = hash([r.seedId, r.scores, r.owners, r.answers, r.squads,
+    ...(r.letterRounds ? [r.letterRounds] : []), ...(r.auction ? [r.auction] : []),
+    r.status, r.reason, r.winnerUid]);
 }
 // Three-game series: the first to two wins takes it; at most three games, draws
 // count as played. A game that never got played (cancelled, expired) ends the series.
@@ -457,9 +497,14 @@ function advance(r, time) {
   if (r.mode === "grid_random" && !r.randomBoard) revealRounds(r, time);
   fiveSync(r, Math.min(time, r.endsAt));
   lotoSync(r, Math.min(time, r.endsAt));
+  letterSync(r, Math.min(time, r.endsAt));
+  auctionSync(r, Math.min(time, r.endsAt));
   managerSync(r, time);
   if (terminal(r)) return;
   if (time >= r.endsAt) {
+    if (r.mode === "player_auction") {
+      auctionFinish(r, "Süre tamamlandı.", r.endsAt); return;
+    }
     // Club Manager (managerRules 2): the side that locked its XI wins when the other did not.
     const locked = r.mode === "club_manager" && r.managerRules === 2 ?
       [r.host, r.guest].filter((uid) => r.squads[uid]) : [];
@@ -989,6 +1034,490 @@ function boardMove(c, r, uid, input, time) {
   r.turnUid = uid === r.host ? r.guest : r.host; r.turnDeadline = time + 45000;
   return {accepted: true, correct};
 }
+// ---- Harf Düellosu (letter_duel): secret 6-letter tactical board, simultaneous initial
+// intersection race, first to 3 round wins (7-round ceiling with speed/accuracy tie-break).
+const LETTER_WIN_SCORE = 3;
+const LETTER_MAX_ROUNDS = 7;
+const LETTER_BOARD_SIZE = 6;
+const LETTER_MIN_POPULAR = 6;
+const LETTER_PREGEN_POPULAR = 10;
+const LETTER_POPULAR_RANK = 5000;
+const LETTER_POPULAR_RATING = 72;
+const LETTER_PICK_MS = 8000;
+const LETTER_GUESS_MS = 15000;
+const LETTER_REVEAL_MS = 2500;
+const LETTER_WRONG_THROTTLE_MS = 600;
+const letterIndexes = new WeakMap();
+function letterInitials(fullName) {
+  const words = String(fullName || "").trim().split(/\s+/).map(norm).filter((w) => w && /^[a-z]/.test(w));
+  if (words.length < 2) return null;
+  return [words[0][0].toUpperCase(), words[words.length - 1][0].toUpperCase()];
+}
+const letterPairKey = (a, b) => a < b ? a + b : b + a;
+function letterIndex(c) {
+  let idx = letterIndexes.get(c);
+  if (idx) return idx;
+  const all = {}; const popular = {}; const alpha = new Set();
+  for (const p of Object.values(c.players)) {
+    if (p.shadow) continue;
+    const init = letterInitials(p.name);
+    if (!init) continue;
+    const k = letterPairKey(init[0], init[1]);
+    (all[k] ||= []).push(p.id);
+    if (p.rank <= LETTER_POPULAR_RANK || p.rating >= LETTER_POPULAR_RATING) {
+      (popular[k] ||= []).push(p.id);
+      alpha.add(init[0]); alpha.add(init[1]);
+    }
+  }
+  const byRank = (a, b) => (c.players[a].rank - c.players[b].rank) || a.localeCompare(b);
+  for (const k of Object.keys(all)) all[k].sort(byRank);
+  for (const k of Object.keys(popular)) popular[k].sort(byRank);
+  idx = {all, popular, letters: [...alpha].sort()};
+  letterIndexes.set(c, idx);
+  return idx;
+}
+function letterBoards(c, seed, usedIds = null, minPopular = LETTER_MIN_POPULAR) {
+  const idx = letterIndex(c);
+  const usedSet = usedIds instanceof Set ? usedIds : new Set(Array.isArray(usedIds) ? usedIds :
+    usedIds && typeof usedIds === "object" ? Object.keys(usedIds) : []);
+  const popCount = (a, b) => {
+    const arr = idx.popular[letterPairKey(a, b)];
+    if (!arr || arr.length < minPopular) return 0;
+    if (!usedSet.size) return arr.length;
+    let n = 0;
+    for (let i = 0; i < arr.length; i++) if (!usedSet.has(arr[i]) && ++n >= minPopular) return n;
+    return n;
+  };
+  const orderA = shuffle(idx.letters, hash([seed, "ldA"]));
+  const orderB = shuffle(idx.letters, hash([seed, "ldB"]));
+  let steps = 0;
+  const candB0 = orderB.filter((b) =>
+    orderA.filter((a) => popCount(a, b) >= minPopular).length >= LETTER_BOARD_SIZE);
+  const dfs = (from, chosenA, validB) => {
+    if (chosenA.length === LETTER_BOARD_SIZE) {
+      return {
+        host: shuffle(chosenA, hash([seed, "ldHost"])),
+        guest: shuffle(validB.slice(0, LETTER_BOARD_SIZE), hash([seed, "ldGuest"])),
+      };
+    }
+    if (orderA.length - from < LETTER_BOARD_SIZE - chosenA.length) return null;
+    for (let i = from; i < orderA.length && steps < 15000; i++) {
+      steps++;
+      const a = orderA[i];
+      const nextB = validB.filter((b) => popCount(a, b) >= minPopular);
+      if (nextB.length >= LETTER_BOARD_SIZE) {
+        const res = dfs(i + 1, [...chosenA, a], nextB);
+        if (res) return res;
+      }
+    }
+    return null;
+  };
+  const found = dfs(0, [], candB0);
+  if (!found) fail("failed-precondition", "Harf düellosu tahtası oluşturulamadı.");
+  return found;
+}
+function letterCandidates(c, a, b, usedMap = {}) {
+  const idx = letterIndex(c);
+  const k = letterPairKey(a, b);
+  const open = (arr) => (arr || []).filter((id) => !usedMap[id]);
+  return {popular: open(idx.popular[k]), all: open(idx.all[k])};
+}
+function letterPlayerCard(c, id) {
+  const p = c.players[String(id)];
+  if (!p) return null;
+  const bestClubId = [...(p.clubs || [])].filter((cid) => c.clubs?.[cid])
+      .sort((a, b) => (c.clubs[b].rank || 0) - (c.clubs[a].rank || 0) || a.localeCompare(b))[0];
+  const club = bestClubId ? c.clubs[bestClubId] : null;
+  return {
+    ...player(c, id),
+    ...(club ? {club: {id: club.id, name: club.name, badgeKey: club.badgeKey || ""}} : {}),
+  };
+}
+function letterTieBreak(r) {
+  const rounds = list(r.letterRounds);
+  const wonBy = (uid) => rounds.filter((x) => x?.winnerUid === uid);
+  const hWins = wonBy(r.host); const gWins = wonBy(r.guest);
+  if (hWins.length !== gWins.length) return hWins.length > gWins.length ? r.host : r.guest;
+  if (hWins.length > 0) {
+    const spent = (arr) => arr.reduce((sum, x) => sum + (x.elapsedMs ?? LETTER_GUESS_MS), 0);
+    if (spent(hWins) !== spent(gWins)) return spent(hWins) < spent(gWins) ? r.host : r.guest;
+  }
+  const wrong = (uid) => r.moveStats?.[uid]?.wrong || 0;
+  if (wrong(r.host) !== wrong(r.guest)) return wrong(r.host) < wrong(r.guest) ? r.host : r.guest;
+  return null;
+}
+function letterSync(r, time) {
+  if (r.mode !== "letter_duel" || terminal(r) || r.status !== "playing") return;
+  r.letterRounds = list(r.letterRounds).length ? list(r.letterRounds) : [{
+    round: 0, phase: "pick", pickStartsAt: r.startsAt, pickDeadline: r.startsAt + LETTER_PICK_MS, picks: {},
+  }];
+  for (;;) {
+    const i = r.letterRounds.length - 1;
+    const cur = r.letterRounds[i];
+    cur.picks ||= {};
+    const board = r.puzzle.boards[i];
+    if (cur.phase === "pick") {
+      const both = Boolean(cur.picks[r.host]?.letter && cur.picks[r.guest]?.letter);
+      if (!both && time < cur.pickDeadline) return;
+      const transitionAt = both ? Math.max(cur.picks[r.host].at, cur.picks[r.guest].at) : cur.pickDeadline;
+      for (const u of [r.host, r.guest]) {
+        if (!cur.picks[u]?.letter) {
+          const tiles = board[u === r.host ? "host" : "guest"];
+          const autoIdx = parseInt(hash([r.seed, "autopick", i, u]).slice(0, 8), 16) % tiles.length;
+          cur.picks[u] = {letter: tiles[autoIdx], at: cur.pickDeadline, auto: true};
+        }
+      }
+      cur.phase = "guess";
+      cur.guessStartsAt = transitionAt;
+      cur.guessDeadline = transitionAt + LETTER_GUESS_MS;
+      continue;
+    }
+    if (cur.phase === "guess") {
+      if (time < cur.guessDeadline) return;
+      cur.phase = "reveal";
+      cur.draw = true;
+      cur.winnerUid = null;
+      cur.closedAt = cur.guessDeadline;
+      cur.revealEndsAt = cur.guessDeadline + LETTER_REVEAL_MS;
+      if (i >= LETTER_MAX_ROUNDS - 1) {
+        finish(r, "finished", "El limiti tamamlandı.", cur.closedAt);
+        return;
+      }
+      continue;
+    }
+    if (cur.phase === "reveal") {
+      if (r.scores[r.host] >= LETTER_WIN_SCORE || r.scores[r.guest] >= LETTER_WIN_SCORE) {
+        finish(r, "finished", "İlk 3 eli alan maçı kazandı.", cur.closedAt || time);
+        return;
+      }
+      if (i >= LETTER_MAX_ROUNDS - 1) {
+        finish(r, "finished", "El limiti tamamlandı.", cur.closedAt || time);
+        return;
+      }
+      if (time < cur.revealEndsAt) return;
+      const nextStart = cur.revealEndsAt;
+      r.letterRounds.push({
+        round: i + 1, phase: "pick", pickStartsAt: nextStart,
+        pickDeadline: nextStart + LETTER_PICK_MS, picks: {},
+      });
+      continue;
+    }
+    return;
+  }
+}
+function letterMove(c, r, uid, input, time) {
+  letterSync(r, time);
+  if (terminal(r)) fail("failed-precondition", "Maç bitti.");
+  const i = r.letterRounds.length - 1;
+  const cur = r.letterRounds[i];
+  cur.picks ||= {};
+  const board = r.puzzle.boards[i];
+  if (input.round !== undefined && Number(input.round) !== i) {
+    fail("failed-precondition", "Bu el kapandı; sıradaki el oynanıyor.");
+  }
+  if (input.action === "pick") {
+    if (cur.phase !== "pick") fail("failed-precondition", "Harf seçimi kapandı; tahmin fazı başladı.");
+    if (cur.picks[uid]?.letter) fail("already-exists", "Harfini zaten kilitledin; rakip bekleniyor.");
+    const letter = String(input.choice || "").trim().toUpperCase();
+    const myBoard = board[uid === r.host ? "host" : "guest"];
+    if (!myBoard.includes(letter)) fail("invalid-argument", "Tahtandaki 6 harften birini seç.");
+    cur.picks[uid] = {letter, at: time};
+    letterSync(r, time);
+    return {accepted: true, picked: true, round: i, phase: cur.phase};
+  }
+  if (input.action === "answer") {
+    if (cur.phase !== "guess") {
+      fail("failed-precondition", cur.phase === "pick" ?
+        "Önce iki harf de kilitlenmeli." : "Bu el sonuçlandı; yeni el başlıyor.");
+    }
+    const st = r.moveStats[uid] ||= {wrong: 0};
+    if (time - (st.lastMoveAt || 0) < LETTER_WRONG_THROTTLE_MS) {
+      fail("resource-exhausted", "Çok hızlı deneme; kısa bekle.");
+    }
+    const id = c.shadowIds?.[String(input.playerId)] || String(input.playerId);
+    const p = c.players[id];
+    if (!p) fail("invalid-argument", "Listeden tek bir futbolcu seç.");
+    if (r.used[id]) {
+      fail("already-exists", "Bu futbolcu önceki ellerde kullanıldı; başka bir isim dene.");
+    }
+    st.lastMoveAt = time;
+    const hL = cur.picks[r.host].letter;
+    const gL = cur.picks[r.guest].letter;
+    const init = letterInitials(p.name);
+    const correct = Boolean(init && letterPairKey(init[0], init[1]) === letterPairKey(hL, gL));
+    if (!correct) {
+      st.wrong = (st.wrong || 0) + 1;
+      return {accepted: true, correct: false, round: i, singleName: !init};
+    }
+    const elapsedMs = Math.max(0, time - cur.guessStartsAt);
+    r.used[id] = {uid, round: i, playerId: id, at: time, elapsedMs};
+    r.scores[uid] = (r.scores[uid] || 0) + 1;
+    st.lastCorrectAt = time;
+    st.totalCorrectMs = (st.totalCorrectMs || 0) + elapsedMs;
+    cur.phase = "reveal";
+    cur.winnerUid = uid;
+    cur.playerId = id;
+    cur.answeredAt = time;
+    cur.elapsedMs = elapsedMs;
+    cur.closedAt = time;
+    cur.revealEndsAt = time + LETTER_REVEAL_MS;
+    if (r.scores[uid] >= LETTER_WIN_SCORE) {
+      finish(r, "finished", "İlk 3 eli alan maçı kazandı.", time, uid);
+    } else if (i >= LETTER_MAX_ROUNDS - 1) {
+      finish(r, "finished", "El limiti tamamlandı.", time);
+    }
+    return {accepted: true, correct: true, points: 1, round: i, elapsedMs};
+  }
+  fail("invalid-argument", "Bu aşamada geçersiz işlem.");
+}
+// ---- Açık Artırma (player_auction): 20 budget, 14 tiered footballers, build the highest-value
+// 5-player squad; future deck and value ratings stay strictly hidden until status === "finished".
+const AUCTION_BUDGET = 20;
+const AUCTION_SQUAD_SIZE = 5;
+const AUCTION_DECK_SIZE = 14;
+const AUCTION_TIERS = [4, 5, 5];
+const AUCTION_OPEN_MS = 7000;
+const AUCTION_MIN_EXTENSION_MS = 5000;
+const AUCTION_SOLD_MS = 1500;
+const auctionPoolCache = new WeakMap();
+function auctionCandidates(c) {
+  let buckets = auctionPoolCache.get(c);
+  if (buckets) return buckets;
+  const elite = []; const strong = []; const mid = []; const fallback = [];
+  for (const p of Object.values(c.players)) {
+    if (p.shadow) continue;
+    if (!(p.clubs || []).some((cid) => c.clubs?.[cid])) continue;
+    if (p.rating >= 85 && p.rank <= 3000) elite.push(p.id);
+    else if (p.rating >= 78 && p.rating < 85 && p.rank <= 3500) strong.push(p.id);
+    else if (p.rating >= 68 && p.rating < 78 && p.rank <= 4500) mid.push(p.id);
+    if (p.rank <= 6000 && p.rating >= 65) fallback.push(p.id);
+  }
+  buckets = {elite, strong, mid, fallback};
+  auctionPoolCache.set(c, buckets);
+  return buckets;
+}
+function auctionCardMeta(c, id) {
+  const p = c.players[String(id)];
+  if (!p) return null;
+  const bestClubId = [...(p.clubs || [])].filter((cid) => c.clubs?.[cid])
+      .sort((a, b) => (c.clubs[b].rank || 0) - (c.clubs[a].rank || 0) || a.localeCompare(b))[0];
+  const club = bestClubId ? c.clubs[bestClubId] : null;
+  return {
+    ...player(c, id),
+    ...(club ? {club: {id: club.id, name: club.name, badgeKey: club.badgeKey || ""}} : {}),
+    value: Math.round(p.rating),
+  };
+}
+function auctionPool(c, seed) {
+  const buckets = auctionCandidates(c);
+  const chosen = []; const seen = new Set();
+  const take = (arr, n, tag) => {
+    for (const id of shuffle(arr, hash([seed, "pa_tier", tag]))) {
+      if (chosen.length >= AUCTION_DECK_SIZE || n <= 0) break;
+      if (seen.has(id)) continue;
+      seen.add(id); chosen.push(id); n--;
+    }
+  };
+  take(buckets.elite, AUCTION_TIERS[0], "elite");
+  take(buckets.strong, AUCTION_TIERS[1], "strong");
+  take(buckets.mid, AUCTION_TIERS[2], "mid");
+  if (chosen.length < AUCTION_DECK_SIZE) take(buckets.fallback, AUCTION_DECK_SIZE - chosen.length, "fill");
+  if (chosen.length !== AUCTION_DECK_SIZE) {
+    fail("failed-precondition", "Açık artırma oyuncu havuzu oluşturulamadı.");
+  }
+  const deck = shuffle(chosen, hash([seed, "auction_order"]));
+  const cards = Object.fromEntries(deck.map((id) => [id, auctionCardMeta(c, id)]));
+  return {id: hash([seed, "player_auction", deck]), deck, cards};
+}
+function auctionNormalize(r) {
+  const a = r.auction;
+  if (!a) return null;
+  a.bids ||= {}; a.passed ||= {}; a.budgets ||= {}; a.squads ||= {};
+  a.squads[r.host] = list(a.squads[r.host]);
+  a.squads[r.guest] = list(a.squads[r.guest]);
+  if (a.budgets[r.host] === undefined) a.budgets[r.host] = AUCTION_BUDGET;
+  if (a.budgets[r.guest] === undefined) a.budgets[r.guest] = AUCTION_BUDGET;
+  a.history = list(a.history);
+  return a;
+}
+function auctionRemainingSlots(r, uid) {
+  return Math.max(0, AUCTION_SQUAD_SIZE - list(r.auction?.squads?.[uid]).length);
+}
+function auctionMaxBid(r, uid) {
+  const rem = auctionRemainingSlots(r, uid);
+  if (rem <= 0) return 0;
+  const budget = r.auction?.budgets?.[uid] ?? 0;
+  return Math.max(0, budget - (rem - 1));
+}
+function auctionMustBid(r, uid) {
+  const a = r.auction;
+  if (!a || a.phase !== "bid") return false;
+  const other = uid === r.host ? r.guest : r.host;
+  const remainingLots = Math.max(0, AUCTION_DECK_SIZE - a.index);
+  const needMe = auctionRemainingSlots(r, uid);
+  const needOther = auctionRemainingSlots(r, other);
+  if (needMe <= 0) return false;
+  if (remainingLots <= needMe) return true;
+  if (needOther > 0 && needMe + needOther >= remainingLots && !a.highBidder) return true;
+  return false;
+}
+function auctionCanPass(r, uid) {
+  const a = r.auction;
+  if (!a || a.phase !== "bid") return false;
+  if (a.passed?.[uid] || auctionRemainingSlots(r, uid) <= 0 || a.highBidder === uid) return false;
+  return !auctionMustBid(r, uid);
+}
+function auctionTieBreak(r) {
+  const bH = r.auction?.budgets?.[r.host] ?? 0;
+  const bG = r.auction?.budgets?.[r.guest] ?? 0;
+  return bH === bG ? null : bH > bG ? r.host : r.guest;
+}
+function auctionFinish(r, reason, time) {
+  const a = auctionNormalize(r);
+  const sum = (uid) => list(a.squads[uid]).reduce((n, item) => n + (r.puzzle.cards[item.playerId]?.value || 0), 0);
+  r.scores = {[r.host]: sum(r.host), [r.guest]: sum(r.guest)};
+  finish(r, "finished", reason, time);
+}
+function auctionCloseLot(r, closedAt, autoUid = null) {
+  const a = auctionNormalize(r);
+  const pid = r.puzzle.deck[a.index];
+  const winnerUid = a.highBidder || autoUid || null;
+  const price = a.highBidder ? a.highBid : autoUid ? 1 : 0;
+  const auto = Boolean(!a.highBidder && autoUid);
+  if (winnerUid) {
+    a.budgets[winnerUid] = Math.max(0, (a.budgets[winnerUid] ?? 0) - price);
+    a.squads[winnerUid] = [...list(a.squads[winnerUid]), {playerId: pid, price, lot: a.index}];
+  }
+  const outcome = {lot: a.index, playerId: pid, winnerUid, price, unsold: !winnerUid,
+    ...(auto ? {auto: true} : {}), closedAt};
+  a.history = [...list(a.history), outcome];
+  a.lastOutcome = outcome;
+  const bothFull = list(a.squads[r.host]).length >= AUCTION_SQUAD_SIZE &&
+    list(a.squads[r.guest]).length >= AUCTION_SQUAD_SIZE;
+  const lastLot = a.index >= AUCTION_DECK_SIZE - 1;
+  if (bothFull || lastLot) {
+    auctionFinish(r, bothFull && !lastLot ? "İki kadro da 5/5 tamamlandı." : "Açık artırma tamamlandı.", closedAt);
+    return;
+  }
+  a.phase = "sold";
+  a.openedAt = closedAt;
+  a.deadline = closedAt + AUCTION_SOLD_MS;
+  a.windowMs = AUCTION_SOLD_MS;
+}
+function auctionSync(r, time) {
+  if (r.mode !== "player_auction" || terminal(r) || r.status !== "playing") return;
+  const a = auctionNormalize(r);
+  if (!a) return;
+  for (;;) {
+    if (terminal(r)) return;
+    if (a.phase === "bid") {
+      for (const u of [r.host, r.guest]) {
+        if (list(a.squads[u]).length >= AUCTION_SQUAD_SIZE) a.passed[u] = true;
+      }
+      const otherOf = (u) => u === r.host ? r.guest : r.host;
+      if ((a.highBidder && a.passed[otherOf(a.highBidder)]) || (a.passed[r.host] && a.passed[r.guest])) {
+        auctionCloseLot(r, Math.min(time, a.deadline));
+        continue;
+      }
+      if (time < a.deadline) return;
+      if (a.highBidder) {
+        auctionCloseLot(r, a.deadline);
+        continue;
+      }
+      const remainingLots = Math.max(0, AUCTION_DECK_SIZE - a.index);
+      const needH = auctionRemainingSlots(r, r.host);
+      const needG = auctionRemainingSlots(r, r.guest);
+      let autoUid = null;
+      if (needH >= remainingLots && needG < remainingLots) autoUid = r.host;
+      else if (needG >= remainingLots && needH < remainingLots) autoUid = r.guest;
+      else if (needH > 0 && needG > 0 && needH + needG >= remainingLots) {
+        const eligible = [r.host, r.guest].filter((u) => auctionRemainingSlots(r, u) > 0 && (a.budgets[u] ?? 0) >= 1);
+        eligible.sort((x, y) => auctionRemainingSlots(r, y) - auctionRemainingSlots(r, x) ||
+          (a.budgets[y] ?? 0) - (a.budgets[x] ?? 0) ||
+          hash([r.seed, "pa_auto", a.index, x]).localeCompare(hash([r.seed, "pa_auto", a.index, y])));
+        autoUid = eligible[0] || null;
+      }
+      auctionCloseLot(r, a.deadline, autoUid);
+      continue;
+    }
+    if (a.phase === "sold") {
+      if (time < a.deadline) return;
+      const nextOpen = a.deadline;
+      a.index += 1;
+      a.phase = "bid";
+      a.openedAt = nextOpen;
+      a.deadline = nextOpen + AUCTION_OPEN_MS;
+      a.windowMs = AUCTION_OPEN_MS;
+      a.lastBidAt = null;
+      a.highBid = 0;
+      a.highBidder = null;
+      a.bids = {};
+      a.passed = {};
+      for (const u of [r.host, r.guest]) {
+        if (list(a.squads[u]).length >= AUCTION_SQUAD_SIZE) a.passed[u] = true;
+      }
+      continue;
+    }
+    return;
+  }
+}
+function auctionMove(c, r, uid, input, time) {
+  auctionSync(r, time);
+  if (terminal(r)) fail("failed-precondition", "Maç bitti.");
+  const a = auctionNormalize(r);
+  const lotRef = input.lot !== undefined ? input.lot : input.round;
+  if (lotRef !== undefined && Number(lotRef) !== a.index) {
+    fail("failed-precondition", "Bu açık artırma kapandı; sıradaki futbolcu sahnede.");
+  }
+  if (a.phase !== "bid") fail("failed-precondition", "Satış tamamlandı; sıradaki futbolcu geliyor.");
+  if (list(a.squads[uid]).length >= AUCTION_SQUAD_SIZE) {
+    fail("failed-precondition", "Kadron (5/5) tamamlandı.");
+  }
+  if (a.passed[uid]) fail("failed-precondition", "Bu futbolcu için pas geçtin.");
+  const other = uid === r.host ? r.guest : r.host;
+  const lot = a.index;
+  if (input.action === "bid") {
+    if (a.highBidder === uid) fail("already-exists", "En yüksek teklif zaten sende.");
+    const amount = Number(input.amount);
+    const minBid = Math.max(1, (a.highBid || 0) + 1);
+    const maxBid = auctionMaxBid(r, uid);
+    if (maxBid < minBid) {
+      fail("failed-precondition", "Kalan boş slot rezervi nedeniyle daha yüksek teklif veremezsin.");
+    }
+    if (!Number.isInteger(amount) || amount < minBid) {
+      fail("invalid-argument", `Teklif en az ${minBid} olmalı.`);
+    }
+    if (amount > maxBid) {
+      fail("invalid-argument", `Kalan boş slot rezerviyle en fazla ${maxBid} teklif verebilirsin.`);
+    }
+    a.highBid = amount;
+    a.highBidder = uid;
+    a.bids[uid] = amount;
+    a.lastBidAt = time;
+    if (a.passed[other]) {
+      auctionCloseLot(r, time);
+    } else if (a.deadline - time < AUCTION_MIN_EXTENSION_MS) {
+      a.openedAt = time;
+      a.deadline = time + AUCTION_MIN_EXTENSION_MS;
+      a.windowMs = AUCTION_MIN_EXTENSION_MS;
+    }
+    auctionSync(r, time);
+    return {accepted: true, bid: amount, lot, phase: a.phase};
+  }
+  if (input.action === "pass") {
+    if (a.highBidder === uid) fail("failed-precondition", "En yüksek teklif sendeyken pas geçemezsin.");
+    if (auctionMustBid(r, uid)) {
+      fail("failed-precondition", "Kadronu tamamlamak için bu tur pas geçemezsin; en az 1 teklif ver.");
+    }
+    a.passed[uid] = true;
+    if (a.highBidder === other || a.passed[other]) {
+      auctionCloseLot(r, time);
+    }
+    auctionSync(r, time);
+    return {accepted: true, pass: true, lot, phase: a.phase};
+  }
+  fail("invalid-argument", "Bu aşamada geçersiz işlem.");
+}
 function move(c, r, uid, input, time) {
   if (r.status !== "playing" || time < r.startsAt || time >= r.endsAt) {
     fail("failed-precondition",
@@ -998,6 +1527,8 @@ function move(c, r, uid, input, time) {
     fail(
         "permission-denied", "Rakibinin sırası.");
   }
+  if (r.mode === "letter_duel") return letterMove(c, r, uid, input, time);
+  if (r.mode === "player_auction") return auctionMove(c, r, uid, input, time);
   if (r.mode === "cinko" && r.cinkoRules === 2) return cinkoMove(c, r, uid, input, time);
   if (r.lotoRules === 3) return lotoMove(c, r, uid, input, time);
   if (r.randomBoard) return boardMove(c, r, uid, input, time);
@@ -1146,6 +1677,156 @@ function view(c, r, uid, time) {
   const q = r.puzzle;
   if (q && !["waiting", "ready", "cancelled", "expired"].includes(r.status)) {
     const criteria = (ids) => ids.map((id) => c.criteria[id]);
+    if (r.mode === "letter_duel") {
+      const rounds = list(r.letterRounds).length ? list(r.letterRounds) : [{
+        round: 0, phase: "pick", pickStartsAt: r.startsAt, pickDeadline: r.startsAt + LETTER_PICK_MS, picks: {},
+      }];
+      const i = Math.max(0, rounds.length - 1);
+      const cur = rounds[i];
+      const board = q.boards[i];
+      const mySide = uid === r.host ? "host" : "guest";
+      const inCountdown = r.status === "countdown";
+      const inPick = cur.phase === "pick" && !done;
+      const myLetter = cur.picks?.[uid]?.letter || null;
+      const oppPicked = Boolean(cur.picks?.[other]?.letter);
+      const oppLetter = inPick || inCountdown ? null : (cur.picks?.[other]?.letter || null);
+      const projectClosed = (n, x) => {
+        const hL = x.picks?.[r.host]?.letter || null;
+        const gL = x.picks?.[r.guest]?.letter || null;
+        const usedBefore = new Set(rounds.slice(0, n).map((z) => z?.playerId).filter(Boolean));
+        let examples = [];
+        if (!x.playerId && hL && gL) {
+          const idx = letterIndex(c);
+          const key = letterPairKey(hL, gL);
+          const pool = (idx.popular[key] || idx.all[key] || []).filter((pid) => !usedBefore.has(pid));
+          examples = shuffle(pool.slice(0, 10), hash([r.seed, "examples", n])).slice(0, 2)
+              .map((pid) => letterPlayerCard(c, pid));
+        }
+        return {
+          round: n,
+          letters: {[r.host]: hL, [r.guest]: gL},
+          myLetter: uid === r.host ? hL : gL,
+          opponentLetter: uid === r.host ? gL : hL,
+          winnerUid: x.winnerUid || null,
+          draw: Boolean(x.draw),
+          elapsedMs: x.elapsedMs ?? null,
+          elapsedSeconds: x.elapsedMs != null ? Math.round(x.elapsedMs / 100) / 10 : null,
+          player: x.playerId ? letterPlayerCard(c, x.playerId) : null,
+          examples,
+        };
+      };
+      const phaseStartsAt = inCountdown ? r.startsAt - 5000 : cur.phase === "pick" ? cur.pickStartsAt :
+        cur.phase === "guess" ? cur.guessStartsAt : cur.closedAt;
+      const phaseDeadline = inCountdown ? r.startsAt : cur.phase === "pick" ? cur.pickDeadline :
+        cur.phase === "guess" ? cur.guessDeadline : cur.revealEndsAt;
+      const phaseTotalMs = inCountdown ? 5000 : cur.phase === "pick" ? LETTER_PICK_MS :
+        cur.phase === "guess" ? LETTER_GUESS_MS : LETTER_REVEAL_MS;
+      Object.assign(v, {
+        letterRules: 1,
+        phase: inCountdown ? "countdown" : cur.phase,
+        round: i,
+        targetWins: LETTER_WIN_SCORE,
+        maxRounds: LETTER_MAX_ROUNDS,
+        myBoard: inCountdown ? [] : board[mySide],
+        myLetter,
+        myPicked: Boolean(myLetter),
+        myAutoPicked: Boolean(cur.picks?.[uid]?.auto),
+        opponentPicked: oppPicked,
+        opponentReady: oppPicked,
+        opponentLetter: oppLetter,
+        pair: inPick || inCountdown ? null : [myLetter, oppLetter],
+        phaseStartsAt,
+        phaseDeadline,
+        phaseTotalMs,
+        pickMs: LETTER_PICK_MS,
+        guessMs: LETTER_GUESS_MS,
+        revealMs: LETTER_REVEAL_MS,
+        nextRoundAt: cur.phase === "reveal" && !done ? cur.revealEndsAt : null,
+        currentReveal: cur.phase === "reveal" ? projectClosed(i, cur) : null,
+        rounds: rounds.map((x, n) => [n, x]).filter(([, x]) => x?.phase === "reveal")
+            .map(([n, x]) => projectClosed(n, x)),
+        wrongGuesses: {[r.host]: r.moveStats[r.host]?.wrong || 0, [r.guest]: r.moveStats[r.guest]?.wrong || 0},
+      });
+    }
+    if (r.mode === "player_auction") {
+      const a = auctionNormalize(r);
+      const inCountdown = r.status === "countdown";
+      const revealValues = r.status === "finished";
+      const cardOf = (pid) => {
+        const raw = q.cards?.[String(pid)];
+        if (!raw) return null;
+        const base = {id: raw.id, name: raw.name, country: raw.country, position: raw.position,
+          ...(raw.club ? {club: raw.club} : {})};
+        return revealValues ? {...base, value: raw.value} : base;
+      };
+      const projectSquad = (side) => list(a.squads[side]).map((s) => ({
+        lot: s.lot, price: s.price, player: cardOf(s.playerId),
+      }));
+      const mySquad = projectSquad(uid);
+      const rivalSquad = projectSquad(other);
+      const myBudget = a.budgets[uid] ?? AUCTION_BUDGET;
+      const rivalBudget = a.budgets[other] ?? AUCTION_BUDGET;
+      const maxBid = done || inCountdown || a.phase !== "bid" || a.passed[uid] ? 0 : auctionMaxBid(r, uid);
+      const minBid = done || inCountdown || a.phase !== "bid" || a.passed[uid] || a.highBidder === uid ? 0 :
+        Math.max(1, (a.highBid || 0) + 1);
+      const canBid = !done && !inCountdown && a.phase === "bid" && !a.passed[uid] && a.highBidder !== uid &&
+        minBid > 0 && minBid <= maxBid;
+      const mustBid = !done && !inCountdown && a.phase === "bid" && auctionMustBid(r, uid);
+      const canPass = !done && !inCountdown && a.phase === "bid" && auctionCanPass(r, uid);
+      Object.assign(v, {
+        auctionRules: 1,
+        phase: inCountdown ? "countdown" : done ? "finished" : a.phase,
+        lotIndex: a.index,
+        totalLots: AUCTION_DECK_SIZE,
+        remainingLots: Math.max(0, AUCTION_DECK_SIZE - a.index),
+        squadTarget: AUCTION_SQUAD_SIZE,
+        initialBudget: AUCTION_BUDGET,
+        currentPlayer: inCountdown || done ? null : cardOf(q.deck[a.index]),
+        highBid: a.highBid || 0,
+        highBidder: a.highBidder || null,
+        myBid: a.bids[uid] ?? null,
+        rivalBid: a.bids[other] ?? null,
+        myPassed: Boolean(a.passed[uid]),
+        rivalPassed: Boolean(a.passed[other]),
+        myBudget,
+        rivalBudget,
+        myRemainingSlots: Math.max(0, AUCTION_SQUAD_SIZE - mySquad.length),
+        rivalRemainingSlots: Math.max(0, AUCTION_SQUAD_SIZE - rivalSquad.length),
+        maxBid,
+        minBid: canBid ? minBid : 0,
+        canBid,
+        canPass,
+        mustBid,
+        phaseStartsAt: inCountdown ? r.startsAt - 5000 : a.openedAt,
+        phaseDeadline: inCountdown ? r.startsAt : a.deadline,
+        phaseTotalMs: inCountdown ? 5000 : a.phase === "sold" ? AUCTION_SOLD_MS : (a.windowMs || AUCTION_OPEN_MS),
+        openMs: AUCTION_OPEN_MS,
+        soldMs: AUCTION_SOLD_MS,
+        mySquad,
+        rivalSquad,
+        lastOutcome: a.lastOutcome ? {
+          lot: a.lastOutcome.lot,
+          winnerUid: a.lastOutcome.winnerUid || null,
+          price: a.lastOutcome.price || 0,
+          unsold: Boolean(a.lastOutcome.unsold),
+          auto: Boolean(a.lastOutcome.auto),
+          player: cardOf(a.lastOutcome.playerId),
+        } : null,
+        history: list(a.history).map((h) => ({
+          lot: h.lot,
+          winnerUid: h.winnerUid || null,
+          price: h.price || 0,
+          unsold: Boolean(h.unsold),
+          player: cardOf(h.playerId),
+        })),
+        ...(revealValues ? {
+          totalValues: {
+            [r.host]: list(a.squads[r.host]).reduce((s, x) => s + (q.cards[x.playerId]?.value || 0), 0),
+            [r.guest]: list(a.squads[r.guest]).reduce((s, x) => s + (q.cards[x.playerId]?.value || 0), 0),
+          },
+        } : {}),
+      });
+    }
     if (["club_club", "club_country"].includes(r.mode)) {
       v.criteria = criteria(q.rounds[0].criteria);
       // Live: who found whom and how many shared players there are (never which).
@@ -1328,6 +2009,11 @@ module.exports = {MODES, RULE, terminal, fail, hash, norm, list, shuffle, matche
   PAIR_MIN_ANSWERS, POPULAR_RANK, raceTieBreak, pairOptions, autoChoice, acceptedFor,
   FORMATIONS, MANAGER_TIERS, MANAGER_BUDGET, counter, DRAFT_PICKS, DRAFT_PICK_MS, PLAN_MS, PLANS, PLAN_BEATS,
   draftPool, legalPicks, formationOf, chemistry, managerPlay, DRAFT_BASE, DRAFT_PER_POWER,
+  LETTER_WIN_SCORE, LETTER_MAX_ROUNDS, LETTER_BOARD_SIZE, LETTER_MIN_POPULAR, LETTER_PREGEN_POPULAR,
+  LETTER_PICK_MS, LETTER_GUESS_MS, LETTER_REVEAL_MS, LETTER_WRONG_THROTTLE_MS,
+  letterInitials, letterPairKey, letterIndex, letterBoards, letterCandidates, letterPlayerCard, letterTieBreak,
+  AUCTION_BUDGET, AUCTION_SQUAD_SIZE, AUCTION_DECK_SIZE, AUCTION_OPEN_MS, AUCTION_MIN_EXTENSION_MS, AUCTION_SOLD_MS,
+  auctionPool, auctionMaxBid, auctionMustBid, auctionCanPass, auctionTieBreak,
   puzzle, hydrate, start, finish, seriesClose, advance, move, view, validateXi, power, simulate,
   // For the ranked fallback bot (pvp_bot.js).
   answersOf, cinkoOpen, crossing, ANCHORS};

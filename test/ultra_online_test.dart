@@ -37,7 +37,7 @@ void main() {
           const UserProfile(uid: 'u', displayName: 'Kaptan', elo: 1240),
         ),
       ),
-      height: 3400,
+      height: 4200,
     );
     expect(find.text('DERECELİ 1V1 ARENA'), findsOneWidget);
     expect(find.text('1.240 ELO'), findsOneWidget);
@@ -45,6 +45,8 @@ void main() {
     // Chips and section headers count their modes.
     expect(find.text('(5)'), findsOneWidget);
     expect(find.text('5 MOD'), findsOneWidget);
+    expect(find.text('(6)'), findsOneWidget);
+    expect(find.text('6 MOD'), findsOneWidget);
     expect(find.text('Eşleş'), findsNWidgets(OnlinePlayMode.values.length));
   });
 
@@ -104,7 +106,7 @@ void main() {
   testWidgets('friend mode menu offers rooms instead of matchmaking', (
     t,
   ) async {
-    await _show(t, const OnlineModeSelectionPage(ranked: false), height: 3400);
+    await _show(t, const OnlineModeSelectionPage(ranked: false), height: 4200);
     expect(find.text('ÖZEL ODA · DOSTLUK MAÇI'), findsOneWidget);
     expect(find.text('Kulüp × Kulüp ile oda kur'), findsOneWidget);
     expect(find.text('Oda kur'), findsNWidgets(OnlinePlayMode.values.length));

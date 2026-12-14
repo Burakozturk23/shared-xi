@@ -43,7 +43,7 @@ test("missing, future and stale observations fail closed and preserve mode rollo
   assert.deepEqual(H.availability(health, {}, time), {online: false, friends: false});
   assert.deepEqual(H.availability(health, {pvp: {friendEnabled: true}}, time), {online: false, friends: true});
   assert.deepEqual(H.availability(health, {pvp: {rankedEnabled: true}}, time), {online: true, friends: false});
-  const modes = Object.fromEntries(M.onlineModes.slice(0, 9).map((m) => [m, {rankedEnabled: false}]));
+  const modes = Object.fromEntries(require("../pvp_engine").MODES.map((m) => [m, {rankedEnabled: false}]));
   assert.equal(H.availability(health, {pvp: {rankedEnabled: true, modes}}, time).online, false);
 });
 test("service outage replaces an unfinished ranked slot with solo without changing other slots", async () => {

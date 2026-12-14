@@ -89,7 +89,10 @@ void main() {
           await t.ensureVisible(chip);
           await t.tap(chip);
           await t.pumpAndSettle();
-          expect(find.text('${i == 0 ? 5 : 4} mod'), findsOneWidget);
+          expect(
+            find.text('${i == 0 ? 5 : i == 1 ? 4 : 6} mod'),
+            findsOneWidget,
+          );
         }
         t
             .state<ScrollableState>(find.byType(Scrollable).first)
@@ -107,7 +110,7 @@ void main() {
         await t.ensureVisible(find.text('Filtreleri temizle'));
         await t.tap(find.text('Filtreleri temizle'));
         await t.pumpAndSettle();
-        expect(find.text('13 mod'), findsOneWidget);
+        expect(find.text('15 mod'), findsOneWidget);
         t
             .state<ScrollableState>(find.byType(Scrollable).first)
             .position

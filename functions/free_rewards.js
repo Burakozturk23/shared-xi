@@ -58,8 +58,8 @@ const WHEEL_SLICES = Object.freeze([
     kind: "support", coins: 0, supportItemId: "boost_strong", weight: 6,
   }),
   Object.freeze({
-    index: 6, id: "coins_50", label: "+50", title: "+50 Link Coin",
-    kind: "coins", coins: 50, supportItemId: null, weight: 4,
+    index: 6, id: "meta_boost", label: "Takviye", title: "+1 Meta Takviye",
+    kind: "meta_boost", coins: 0, supportItemId: null, metaBoostPool: true, weight: 4,
   }),
   Object.freeze({
     index: 7,
@@ -126,6 +126,7 @@ function dayState(raw, day) {
       spunAt: Number.isSafeInteger(dw.spunAt) ? dw.spunAt : 0,
       sliceIndex: Number.isSafeInteger(dw.sliceIndex) ? dw.sliceIndex : null,
       reward: dw.reward && typeof dw.reward === "object" ? {...dw.reward} : null,
+      extraSpinsUsed: Number.isSafeInteger(dw.extraSpinsUsed) ? Math.max(0, dw.extraSpinsUsed) : 0,
     },
   };
 }
@@ -180,11 +181,16 @@ function createService({
       pro: Boolean(bonus?.pro),
       testingOnly: Boolean(bonus?.testingOnly),
     };
+    const MB = require("./meta_boosts");
+    const extraSpins = Number.isSafeInteger(state.metaBoosts?.extraSpins) ?
+      Math.max(0, state.metaBoosts.extraSpins) : 0;
+    const doubleWheelActive = MB.isBoostActive(state, "meta_double_wheel", time);
+    const wheelReady = !fr.dailyWheel.spun || extraSpins > 0;
     const readyCount =
       (!fr.freeGift.claimed ? 1 : 0) +
       (fr.piggyBank.accumulated > 0 && !fr.piggyBank.claimed ? 1 : 0) +
       (dailyBonus.enabled && dailyBonus.remaining > 0 ? 1 : 0) +
-      (!fr.dailyWheel.spun ? 1 : 0);
+      (wheelReady ? 1 : 0);
 
     return {
       ok: true,
@@ -204,11 +210,14 @@ function createService({
       },
       dailyBonus,
       dailyWheel: {
-        ready: !fr.dailyWheel.spun,
+        ready: wheelReady,
         spun: fr.dailyWheel.spun,
         spunAt: fr.dailyWheel.spunAt,
         sliceIndex: fr.dailyWheel.sliceIndex,
         reward: fr.dailyWheel.reward,
+        extraSpins,
+        extraSpinsUsed: fr.dailyWheel.extraSpinsUsed,
+        doubleActive: doubleWheelActive,
         slices: WHEEL_SLICES,
       },
       readyCount,
@@ -383,65 +392,145 @@ function createService({
     const time = now();
     const day = dayKey(time);
     const live = await hintsLive(uid);
-    const rolled = pickWheelSlice(uid, day);
+    const MB = require("./meta_boosts");
+    const freeRolled = pickWheelSlice(uid, day);
     let granted = false;
-    let wonSlice = rolled;
+    let isExtraSpin = false;
+    let wonSlice = freeRolled;
     let reward = null;
+    let awardCoins = 0;
+    let coinClaimKey = "daily_wheel__" + day;
     let needCoins = false;
 
     const tx = await walletRef(uid).transaction((raw) => {
       const e = normalize(raw);
+      e.metaBoosts = MB.normalize(e.metaBoosts);
       const fr = dayState(e.freeRewards, day);
       e.freeRewards = fr;
       const dw = fr.dailyWheel;
-      if (dw.spun && dw.reward) {
-        granted = false;
-        wonSlice = WHEEL_SLICES[dw.sliceIndex] || rolled;
+      granted = false;
+      isExtraSpin = false;
+      awardCoins = 0;
+      needCoins = false;
+
+      if (dw.spun && dw.reward && e.metaBoosts.extraSpins <= 0) {
+        wonSlice = WHEEL_SLICES[dw.sliceIndex] || freeRolled;
         reward = {...dw.reward};
-        needCoins = wonSlice.coins > 0 && !e.claims["daily_wheel__" + day];
+        awardCoins = Number.isSafeInteger(dw.reward.coins) ? dw.reward.coins : wonSlice.coins;
+        coinClaimKey = dw.reward.claimKey || ("daily_wheel__" + day);
+        needCoins = awardCoins > 0 && !e.claims[coinClaimKey];
         return e;
       }
+
       granted = true;
-      wonSlice = rolled;
-      let overflowCoins = 0;
-      if (rolled.supportItemId) {
-        require("./hints").markWallet(e, live);
-        const sup = dailyReturn.grantSupport(
-            e, "daily_wheel__" + day, rolled.supportItemId, "daily_wheel", day, time,
-        );
-        overflowCoins = sup?.receipt?.coins || 0;
+      let spinSeed = "daily_wheel|" + day;
+      let claimPrefix = "daily_wheel__" + day;
+      if (dw.spun) {
+        isExtraSpin = true;
+        e.metaBoosts.extraSpins -= 1;
+        const nextExtra = dw.extraSpinsUsed + 1;
+        dw.extraSpinsUsed = nextExtra;
+        spinSeed = "daily_wheel_extra|" + day + "|" + nextExtra;
+        claimPrefix = "daily_wheel_extra__" + day + "__" + nextExtra;
+        wonSlice = pickWeighted(WHEEL_SLICES, uid, spinSeed);
+      } else {
+        wonSlice = freeRolled;
       }
-      reward = {
-        id: rolled.id,
-        label: rolled.label,
-        title: rolled.title,
-        kind: rolled.kind,
-        coins: rolled.coins,
-        supportItemId: rolled.supportItemId,
-        overflowCoins,
-      };
+
+      const doubleWheel = MB.isBoostActive(e, "meta_double_wheel", time);
+      const mult = doubleWheel ? 2 : 1;
+      const sourceType = isExtraSpin ? "daily_wheel_extra" : "daily_wheel";
+
+      if (wonSlice.kind === "meta_boost") {
+        const boostId = MB.pickWheelMetaBoost(uid, spinSeed);
+        let overflowCoins = 0;
+        let boostCount = 0;
+        let boostTitle = "";
+        let boostRarity = "common";
+        for (let i = 1; i <= mult; i++) {
+          const key = mult === 1 ? claimPrefix : `${claimPrefix}__${i}`;
+          const res = MB.grantMetaBoost(e, key, boostId, sourceType, day, time);
+          boostTitle = res.title;
+          boostRarity = res.rarity;
+          if (res.overflow) overflowCoins += res.convertedCoins || 0;
+          else boostCount += 1;
+        }
+        reward = {
+          id: wonSlice.id,
+          label: mult > 1 ? `2x ${boostTitle}` : boostTitle,
+          title: mult > 1 ? `2x ${boostTitle}` : `+1 ${boostTitle}`,
+          kind: "meta_boost",
+          coins: 0,
+          supportItemId: null,
+          metaBoostId: boostId,
+          metaBoostTitle: boostTitle,
+          metaBoostRarity: boostRarity,
+          metaBoostCount: boostCount,
+          doubled: doubleWheel,
+          overflowCoins,
+          claimKey: claimPrefix,
+        };
+      } else if (wonSlice.supportItemId) {
+        require("./hints").markWallet(e, live);
+        let overflowCoins = 0;
+        for (let i = 1; i <= mult; i++) {
+          const key = i === 1 ? claimPrefix : `${claimPrefix}__${i}`;
+          const sup = dailyReturn.grantSupport(e, key, wonSlice.supportItemId, sourceType, day, time);
+          overflowCoins += sup?.receipt?.coins || 0;
+        }
+        reward = {
+          id: wonSlice.id,
+          label: mult > 1 ? `2x ${wonSlice.label}` : wonSlice.label,
+          title: mult > 1 ? `${wonSlice.title} (2x)` : wonSlice.title,
+          kind: wonSlice.kind,
+          coins: 0,
+          supportItemId: wonSlice.supportItemId,
+          supportCount: mult,
+          doubled: doubleWheel,
+          overflowCoins,
+          claimKey: claimPrefix,
+        };
+      } else {
+        awardCoins = wonSlice.coins * mult;
+        coinClaimKey = claimPrefix;
+        reward = {
+          id: wonSlice.id,
+          label: mult > 1 ? `+${awardCoins}` : wonSlice.label,
+          title: mult > 1 ? `+${awardCoins} Link Coin (2x)` : wonSlice.title,
+          kind: wonSlice.kind,
+          coins: awardCoins,
+          supportItemId: null,
+          doubled: doubleWheel,
+          overflowCoins: 0,
+          claimKey: claimPrefix,
+        };
+        needCoins = awardCoins > 0 && !e.claims[coinClaimKey];
+      }
+
       fr.dailyWheel = {
         spun: true,
         spunAt: time,
-        sliceIndex: rolled.index,
+        sliceIndex: wonSlice.index,
         reward,
+        extraSpinsUsed: dw.extraSpinsUsed,
       };
       e.createdAt = e.createdAt || time;
       e.updatedAt = time;
-      needCoins = rolled.coins > 0 && !e.claims["daily_wheel__" + day];
       return e;
     });
 
     let finalState = normalize(tx.snapshot.val());
     await project(db, uid, finalState);
-    if (needCoins && wonSlice.coins > 0) {
-      const res = await grantCoins(uid, "daily_wheel__" + day, "daily_wheel", day, wonSlice.coins, CONFIG_ID);
+    if (needCoins && awardCoins > 0) {
+      const res = await grantCoins(uid, coinClaimKey, "daily_wheel", day, awardCoins, CONFIG_ID);
       if (res?.state) finalState = res.state;
     }
     return {
       ok: true,
       granted,
       alreadySpun: !granted,
+      extraSpinUsed: isExtraSpin,
+      doubled: Boolean(reward?.doubled),
       sliceIndex: wonSlice.index,
       reward,
       walletCoins: finalState.balances.coins,

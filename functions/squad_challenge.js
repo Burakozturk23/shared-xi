@@ -338,14 +338,21 @@ function finish(state, input, now) {
   const key = claimId(mission);
   let reward = 0;
   if (won && !state.claims[key]) {
-    reward = mission.reward + (STAR_BONUS[stars] || 0);
+    const MB = require("./meta_boosts");
+    const baseReward = mission.reward + (STAR_BONUS[stars] || 0);
+    const coinMult = MB.coinMultiplierFor(state, "squad_challenge", now);
+    const seasonXpMult = MB.seasonXpMultiplierFor(state, now);
+    reward = baseReward * coinMult;
     const balanceBefore = state.balances.coins;
     if (!Number.isSafeInteger(balanceBefore + reward)) throw new SquadError("out-of-range", "Balance overflow");
     state.balances.coins += reward;
     state.lifetimeEarned += reward;
     state.claims[key] = {
       txId: key, sourceType: "squad_challenge", sourceId: mission.id,
-      amount: reward, balanceBefore, balanceAfter: state.balances.coins, claimedAt: now,
+      amount: reward,
+      ...(coinMult > 1 ? {baseAmount: baseReward, coinMultiplier: coinMult} : {}),
+      ...(seasonXpMult > 1 ? {seasonXpMultiplier: seasonXpMult} : {}),
+      balanceBefore, balanceAfter: state.balances.coins, claimedAt: now,
       economyConfigId: mission.economyConfigId || "legacy",
     };
     require("./free_rewards").recordMatchPiggy(state, "squad_challenge", reward, now);

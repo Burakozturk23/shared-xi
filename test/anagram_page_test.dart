@@ -34,11 +34,13 @@ void main() {
         'Futbol Lingo',
         'Passaparola',
         'Anagram',
+        'Harf Düellosu',
       ]);
-      expect(words.last.page, isA<AnagramPage>());
-      expect(words.last.requiresRepository, isFalse);
-      expect(words.last.requiresAuth, isFalse);
-      expect(words.last.modern, isTrue);
+      final anagram = words.firstWhere((g) => g.title == 'Anagram');
+      expect(anagram.page, isA<AnagramPage>());
+      expect(anagram.requiresRepository, isFalse);
+      expect(anagram.requiresAuth, isFalse);
+      expect(anagram.modern, isTrue);
     },
   );
   for (final light in [false, true]) {

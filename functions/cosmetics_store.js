@@ -611,6 +611,13 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
         title: pick.title,
         rarity: pick.rarity,
       };
+      const bonusMetaBoost = require("./meta_boosts").rollCrateBonusBoost(
+          state,
+          uid,
+          crateId,
+          data.requestId,
+          stamp,
+      );
       state.purchases[key] = {
         txId: key,
         offerId: crateId,
@@ -618,6 +625,7 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
         itemId: pick.itemId,
         itemType: "crate",
         reward,
+        bonusMetaBoost,
         priceCoins: crate.priceCoins,
         balanceBefore,
         balanceAfter: state.balances.coins,
@@ -649,6 +657,7 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
       crateId,
       reward: receipt.reward,
       item: state.inventory[receipt.reward.itemId],
+      bonusMetaBoost: receipt.bonusMetaBoost || null,
     };
   }
 

@@ -13,6 +13,8 @@ const KITS = Object.freeze(catalog.filter((o) => o.itemType === "kit")
     .map((o) => Object.freeze({itemId: o.itemId, price: o.priceCoins, title: o.title})));
 // Kasa: 12 Temel + 4 Güçlü + 2 Bağlantı + 2 Tek seçenek ele + 1 avatar (450 tier).
 const CRATE = Object.freeze({boost_basic: 12, boost_strong: 4, boost_connection: 2, boost_eliminate: 2});
+// Balanced monthly meta boosts paired with the Pro Kasa.
+const CRATE_META_BOOSTS = Object.freeze({meta_streak_shield: 1, meta_double_coin: 1});
 // İpucu v2 wallets: 8 Joker + 12 typed hints (spec §5.1).
 const CRATE_V2 = Object.freeze({hint_joker: 8, hint_milliyet: 4, hint_mevki: 4, hint_kulup: 2, hint_harf: 2});
 const CRATE_TIER = 450;
@@ -134,7 +136,34 @@ function openCrate(e, dayKey, uid, now) {
     }
   }
   const avatar = drawAvatar(e, base + "__avatar", uid, "crate", "pro_crate", now);
-  e.storeUses[base] = {month, openedAt: now, supports, overflowCoins, avatar};
+  const MB = require("./meta_boosts");
+  const metaBoostItems = {};
+  let metaBoostConvertedCoins = 0;
+  for (const [boostId, count] of Object.entries(CRATE_META_BOOSTS)) {
+    for (let i = 1; i <= count; i++) {
+      const r = MB.grantMetaBoost(
+          e,
+          `${base}__${boostId}__${i}`,
+          boostId,
+          "pro_crate",
+          month,
+          now,
+      );
+      if (r.overflow) {
+        metaBoostConvertedCoins += r.convertedCoins || 0;
+      } else {
+        metaBoostItems[boostId] = (metaBoostItems[boostId] || 0) + 1;
+      }
+    }
+  }
+  e.storeUses[base] = {
+    month,
+    openedAt: now,
+    supports,
+    overflowCoins,
+    avatar,
+    metaBoosts: {items: metaBoostItems, convertedCoins: metaBoostConvertedCoins},
+  };
   e.updatedAt = now;
   return {opened: true, receipt: e.storeUses[base]};
 }
@@ -145,6 +174,6 @@ function expectedValue(mode, e = {inventory: {}}) {
   return total ? rows.reduce((n, r) => n + r.price * r.weight, 0) / total : 0;
 }
 
-module.exports = {AVATARS, KITS, CRATE, CRATE_V2,
+module.exports = {AVATARS, KITS, CRATE, CRATE_V2, CRATE_META_BOOSTS,
   CRATE_TIER, SEASON_WEIGHTS, FALLBACK_COINS, OPEN_AFTER_MS, roll, pool, odds,
   drawAvatar, monthOf, openableAt, openCrate, expectedValue, previousMonth, depletionMonths};

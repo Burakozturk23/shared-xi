@@ -60,3 +60,90 @@ test("a replayed poll makes the same bot move", () => {
   }
   assert.deepEqual(a.owners, b.owners); assert.deepEqual(a.scores, b.scores);
 });
+
+test("letter_duel bot picks in 1.5-4.5 s, guesses valid unused player in 4-12 s, and replays deterministically", () => {
+  const {r, uid} = botRoom("letter_duel", "ld-bot-check");
+  const {r: replay, uid: uid2} = botRoom("letter_duel", "ld-bot-check");
+  const t0 = r.startsAt;
+  // Advance to start of playing phase.
+  r.presence.a = t0; E.advance(r, t0);
+  // Before 1.5 s: bot has not locked a letter yet.
+  r.presence.a = t0 + 1400; E.advance(r, t0 + 1400);
+  assert.equal(BOT.step(c, r, t0 + 1400), null);
+  // By 4.5 s: bot locks one of its 6 tiles.
+  let pickedAt = null;
+  for (let t = t0 + 1500; t <= t0 + 4500; t += 100) {
+    r.presence.a = t; E.advance(r, t);
+    const res = BOT.step(c, r, t);
+    if (res?.picked) {
+      pickedAt = t - t0; break;
+    }
+  }
+  assert.ok(pickedAt !== null && pickedAt >= 1500 && pickedAt <= 4500, `pickedAt=${pickedAt}`);
+  assert.ok(r.puzzle.boards[0].guest.includes(r.letterRounds[0].picks[uid].letter));
+  // Run both rooms to completion on identical 1 s clock ticks and confirm determinism.
+  play(r, uid);
+  play(replay, uid2);
+  assert.equal(r.status, "finished");
+  assert.deepEqual(r.scores, replay.scores);
+  assert.equal(r.winnerUid, replay.winnerUid);
+  // Every winning answer submitted by the bot must be valid and unique.
+  const usedIds = r.letterRounds.map((x) => x.playerId).filter(Boolean);
+  assert.equal(new Set(usedIds).size, usedIds.length);
+  for (const x of r.letterRounds) {
+    if (!x.playerId) continue;
+    const init = E.letterInitials(c.players[x.playerId].name);
+    assert.ok(init);
+    assert.equal(E.letterPairKey(init[0], init[1]), E.letterPairKey(x.picks.a.letter, x.picks[uid].letter));
+  }
+});
+
+test("player_auction bot respects maxBid reserve, early budget discipline, completes 5/5, and replays cleanly", () => {
+  const {r, uid} = botRoom("player_auction", "pa-bot-check");
+  let moves = 0;
+  for (let t = BOT.BOT_AFTER_MS; t < r.endsAt + 120000 && !E.terminal(r); t += 500) {
+    r.presence.a = t;
+    E.advance(r, t);
+    const maxBefore = E.auctionMaxBid(r, uid);
+    const lotBefore = r.auction.index;
+    const budgetBefore = r.auction.budgets[uid];
+    const res = BOT.step(c, r, t);
+    if (res) {
+      moves++;
+      if (res.bid !== undefined) {
+        assert.ok(res.bid <= maxBefore, `bot bid ${res.bid} exceeded maxBid ${maxBefore}`);
+        if (lotBefore < 4) {
+          assert.ok(res.bid <= Math.max(2, Math.floor(budgetBefore * 0.38)),
+              `early lot ${lotBefore} bid ${res.bid} blew budget ${budgetBefore}`);
+        }
+      }
+    }
+    // Simulate human also placing modest opening bids on odd lots so bidding wars occur.
+    if (!E.terminal(r) && r.auction.phase === "bid" && r.auction.index % 2 === 1 &&
+        !r.auction.passed.a && r.auction.highBidder !== "a" && r.auction.squads.a.length < 5 &&
+        t >= r.auction.openedAt + 1200) {
+      const minA = Math.max(1, (r.auction.highBid || 0) + 1);
+      const maxA = E.auctionMaxBid(r, "a");
+      if (minA <= Math.min(3, maxA)) {
+        E.move(c, r, "a", {action: "bid", amount: minA, round: r.auction.index}, t);
+      } else if (E.auctionCanPass(r, "a")) {
+        E.move(c, r, "a", {action: "pass", round: r.auction.index}, t);
+      }
+    }
+  }
+  assert.equal(r.status, "finished");
+  assert.ok(moves > 0);
+  assert.equal(r.auction.squads[uid].length, 5, "bot filled all 5 slots");
+  assert.equal(r.auction.squads.a.length, 5, "human filled all 5 slots");
+  assert.ok(r.auction.budgets[uid] >= 0);
+
+  // Confirm identical deterministic replay when both run play().
+  const a1 = botRoom("player_auction", "pa-det").r;
+  const a2 = botRoom("player_auction", "pa-det").r;
+  play(a1, a1.bot.uid);
+  play(a2, a2.bot.uid);
+  assert.equal(a1.status, "finished");
+  assert.deepEqual(a1.scores, a2.scores);
+  assert.deepEqual(a1.auction.budgets, a2.auction.budgets);
+  assert.equal(a1.winnerUid, a2.winnerUid);
+});

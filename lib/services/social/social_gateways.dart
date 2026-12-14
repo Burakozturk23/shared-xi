@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+
 import '../../models/community_models.dart';
 import '../../models/friend_models.dart';
 import '../../models/leaderboard_models.dart';
@@ -41,8 +43,19 @@ class SafetyGateway {
 class LeaderboardGateway {
   const LeaderboardGateway();
   String? get uid => AuthService.uid;
+  bool get isGuest =>
+      AuthService.isGuest || (uid == null && !AuthService.isGoogleAccount);
   Future<void> prepare() async {
     await AuthService.ensureSignedIn();
+  }
+
+  Future<LeaderboardEntry?> fetchOwnEntry(
+    LeaderboardScope scope,
+    DateTime date,
+  ) async {
+    final id = uid;
+    if (id == null || id.isEmpty || Firebase.apps.isEmpty) return null;
+    return LeaderboardService.fetchOwnEntry(scope, id, date: date);
   }
 
   Stream<LeaderboardSnapshot> watch(LeaderboardScope scope, DateTime date) =>

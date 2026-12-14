@@ -27,6 +27,7 @@ import '../widgets/profile_kit.dart';
 import 'premium_page.dart';
 import '../models/hint_menu.dart';
 import 'coin_packs_page.dart';
+import 'meta_boosts_page.dart';
 import 'season_pass_page.dart';
 
 class StorePage extends StatefulWidget {
@@ -687,8 +688,35 @@ class _StorePageState extends State<StorePage> {
                     ),
                     Wrap(
                       spacing: 6,
+                      runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        OutlinedButton.icon(
+                          key: const ValueKey('store-open-meta-boosts-btn'),
+                          onPressed: _busy
+                              ? null
+                              : () => _open(
+                                  MetaBoostsPage(
+                                    onOpenCrates: () {
+                                      if (!mounted) return;
+                                      setState(() {
+                                        _mode = 'vitrin';
+                                        _vitrinTab = 'crates';
+                                      });
+                                    },
+                                    onOpenFreeRewards:
+                                        widget.onOpenFreeRewards ??
+                                        () => unawaited(
+                                          showFreeRewardsHubDialog(
+                                            context,
+                                            onChanged: () => unawaited(_load()),
+                                          ),
+                                        ),
+                                  ),
+                                ),
+                          icon: const Icon(Icons.bolt_rounded, size: 18),
+                          label: const Text('Takviyeler'),
+                        ),
                         OutlinedButton.icon(
                           onPressed: _busy ? null : () => _open(const CoinPacksPage()),
                           icon: const Icon(Icons.add_circle_outline_rounded, size: 18),

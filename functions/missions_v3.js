@@ -5,7 +5,8 @@ const VERSION = 3;
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const number = (v) => Number.isSafeInteger(v) && v >= 0 ? v : 0;
 const onlineModes = ["club_club", "club_country", "grid_classic", "grid_random", "grid_reverse", "random_five",
-  "cinko", "loto", "club_manager", "career_race", "transfer_duel", "mystery_duel", "fake_club_duel"];
+  "cinko", "loto", "club_manager", "letter_duel", "player_auction", "career_race", "transfer_duel",
+  "mystery_duel", "fake_club_duel"];
 const soloModes = [
   ["matching", "Matching", "puzzle"], ["pyramid", "Pyramid", "puzzle"],
   ["vault", "Kadro Kasası", "squad"], ["letter11", "Harf 11", "squad"],
@@ -21,7 +22,8 @@ const soloModes = [
 const dailyModes = new Set(["daily_lingo", "passa_daily", "daily_anagram"]);
 const onlineNames = {club_club: "Kulüp × Kulüp", club_country: "Kulüp × Ülke", grid_classic: "Grid · Klasik",
   grid_random: "Grid · Rastgele", grid_reverse: "Grid · Ters", random_five: "Rastgele Beş", cinko: "Çinko",
-  loto: "Football Loto", club_manager: "Club Manager", career_race: "Kariyer Yarışı",
+  loto: "Football Loto", club_manager: "Club Manager", letter_duel: "Harf Düellosu",
+  player_auction: "Açık Artırma", career_race: "Kariyer Yarışı",
   transfer_duel: "Transfer Düellosu", mystery_duel: "Gizem Düellosu", fake_club_duel: "Sahte Kulüp Düellosu"};
 // Rewards by mission; runtimeConfig/missionsV3.rewards may override any value.
 // Online missions ask for a rival and a full match, so they pay more than a solo game.

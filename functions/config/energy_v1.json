@@ -78,6 +78,8 @@
     "passa_weekly",
     "daily_anagram",
     "lingo",
-    "passaparola"
+    "passaparola",
+    "letter_duel",
+    "player_auction"
   ]
 }

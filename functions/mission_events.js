@@ -68,15 +68,19 @@ function friendResult(family, mode, id, room) {
       !Number.isSafeInteger(room.finishedAt) || room.finishedAt <= 0) return [];
   const pvp = family === "pvpV1";
   const allowed = require("./missions_v3").onlineModes;
-  if (pvp ? !allowed.slice(0, 9).includes(mode) || room.playKind !== "friend" ||
+  const pvpModes = require("./pvp_engine").MODES;
+  const duelModes = allowed.filter((m) => !pvpModes.includes(m));
+  if (pvp ? !pvpModes.includes(mode) || !allowed.includes(mode) || room.playKind !== "friend" ||
       room.ruleVersion !== require("./pvp_engine").RULE || !room.resultHash :
-      family !== "careerTransferOnline" || !allowed.slice(9).includes(mode) || room.ranked !== false) return [];
+      family !== "careerTransferOnline" || !duelModes.includes(mode) || !allowed.includes(mode) ||
+      room.ranked !== false) return [];
   const winner = pvp ? room.winnerUid : room.winner;
   if (winner != null && ![room.host, room.guest].includes(winner)) return [];
   return [room.host, room.guest].flatMap((uid) => {
+    const pvpActions = ["answer", "squad", "pick", "plan", "pass", "bid"];
     const participated = pvp ? Object.values(room.audit || {}).some((a) => a.uid === uid &&
-      ["answer", "squad"].includes(a.input?.action)) : Object.values(room.answers?.[uid] || {})
-          .some((a) => a && Object.hasOwn(a, "value"));
+      pvpActions.includes(a.input?.action)) : Object.values(room.answers?.[uid] || {})
+        .some((a) => a && Object.hasOwn(a, "value"));
     if (!participated) return [];
     return [{uid, eventId: family + ":" + id, modeId: mode, source: "friend_settlement",
       result: winner == null ? "draw" : winner === uid ? "win" : "loss", participated: true,

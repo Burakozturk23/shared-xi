@@ -20,7 +20,8 @@ function bump(s, day, enabled) {
   if (s.streak === 7) s.firstWeek = true;
 }
 function createService({db, grantCoins, grantXp, grantBoost, isLinked, legacy = async () => [],
-  getPolicy = async () => ({}), recordBest = async () => {}, now = Date.now}) {
+  getPolicy = async () => ({}), recordBest = async () => {},
+  consumeStreakShield = async () => ({consumed: false}), now = Date.now}) {
   const ref = (uid) => db.ref("dailyStreakState/" + uid);
   const read = async (uid) => normalize((await ref(uid).get()).val());
   async function change(uid, fn) {
@@ -36,6 +37,22 @@ function createService({db, grantCoins, grantXp, grantBoost, isLinked, legacy = 
     });
     if (error) throw error;
     return normalize(tx.snapshot.val());
+  }
+  // Auto-consume 1 Seri Kalkanı (meta_streak_shield) when exactly 1 day was missed (lastDay === today - 2).
+  // Two or more missed days do not trigger a shield and reset the streak normally.
+  async function ensureShield(uid, today) {
+    const s = await read(uid);
+    if (!(s.streak > 0 && s.lastDay === shift(today, -2))) return s;
+    const missedDay = shift(today, -1);
+    const shield = await consumeStreakShield(uid, missedDay);
+    if (!shield?.consumed) return s;
+    return change(uid, (cur) => {
+      if (cur.streak > 0 && cur.lastDay === shift(today, -2)) {
+        cur.lastDay = missedDay;
+        cur.shieldedOn = today;
+        cur.shieldedMissedDay = missedDay;
+      }
+    });
   }
   // Carry the longest live streak of the old per-game counters, once.
   async function seed(uid) {
@@ -71,6 +88,7 @@ function createService({db, grantCoins, grantXp, grantBoost, isLinked, legacy = 
     if (!GAMES.includes(game) || day !== dayKey(now())) return;
     if ((await read(uid)).days[day]?.games?.[game]) return;
     await seed(uid);
+    await ensureShield(uid, day);
     const enabled = (await getPolicy()).rewardsEnabled === true;
     const next = await change(uid, (s) => {
       const d = s.days[day] ||= {games: {}};
@@ -96,6 +114,7 @@ function createService({db, grantCoins, grantXp, grantBoost, isLinked, legacy = 
     // Streak badges (7 / 30 days) follow the shared streak; the signal only grows.
     await recordBest(uid, next.best);
     await settle(uid);
+    return {ok: true, streak: next.streak, shieldConsumed: next.shieldedOn === day};
   }
   function repairable(s, today) {
     if (s.lastRepair && s.lastRepair > shift(today, -7)) return 0;
@@ -107,9 +126,10 @@ function createService({db, grantCoins, grantXp, grantBoost, isLinked, legacy = 
   }
   async function status(uid) {
     await seed(uid); await settle(uid);
-    const today = dayKey(now()); const s = await read(uid); const d = s.days[today] || {games: {}};
+    const today = dayKey(now()); const s = await ensureShield(uid, today); const d = s.days[today] || {games: {}};
     const alive = [today, shift(today, -1)].includes(s.lastDay) ? s.streak : 0;
     return {ok: true, dayKey: today, streak: alive, best: s.best, playedToday: s.lastDay === today,
+      shieldConsumed: s.shieldedOn === today,
       today: {played: GAMES.filter((g) => d.games[g]), total: GAMES.length, full: d.full === true},
       repairStreak: repairable(s, today), nextMilestone: alive + (7 - alive % 7),
       rewardsEnabled: (await getPolicy()).rewardsEnabled === true,

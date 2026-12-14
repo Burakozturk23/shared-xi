@@ -313,7 +313,8 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
     if (event && !validId(input.actionId)) fail("invalid-argument", "Hamle kimliği gerekli.");
     const allowed = new Set(["mode", "schemaVersion", "ruleVersion", "dataRevision", "roomId",
       "actionId", "action", "revision", "emoteId",
-      "playerId", "targetId", "criterionId", "round", "playerIds", "formation", "tactics", "choice", "cells", "swap",
+      "playerId", "targetId", "criterionId", "round", "lot", "amount",
+      "playerIds", "formation", "tactics", "choice", "cells", "swap",
       "plan", "captain",
       "clientVersion", "platform"]);
     if (Object.keys(input).some((k) => !allowed.has(k))) {
@@ -330,7 +331,8 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
         if (r.receipts[key].fingerprint !== fp) fail("invalid-argument", "Aynı hamle kimliği değiştirilemez.");
         receipt = r.receipts[key].result; return;
       }
-      const was = hash([r.status, r.turnUid, r.turnDeadline, r.scores, r.fiveStarts || null, r.draft?.k ?? null]);
+      const was = hash([r.status, r.turnUid, r.turnDeadline, r.scores, r.fiveStarts || null, r.draft?.k ?? null,
+        r.letterRounds || null, r.auction || null]);
       E.advance(r, time);
       // Ranked fallback: nobody came within 20 s, so the bot takes the second seat.
       if (r.botAt && r.status === "waiting" && !r.guest && p.botEnabled !== false && time >= r.botAt) {
@@ -338,7 +340,8 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
       }
       // The bot moves on the player's polls, by the same rules and clocks.
       if (r.bot && BOT.step(c, r, time)) r.revision++;
-      if (was !== hash([r.status, r.turnUid, r.turnDeadline, r.scores, r.fiveStarts || null, r.draft?.k ?? null])) {
+      if (was !== hash([r.status, r.turnUid, r.turnDeadline, r.scores, r.fiveStarts || null, r.draft?.k ?? null,
+        r.letterRounds || null, r.auction || null])) {
         r.revision++;
       }
       if (r.playKind === "ranked" && r.status === "waiting" && time >= r.createdAt + 30000) {
@@ -384,7 +387,9 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
           if (!["answer", "squad"].includes(input.action) &&
             !(input.action === "pass" && (r.mode === "cinko" || r.lotoRules === 3)) &&
             !(input.action === "draw" && r.randomBoard) &&
-            !(["pick", "plan"].includes(input.action) && r.managerRules === 3)) {
+            !(["pick", "plan"].includes(input.action) && r.managerRules === 3) &&
+            !(input.action === "pick" && r.mode === "letter_duel") &&
+            !(["bid", "pass"].includes(input.action) && r.mode === "player_auction")) {
             fail("invalid-argument", "Bu aşamada geçersiz işlem.");
           }
           // Simultaneous races validate current target/round atomically; stale turn claims do not consume a new turn.
@@ -466,12 +471,14 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
     for (const mode of E.MODES) {
       const s = await change(mode, (s, time) => {
         for (const [id, raw] of Object.entries(s.rooms)) {
-          const r = E.hydrate(raw); const was = hash([r.status, r.turnUid, r.turnDeadline, r.scores]);
+          const r = E.hydrate(raw); const was = hash([r.status, r.turnUid, r.turnDeadline, r.scores,
+            r.letterRounds || null, r.auction || null]);
           E.advance(r, time);
           if (r.status === "waiting" && r.playKind === "ranked" && time >= r.createdAt + 30000) {
             E.finish(r, "expired", "Rakip bulunamadı.", time, null);
           }
-          if (was !== hash([r.status, r.turnUid, r.turnDeadline, r.scores])) r.revision++;
+          if (was !== hash([r.status, r.turnUid, r.turnDeadline, r.scores,
+            r.letterRounds || null, r.auction || null])) r.revision++;
           s.rooms[id] = r;
         }
         for (const [u, q] of Object.entries(s.queue)) {

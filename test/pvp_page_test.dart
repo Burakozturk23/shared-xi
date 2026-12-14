@@ -155,6 +155,129 @@ class PvpFixture extends PvpService {
     'scores': {'alice': 2, 'bob': 1},
     'owners': {},
     'used': {},
+    if (mode == 'letter_duel') ...{
+      'letterRules': 1,
+      'phase': stage == 'playing' ? 'guess' : 'reveal',
+      'round': 1,
+      'targetWins': 3,
+      'maxRounds': 7,
+      'myBoard': ['A', 'C', 'F', 'K', 'M', 'S'],
+      'myLetter': 'A',
+      'myPicked': true,
+      'opponentPicked': true,
+      'opponentReady': true,
+      'opponentLetter': 'J',
+      'pair': ['A', 'J'],
+      'phaseStartsAt': 6000,
+      'phaseDeadline': 21000,
+      'phaseTotalMs': 15000,
+      'currentReveal': {
+        'round': 1,
+        'myLetter': 'A',
+        'opponentLetter': 'J',
+        'winnerUid': 'alice',
+        'draw': false,
+        'elapsedMs': 3400,
+        'elapsedSeconds': 3.4,
+        'player': {
+          'id': '101',
+          'name': 'Julian Alvarez',
+          'country': 'Argentina',
+          'position': 'ATT',
+          'club': {'id': '281', 'name': 'Manchester City', 'badgeKey': 'c_281'},
+        },
+        'examples': const <Map<String, dynamic>>[],
+      },
+      'rounds': [
+        {
+          'round': 0,
+          'myLetter': 'C',
+          'opponentLetter': 'R',
+          'winnerUid': 'alice',
+          'draw': false,
+          'elapsedMs': 2800,
+          'elapsedSeconds': 2.8,
+          'player': {
+            'id': '8198',
+            'name': 'Cristiano Ronaldo',
+            'country': 'Portugal',
+            'position': 'ATT',
+            'club': {'id': '418', 'name': 'Real Madrid', 'badgeKey': 'c_418'},
+          },
+          'examples': const <Map<String, dynamic>>[],
+        },
+      ],
+    },
+    if (mode == 'player_auction') ...{
+      'auctionRules': 1,
+      'phase': stage == 'playing' ? 'bid' : 'finished',
+      'lotIndex': 2,
+      'totalLots': 14,
+      'remainingLots': 12,
+      'squadTarget': 5,
+      'initialBudget': 20,
+      'currentPlayer': stage == 'playing'
+          ? {
+              'id': '200001',
+              'name': 'Luka Modrić',
+              'country': 'Croatia',
+              'position': 'MID',
+              'club': {'id': '418', 'name': 'Real Madrid', 'badgeKey': 'c_418'},
+            }
+          : null,
+      'highBid': 3,
+      'highBidder': 'bob',
+      'myBid': 2,
+      'rivalBid': 3,
+      'myPassed': false,
+      'rivalPassed': false,
+      'myBudget': 16,
+      'rivalBudget': 15,
+      'myRemainingSlots': 4,
+      'rivalRemainingSlots': 4,
+      'maxBid': 13,
+      'minBid': 4,
+      'canBid': true,
+      'canPass': true,
+      'mustBid': false,
+      'phaseStartsAt': 6000,
+      'phaseDeadline': 13000,
+      'phaseTotalMs': 7000,
+      'mySquad': [
+        {
+          'lot': 0,
+          'price': 4,
+          'player': {
+            'id': '200002',
+            'name': 'Cristiano Ronaldo',
+            'country': 'Portugal',
+            'position': 'ATT',
+            'club': {'id': '418', 'name': 'Real Madrid', 'badgeKey': 'c_418'},
+            if (stage == 'finished') 'value': 93,
+          },
+        },
+      ],
+      'rivalSquad': [
+        {
+          'lot': 1,
+          'price': 5,
+          'player': {
+            'id': '200004',
+            'name': 'Kevin De Bruyne',
+            'country': 'Belgium',
+            'position': 'MID',
+            'club': {
+              'id': '281',
+              'name': 'Manchester City',
+              'badgeKey': 'c_281',
+            },
+            if (stage == 'finished') 'value': 91,
+          },
+        },
+      ],
+      'history': const <Map<String, dynamic>>[],
+      if (stage == 'finished') 'totalValues': {'alice': 435, 'bob': 418},
+    },
     if (mode == 'loto') ...{
       'owners': {
         '0': {
@@ -717,8 +840,8 @@ void main() {
       await (FontLoader(e.$1)..addFont(rootBundle.load(e.$2))).load();
     }
   });
-  final modes = OnlinePlayMode.values.take(9);
-  test('all nine menu and invite routes retain mode, kind and code', () {
+  final modes = OnlinePlayMode.values.take(11);
+  test('all eleven menu and invite routes retain mode, kind and code', () {
     for (final mode in modes)
       for (final kind in ['friend', 'ranked']) {
         final page =

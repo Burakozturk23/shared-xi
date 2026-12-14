@@ -199,6 +199,7 @@ test("economy state is private and all client projections are server-owned", () 
     "economyLedger",
     "rewardClaims",
     "inventory",
+    "metaBoosts",
   ]) {
     assert.equal(rules[root][".read"], undefined, root);
     assert.equal(rules[root][".write"], undefined, root);

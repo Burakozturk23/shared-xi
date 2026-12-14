@@ -27,7 +27,7 @@ function availability(snapshot, runtime, time) {
     snapshot.checkedAt <= time && time - snapshot.checkedAt <= MAX_AGE_MS;
   const healthy = (group) => fresh && groups[group].every((name) => snapshot.endpoints?.[name] === true);
   const pvp = runtime.pvp || {};
-  const permits = (flag) => require("./missions_v3").onlineModes.slice(0, 9).some((mode) => {
+  const permits = (flag) => require("./pvp_engine").MODES.some((mode) => {
     const policy = {...pvp, ...pvp.modes?.[mode]};
     return policy[flag] === true;
   });

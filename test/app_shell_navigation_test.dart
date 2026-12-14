@@ -42,6 +42,7 @@ void main() {
           'Squad Challenge',
           'Kadro Kasası',
           'Harf 11',
+          'Açık Artırma',
         ],
         'Kariyer & Oyuncu': [
           'Günün Futbolcusu',
@@ -51,7 +52,12 @@ void main() {
           'Kariyer Zinciri',
           'Sahte Kulüp',
         ],
-        'Harf & Kelime': ['Futbol Lingo', 'Passaparola', 'Anagram'],
+        'Harf & Kelime': [
+          'Futbol Lingo',
+          'Passaparola',
+          'Anagram',
+          'Harf Düellosu',
+        ],
         'Hız & Eşleştirme': ['Burst', 'Pyramid', 'Matching'],
         'Seçim & Sıralama': ['O mu Bu mu?', 'Higher or Lower', 'Blind Ranking'],
         'Hikâye': ['Story Mode'],
@@ -69,8 +75,8 @@ void main() {
       expect(GameCatalog.games.where((game) => game.category.isEmpty), [
         GameCatalog.vsBot,
       ]);
-      expect(GameCatalog.games.length, 21);
-      expect(GameCatalog.games.map((game) => game.title).toSet().length, 21);
+      expect(GameCatalog.games.length, 23);
+      expect(GameCatalog.games.map((game) => game.title).toSet().length, 23);
     },
   );
 

@@ -304,6 +304,46 @@ class LeaderboardService {
     return List<LeaderboardEntry>.unmodifiable(ranked);
   }
 
+  /// Fetches the current user's server-validated row when outside the shown top 100.
+  static Future<LeaderboardEntry?> fetchOwnEntry(
+    LeaderboardScope scope,
+    String uid, {
+    DateTime? date,
+  }) async {
+    if (uid.isEmpty || Firebase.apps.isEmpty) return null;
+    final day = date ?? DateTime.now();
+    final path = switch (scope) {
+      LeaderboardScope.daily =>
+        'dailyLeaderboard/${DailyChallengeService.dateKeyFor(day)}/$uid',
+      LeaderboardScope.weekly =>
+        'weeklyLeaderboard/${LeaderboardPeriodKeys.isoWeek(day)}/$uid',
+      LeaderboardScope.global => 'globalLeaderboard/$uid',
+    };
+    final snap = await _db.ref(path).get();
+    final raw = snap.value;
+    if (raw is! Map) return null;
+    final data = Map<String, dynamic>.from(raw);
+    if (data['serverValidated'] != true ||
+        (int.tryParse('${data['validationVersion'] ?? 0}') ?? 0) < 1) {
+      return null;
+    }
+    final value = scope == LeaderboardScope.global
+        ? (int.tryParse('${data['elo'] ?? 1000}') ?? 1000)
+        : (int.tryParse('${data['score'] ?? 0}') ?? 0);
+    return LeaderboardEntry(
+      rank: 0,
+      uid: uid,
+      displayName: data['displayName']?.toString() ?? 'Oyuncu',
+      normalizedName: data['normalizedName']?.toString(),
+      avatarId: data['avatarId']?.toString(),
+      frameId: data['frameId']?.toString(),
+      kitId: data['kitId']?.toString(),
+      value: value,
+      daysPlayed: int.tryParse('${data['daysPlayed'] ?? ''}'),
+      bestDailyScore: int.tryParse('${data['bestDailyScore'] ?? ''}'),
+    );
+  }
+
   static List<LeaderboardEntry> _fromDaily(
     List<DailyLeaderboardEntry> rows,
   ) {

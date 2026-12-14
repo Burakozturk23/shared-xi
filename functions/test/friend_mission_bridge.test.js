@@ -3,7 +3,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const E = require("../mission_events");
 const M = require("../missions_v3");
-const {RULE} = require("../pvp_engine");
+const {RULE, MODES: PVP_MODES} = require("../pvp_engine");
 const {harness} = require("./support/economy_harness");
 function room(mode, time) {
   return {id: "match", mode, status: "finished", host: "alice", guest: "bob", finishedAt: time,
@@ -16,16 +16,17 @@ function trigger(r, before = null) {
   return {params: {mode: r.mode, roomId: r.id}, data: {
     before: {val: () => before}, after: {val: () => r}}};
 }
-test("all thirteen friend modes count participation once without ranked counters or rewards", async () => {
+test("all online friend modes count participation once without ranked counters or rewards", async () => {
   const h = harness({users: {alice: {displayName: "Alice"}, bob: {displayName: "Bob"}}},
       {omitEmptyObjects: true});
-  for (const [i, mode] of M.onlineModes.entries()) {
+  for (const mode of M.onlineModes) {
     const r = room(mode, h.now);
-    const fn = i < 9 ? h.context.exports.syncPvpFriendMissions : h.context.exports.syncDuelFriendMissions;
+    const fn = PVP_MODES.includes(mode) ? h.context.exports.syncPvpFriendMissions :
+      h.context.exports.syncDuelFriendMissions;
     await fn(trigger(r)); await fn(trigger(r)); await fn(trigger(r, r));
   }
   for (const uid of ["alice", "bob"]) {
-    assert.equal(h.read(`missionState/${uid}/daily/counters/friendPlayed`), 13);
+    assert.equal(h.read(`missionState/${uid}/daily/counters/friendPlayed`), M.onlineModes.length);
     assert.equal(h.read(`missionState/${uid}/daily/counters/rankedPlayed`), 0);
     assert.equal(h.read(`missionState/${uid}/daily/counters/rankedWins`), 0);
     assert.equal(h.read(`economyState/${uid}/balances/coins`), null);

@@ -749,6 +749,28 @@
   },
   {
     "grup": "Online",
+    "mod": "Harf Düellosu",
+    "destek": "Yok - kozmetik ürün olabilir",
+    "politika": "Dereceli ve Elo oyun avantajı kapalı",
+    "status": "online_cosmetic_only",
+    "modeIds": [],
+    "serverModule": null,
+    "tests": "online_boost_gate.test.js",
+    "note": "14 wireName boost whitelist, teklif ve politika dışında."
+  },
+  {
+    "grup": "Online",
+    "mod": "Açık Artırma",
+    "destek": "Yok - kozmetik ürün olabilir",
+    "politika": "Dereceli ve Elo oyun avantajı kapalı",
+    "status": "online_cosmetic_only",
+    "modeIds": [],
+    "serverModule": null,
+    "tests": "online_boost_gate.test.js",
+    "note": "15 wireName boost whitelist, teklif ve politika dışında."
+  },
+  {
+    "grup": "Online",
     "mod": "Kariyer Yarışı",
     "destek": "Yok - kozmetik ürün olabilir",
     "politika": "Dereceli ve Elo oyun avantajı kapalı",

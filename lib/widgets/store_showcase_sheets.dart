@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/cosmetics_models.dart';
+import '../models/meta_boost_models.dart';
 import '../models/store_collection.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'cosmetic_frame.dart';
@@ -873,6 +874,77 @@ Future<void> showStoreCrateRevealDialog(
               textAlign: TextAlign.center,
               style: Theme.of(dialogCtx).textTheme.bodySmall,
             ),
+            if (result.bonusMetaBoost != null) ...[
+              const SizedBox(height: 12),
+              Builder(
+                builder: (_) {
+                  final bonus = result.bonusMetaBoost!;
+                  final bStyle = metaBoostRarityStyle(
+                    bonus.rarity,
+                    p,
+                    dark: dark,
+                  );
+                  return Container(
+                    key: const ValueKey('crate-reveal-bonus-boost-badge'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: bonus.overflow ? p.goldSoft : bStyle.badgeBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: (bonus.overflow ? p.gold : bStyle.borderColor)
+                            .withValues(alpha: 0.48),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          bonus.overflow
+                              ? Icons.toll_rounded
+                              : Icons.bolt_rounded,
+                          size: 18,
+                          color: bonus.overflow
+                              ? (dark ? PitchColors.goldBright : p.gold)
+                              : bStyle.badgeFg,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                bonus.overflow
+                                    ? "+${bonus.convertedCoins} Link Coin'e dönüştü"
+                                    : '+1 Takviye · ${bonus.title}',
+                                style: Theme.of(dialogCtx).textTheme.labelMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: bonus.overflow
+                                          ? (dark
+                                              ? PitchColors.goldBright
+                                              : p.gold)
+                                          : bStyle.badgeFg,
+                                    ),
+                              ),
+                              if (bonus.overflow && bonus.title.isNotEmpty)
+                                Text(
+                                  '${bonus.title} stoğu dolu',
+                                  style: Theme.of(dialogCtx).textTheme.bodySmall
+                                      ?.copyWith(color: p.muted),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
           ],
         ),
         actions: [

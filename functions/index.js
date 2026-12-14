@@ -539,14 +539,13 @@ function lbRankedModeStats(raw) {
  * @param {Object|null|undefined} raw
  * @return {Object}
  */
-function lbRankedProfile(raw) {
+function lbRankedProfile(raw, now = Date.now()) {
   const data = raw && typeof raw === "object" ? raw : {};
   const elo = Number.isFinite(Number(data.elo)) ?
     Number(data.elo) : LB_RANKED_DEFAULT_ELO;
   const peakElo = Number.isFinite(Number(data.peakElo)) ?
     Math.max(Number(data.peakElo), elo) : elo;
-
-  return {
+  const base = {
     elo: elo,
     peakElo: peakElo,
     wins: Number.isFinite(Number(data.wins)) ? Number(data.wins) : 0,
@@ -557,7 +556,13 @@ function lbRankedProfile(raw) {
     bestWinStreak: Number.isFinite(Number(data.bestWinStreak)) ?
       Number(data.bestWinStreak) : 0,
     modeStats: lbRankedModeStats(data.modeStats),
+    seasonId: typeof data.seasonId === "string" ? data.seasonId : "",
+    seasonPeakElo: Number.isFinite(Number(data.seasonPeakElo)) ?
+      Number(data.seasonPeakElo) : elo,
+    seasonBadges: data.seasonBadges && typeof data.seasonBadges === "object" ?
+      data.seasonBadges : {},
   };
+  return require("./ranked_season").rolloverProfile(base, now);
 }
 
 /**
@@ -580,15 +585,19 @@ function lbRankedNextProfile(profile, result, mode, eloAfter, now) {
   const currentWinStreak =
     result === "win" ? profile.currentWinStreak + 1 : 0;
 
+  const rolled = require("./ranked_season").rolloverProfile(profile, now);
   return {
     elo: eloAfter,
-    peakElo: Math.max(profile.peakElo, eloAfter),
-    wins: profile.wins + (result === "win" ? 1 : 0),
-    losses: profile.losses + (result === "loss" ? 1 : 0),
-    draws: profile.draws + (result === "draw" ? 1 : 0),
+    peakElo: Math.max(rolled.peakElo, eloAfter),
+    wins: rolled.wins + (result === "win" ? 1 : 0),
+    losses: rolled.losses + (result === "loss" ? 1 : 0),
+    draws: rolled.draws + (result === "draw" ? 1 : 0),
     currentWinStreak: currentWinStreak,
-    bestWinStreak: Math.max(profile.bestWinStreak, currentWinStreak),
+    bestWinStreak: Math.max(rolled.bestWinStreak, currentWinStreak),
     modeStats: modeStats,
+    seasonId: rolled.seasonId,
+    seasonPeakElo: Math.max(rolled.seasonPeakElo || eloAfter, eloAfter),
+    seasonBadges: rolled.seasonBadges || {},
     updatedAt: now,
   };
 }
@@ -841,6 +850,8 @@ function lbRankedUserMirror(rawUser, trusted, context) {
     wins: trusted.wins,
     losses: trusted.losses,
     draws: trusted.draws,
+    seasonId: trusted.seasonId || "",
+    seasonBadges: trusted.seasonBadges || {},
     matchHistory: history,
     recordedMatches: recorded,
     updatedAt: context.now,
@@ -2283,6 +2294,8 @@ const LB_SOCIAL_INVITE_MODES = new Set([
   "cinko",
   "loto",
   "club_manager",
+  "letter_duel",
+  "player_auction",
 ]);
 
 /**
@@ -4362,6 +4375,8 @@ const LB_ACHIEVEMENT_MODE_FAMILIES = {
   five: ["five", "random_five"],
   loto: ["loto"],
   club_manager: ["club_manager"],
+  letter_duel: ["letter_duel"],
+  player_auction: ["player_auction"],
   career_race: ["career_race"],
   transfer_duel: ["transfer_duel"],
   mystery_duel: ["mystery_duel"],
@@ -5950,6 +5965,7 @@ function lbEconomyState(raw) {
     storeUses: data.storeUses && typeof data.storeUses === "object" ? {...data.storeUses} : {},
     ...(data.hintsVersion === 2 ? {hintsVersion: 2} : {}),
     freeRewards: data.freeRewards && typeof data.freeRewards === "object" ? data.freeRewards : {},
+    metaBoosts: data.metaBoosts && typeof data.metaBoosts === "object" ? data.metaBoosts : {},
     squadChallenge: data.squadChallenge && typeof data.squadChallenge === "object" ?
       data.squadChallenge : {},
     createdAt: lbEconomyNumber(data.createdAt),
@@ -6056,6 +6072,7 @@ function lbEconomyInventoryProjection(item) {
 async function lbEconomyProject(db, uid, state) {
   const updates = {
     ["walletBalances/" + uid]: lbEconomyWalletProjection(state),
+    ["metaBoosts/" + uid]: require("./meta_boosts").projection(state, Date.now()),
   };
 
   for (const [claimId, claim] of Object.entries(state.claims)) {
@@ -7283,23 +7300,29 @@ async function lbProgressionGrantCoins(
       return;
     }
 
-    const balanceAfter = state.balances.coins + amount;
+    const MB = require("./meta_boosts");
+    const coinMult = MB.coinMultiplierFor(state, sourceType, now);
+    const seasonXpMult = MB.seasonXpMultiplierFor(state, now);
+    const finalAmount = amount * coinMult;
+    const balanceAfter = state.balances.coins + finalAmount;
 
     if (!Number.isSafeInteger(balanceAfter)) throw new httpsV2.HttpsError("out-of-range", "Balance overflow");
     const balanceBefore = state.balances.coins;
     state.balances.coins = balanceAfter;
-    state.lifetimeEarned += amount;
+    state.lifetimeEarned += finalAmount;
     state.claims[claimId] = {
       txId: claimId,
       sourceType: sourceType,
       sourceId: sourceId,
-      amount: amount,
+      amount: finalAmount,
+      ...(coinMult > 1 ? {baseAmount: amount, coinMultiplier: coinMult} : {}),
+      ...(seasonXpMult > 1 ? {seasonXpMultiplier: seasonXpMult} : {}),
       balanceBefore,
       economyConfigId: configId,
       balanceAfter: balanceAfter,
       claimedAt: now,
     };
-    require("./free_rewards").recordMatchPiggy(state, sourceType, amount, now);
+    require("./free_rewards").recordMatchPiggy(state, sourceType, finalAmount, now);
     state.createdAt = state.createdAt > 0 ? state.createdAt : now;
     state.updatedAt = now;
 
@@ -8129,9 +8152,10 @@ async function lbMissionClaim(db, uid, missionId, expectedPeriodKey) {
     Object.keys(state.daily.claims).length >= config.sources.daily_mission.dailyLimit;
   const supportBonus = allDone ? await lbGrantAllMissionsBonus(db, uid, dayKey) : null;
   const profile = await lbMissionProject(db, uid, state, config);
+  const settledAmount = economy.claims["mission_reward__" + sourceId]?.amount || claim.rewardCoins;
   return {
     granted: claim.nonce === nonce, alreadyClaimed: claim.nonce !== nonce,
-    amount: claim.rewardCoins, walletCoins: economy.balances.coins, profile, missionId, periodKey, supportBonus,
+    amount: settledAmount, walletCoins: economy.balances.coins, profile, missionId, periodKey, supportBonus,
   };
 }
 
@@ -8356,8 +8380,9 @@ async function lbMissionV3Claim(db, uid, missionId, config, periodKey) {
   const supportBonus = outcome.item.id === "daily_bonus" ?
     await lbGrantAllMissionsBonus(db, uid, outcome.periodKey) : null;
   const profile = await lbMissionProject(db, uid, lbMissionState(tx.snapshot.val(), now), config);
+  const settledAmount = economy.claims["mission_reward__" + outcome.sourceId]?.amount || outcome.claim.rewardCoins;
   return {granted: outcome.claim.nonce === nonce, alreadyClaimed: outcome.claim.nonce !== nonce,
-    amount: outcome.claim.rewardCoins, walletCoins: economy.balances.coins, profile,
+    amount: settledAmount, walletCoins: economy.balances.coins, profile,
     missionId, periodKey: outcome.periodKey, supportBonus};
 }
 async function lbMissionRecordEvents(db, uid, events) {
@@ -8552,6 +8577,7 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
   updates["economyLedger/" + uid] = null;
   updates["rewardClaims/" + uid] = null;
   updates["inventory/" + uid] = null;
+  updates["metaBoosts/" + uid] = null;
   updates["premiumState/" + uid] = null;
   updates["premiumEntitlements/" + uid] = null;
 
@@ -9462,7 +9488,8 @@ async function lbProCrateStatus(db, uid) {
   return {ok: true, enabled, pro: premium.active, proUntil: premium.expiresAt, month, endsOn, daysLeft,
     remind: !receipt && daysLeft <= 3,
     opened: !!receipt, receipt, openableAt: openAt, canOpen: enabled && premium.active && !receipt && now >= openAt,
-    contents: {...crate.CRATE, avatarTier: crate.CRATE_TIER}, odds: crate.odds(e, "crate")};
+    contents: {...crate.CRATE, avatarTier: crate.CRATE_TIER, metaBoosts: crate.CRATE_META_BOOSTS},
+    odds: crate.odds(e, "crate")};
 }
 exports.getProCrate = httpsV2.onCall(LB_WALLET_APP_CHECK, async (request) => {
   lbRequireGoogleLinked(request);
@@ -10680,6 +10707,19 @@ function lbDailyStreakService() {
       return e;
     });
     await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
+  },
+  consumeStreakShield: async (uid, missedDay) => {
+    const MB = require("./meta_boosts");
+    let result = {consumed: false, replayed: false};
+    const tx = await db.ref("economyState/" + uid).transaction((raw) => {
+      const e = lbEconomyState(raw);
+      result = MB.consumeStreakShieldInWallet(e, missedDay, Date.now());
+      return result.consumed && !result.replayed ? e : raw;
+    });
+    if (result.consumed && !result.replayed) {
+      await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
+    }
+    return result;
   }});
 }
 // Daily pages show the shared play streak beside their own state.
@@ -10841,7 +10881,7 @@ async function lbSettleBotMatch(room, kind, rewarded) {
   const winner = kind === "pvp" ? room.winnerUid : room.winner;
   const finished = room.status === "finished";
   const participated = kind === "pvp" ? Object.values(room.audit || {}).some((e) => e.uid === human &&
-    ["answer", "squad", "pick", "plan", "pass"].includes(e.input?.action)) :
+    ["answer", "squad", "pick", "plan", "pass", "bid"].includes(e.input?.action)) :
     Object.keys(room.answers?.[human] || {}).length > 0;
   const result = lbRankedResultName(human, winner || null);
   const day = require("./rewarded_ads").dayKey(room.finishedAt || Date.now());
@@ -10908,7 +10948,7 @@ async function lbSettlePvp(room, policy) {
       if (eligible) s.profiles[uid] = lbRankedNextProfile(profiles[i], result, mode, after, time);
       const d = (s.pvpDaily[uid] ||= {})[day] ||= {count: 0, coins: 0, xp: 0};
       const participated = Object.values(room.audit || {}).some((e) => e.uid === uid && ["answer",
-        "squad"].includes(e.input?.action));
+        "squad", "pick", "plan", "pass", "bid"].includes(e.input?.action));
       const [coins, xp] = result === "win" ? [3, 6] : result === "draw" ? [1, 3] : [0, 1];
       const spent = lbPvpDailyAwards(s, uid, day);
       const canReward = rewarded && participated && lbRankedRewardCount(s, uid, room.finishedAt) < 3 && d.count < 3;
@@ -10926,7 +10966,7 @@ async function lbSettlePvp(room, policy) {
       player1Result: rewards[room.host].result, player2Result: rewards[room.guest].result,
       dataRevision: room.dataRevision, stateSignature: room.resultHash, settledAt: room.finishedAt, rewards,
       participants: Object.fromEntries(users.map((u) => [u, Object.values(room.audit || {}).some((e) =>
-        e.uid === u && ["answer", "squad"].includes(e.input?.action))]))};
+        e.uid === u && ["answer", "squad", "pick", "plan", "pass"].includes(e.input?.action))]))};
     return s;
   });
   const s = tx.snapshot.val(); const result = s.settlements[mode][room.id].rewards;
@@ -11056,3 +11096,26 @@ exports.claimPiggyBank = lbFreeRewardsCallable(
 exports.spinDailyWheel = lbFreeRewardsCallable(
     (svc, uid, platform) => svc.spinWheel(uid, platform),
 );
+
+function lbMetaBoostsService() {
+  const db = getDatabase();
+  return require("./meta_boosts").createService({
+    db,
+    normalize: lbEconomyState,
+    project: lbEconomyProject,
+    isPro: async (uid) => lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), Date.now()).active,
+    HttpsError: httpsV2.HttpsError,
+    seasonPass: require("./season_pass"),
+    now: () => Date.now(),
+  });
+}
+
+exports.getMetaBoosts = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbMetaBoostsService().getMetaBoosts(request.auth.uid);
+});
+
+exports.activateMetaBoost = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbMetaBoostsService().activateMetaBoost(request.auth.uid, request.data || {});
+});

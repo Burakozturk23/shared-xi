@@ -12,6 +12,9 @@ Widget onlineModePage(OnlinePlayMode mode, {required String playKind, String? jo
     case OnlinePlayMode.mysteryDuel:
     case OnlinePlayMode.transferDuel:
       return CareerTransferOnlinePage(mode: mode.wireName, ranked: playKind == 'ranked', joinCode: joinCode);
+    case OnlinePlayMode.letterDuel:
+    case OnlinePlayMode.playerAuction:
+      return PvpPage(mode: mode, playKind: playKind, joinCode: joinCode);
     default:
       return PvpPage(mode: mode, playKind: playKind, joinCode: joinCode);
   }

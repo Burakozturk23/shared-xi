@@ -133,7 +133,7 @@ void main() {
     }
   });
   for (final ranked in [false, true]) {
-    testWidgets('online menu $ranked finds all 13 modes and clears search', (
+    testWidgets('online menu $ranked finds all 15 modes and clears search', (
       t,
     ) async {
       await mount(t, OnlineModeSelectionPage(ranked: ranked));
@@ -162,11 +162,11 @@ void main() {
       await t.tap(find.byTooltip('Aramayı temizle'));
       await t.pumpAndSettle();
       await t.scrollUntilVisible(
-        find.text('13 mod'),
+        find.text('15 mod'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('13 mod'), findsOneWidget);
+      expect(find.text('15 mod'), findsOneWidget);
     });
   }
   for (final light in [false, true]) {
@@ -313,7 +313,7 @@ void main() {
       }
     });
   }
-  for (final mode in OnlinePlayMode.values.take(9)) {
+  for (final mode in OnlinePlayMode.values.take(11)) {
     testWidgets('${mode.name} pvp inherits light theme', (t) async {
       await pvp.mount(t, mode, pvp.PvpFixture(), light: true);
       expectTheme(t, true);

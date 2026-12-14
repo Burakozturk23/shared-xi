@@ -80,7 +80,7 @@ class _DailyWheelDialogState extends State<DailyWheelDialog>
   }
 
   Future<void> _spin() async {
-    if (_spinning || _state.spun || _result != null) return;
+    if (_spinning || !_state.canSpinNow) return;
     unawaited(AppFeedback.selection());
     setState(() {
       _spinning = true;
@@ -120,7 +120,8 @@ class _DailyWheelDialogState extends State<DailyWheelDialog>
       final totalCoins = result.reward.coins + result.reward.overflowCoins;
       if (totalCoins > 0) {
         unawaited(AppFeedback.earned(coins: totalCoins));
-      } else if (result.reward.supportItemId != null) {
+      } else if (result.reward.supportItemId != null ||
+          result.reward.metaBoostId != null) {
         AppFeedback.hint();
       }
     } catch (error) {
@@ -143,6 +144,7 @@ class _DailyWheelDialogState extends State<DailyWheelDialog>
     final slices = _slices;
     final settledReward = _result?.reward ?? _state.reward;
     final completed = _result != null || _state.spun;
+    final canSpinAgain = _state.canSpinNow;
     final wheelSize = math.min(
       244.0,
       math.max(176.0, MediaQuery.sizeOf(context).width - 96),
@@ -150,14 +152,18 @@ class _DailyWheelDialogState extends State<DailyWheelDialog>
 
     return MatchdayPromoDialog(
       title: 'Günlük Çark',
-      subtitle: completed
+      subtitle: _state.doubleActive
+          ? 'Çifte Çark aktif · tüm çark ödülleri 2x'
+          : canSpinAgain && _state.spun
+          ? '${_state.extraSpins} ekstra çevirme hakkın hazır'
+          : completed
           ? 'Bugünkü çark ödülün'
-          : 'Günde 1 ücretsiz çevirme ile Link Coin veya ipucu kazan',
+          : 'Günde 1 ücretsiz çevirme ile Link Coin, ipucu veya takviye kazan',
       heroIcon: Icons.casino_rounded,
       accentColor: p.accent,
       showCloseButton: !_spinning,
       onClose: () => Navigator.of(context).pop(_result),
-      footer: completed && _result != null
+      footer: completed && _result != null && !canSpinAgain
           ? MatchdayActionButton(
               key: const ValueKey('wheel-done-btn'),
               label: 'Tamam',
@@ -166,12 +172,16 @@ class _DailyWheelDialogState extends State<DailyWheelDialog>
             )
           : MatchdayActionButton(
               key: const ValueKey('wheel-spin-btn'),
-              label: _state.spun ? 'Bugün Çevrildi' : 'Çevir',
-              leadingIcon: _state.spun
+              label: !canSpinAgain
+                  ? 'Bugün Çevrildi'
+                  : _state.spun
+                  ? 'Ekstra Çevir (${_state.extraSpins})'
+                  : 'Çevir',
+              leadingIcon: !canSpinAgain
                   ? Icons.check_circle_outline_rounded
                   : Icons.casino_rounded,
               busy: _spinning,
-              onPressed: _state.spun || _spinning ? null : _spin,
+              onPressed: !canSpinAgain || _spinning ? null : _spin,
             ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -235,7 +245,9 @@ class _DailyWheelDialogState extends State<DailyWheelDialog>
                   if (settledReward.overflowCoins > 0) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Destek çantan dolu (99): yerine +${settledReward.overflowCoins} Link Coin eklendi.',
+                      settledReward.metaBoostId != null
+                          ? 'Takviye stoğun dolu: yerine +${settledReward.overflowCoins} Link Coin eklendi.'
+                          : 'Destek çantan dolu (99): yerine +${settledReward.overflowCoins} Link Coin eklendi.',
                       textAlign: TextAlign.center,
                       style: text.bodySmall?.copyWith(color: p.muted),
                     ),

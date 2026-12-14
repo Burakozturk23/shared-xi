@@ -9,6 +9,7 @@ import '../theme/ortak_saha_theme.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/matchday_rarity.dart';
 import '../widgets/pitch_ui.dart';
+import '../widgets/season_rules_sheet.dart';
 import '../widgets/social_ui.dart';
 import '../widgets/store_showcase_sheets.dart';
 import 'premium_page.dart';
@@ -245,6 +246,12 @@ class _SeasonPassPageState extends State<SeasonPassPage>
     appBar: AppBar(
       title: Text(c('Sezon Rotası', 'Season Route')),
       actions: [
+        IconButton(
+          key: const ValueKey('season-pass-rules-btn'),
+          tooltip: c('Sezon nasıl işler?', 'How seasons work'),
+          onPressed: () => showSeasonRulesSheet(context, seasonPass: _data),
+          icon: const Icon(Icons.info_outline_rounded),
+        ),
         IconButton(
           tooltip: c('Yenile', 'Refresh'),
           onPressed: _busy ? null : _load,

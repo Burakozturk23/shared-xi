@@ -24,6 +24,8 @@ import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
 import '../widgets/data_issue_report.dart';
 import '../widgets/five_slot_reel.dart';
+import '../widgets/letter_duel_arena.dart';
+import '../widgets/player_auction_arena.dart';
 import '../widgets/manager_draft.dart';
 import '../widgets/online_series.dart';
 import '../widgets/shared_grid_arena.dart';
@@ -363,6 +365,8 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   /// Loto as the bot plays it (lotoRules 3): own cards, players called one by one.
   bool get lotoCalls => mode == 'loto' && room['lotoRules'] == 3;
   bool get cinkoV2 => mode == 'cinko' && room['cinkoRules'] == 2;
+  bool get letterDuel => mode == 'letter_duel';
+  bool get playerAuction => mode == 'player_auction';
   bool get done =>
       ['finished', 'cancelled', 'forfeit', 'expired'].contains(room['status']);
 
@@ -444,7 +448,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         final isolatedClock =
             _arena &&
             room['status'] == 'playing' &&
-            (gridMode || cinkoV2 || clubRace) &&
+            (gridMode || cinkoV2 || clubRace || letterDuel || playerAuction) &&
             lock == 0 &&
             !unlocked &&
             !_emotePickerOpen;
@@ -603,9 +607,16 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 ? free.first
                 : null;
           }
-          if (next['id'] != room['id'] || next['round'] != room['round']) {
-            if (next['id'] == room['id'] && next['fiveRules'] == 3)
+          if (next['id'] != room['id'] ||
+              next['round'] != room['round'] ||
+              (letterDuel && next['phase'] != room['phase']) ||
+              (playerAuction &&
+                  (next['lotIndex'] != room['lotIndex'] ||
+                      next['phase'] != room['phase']))) {
+            if (next['id'] == room['id'] &&
+                (next['fiveRules'] == 3 || letterDuel || playerAuction)) {
               feedback = null;
+            }
             searchSerial++;
             typing?.cancel();
             searching = noMatch = false;
@@ -663,12 +674,17 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
               'Bu futbolcu iki kritere birden uymuyor. Sıra rakibe geçti.',
             'random_five' when receipt['round'] != null =>
               'Bu isim beş kulübün hiçbirine uymuyor · 0 puan. Beşli kapanınca yenisi gelir.',
+            'letter_duel' when receipt['singleName'] == true =>
+              'Tek kelimelik takma adlar geçerli değil; ad ve soyadı olan bir futbolcu seç.',
+            'letter_duel' =>
+              'Baş harfler kesişimle eşleşmiyor; kalan sürede tekrar dene!',
             _ => 'Bu futbolcu kriteri karşılamıyor.',
           };
         if (receipt['correct'] == true)
           feedback = switch (mode) {
             'club_club' ||
             'club_country' => 'Doğru! +${receipt['points'] ?? 1} puan',
+            'letter_duel' => 'Doğru! Bu eli sen aldın (+1).',
             'random_five' =>
               'Doğru! ${receipt['clubs'] ?? (room['fivePoints'] as List? ?? const []).indexOf(receipt['points'])} kulüp · +${receipt['points'] ?? 1} puan',
             'loto' => [
@@ -818,6 +834,59 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         Sfx.coachRoulette,
         eventId: 'pvp:$id:five:${after['round']}',
       );
+    if (status == 'playing' &&
+        after['mode'] == 'letter_duel' &&
+        before['id'] == id) {
+      if (before['phase'] == 'pick' && after['phase'] == 'guess') {
+        AppFeedback.sfx(
+          Sfx.cardFlip,
+          eventId: 'pvp:$id:ldg:${after['round']}',
+        );
+      } else if (before['phase'] != 'reveal' && after['phase'] == 'reveal') {
+        final rev = rewardMap(after['currentReveal']);
+        if (rev['draw'] == true) {
+          AppFeedback.sfx(
+            Sfx.whistle,
+            eventId: 'pvp:$id:ldr:${after['round']}',
+          );
+        } else if (rev['winnerUid'] != uid) {
+          AppFeedback.sfx(
+            Sfx.roundTransition,
+            eventId: 'pvp:$id:ldr:${after['round']}',
+          );
+        }
+      }
+    }
+    if (status == 'playing' &&
+        after['mode'] == 'player_auction' &&
+        before['id'] == id) {
+      if (before['phase'] != 'sold' && after['phase'] == 'sold') {
+        final out = rewardMap(after['lastOutcome']);
+        if (out['unsold'] == true) {
+          AppFeedback.sfx(
+            Sfx.whistle,
+            eventId: 'pvp:$id:pas:${after['lotIndex']}',
+          );
+        } else if (out['winnerUid'] == uid) {
+          AppFeedback.sfx(
+            Sfx.slotLock,
+            eventId: 'pvp:$id:pas:${after['lotIndex']}',
+          );
+        } else {
+          AppFeedback.sfx(
+            Sfx.roundTransition,
+            eventId: 'pvp:$id:pas:${after['lotIndex']}',
+          );
+        }
+      } else if (before['lotIndex'] != null &&
+          before['lotIndex'] != after['lotIndex'] &&
+          after['phase'] == 'bid') {
+        AppFeedback.sfx(
+          Sfx.cardFlip,
+          eventId: 'pvp:$id:pal:${after['lotIndex']}',
+        );
+      }
+    }
     if (['finished', 'forfeit'].contains(status) &&
         before['id'] == id &&
         before['status'] != status &&
@@ -915,6 +984,18 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       return seconds(room['callDeadline']) == 0 || room['myMove'] != null
           ? const Duration(seconds: 2)
           : const Duration(seconds: 3);
+    }
+    if (letterDuel) {
+      if (seconds(room['phaseDeadline']) == 0 || room['phase'] == 'reveal') {
+        return const Duration(seconds: 1);
+      }
+      return const Duration(seconds: 2);
+    }
+    if (playerAuction) {
+      if (seconds(room['phaseDeadline']) <= 1 || room['phase'] == 'sold') {
+        return const Duration(seconds: 1);
+      }
+      return const Duration(seconds: 2);
     }
     if (clubRace || mode == 'random_five' || mode == 'loto')
       return const Duration(seconds: 3);
@@ -1197,6 +1278,14 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         if (modeRules() != null) ...[
           const SizedBox(height: 12),
           ArenaNote(icon: Icons.rule_rounded, text: modeRules()!),
+        ],
+        if (letterDuel) ...[
+          const SizedBox(height: 12),
+          const LetterDuelWaitingTips(),
+        ],
+        if (playerAuction) ...[
+          const SizedBox(height: 12),
+          const PlayerAuctionWaitingTips(),
         ],
         if (!available) ...[
           const SizedBox(height: 12),
@@ -1608,6 +1697,14 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         if (modeRules() != null) ...[
           const ArenaSection('Nasıl oynanır', icon: Icons.rule_rounded),
           ArenaNote(icon: Icons.info_outline_rounded, text: modeRules()!),
+        ],
+        if (letterDuel) ...[
+          const SizedBox(height: 12),
+          const LetterDuelWaitingTips(),
+        ],
+        if (playerAuction) ...[
+          const SizedBox(height: 12),
+          const PlayerAuctionWaitingTips(),
         ],
         const SizedBox(height: 12),
         ArenaSecondaryButton(
@@ -2329,7 +2426,32 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         cinkoBoard(),
         ...cinkoMoves(),
       ],
-      if (room['found'] is List) ...[
+      if (letterDuel)
+        LetterDuelRecap(
+          rounds: rows(room['rounds']),
+          myUid: uid,
+          rivalName: '${names[rival] ?? 'Rakip'}',
+        ),
+      if (playerAuction)
+        PlayerAuctionRecap(
+          myName: '${names[uid] ?? 'Sen'}',
+          rivalName: '${names[rival] ?? 'Rakip'}',
+          mySquad: rows(room['mySquad']),
+          rivalSquad: rows(room['rivalSquad']),
+          myTotalValue:
+              (rewardMap(room['totalValues'])[uid] as num? ??
+                      rewardMap(room['scores'])[uid] as num? ??
+                      0)
+                  .toInt(),
+          rivalTotalValue:
+              (rewardMap(room['totalValues'])[rival] as num? ??
+                      rewardMap(room['scores'])[rival] as num? ??
+                      0)
+                  .toInt(),
+          myBudget: (room['myBudget'] as num? ?? 0).toInt(),
+          rivalBudget: (room['rivalBudget'] as num? ?? 0).toInt(),
+        ),
+      if (!letterDuel && !playerAuction && room['found'] is List) ...[
         for (final side in [uid, rival]) ...[
           ArenaSection(
             '${side == uid ? 'Senin buldukların' : '${names[rival] ?? 'Rakip'} buldu'} '
@@ -2434,6 +2556,11 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
 
   /// Why the arena cannot send now; null when a pick may go.
   String? get blockedReason {
+    if (letterDuel) {
+      if (room['phase'] != 'guess') return 'Tahmin fazı bekleniyor';
+      if (seconds(room['phaseDeadline']) == 0) return 'Bu elin süresi doldu';
+      return null;
+    }
     if (fiveRounds) {
       if (room['roundClosed'] == true) return 'Yeni beşli geliyor';
       if (room['myAnswer'] != null)
@@ -2489,6 +2616,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       },
       'grid_reverse' => {'targetId': target, 'criterionId': p['id']},
       'cinko' => {'playerId': p['id'], 'cells': cinkoCells.toList()..sort()},
+      'letter_duel' => {'playerId': p['id'], 'round': room['round']},
       _ => {'playerId': p['id'], if (fiveRounds) 'round': room['round']},
     });
   }
@@ -4221,6 +4349,18 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       'İkiniz aynı anda oynarsınız: kulüpte oynamış ve o ülkenin vatandaşı futbolcuları yaz. '
           'Her ismi ilk yazan +1 alır; yanlış isim 2 sn kilitler, maçta en fazla 10 yanlış '
           'hakkın var. Bütün ortak futbolcular bulununca ya da süre bitince çok puan alan kazanır.',
+    'letter_duel' =>
+      'İlk 3 eli alan kazanır (beraberliklerle en çok 7 tur). Her el önce 8 sn içinde 6 harflik '
+          'tahtandan gizli bir harf kilitlersin; rakip harfini faz bitene kadar görmez. Ardından '
+          'iki harf aynı anda açılır: 15 sn içinde adı ve soyadı bu iki harfle başlayan (sıra '
+          'fark etmez) ilk geçerli futbolcuyu gönderen eli alır. Aynı futbolcu maç içinde tekrar '
+          'kabul edilmez; yanlış denemede elenmezsin.',
+    'player_auction' =>
+      'İki oyuncu da 20 birim bütçeyle başlar ve 14 futbolcu arasından en değerli 5’li kadroyu '
+          'kurmaya çalışır. Futbolcuların değer puanları maç sonuna kadar gizlidir. Her boş slot '
+          'için en az 1 birim otomatik ayrılır. Teklifler 7 sn sürer, yeni teklif süreyi en az '
+          '5 sn’ye tazeler. Maç sonunda 5’li kadro toplam değeri yüksek olan kazanır; eşitlikte '
+          'kalan bütçesi fazla olan önde olur.',
     _ => null,
   };
 
@@ -4380,51 +4520,117 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 ),
               ValueListenableBuilder<int>(
                 valueListenable: _clockTick,
-                builder: (_, _, _) => ClubRaceScoreCard(
-                  me: side(uid, 'Sen'),
-                  rival: side(rival, 'Rakip'),
-                  maxWrong:
-                      gridMode || cinkoV2 || manager || fiveRounds || lotoCalls
-                      ? null
-                      : (room['maxWrong'] as num? ?? 10).toInt(),
-                  secondsLeft: seconds(room[clockKey]),
-                  totalSeconds: total,
-                  countdown: countdown ? seconds(room['startsAt']) : null,
-                  status: countdown
-                      ? null
-                      : turnBased
-                      ? (myTurn ? 'SIRA SENDE' : 'RAKİPTE')
-                      : draftMode
-                      ? (room['phase'] == 'plan'
-                            ? (room['myPlan'] != null
-                                  ? 'BEKLENİYOR'
-                                  : 'PLAN SEÇ')
-                            : myTurn
-                            ? 'SIRA SENDE'
-                            : 'RAKİP SEÇİYOR')
-                      : manager
-                      ? (room['submitted'] == true ? 'KİLİTLENDİ' : 'KADRO KUR')
-                      : fiveRounds
-                      ? (room['roundClosed'] == true
-                            ? (room['nextRoundAt'] == null
-                                  ? 'SON BEŞLİ'
-                                  : 'YENİ BEŞLİ')
-                            : room['myAnswer'] != null
-                            ? 'BEKLENİYOR'
-                            : 'BEŞLİ ${(room['round'] as num? ?? 0).toInt() + 1}/${room['totalRounds'] ?? 5}')
-                      : lotoCalls
-                      ? (room['callClosed'] == true
-                            ? (room['nextCallAt'] == null
-                                  ? 'SON OYUNCU'
-                                  : 'SIRADAKİ')
-                            : room['myMove'] != null
-                            ? 'BEKLENİYOR'
-                            : 'OYUNCU ${(room['call'] as num? ?? 0).toInt() + 1}/${room['totalCalls'] ?? 16}')
-                      : null,
-                  myTurn: turnBased || draftMode && room['phase'] == 'draft'
-                      ? myTurn
-                      : null,
-                ),
+                builder: (_, _, _) {
+                  if (letterDuel) {
+                    final myCos = _cosmeticFor(uid);
+                    final rivalCos = _cosmeticFor(rival);
+                    final isBot =
+                        rewardMap(room['bot']).isNotEmpty ||
+                        rival.startsWith('bot:');
+                    return LetterDuelScoreboard(
+                      meName: '${names[uid] ?? 'Sen'}',
+                      rivalName: '${names[rival] ?? (ranked ? 'Rakip' : 'Arkadaşın')}',
+                      myScore: (scores[uid] as num? ?? 0).toInt(),
+                      rivalScore: (scores[rival] as num? ?? 0).toInt(),
+                      targetWins: (room['targetWins'] as num? ?? 3).toInt(),
+                      round: (room['round'] as num? ?? 0).toInt(),
+                      phase: '${room['phase'] ?? 'pick'}',
+                      secondsLeft: seconds(room['phaseDeadline']),
+                      totalSeconds:
+                          ((room['phaseTotalMs'] as num? ?? 8000) / 1000)
+                              .round(),
+                      myAvatarId: '${myCos['avatarId'] ?? 'starter_ball'}',
+                      myFrameId: '${myCos['frameId'] ?? ''}',
+                      rivalAvatarId:
+                          '${rivalCos['avatarId'] ?? 'starter_ball'}',
+                      rivalFrameId: '${rivalCos['frameId'] ?? ''}',
+                      rivalTag: isBot ? 'BOT' : 'RAKİP',
+                      countdown: countdown ? seconds(room['startsAt']) : null,
+                    );
+                  }
+                  if (playerAuction) {
+                    final myCos = _cosmeticFor(uid);
+                    final rivalCos = _cosmeticFor(rival);
+                    final isBot =
+                        rewardMap(room['bot']).isNotEmpty ||
+                        rival.startsWith('bot:');
+                    return PlayerAuctionScoreboard(
+                      meName: '${names[uid] ?? 'Sen'}',
+                      rivalName:
+                          '${names[rival] ?? (ranked ? 'Rakip' : 'Arkadaşın')}',
+                      myBudget: (room['myBudget'] as num? ?? 20).toInt(),
+                      rivalBudget: (room['rivalBudget'] as num? ?? 20).toInt(),
+                      mySquad: rows(room['mySquad']),
+                      rivalSquad: rows(room['rivalSquad']),
+                      squadTarget: (room['squadTarget'] as num? ?? 5).toInt(),
+                      lotIndex: (room['lotIndex'] as num? ?? 0).toInt(),
+                      totalLots: (room['totalLots'] as num? ?? 14).toInt(),
+                      phase: '${room['phase'] ?? 'bid'}',
+                      secondsLeft: seconds(room['phaseDeadline']),
+                      totalSeconds:
+                          ((room['phaseTotalMs'] as num? ?? 7000) / 1000)
+                              .round(),
+                      myAvatarId: '${myCos['avatarId'] ?? 'starter_ball'}',
+                      myFrameId: '${myCos['frameId'] ?? ''}',
+                      rivalAvatarId:
+                          '${rivalCos['avatarId'] ?? 'starter_ball'}',
+                      rivalFrameId: '${rivalCos['frameId'] ?? ''}',
+                      rivalTag: isBot ? 'BOT' : 'RAKİP',
+                      countdown: countdown ? seconds(room['startsAt']) : null,
+                    );
+                  }
+                  return ClubRaceScoreCard(
+                    me: side(uid, 'Sen'),
+                    rival: side(rival, 'Rakip'),
+                    maxWrong:
+                        gridMode ||
+                            cinkoV2 ||
+                            manager ||
+                            fiveRounds ||
+                            lotoCalls
+                        ? null
+                        : (room['maxWrong'] as num? ?? 10).toInt(),
+                    secondsLeft: seconds(room[clockKey]),
+                    totalSeconds: total,
+                    countdown: countdown ? seconds(room['startsAt']) : null,
+                    status: countdown
+                        ? null
+                        : turnBased
+                        ? (myTurn ? 'SIRA SENDE' : 'RAKİPTE')
+                        : draftMode
+                        ? (room['phase'] == 'plan'
+                              ? (room['myPlan'] != null
+                                    ? 'BEKLENİYOR'
+                                    : 'PLAN SEÇ')
+                              : myTurn
+                              ? 'SIRA SENDE'
+                              : 'RAKİP SEÇİYOR')
+                        : manager
+                        ? (room['submitted'] == true
+                              ? 'KİLİTLENDİ'
+                              : 'KADRO KUR')
+                        : fiveRounds
+                        ? (room['roundClosed'] == true
+                              ? (room['nextRoundAt'] == null
+                                    ? 'SON BEŞLİ'
+                                    : 'YENİ BEŞLİ')
+                              : room['myAnswer'] != null
+                              ? 'BEKLENİYOR'
+                              : 'BEŞLİ ${(room['round'] as num? ?? 0).toInt() + 1}/${room['totalRounds'] ?? 5}')
+                        : lotoCalls
+                        ? (room['callClosed'] == true
+                              ? (room['nextCallAt'] == null
+                                    ? 'SON OYUNCU'
+                                    : 'SIRADAKİ')
+                              : room['myMove'] != null
+                              ? 'BEKLENİYOR'
+                              : 'OYUNCU ${(room['call'] as num? ?? 0).toInt() + 1}/${room['totalCalls'] ?? 16}')
+                        : null,
+                    myTurn: turnBased || draftMode && room['phase'] == 'draft'
+                        ? myTurn
+                        : null,
+                  );
+                },
               ),
               if (!connected)
                 Padding(
@@ -4465,7 +4671,35 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                   icon: Icons.timer_outlined,
                   text: 'Hazır ol: ikiniz aynı anda başlayacaksınız.',
                 ),
-              ]
+              ] else if (letterDuel)
+                LetterDuelArena(
+                  room: room,
+                  myUid: uid,
+                  rivalName: '${names[rival] ?? (ranked ? 'Rakip' : 'Arkadaşın')}',
+                  busy: busy,
+                  connected: connected,
+                  onPickLetter: (ch) =>
+                      action('pick', {'choice': ch, 'round': room['round']}),
+                )
+              else if (playerAuction)
+                ValueListenableBuilder<int>(
+                  valueListenable: _clockTick,
+                  builder: (_, _, _) => PlayerAuctionArena(
+                    room: room,
+                    myUid: uid,
+                    rivalName:
+                        '${names[rival] ?? (ranked ? 'Rakip' : 'Arkadaşın')}',
+                    secondsLeft: seconds(room['phaseDeadline']),
+                    busy: busy,
+                    connected: connected,
+                    onBid: (amount) => action('bid', {
+                      'amount': amount,
+                      'round': room['lotIndex'],
+                    }),
+                    onPass: () =>
+                        action('pass', {'round': room['lotIndex']}),
+                  ),
+                )
               else if (mode == 'grid_classic')
                 classicBoard()
               else if (mode == 'grid_reverse')
@@ -4599,7 +4833,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           lotoCallBar()
         else if (!countdown && mode == 'loto')
           lotoBar()
-        else if (!countdown)
+        else if (!countdown &&
+            !playerAuction &&
+            (!letterDuel || room['phase'] == 'guess'))
           ClubRaceInputBar(
             controller: query,
             onChanged: typed,
@@ -4660,7 +4896,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           mode == 'loto' ||
           cinkoV2 ||
           mode == 'random_five' ||
-          mode == 'club_manager') &&
+          mode == 'club_manager' ||
+          letterDuel ||
+          playerAuction) &&
       !done &&
       ['countdown', 'playing'].contains(room['status']) &&
       !accountChanged;

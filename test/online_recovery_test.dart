@@ -169,7 +169,12 @@ void main() {
       testWidgets(
         '${mode.wireName} ${ranked ? 'ranked' : 'friend'} recovers, validates code and stops failed polling',
         (t) async {
-          final isPvp = mode.index < 9;
+          final isPvp = ![
+            OnlinePlayMode.careerRace,
+            OnlinePlayMode.transferDuel,
+            OnlinePlayMode.mysteryDuel,
+            OnlinePlayMode.fakeClubDuel,
+          ].contains(mode);
           final p = RecoverPvp(ranked: ranked);
           final d = RecoverDuel(mode.wireName, ranked);
           await design.mount(
@@ -319,7 +324,7 @@ void main() {
       }
     },
   );
-  test('all thirteen routes preserve mode and play kind', () {
+  test('all fourteen routes preserve mode and play kind', () {
     for (final mode in OnlinePlayMode.values) {
       for (final ranked in [false, true]) {
         final page = onlineModePage(

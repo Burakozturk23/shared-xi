@@ -1,7 +1,9 @@
 import 'game_audio.dart';
 import '../screens/daily_words_page.dart';
 import '../online/online_friends_mode_page.dart';
+import '../online/online_mode_catalog.dart';
 import '../online/online_ranked_mode_page.dart';
+import '../online/pvp_page.dart';
 import '../screens/daily_question_page.dart';
 
 import 'package:flutter/material.dart';
@@ -84,6 +86,8 @@ class GameCatalog {
     // Mode missions accept ranked or friend matches; the hub has both.
     if (key == 'online_ranked' || key == 'online_mode') return onlineRanked;
     if (key == 'online_friends') return onlineFriends;
+    if (key == 'letter_duel') return letterDuel;
+    if (key == 'player_auction') return playerAuction;
     final story = <String, (String, Widget)>{
       'player_journey': (
         'Oyuncu Yolculuğu',
@@ -296,6 +300,28 @@ class GameCatalog {
     modern: true,
     music: MusicTrack.menu,
   );
+  static const letterDuel = GameEntry(
+    title: 'Harf Düellosu',
+    subtitle: 'Gizli harfini seç, kesişen baş harflerle ilk futbolcuyu sen bul',
+    icon: Icons.spellcheck_rounded,
+    page: PvpPage(mode: OnlinePlayMode.letterDuel, playKind: 'ranked'),
+    category: 'Harf & Kelime',
+    requiresPersistentAccount: true,
+    requiresRepository: false,
+    modern: true,
+    music: MusicTrack.competitive,
+  );
+  static const playerAuction = GameEntry(
+    title: 'Açık Artırma',
+    subtitle: '20 bütçeyle 14 futbolcudan en değerli 5’liyi kur',
+    icon: Icons.sell_outlined,
+    page: PvpPage(mode: OnlinePlayMode.playerAuction, playKind: 'ranked'),
+    category: 'Kadro & Yönetim',
+    requiresPersistentAccount: true,
+    requiresRepository: false,
+    modern: true,
+    music: MusicTrack.competitive,
+  );
   // Gameplay keeps its readiness/account gates; menus may defer data loading.
   static const games = <GameEntry>[
     vsBot,
@@ -336,6 +362,7 @@ class GameCatalog {
       requiresRepository: false,
       modern: true,
     ),
+    playerAuction,
     GameEntry(
       title: 'Career Puzzle',
       subtitle: 'Kariyer rotasını doğru sırala',
@@ -408,6 +435,7 @@ class GameCatalog {
       requiresRepository: false,
       modern: true,
     ),
+    letterDuel,
     GameEntry(
       title: 'Burst',
       subtitle: 'Hızlı futbol bilgisi oyunları',

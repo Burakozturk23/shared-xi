@@ -109,6 +109,7 @@ test("deleteMyAccount removes canonical economy and projections", () => {
   assert.ok(block.includes("\"economyLedger/\" + uid"));
   assert.ok(block.includes("\"rewardClaims/\" + uid"));
   assert.ok(block.includes("\"inventory/\" + uid"));
+  assert.ok(block.includes("\"metaBoosts/\" + uid"));
 });
 
 test("deleteMyAccount removes incoming and sent friend match invites", () => {

@@ -1354,3 +1354,352 @@ test("pvpSignals tracks room entry and move revisions without leaking secret roo
   assert.equal(started.seed, undefined);
 });
 
+test("LETTER_DUEL: 36-combination solvability guarantee holds across seeds and after used players", () => {
+  const idx = E.letterIndex(c);
+  for (let s = 0; s < 30; s++) {
+    const q = E.puzzle(c, "letter_duel", "ld-solv-" + s);
+    assert.equal(q.boards.length, E.LETTER_MAX_ROUNDS);
+    for (const b of q.boards) {
+      assert.equal(b.host.length, 6);
+      assert.equal(b.guest.length, 6);
+      assert.equal(new Set(b.host).size, 6);
+      assert.equal(new Set(b.guest).size, 6);
+      for (const a of b.host) {
+        for (const g of b.guest) {
+          const pop = idx.popular[E.letterPairKey(a, g)] || [];
+          assert.ok(pop.length >= E.LETTER_MIN_POPULAR + 4, `pair ${a}x${g} had ${pop.length}`);
+        }
+      }
+    }
+  }
+  // Dynamic board picker also respects already-used players.
+  const used = Object.keys(c.players).slice(0, 10);
+  const b = E.letterBoards(c, "ld-used-check", used, E.LETTER_MIN_POPULAR);
+  const usedSet = new Set(used);
+  for (const a of b.host) {
+    for (const g of b.guest) {
+      const avail = (idx.popular[E.letterPairKey(a, g)] || []).filter((pid) => !usedSet.has(pid));
+      assert.ok(avail.length >= E.LETTER_MIN_POPULAR, `pair ${a}x${g} unused=${avail.length}`);
+    }
+  }
+});
+
+test("LETTER_DUEL: secret letter masking, auto-pick, A+J/J+A order independence, repeat rejection and 3-win finish",
+    async () => {
+      const h = boot();
+      let r = await pair(h, "letter_duel", true);
+      assert.equal(r.phase, "pick");
+      assert.equal(r.myBoard.length, 6);
+      assert.equal(r.opponentLetter, null);
+      assert.equal(r.opponentPicked, false);
+      assert.equal(r.opponentReady, false);
+
+      // Alice locks her secret letter: Bob MUST NOT see Alice's letter or board.
+      const q0 = raw(h, r).puzzle.boards[0];
+      const aliceL0 = q0.host[0];
+      const bobL0 = q0.guest[0];
+      r = await act(h, "alice", r, "pick", {choice: aliceL0, round: 0});
+      assert.equal(r.myPicked, true);
+      assert.equal(r.myLetter, aliceL0);
+      assert.equal(r.phase, "pick");
+
+      let bobView = await act(h, "bob", r);
+      assert.equal(bobView.phase, "pick");
+      assert.equal(bobView.opponentPicked, true);
+      assert.equal(bobView.opponentReady, true);
+      assert.equal(bobView.opponentLetter, null);
+      assert.equal(bobView.pair, null);
+      const sig = h.read(`pvpSignals/letter_duel/${r.id}`);
+      assert.equal(sig.letterRounds, undefined);
+      assert.equal(sig.puzzle, undefined);
+
+      // Invalid letter outside Bob's 6 tiles is rejected.
+      const forbidden = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find((ch) => !q0.guest.includes(ch));
+      await assert.rejects(act(h, "bob", bobView, "pick", {choice: forbidden, round: 0}),
+          {code: "invalid-argument"});
+
+      // Once Bob locks, both transition immediately to guess phase without waiting 8 s.
+      h.setTime(r.startsAt + 2000);
+      bobView = await act(h, "bob", bobView, "pick", {choice: bobL0, round: 0});
+      assert.equal(bobView.phase, "guess");
+      assert.deepEqual(bobView.pair, [bobL0, aliceL0]);
+
+      // Single-word nickname and wrong-initial guesses do NOT eliminate; short throttle blocks spam.
+      const single = Object.values(c.players).find((p) => !p.shadow && !E.letterInitials(p.name));
+      assert.ok(single, "catalog has single-word player");
+      const singleRes = await h.call("actPvp", {...base("letter_duel"), roomId: r.id, action: "answer",
+        actionId: id(), revision: bobView.revision, playerId: single.id, round: 0}, auth("bob"));
+      assert.equal(singleRes.receipt.correct, false);
+      assert.equal(singleRes.receipt.singleName, true);
+      assert.equal(singleRes.room.phase, "guess");
+      await assert.rejects(act(h, "bob", singleRes.room, "answer", {playerId: single.id, round: 0}),
+          {code: "resource-exhausted"});
+
+      // Order-independent match check: verify both A...B... and B...A... directions when distinct.
+      h.setTime(h.now + E.LETTER_WRONG_THROTTLE_MS + 100);
+      const cands0 = E.letterCandidates(c, aliceL0, bobL0, {});
+      const firstHit = cands0.popular[0];
+      const win0 = await h.call("actPvp", {...base("letter_duel"), roomId: r.id, action: "answer",
+        actionId: id(), revision: singleRes.room.revision, playerId: firstHit, round: 0}, auth("alice"));
+      assert.equal(win0.receipt.correct, true);
+      assert.equal(win0.room.scores.alice, 1);
+      assert.equal(win0.room.phase, "reveal");
+      assert.equal(win0.room.currentReveal.winnerUid, "alice");
+      assert.equal(win0.room.currentReveal.player.id, firstHit);
+      assert.ok(win0.room.currentReveal.elapsedSeconds >= 0);
+
+      // Advance 2.5 s past reveal -> Round 2 (index 1) opens in pick phase.
+      h.setTime(win0.room.nextRoundAt + 50);
+      r = await act(h, "alice", win0.room);
+      assert.equal(r.round, 1);
+      assert.equal(r.phase, "pick");
+
+      // Pick timeout auto-locks both players deterministically after 8 s.
+      h.setTime(r.phaseDeadline + 50);
+      r = await act(h, "alice", r);
+      assert.equal(r.phase, "guess");
+      assert.equal(r.myAutoPicked, true);
+
+      // Repeating a player used in Round 1 is rejected with already-exists and Turkish feedback.
+      await assert.rejects(act(h, "alice", r, "answer", {playerId: firstHit, round: 1}), (err) =>
+        err.code === "already-exists" && err.message.includes("önceki ellerde kullanıldı"));
+
+      // Round 2 times out after 15 s -> draw (0 points) with 2 example footballers.
+      h.setTime(r.phaseDeadline + 50);
+      r = await act(h, "alice", r);
+      assert.equal(r.phase, "reveal");
+      assert.equal(r.currentReveal.draw, true);
+      assert.equal(r.currentReveal.examples.length, 2);
+      assert.equal(r.scores.alice, 1);
+      assert.equal(r.scores.bob, 0);
+
+      // Test both A->B and B->A order explicitly in Round 3 and Round 4 until Alice reaches 3 wins.
+      for (const expectedOrder of ["ab", "ba"]) {
+        h.setTime(r.nextRoundAt + 50);
+        r = await act(h, "alice", r);
+        const ri = r.round;
+        const b = raw(h, r).puzzle.boards[ri];
+        let chosen = null;
+        for (const hl of b.host) {
+          for (const gl of b.guest) {
+            if (hl === gl) continue;
+            const listIds = E.letterCandidates(c, hl, gl, raw(h, r).used || {}).all;
+            const match = listIds.find((pid) => {
+              const init = E.letterInitials(c.players[pid].name);
+              return expectedOrder === "ab" ? (init[0] === hl && init[1] === gl) :
+                (init[0] === gl && init[1] === hl);
+            });
+            if (match) {
+              chosen = {hl, gl, pid: match}; break;
+            }
+          }
+          if (chosen) break;
+        }
+        assert.ok(chosen, "found directional pair " + expectedOrder);
+        r = await act(h, "alice", r, "pick", {choice: chosen.hl, round: ri});
+        r = await act(h, "bob", r, "pick", {choice: chosen.gl, round: ri});
+        assert.equal(r.phase, "guess");
+        h.setTime(h.now + 1000);
+        r = await act(h, "alice", r, "answer", {playerId: chosen.pid, round: ri});
+      }
+      assert.equal(r.status, "finished");
+      assert.equal(r.scores.alice, 3);
+      assert.equal(r.winnerUid, "alice");
+      assert.ok(h.read(`rankedState/settlements/letter_duel/${r.id}`), "ranked settlement created");
+    });
+
+test("LETTER_DUEL: 7-round ceiling breaks equal scores by faster total winning answer time", () => {
+  const r = E.hydrate({mode: "letter_duel", host: "a", guest: "b", seed: "ld-tiebreak", dataRevision: c.version});
+  E.start(r, c, 0);
+  let t = r.startsAt;
+  r.presence = {a: t, b: t};
+  E.advance(r, t);
+  for (let i = 0; i < E.LETTER_MAX_ROUNDS; i++) {
+    const b = r.puzzle.boards[i];
+    E.move(c, r, "a", {action: "pick", choice: b.host[0], round: i}, t + 500);
+    E.move(c, r, "b", {action: "pick", choice: b.guest[0], round: i}, t + 600);
+    const cur = r.letterRounds[i];
+    const cands = E.letterCandidates(c, b.host[0], b.guest[0], r.used || {}).popular;
+    if (i === 0) {
+      // a wins round 0 in 2.0 s
+      E.move(c, r, "a", {action: "answer", playerId: cands[0], round: i}, cur.guessStartsAt + 2000);
+      t = cur.revealEndsAt + 10;
+    } else if (i === 1) {
+      // b wins round 1 in 6.0 s
+      E.move(c, r, "b", {action: "answer", playerId: cands[0], round: i}, cur.guessStartsAt + 6000);
+      t = cur.revealEndsAt + 10;
+    } else {
+      // Rounds 2..6 time out as draws until safety ceiling 7 is hit.
+      t = cur.guessDeadline + (i < E.LETTER_MAX_ROUNDS - 1 ? E.LETTER_REVEAL_MS + 10 : 10);
+    }
+    r.presence = {a: t, b: t};
+    E.advance(r, t);
+  }
+  assert.equal(r.status, "finished");
+  assert.equal(r.scores.a, 1);
+  assert.equal(r.scores.b, 1);
+  assert.equal(r.winnerUid, "a", "faster total answer time wins 1-1 tiebreak");
+});
+
+test("PLAYER_AUCTION: 14-player tiered deck and strict anti-cheat masking until finished", async () => {
+  for (let i = 0; i < 20; i++) {
+    const q = E.puzzle(c, "player_auction", "pa-pool-" + i);
+    assert.equal(q.deck.length, E.AUCTION_DECK_SIZE);
+    assert.equal(new Set(q.deck).size, E.AUCTION_DECK_SIZE);
+    const vals = q.deck.map((id) => q.cards[id].value);
+    assert.ok(vals.filter((v) => v >= 85).length >= 3, "has elite tier");
+    assert.ok(vals.filter((v) => v < 78).length >= 3, "has mid/trap tier");
+  }
+  const h = boot();
+  let r = await enter(h, "alice", "player_auction", "search", {playKind: "ranked"});
+  r = await enter(h, "bob", "player_auction", "search", {playKind: "ranked"});
+  r = await act(h, "alice", r, "ready");
+  r = await act(h, "bob", r, "ready");
+  // Countdown hides current player, future deck, and all secret values.
+  assert.equal(r.status, "countdown");
+  assert.equal(r.currentPlayer, null);
+  assert.equal(r.totalValues, undefined);
+  assert.equal(r.deck, undefined);
+  const rawRoom = raw(h, r);
+  const deck = rawRoom.puzzle.deck;
+  // Enter live lot 0.
+  h.setTime(r.startsAt + 200);
+  r = await act(h, "alice", r);
+  assert.equal(r.status, "playing");
+  assert.equal(r.phase, "bid");
+  assert.equal(r.lotIndex, 0);
+  assert.equal(r.totalLots, 14);
+  assert.equal(r.currentPlayer.id, deck[0]);
+  assert.equal(r.currentPlayer.value, undefined, "value hidden during bid");
+  assert.equal(r.currentPlayer.rating, undefined, "rating hidden during bid");
+  assert.deepEqual(r.scores, {alice: 0, bob: 0}, "scores never leak value during match");
+  // Future footballers (deck[1..13]) must never appear in serialized view.
+  const viewJson = JSON.stringify(r);
+  for (let k = 1; k < deck.length; k++) {
+    assert.ok(!viewJson.includes(`"${deck[k]}"`), "future deck id hidden: " + deck[k]);
+  }
+  // Forfeit also keeps secret values masked.
+  const f = await act(h, "bob", r, "leave");
+  assert.equal(f.status, "forfeit");
+  assert.equal(f.totalValues, undefined, "forfeit does not reveal values");
+});
+
+test("PLAYER_AUCTION: maxBid reserve, +1 raise & 5s refresh, early pass, double pass, and 5/5 early finish",
+    async () => {
+      const h = boot();
+      let r = await pair(h, "player_auction", "ranked");
+      assert.equal(r.myBudget, 20);
+      assert.equal(r.maxBid, 16, "20 - (5 - 1) = 16 reserve");
+      // Exceeding maxBid (17) is rejected by server.
+      await assert.rejects(act(h, "alice", r, "bid", {amount: 17, round: 0}), (err) =>
+        err.code === "invalid-argument" && err.message.includes("en fazla 16"));
+      // Opening bid 1 -> Bob raises late at +4s -> clock refreshes to >= 5s.
+      h.setTime(r.phaseStartsAt + 1000);
+      r = await act(h, "alice", r, "bid", {amount: 2, round: 0});
+      assert.equal(r.highBid, 2);
+      assert.equal(r.highBidder, "alice");
+      // Duplicate bid by current leader rejected; bid <= highBid rejected for rival.
+      await assert.rejects(act(h, "alice", r, "bid", {amount: 3, round: 0}), {code: "already-exists"});
+      await assert.rejects(act(h, "bob", r, "bid", {amount: 2, round: 0}), {code: "invalid-argument"});
+      // Bob bids 3 near end of 7s window -> extends deadline to now + 5000 ms.
+      h.setTime(r.phaseStartsAt + 5500);
+      let b = await act(h, "bob", r, "bid", {amount: 3, round: 0});
+      assert.equal(b.highBid, 3);
+      assert.equal(b.highBidder, "bob");
+      assert.equal(b.phaseDeadline, h.now + E.AUCTION_MIN_EXTENSION_MS);
+      // Alice passes -> immediately sold to Bob without waiting for timer!
+      r = await act(h, "alice", b, "pass", {round: 0});
+      assert.equal(r.phase, "sold");
+      assert.equal(r.lastOutcome.winnerUid, "bob");
+      assert.equal(r.lastOutcome.price, 3);
+      assert.equal(r.rivalBudget, 17);
+      assert.equal(r.rivalSquad.length, 1);
+      assert.equal(r.rivalSquad[0].player.value, undefined, "value still hidden in sold phase");
+      // Lot 1 opens after 1.5s transition -> both pass -> unsold immediately.
+      h.setTime(r.phaseDeadline + 20);
+      r = await act(h, "alice", r);
+      assert.equal(r.phase, "bid");
+      assert.equal(r.lotIndex, 1);
+      r = await act(h, "alice", r, "pass", {round: 1});
+      assert.equal(r.phase, "bid");
+      b = await act(h, "bob", r, "pass", {round: 1});
+      assert.equal(b.phase, "sold");
+      assert.equal(b.lastOutcome.unsold, true);
+      assert.equal(b.lastOutcome.winnerUid, null);
+      // Fill both squads to 5/5 by lot 10 -> match finishes early without reaching lot 14!
+      // Current squads: Alice 0/5, Bob 1/5. Need 5 for Alice and 4 for Bob = 9 lots (lots 2..10).
+      for (let lot = 2; lot <= 10; lot++) {
+        h.setTime(b.phaseDeadline + 20);
+        r = await act(h, "alice", b);
+        assert.equal(r.lotIndex, lot);
+        const buyer = lot <= 6 ? "alice" : "bob";
+        const passer = buyer === "alice" ? "bob" : "alice";
+        r = await act(h, buyer, r, "bid", {amount: 1, round: lot});
+        if (r.status === "finished" || r.phase === "sold") {
+          b = r;
+        } else {
+          b = await act(h, passer, r, "pass", {round: lot});
+        }
+      }
+      assert.equal(b.status, "finished", "early finish as soon as both squads hit 5/5");
+      assert.equal(b.lotIndex, 10, "stopped before lot 13");
+      assert.equal(b.mySquad.length, 5);
+      assert.equal(b.rivalSquad.length, 5);
+      assert.ok(Number.isInteger(b.totalValues.alice) && b.totalValues.alice > 0);
+      assert.ok(Number.isInteger(b.totalValues.bob) && b.totalValues.bob > 0);
+      assert.ok(b.mySquad.every((s) => Number.isInteger(s.player.value)));
+      assert.ok(h.read(`rankedState/settlements/player_auction/${b.id}`), "ranked settlement created");
+    });
+
+test("PLAYER_AUCTION: mandatory slot guard prevents missing squads and tie-breaks by remaining budget", () => {
+  // 1) Mandatory fill guard when remainingLots === remainingSlots.
+  const r = E.hydrate({mode: "player_auction", host: "a", guest: "b", seed: "pa-guard", dataRevision: c.version});
+  E.start(r, c, 0);
+  let t = r.startsAt;
+  r.presence = {a: t, b: t};
+  E.advance(r, t);
+  // Let 4 lots go unsold (lots 0..3): remainingLots = 10, needA = 5, needB = 5 (joint tight!).
+  for (let lot = 0; lot < 4; lot++) {
+    E.move(c, r, "a", {action: "pass", round: lot}, t + 500);
+    E.move(c, r, "b", {action: "pass", round: lot}, t + 600);
+    t = r.auction.deadline + 10;
+    r.presence = {a: t, b: t};
+    E.advance(r, t);
+  }
+  assert.equal(r.auction.index, 4);
+  assert.equal(E.auctionMustBid(r, "a"), true, "joint tight pool forbids opening pass");
+  assert.throws(() => E.move(c, r, "a", {action: "pass", round: 4}, t + 200), {code: "failed-precondition"});
+  // Once a bids 1, b CAN pass (leaving remaining 9 lots for 9 slots).
+  E.move(c, r, "a", {action: "bid", amount: 1, round: 4}, t + 300);
+  assert.equal(E.auctionCanPass(r, "b"), true);
+  E.move(c, r, "b", {action: "pass", round: 4}, t + 400);
+  // Let b buy lots 5..9 for 1 each so b hits 5/5 (auto-pass), then a MUST buy lots 10..13 (4 slots, 4 lots!).
+  for (let lot = 5; lot <= 9; lot++) {
+    t = r.auction.deadline + 10; r.presence = {a: t, b: t}; E.advance(r, t);
+    E.move(c, r, "b", {action: "bid", amount: 1, round: lot}, t + 200);
+    E.move(c, r, "a", {action: "pass", round: lot}, t + 300);
+  }
+  t = r.auction.deadline + 10; r.presence = {a: t, b: t}; E.advance(r, t);
+  assert.equal(r.auction.index, 10);
+  assert.equal(r.auction.passed.b, true, "5/5 side auto-passed");
+  assert.equal(E.auctionMustBid(r, "a"), true, "a cannot pass with 4 slots and 4 lots left");
+  assert.throws(() => E.move(c, r, "a", {action: "pass", round: 10}, t + 200), {code: "failed-precondition"});
+  // Even if a times out on remaining mandatory lots, auto-award at price 1 completes 5/5 without deadlock.
+  for (let lot = 10; lot <= 13; lot++) {
+    t = r.auction.deadline + 10; r.presence = {a: t, b: t}; E.advance(r, t);
+    if (!E.terminal(r)) {
+      t = r.auction.deadline + 10; r.presence = {a: t, b: t}; E.advance(r, t);
+    }
+  }
+  assert.equal(r.status, "finished");
+  assert.equal(r.auction.squads.a.length, 5);
+  assert.equal(r.auction.squads.b.length, 5);
+
+  // 2) Tie-breaker: equal squad value -> higher remaining budget wins; equal budget -> draw.
+  assert.equal(E.auctionTieBreak({host: "a", guest: "b", auction: {budgets: {a: 7, b: 4}}}), "a");
+  assert.equal(E.auctionTieBreak({host: "a", guest: "b", auction: {budgets: {a: 3, b: 9}}}), "b");
+  assert.equal(E.auctionTieBreak({host: "a", guest: "b", auction: {budgets: {a: 5, b: 5}}}), null);
+});
+
+
+

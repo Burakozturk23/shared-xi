@@ -10,8 +10,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/progression_models.dart';
+import '../models/ranked_tier.dart';
+import '../models/season_pass.dart';
+import '../models/solo_profile_summary.dart';
 import '../services/progression_service.dart';
 import '../widgets/hub_ui.dart';
+import '../widgets/season_rules_sheet.dart';
 
 import '../widgets/profile_kit.dart';
 import '../models/store_collection.dart';
@@ -52,6 +56,7 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
   Stream<PremiumEntitlement>? _premiumStream;
   Stream<UserProfile?>? _profileStream;
   Future<ProgressionProfile>? _progression;
+  Future<SoloProfileSummary>? _soloSummary;
 
   @override
   void initState() {
@@ -65,6 +70,9 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
       await ProfileService.ensureCanonicalProfile();
       await ProfileRuntimeAuditService.auditCurrentProfile();
       _profileStream = ProfileService.watchMyProfile();
+      _soloSummary = SoloProfileSummary.loadLive(
+        fetchServerStreak: AuthService.isGoogleAccount,
+      );
       if (AuthService.isGoogleAccount) {
         _premiumStream = PremiumService.watchStatus();
         _progression = _loadProgression();
@@ -164,7 +172,19 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: widget.embedded ? null : AppBar(title: const Text('Profilim')),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text('Profilim'),
+              actions: [
+                IconButton(
+                  key: const ValueKey('profile-appbar-season-rules-btn'),
+                  tooltip: 'Sezon nasıl işler?',
+                  onPressed: () => showSeasonRulesSheet(context),
+                  icon: const Icon(Icons.info_outline_rounded),
+                ),
+              ],
+            ),
       body: _booting
           ? const Center(child: CircularProgressIndicator())
           : _bootError != null
@@ -213,30 +233,40 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
                     return RefreshIndicator(
                       onRefresh: () async {
                         await ProfileService.ensureCanonicalProfile();
-                        if (AuthService.isGoogleAccount && mounted) {
+                        if (mounted) {
                           setState(() {
-                            _premiumStream = PremiumService.watchStatus();
-                            _progression = _loadProgression();
+                            _soloSummary = SoloProfileSummary.loadLive(
+                              fetchServerStreak: AuthService.isGoogleAccount,
+                            );
+                            if (AuthService.isGoogleAccount) {
+                              _premiumStream = PremiumService.watchStatus();
+                              _progression = _loadProgression();
+                            }
                           });
                         }
                       },
                       child: FutureBuilder<ProgressionProfile>(
                         future: _progression,
-                        builder: (context, progression) => PlayerProfileBody(
-                          profile: profile,
-                          premium: premium,
-                          level: progression.data?.level,
-                          onEditNickname: () => _editNickname(profile),
-                          onEditAvatar: () => _openAvatarPicker(profile),
-                          onLinkAccount: _upgradeToGoogle,
-                          onOpen: (page) => Navigator.of(
-                            context,
-                          ).push(LinkballRoute(builder: (_) => page)),
-                          badgePreview: profile.isPersistent
-                              ? const AchievementProfilePreviewCard()
-                              : null,
-                          onSignOut: _signOut,
-                        ),
+                        builder: (context, progression) =>
+                            FutureBuilder<SoloProfileSummary>(
+                              future: _soloSummary,
+                              builder: (context, soloSnap) => PlayerProfileBody(
+                                profile: profile,
+                                premium: premium,
+                                level: progression.data?.level,
+                                soloSummary: soloSnap.data,
+                                onEditNickname: () => _editNickname(profile),
+                                onEditAvatar: () => _openAvatarPicker(profile),
+                                onLinkAccount: _upgradeToGoogle,
+                                onOpen: (page) => Navigator.of(
+                                  context,
+                                ).push(LinkballRoute(builder: (_) => page)),
+                                badgePreview: profile.isPersistent
+                                    ? const AchievementProfilePreviewCard()
+                                    : null,
+                                onSignOut: _signOut,
+                              ),
+                            ),
                       ),
                     );
                   },
@@ -259,6 +289,9 @@ class PlayerProfileBody extends StatelessWidget {
     this.premium = const PremiumEntitlement.inactive(),
     this.badgePreview,
     this.level,
+    this.soloSummary,
+    this.seasonPass,
+    this.now,
     this.header,
     this.onSignOut,
   });
@@ -271,11 +304,52 @@ class PlayerProfileBody extends StatelessWidget {
   /// Server level and XP; the hero hides the bar until it arrives.
   final ProgressionLevel? level;
 
+  /// Aggregated solo mode bests and totals for the Solo Rekorlarım card.
+  final SoloProfileSummary? soloSummary;
+
+  /// Optional live SeasonPass snapshot used to sync season countdown.
+  final SeasonPass? seasonPass;
+
+  /// Optional clock override for deterministic season countdown tests.
+  final DateTime? now;
+
   /// Optional content above the hero (the shell's coin/energy bar).
   final Widget? header;
 
   /// Signs a linked account out; the button is hidden without it.
   final VoidCallback? onSignOut;
+
+  void _openMatchHistorySheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheetCtx) => DraggableScrollableSheet(
+        key: const ValueKey('profile-match-history-sheet'),
+        expand: false,
+        initialChildSize: 0.65,
+        minChildSize: 0.4,
+        maxChildSize: 0.9,
+        builder: (_, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            _RecentMatchesCard(profile: profile),
+            if (premium.active)
+              _ProInsightsCard(
+                profile: profile,
+                entitlement: premium,
+                onUpgrade: () {
+                  Navigator.of(sheetCtx).pop();
+                  onOpen(const PremiumPage());
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmSignOut(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -328,12 +402,41 @@ class PlayerProfileBody extends StatelessWidget {
           const SizedBox(height: 12),
           _GoogleUpgradeCard(onTap: onLinkAccount),
         ],
-        const HubSectionHeader('Kariyer Özeti'),
+        const SizedBox(height: 12),
+        _ActiveSeasonCard(
+          profile: profile,
+          seasonPass: seasonPass,
+          now: now,
+          onOpenRules: () => showSeasonRulesSheet(
+            context,
+            currentElo: profile.elo,
+            seasonPass: seasonPass,
+            badges: profile.seasonBadges,
+            now: now,
+          ),
+        ),
+        HubSectionHeader(
+          'Kariyer Özeti',
+          trailing: TextButton.icon(
+            key: const ValueKey('profile-match-history-shortcut'),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: const Size(0, 32),
+            ),
+            onPressed: () => _openMatchHistorySheet(context),
+            icon: const Icon(Icons.history_rounded, size: 16),
+            label: const Text('Maç Geçmişi'),
+          ),
+        ),
         _CareerStats(profile: profile),
         if (profile.recentMatches.isNotEmpty) ...[
           const SizedBox(height: 12),
           _FormStrip(matches: profile.recentMatches.take(5).toList()),
         ],
+        const SizedBox(height: 12),
+        _SoloRecordsCard(
+          summary: soloSummary ?? const SoloProfileSummary(),
+        ),
         const SizedBox(height: 12),
         PitchRow(
           title: 'İlerleme & Görevler',
@@ -643,15 +746,26 @@ class _ProfileHero extends StatelessWidget {
                         style: text.bodySmall?.copyWith(color: p.muted),
                       ),
                     const SizedBox(height: 8),
-                    HubPill(
-                      profile.isPersistent
-                          ? 'Google ile bağlı'
-                          : 'Konuk oyuncu',
-                      icon: profile.isPersistent
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.person_outline_rounded,
-                      color: profile.isPersistent ? p.success : p.muted,
-                      background: p.background.withValues(alpha: .4),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        RankedTierBadge(
+                          tier: RankedTier.fromElo(profile.elo),
+                          compact: true,
+                        ),
+                        HubPill(
+                          profile.isPersistent
+                              ? 'Google ile bağlı'
+                              : 'Konuk oyuncu',
+                          icon: profile.isPersistent
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.person_outline_rounded,
+                          color: profile.isPersistent ? p.success : p.muted,
+                          background: p.background.withValues(alpha: .4),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -672,43 +786,49 @@ class _ProfileHero extends StatelessWidget {
             const SizedBox(height: 16),
             Divider(height: 1, color: p.border),
             const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Column(
+              key: const ValueKey('profile-level-progress-card'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Seviye ${lvl.level}',
-                  style: text.titleLarge?.copyWith(color: p.limeInk),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Seviye ${lvl.level}',
+                      style: text.titleLarge?.copyWith(color: p.limeInk),
+                    ),
+                    const Spacer(),
+                    Flexible(
+                      flex: 3,
+                      child: Text(
+                        lvl.level >= lvl.cap
+                            ? 'En yüksek seviye'
+                            : '${groupedNumber(lvl.currentXp)} / ${groupedNumber(lvl.nextLevelXp)} XP',
+                        textAlign: TextAlign.end,
+                        style: text.labelLarge?.copyWith(fontSize: 14),
+                      ),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                Flexible(
-                  flex: 3,
-                  child: Text(
-                    lvl.level >= lvl.cap
-                        ? 'En yüksek seviye'
-                        : '${groupedNumber(lvl.currentXp)} / ${groupedNumber(lvl.nextLevelXp)} XP',
-                    textAlign: TextAlign.end,
-                    style: text.labelLarge?.copyWith(fontSize: 14),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: lvl.ratio,
+                    minHeight: 8,
+                    color: p.limeInk,
+                    backgroundColor: p.raised,
                   ),
                 ),
+                if (lvl.level < lvl.cap) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Seviye atlamaya ${groupedNumber(math.max(0, lvl.nextLevelXp - lvl.currentXp))} XP',
+                    style: text.labelSmall?.copyWith(color: p.accent),
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: lvl.ratio,
-                minHeight: 8,
-                color: p.limeInk,
-                backgroundColor: p.raised,
-              ),
-            ),
-            if (lvl.level < lvl.cap) ...[
-              const SizedBox(height: 8),
-              Text(
-                '+${groupedNumber(math.max(0, lvl.nextLevelXp - lvl.currentXp))} XP sonra Seviye ${lvl.level + 1}',
-                style: text.labelSmall?.copyWith(color: p.accent),
-              ),
-            ],
           ],
           const SizedBox(height: 12),
           Wrap(
@@ -1231,6 +1351,245 @@ class _NicknameSetupWarning extends StatelessWidget {
   }
 }
 
+class _ActiveSeasonCard extends StatelessWidget {
+  const _ActiveSeasonCard({
+    required this.profile,
+    required this.onOpenRules,
+    this.seasonPass,
+    this.now,
+  });
+
+  final UserProfile profile;
+  final SeasonPass? seasonPass;
+  final DateTime? now;
+  final VoidCallback onOpenRules;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    final season = seasonPass != null
+        ? RankedSeasonInfo.fromSeasonPass(seasonPass!, now: now)
+        : RankedSeasonInfo.at(now ?? DateTime.now());
+    final tier = RankedTier.fromElo(profile.elo);
+
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: const ValueKey('profile-active-season-card'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onOpenRules,
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: p.accent.withValues(alpha: dark ? 0.45 : 0.35),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          season.title,
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Container(
+                          key: const ValueKey('profile-season-days-left'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.tint,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: p.accent.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Text(
+                            '${season.daysLeft} gün kaldı',
+                            style: text.labelSmall?.copyWith(
+                              color: p.accent,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('profile-season-rules-btn'),
+                    tooltip: 'Sezon nasıl işler?',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onOpenRules,
+                    icon: Icon(
+                      Icons.info_outline_rounded,
+                      size: 20,
+                      color: p.muted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  RankedTierBadge(tier: tier, compact: true),
+                  Text(
+                    '${groupedNumber(profile.elo)} Elo',
+                    style: text.labelMedium?.copyWith(
+                      color: p.text,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Sezonu bitirdiğin lig buraya rozet olarak işlenir.',
+                style: text.bodySmall?.copyWith(color: p.muted),
+              ),
+              if (profile.seasonBadges.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Divider(height: 1, color: p.border),
+                const SizedBox(height: 10),
+                Wrap(
+                  key: const ValueKey('profile-past-season-badges'),
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final badge in profile.seasonBadges.take(6))
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.raised,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            RankedTierEmblem(tier: badge.tier, size: 13),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${badge.seasonLabel} · ${badge.tier.label}',
+                              style: text.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SoloRecordsCard extends StatelessWidget {
+  const _SoloRecordsCard({required this.summary});
+
+  final SoloProfileSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final rows = summary.records;
+
+    return PitchPanel(
+      key: const ValueKey('profile-solo-records-card'),
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.emoji_events_outlined, size: 18, color: p.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Solo Rekorlarım',
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text('KİŞİSEL ÖZET', style: hubCaps(context)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 14, color: p.border),
+            Row(
+              children: [
+                HubIconBox(rows[i].icon, size: 34, color: p.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        rows[i].title,
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '${rows[i].totalLabel}: ${rows[i].totalValue}',
+                        style: text.bodySmall?.copyWith(color: p.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      rows[i].bestValue,
+                      style: text.labelLarge?.copyWith(
+                        color: p.limeInk,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      rows[i].bestLabel,
+                      style: text.labelSmall?.copyWith(color: p.muted),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _GoogleUpgradeCard extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -1238,37 +1597,55 @@ class _GoogleUpgradeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(
-              Icons.cloud_done_outlined,
-              size: 32,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Profilini kalıcı yap',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final amber = dark ? PitchColors.goldBright : p.gold;
+    final text = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: amber.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.shield_outlined, size: 22, color: amber),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'İlerlemen risk altında',
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Google ile bağla; nickname, avatar ve ilerlemen '
-                    'cihaz değiştirince de korunsun.',
-                  ),
-                ],
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Hesabını bağlamazsan uygulamayı sildiğinde veya cihaz değiştirdiğinde rütben, seviyen ve rekorların kaybolur.',
+            style: text.bodySmall?.copyWith(color: p.muted, height: 1.35),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: PitchColors.lime,
+              foregroundColor: PitchColors.onAction,
+              minimumSize: const Size.fromHeight(44),
             ),
-            const SizedBox(width: 10),
-            FilledButton(onPressed: onTap, child: const Text('Bağla')),
-          ],
-        ),
+            onPressed: onTap,
+            icon: const Icon(Icons.verified_user_outlined, size: 18),
+            label: const Text(
+              'Google ile Hesabını Koru',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
       ),
     );
   }

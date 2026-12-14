@@ -1,4 +1,5 @@
 import 'economy_models.dart';
+import 'meta_boost_models.dart';
 import 'store_collection.dart';
 
 const String starterFrameId = 'frame_stadium_ring';
@@ -1873,6 +1874,7 @@ class StoreCrateOpenResult {
   final String rewardTitle;
   final String rewardRarity;
   final EconomyInventoryItem item;
+  final BonusMetaBoostDrop? bonusMetaBoost;
 
   const StoreCrateOpenResult({
     required this.opened,
@@ -1885,6 +1887,7 @@ class StoreCrateOpenResult {
     required this.rewardTitle,
     required this.rewardRarity,
     required this.item,
+    this.bonusMetaBoost,
   });
 }
 

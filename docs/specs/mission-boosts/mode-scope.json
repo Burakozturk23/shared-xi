@@ -361,6 +361,18 @@
   },
   {
     "grup": "Online",
+    "mod": "Harf Düellosu",
+    "destek": "Yok - kozmetik ürün olabilir",
+    "politika": "Dereceli ve Elo oyun avantajı kapalı"
+  },
+  {
+    "grup": "Online",
+    "mod": "Açık Artırma",
+    "destek": "Yok - kozmetik ürün olabilir",
+    "politika": "Dereceli ve Elo oyun avantajı kapalı"
+  },
+  {
+    "grup": "Online",
     "mod": "Kariyer Yarışı",
     "destek": "Yok - kozmetik ürün olabilir",
     "politika": "Dereceli ve Elo oyun avantajı kapalı"

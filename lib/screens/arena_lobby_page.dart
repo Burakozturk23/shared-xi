@@ -24,6 +24,7 @@ import 'bot_game_detail_page.dart';
 import 'daily_hub_page.dart';
 import 'friends_page.dart';
 import 'leaderboard_page.dart';
+import 'meta_boosts_page.dart';
 import 'progression_center_page.dart';
 
 /// Play pillar selected in the Matchday Arena lobby.
@@ -123,6 +124,30 @@ const _arenaModes = <_ArenaModeSpec>[
     icon: Icons.emoji_events_rounded,
     onlineMode: OnlinePlayMode.clubManager,
   ),
+  _ArenaModeSpec(
+    id: 'letter_duel',
+    chip: 'Harf Düellosu',
+    onlineTitle: 'HARF DÜELLOSU',
+    botTitle: 'HARF DÜELLOSU',
+    ribbon: 'BAŞ HARF KESİŞİMİ',
+    onlineSub: 'Gizli harfini seç · kesişen baş harflerle ilk sen bul',
+    botSub: '1v1 online · 20 sn sonra Linkball Botu devreye girer',
+    friendSub: 'Özel oda aç · arkadaşınla gizli harf düellosu',
+    icon: Icons.spellcheck_rounded,
+    onlineMode: OnlinePlayMode.letterDuel,
+  ),
+  _ArenaModeSpec(
+    id: 'player_auction',
+    chip: 'Açık Artırma',
+    onlineTitle: 'AÇIK ARTIRMA',
+    botTitle: 'AÇIK ARTIRMA',
+    ribbon: 'TRANSFER MASASI · 5’Lİ KUR',
+    onlineSub: '20 bütçeyle 14 futbolcudan en değerli 5’liyi kur',
+    botSub: '1v1 online · 20 sn sonra Linkball Botu devreye girer',
+    friendSub: 'Özel oda aç · arkadaşınla transfer masası düellosu',
+    icon: Icons.sell_outlined,
+    onlineMode: OnlinePlayMode.playerAuction,
+  ),
 ];
 
 /// Main Matchday Arena Lobby ("Ortak Saha: Maç Günü Edition").
@@ -162,6 +187,7 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
   AppPreferences? _prefs;
   DailyStreak? _seenStreak;
   bool _offering = false;
+  bool _shieldNoticeShown = false;
 
   static const _leaderboardEntry = GameEntry(
     title: 'Liderlik Tablosu',
@@ -203,6 +229,20 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
 
   void _onResources() {
     final streak = widget.resources.streak;
+    if (mounted &&
+        streak != null &&
+        streak.shieldConsumed &&
+        !_shieldNoticeShown) {
+      _shieldNoticeShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Seri Kalkanı devreye girdi, serin korundu!'),
+          ),
+        );
+      });
+    }
     final prefs = _prefs;
     if (!mounted || prefs == null || streak == null) return;
     if (identical(streak, _seenStreak)) return;
@@ -357,6 +397,10 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
               quietMusic: true,
             ),
           );
+        } else if (mode.onlineMode == OnlinePlayMode.letterDuel) {
+          await _open(GameCatalog.letterDuel);
+        } else if (mode.onlineMode == OnlinePlayMode.playerAuction) {
+          await _open(GameCatalog.playerAuction);
         } else {
           final manager = GameCatalog.games.firstWhere(
             (g) => g.title == 'Club Manager',
@@ -599,6 +643,14 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                     onChanged: () => unawaited(widget.resources.refresh()),
                   ),
                 ),
+          ),
+          const SizedBox(height: 12),
+          FreeRewardsEntryBanner(
+            key: const ValueKey('arena-meta-boosts-card'),
+            title: 'Meta Takviyeler',
+            subtitle: 'Çifte Coin, Seri Kalkanı, Çifte Çark ve dahası',
+            ctaLabel: 'Aç',
+            onTap: () => unawaited(_page(const MetaBoostsPage())),
           ),
           const SizedBox(height: 14),
           const AccountLinkCard(),
@@ -961,7 +1013,7 @@ class _QuickShortcutStrip extends StatelessWidget {
     final p = PitchColors.of(context);
     final items = switch (pillar) {
       ArenaPillar.online => <(String, IconData, VoidCallback)>[
-        ('Tüm 13 Online Mod', Icons.public_rounded, onAllOnline),
+        ('Tüm ${OnlinePlayMode.values.length} Online Mod', Icons.public_rounded, onAllOnline),
         ('Ortak Oyuncu Keşfi', Icons.link_rounded, onDiscovery),
         ('Liderlik Tablosu', Icons.emoji_events_outlined, onLeaderboard),
         ('Arkadaşlar', Icons.people_outline_rounded, onFriends),

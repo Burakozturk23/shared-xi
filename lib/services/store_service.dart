@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import '../models/cosmetics_models.dart';
 import '../models/economy_models.dart';
+import '../models/meta_boost_models.dart';
 import '../models/store_models.dart';
 import '../models/user_avatar_catalog.dart';
 import 'auth_service.dart';
@@ -266,6 +267,7 @@ class StoreService {
     await store.remove(key);
     final reward = _map(data['reward']);
     final itemId = reward['itemId']?.toString() ?? '';
+    final bonusMap = _map(data['bonusMetaBoost']);
     return StoreCrateOpenResult(
       opened: data['opened'] == true,
       replayed: data['replayed'] == true,
@@ -277,6 +279,9 @@ class StoreService {
       rewardTitle: reward['title']?.toString() ?? '',
       rewardRarity: reward['rarity']?.toString() ?? 'standard',
       item: EconomyInventoryItem.fromMap(itemId, _map(data['item'])),
+      bonusMetaBoost: bonusMap.isEmpty
+          ? null
+          : BonusMetaBoostDrop.fromMap(bonusMap),
     );
   }
 

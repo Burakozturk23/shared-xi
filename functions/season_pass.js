@@ -34,24 +34,59 @@ function points(claims, season, now) {
     if (!Number.isFinite(row?.claimedAt) || row.claimedAt > now || !(row.amount > 0)) continue;
     const day = dayKey(row.claimedAt);
     if (!day.startsWith(season.id)) continue;
-    const bucket = days[day] ||= {checkIn: 0, daily: 0, career: 0, match: 0};
-    if (row.sourceType === "daily_reward") bucket.checkIn = 10;
+    const bucket = days[day] ||= {
+      checkIn: 0, checkInMult: 1,
+      daily: 0, dailyWeighted: 0,
+      career: 0, careerWeighted: 0,
+      match: 0, matchMult: 1,
+    };
+    const mult = row.seasonXpMultiplier === 2 ? 2 : 1;
+    if (row.sourceType === "daily_reward") {
+      bucket.checkIn = 10;
+      bucket.checkInMult = Math.max(bucket.checkInMult, mult);
+    }
     if (row.sourceType === "mission_reward") {
       const source = String(row.sourceId);
       if (/^general__general_(ranked_play|ranked_wins|daily_days)_\d+$/.test(source) ||
-        /^general__(solo_knowledge|mode_collector)_\d+$/.test(source)) bucket.career += 50;
-      else if (/^\d{4}-\d{2}-\d{2}__daily_[a-z0-9_]+$/.test(source)) {
-        bucket.daily = Math.min(90, bucket.daily + 30);
+        /^general__(solo_knowledge|mode_collector)_\d+$/.test(source)) {
+        bucket.career += 50;
+        bucket.careerWeighted += 50 * mult;
+      } else if (/^\d{4}-\d{2}-\d{2}__daily_[a-z0-9_]+$/.test(source)) {
+        const add = Math.min(90 - bucket.daily, 30);
+        if (add > 0) {
+          bucket.daily += add;
+          bucket.dailyWeighted += add * mult;
+        }
       }
       // Weekly and new career receipts explicitly award zero SP.
     }
     // One winning fixture per day. Double-bonus receipts have their own key.
-    if (row.sourceType === "daily_match" && !String(row.sourceId).includes("double")) bucket.match = 50;
+    if (row.sourceType === "daily_match" && !String(row.sourceId).includes("double")) {
+      bucket.match = 50;
+      bucket.matchMult = Math.max(bucket.matchMult, mult);
+    }
   }
-  const totals = Object.fromEntries(Object.entries(days).map(([day, b]) =>
-    [day, Math.min(DAILY_CAP, b.checkIn + b.daily + b.career + b.match)]));
+  const totals = {};
+  for (const [day, b] of Object.entries(days)) {
+    const baseTotal = b.checkIn + b.daily + b.career + b.match;
+    const weightedTotal = b.checkIn * b.checkInMult + b.dailyWeighted + b.careerWeighted + b.match * b.matchMult;
+    totals[day] = baseTotal <= DAILY_CAP ? weightedTotal : Math.round((DAILY_CAP * weightedTotal) / baseTotal);
+  }
   return {sp: Math.min(STEPS * STEP_SP, Object.values(totals).reduce((a, b) => a + b, 0)),
     todaySp: totals[season.day] || 0};
+}
+function scoreOf(economyState, season, now) {
+  const base = points(economyState?.claims, season, now);
+  const rawBonus = Number(economyState?.metaBoosts?.seasonBonusSteps?.[season.id]);
+  const bonusSteps = Number.isFinite(rawBonus) && rawBonus > 0 ? Math.floor(rawBonus) : 0;
+  return {
+    sp: Math.min(STEPS * STEP_SP, base.sp + bonusSteps * STEP_SP),
+    todaySp: base.todaySp,
+    bonusSteps,
+  };
+}
+function totalSp(economyState, season, now) {
+  return scoreOf(economyState, season, now).sp;
 }
 const reward = (step, lane) => step % 5 === 0 ? (lane === "pro" ? 100 : 60) : (lane === "pro" ? 40 : 20);
 // Pro şeridi son hali (runtimeConfig/seasonAvatars): 16 steps of 40 coins, step 5 and 15 give
@@ -92,24 +127,27 @@ function createService({db, isPro, grantCoins, now = Date.now, avatarsEnabled = 
     const season = seasonAt(time);
     const [snapshot, pro, avatars] = await Promise.all([db.ref("economyState/" + uid).get(), isPro(uid),
       grantAvatar && grantSupports ? avatarsEnabled(uid) : false]);
-    const claims = snapshot.val()?.claims || {};
-    const uses = snapshot.val()?.storeUses || {};
-    const inventory = snapshot.val()?.inventory || {};
-    const score = points(claims, season, time);
+    const wallet = snapshot.val() || {};
+    const claims = wallet.claims || {};
+    const uses = wallet.storeUses || {};
+    const inventory = wallet.inventory || {};
+    const score = scoreOf(wallet, season, time);
     const level = Math.floor(score.sp / STEP_SP);
     const tiers = tiersOf(claims, uses, inventory, season, level, avatars);
     // Last month's unlocked, unclaimed rewards during the grace days.
     const day = Number(season.day.slice(8)); let previous = null;
     if (day <= GRACE_DAYS) {
       const last = seasonById(previousId(season.id));
-      const lastLevel = Math.floor(points(claims, last, time).sp / STEP_SP);
+      const lastLevel = Math.floor(totalSp(wallet, last, time) / STEP_SP);
       const lastTiers = tiersOf(claims, uses, inventory, last, lastLevel, avatars);
       if (open(lastTiers, pro)) {
         previous = {id: last.id, level: lastLevel, claimDaysLeft: GRACE_DAYS - day + 1,
           unclaimed: open(lastTiers, pro), tiers: lastTiers};
       }
     }
-    return {...season, ...score, title: "Sezon Rotası", level, maxLevel: STEPS, stepSp: STEP_SP,
+    return {...season, ...score, title: "Sezon Rotası",
+      seasonTitle: require("./ranked_season").seasonInfoAt(time).title,
+      level, maxLevel: STEPS, stepSp: STEP_SP,
       dailyCap: DAILY_CAP, pro, tiers, freeTotal: 560, proTotal: avatars ? 640 : 1040,
       unclaimed: open(tiers, pro), graceDays: GRACE_DAYS, previous, avatarSteps: avatars ? [...AVATAR_STEPS] : [],
       // Which pool each avatar step draws from and how many of it the player can still get.
@@ -159,5 +197,5 @@ function createService({db, isPro, grantCoins, now = Date.now, avatarsEnabled = 
   }
   return {status, claim};
 }
-module.exports = {createService, seasonAt, points, reward, GRACE_DAYS, previousId, AVATAR_STEPS, AVATAR_TIERS,
-  SUPPORT_STEPS};
+module.exports = {createService, seasonAt, currentSeason: seasonAt, points, scoreOf, totalSp, reward,
+  STEPS, STEP_SP, GRACE_DAYS, previousId, AVATAR_STEPS, AVATAR_TIERS, SUPPORT_STEPS};

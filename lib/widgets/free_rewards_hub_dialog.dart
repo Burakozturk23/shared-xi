@@ -8,6 +8,7 @@ import '../app/app_feedback.dart';
 import '../app/route_appearance.dart';
 import '../models/free_rewards_models.dart';
 import '../models/rewarded_ad_models.dart';
+import '../screens/meta_boosts_page.dart';
 import '../screens/sign_in_page.dart';
 import '../services/free_rewards_gateway.dart';
 import '../services/game_error.dart';
@@ -518,6 +519,8 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
                 _buildDailyBonusRow(snapshot),
                 const SizedBox(height: 10),
                 _buildWheelRow(snapshot),
+                const SizedBox(height: 10),
+                _buildMetaBoostsRow(snapshot),
               ],
             ),
     );
@@ -667,9 +670,14 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
   Widget _buildWheelRow(FreeRewardsSnapshot snapshot) {
     final p = PitchColors.of(context);
     final wheel = snapshot.dailyWheel;
-    final sub = wheel.spun
+    final sub = wheel.extraSpins > 0 && wheel.spun
+        ? '${wheel.extraSpins} ekstra çevirme hakkın hazır${wheel.doubleActive ? ' · 2x Çark Aktif' : ''}'
+        : wheel.spun
         ? (wheel.reward?.title ?? 'Bugünkü çark çevrildi')
-        : 'Her gün 1 ücretsiz çevirme · +100 Coin şansı';
+        : wheel.doubleActive
+        ? 'Çifte Çark aktif (2x) · +100 Coin & Takviye şansı'
+        : 'Her gün 1 ücretsiz çevirme · +100 Coin & Takviye şansı';
+    final canSpin = wheel.canSpinNow;
 
     return _RewardRowCard(
       rowKey: const ValueKey('free-reward-wheel-row'),
@@ -677,15 +685,47 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
       accent: p.accent,
       title: 'Günlük Çark',
       subtitle: sub,
-      badge: wheel.ready ? 'Hazır' : (wheel.spun ? 'Çevrildi' : null),
+      badge: wheel.extraSpins > 0
+          ? '+${wheel.extraSpins} Hak'
+          : (wheel.ready ? 'Hazır' : (wheel.spun ? 'Çevrildi' : null)),
       badgeColor: wheel.ready ? p.limeInk : p.muted,
       actions: [
         _RowActionButton(
           actionKey: const ValueKey('free-reward-wheel-cta'),
-          label: wheel.spun ? 'İncele' : 'Çevir',
-          outlined: wheel.spun,
-          accent: wheel.spun ? p.muted : p.gold,
+          label: canSpin ? 'Çevir' : 'İncele',
+          outlined: !canSpin,
+          accent: canSpin ? p.gold : p.muted,
           onPressed: _busyRow == null ? _openWheel : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMetaBoostsRow(FreeRewardsSnapshot snapshot) {
+    final p = PitchColors.of(context);
+    return _RewardRowCard(
+      rowKey: const ValueKey('free-reward-meta-boosts-row'),
+      icon: Icons.bolt_rounded,
+      accent: p.gold,
+      title: 'Meta Takviyeler',
+      subtitle: 'Çifte Coin, Çifte Çark, Seri Kalkanı ve diğer takviyelerin',
+      actions: [
+        _RowActionButton(
+          actionKey: const ValueKey('free-rewards-open-meta-boosts-btn'),
+          label: 'Aç',
+          outlined: true,
+          accent: p.accent,
+          onPressed: _busyRow == null
+              ? () async {
+                  await Navigator.of(context).push(
+                    LinkballRoute(builder: (_) => const MetaBoostsPage()),
+                  );
+                  if (mounted) {
+                    unawaited(_load(preserveNotice: true));
+                    widget.onChanged?.call();
+                  }
+                }
+              : null,
         ),
       ],
     );

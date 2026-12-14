@@ -727,6 +727,8 @@ const _modeTags = <String, String>{
   'Futbol Lingo': 'GÜNÜN KELİMESİ',
   'Passaparola': 'ALFABE',
   'Anagram': 'HARF KARIŞTIRMA',
+  'Harf Düellosu': '1V1 DÜELLO',
+  'Açık Artırma': '1V1 TRANSFER',
   'Burst': 'HIZ',
   'Pyramid': 'ZİNCİR',
   'Matching': 'EŞLEŞTİRME',
