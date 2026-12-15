@@ -193,12 +193,15 @@ test("achievement projections are owner-readable and server-write-only", () => {
 test("economy state is private and all client projections are server-owned", () => {
   assert.equal(rules.economyState[".read"], false);
   assert.equal(rules.economyState[".write"], false);
+  assert.equal(rules.matchCrateState[".read"], false);
+  assert.equal(rules.matchCrateState[".write"], false);
 
   for (const root of [
     "walletBalances",
     "economyLedger",
     "rewardClaims",
     "inventory",
+    "metaBoosts",
   ]) {
     assert.equal(rules[root][".read"], undefined, root);
     assert.equal(rules[root][".write"], undefined, root);
@@ -292,4 +295,14 @@ test("multiplayer private referee state and pinned answer catalogs reject all cl
     assert.equal(rules[key][".read"], false);
     assert.equal(rules[key][".write"], false);
   }
+});
+
+test("pvpSignals allows only room participants to read and forbids all client writes", () => {
+  const signal = rules.pvpSignals?.$mode?.$roomId;
+  assert.ok(signal, "pvpSignals/$mode/$roomId rule must exist");
+  assert.equal(signal[".write"], false);
+  assert.equal(typeof signal[".read"], "string");
+  assert.match(signal[".read"], /auth != null/);
+  assert.match(signal[".read"], /data\.child\("host"\)\.val\(\) == auth\.uid/);
+  assert.match(signal[".read"], /data\.child\("guest"\)\.val\(\) == auth\.uid/);
 });

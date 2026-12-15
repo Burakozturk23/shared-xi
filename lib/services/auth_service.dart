@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/linkball_profile_schema.dart';
@@ -74,9 +77,72 @@ class AuthService {
   static Future<void> _ensureGoogleInitialized() {
     final existing = _googleInitializeFuture;
     if (existing != null) return existing;
-    final future = _googleSignIn.initialize();
+    late final Future<void> future;
+    future = _googleSignIn.initialize().catchError((
+      Object error,
+      StackTrace stackTrace,
+    ) {
+      if (identical(_googleInitializeFuture, future)) {
+        _googleInitializeFuture = null;
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    });
     _googleInitializeFuture = future;
     return future;
+  }
+
+  static final RegExp _googleConfigCancelPattern = RegExp(
+    r'28444|developer console|sha-?1|reauth|apiexception:\s*10|client|configured|credential manager',
+  );
+
+  static bool isGoogleConfigurationCancel(GoogleSignInException error) {
+    if (error.code != GoogleSignInExceptionCode.canceled) return false;
+    final text = '${error.description ?? ''} ${error.details ?? ''}'
+        .toLowerCase();
+    return _googleConfigCancelPattern.hasMatch(text);
+  }
+
+  static String describeGoogleSignInError(Object error) {
+    if (error is GoogleSignInException) {
+      if (error.code == GoogleSignInExceptionCode.clientConfigurationError ||
+          error.code == GoogleSignInExceptionCode.providerConfigurationError ||
+          isGoogleConfigurationCancel(error)) {
+        return 'Google ile giriş bu derlemede doğrulanamadı. '
+            'Play Store veya yetkili imza sürümüyle tekrar dene.';
+      }
+      if (error.code == GoogleSignInExceptionCode.interrupted ||
+          error.code == GoogleSignInExceptionCode.uiUnavailable) {
+        return 'Google hesap seçici açılamadı. Lütfen tekrar dene.';
+      }
+      return 'Google ile giriş başlatılamadı. '
+          'İnternet bağlantını kontrol edip tekrar dene.';
+    }
+    if (error is FirebaseAuthException) {
+      switch (error.code) {
+        case 'network-request-failed':
+          return 'İnternet bağlantısı kurulamadı. Bağlantını kontrol edip tekrar dene.';
+        case 'user-disabled':
+          return 'Bu Google hesabı şu anda devre dışı.';
+        case 'invalid-credential':
+          return 'Google oturum doğrulaması geçersiz veya süresi dolmuş. Tekrar dene.';
+        case 'operation-not-allowed':
+          return 'Google ile giriş şu anda kullanılamıyor.';
+        case 'too-many-requests':
+          return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.';
+      }
+      return 'Google ile giriş tamamlanamadı. Lütfen tekrar dene.';
+    }
+    if (error is StateError) {
+      final text = error.message.trim();
+      if (text.isNotEmpty &&
+          !text.contains('firebase_auth') &&
+          !text.contains('Exception:')) {
+        return text;
+      }
+      return 'Google ile giriş tamamlanamadı. Lütfen tekrar dene.';
+    }
+    return 'Google ile giriş tamamlanamadı. '
+        'İnternet bağlantını kontrol edip tekrar dene.';
   }
 
   /// Existing anonymous behavior kept for compatibility during Phase 16.1.
@@ -129,24 +195,40 @@ class AuthService {
 
   /// Interactive Google sign-in / anonymous account upgrade.
   /// Returns null if the user cancels the account chooser.
-  static Future<LinkballGoogleSignInResult?> signInWithGoogle() async {
-    await CloudBootstrap.ensureInitialized();
-    await _ensureGoogleInitialized();
+  static Future<LinkballGoogleSignInResult?> signInWithGoogle({
+    void Function(String step)? onStep,
+  }) async {
+    onStep?.call('1/6');
+    await _withTimeout(
+      'G0a',
+      _initStepTimeout,
+      () => CloudBootstrap.ensureInitialized(),
+    );
+    onStep?.call('2/6');
+    await _withTimeout(
+      'G0b',
+      _initStepTimeout,
+      () => _ensureGoogleInitialized(),
+    );
 
     final before = _auth.currentUser;
     final beforeUid = before?.uid;
     final beforeDisplayName = before?.displayName?.trim();
 
+    onStep?.call('3/6');
     GoogleSignInAccount googleAccount;
     try {
-      googleAccount = await _googleSignIn.authenticate();
-    } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) return null;
-      throw StateError(
-        error.description?.trim().isNotEmpty == true
-            ? 'Google ile giriş başlatılamadı: ${error.description}'
-            : 'Google ile giriş başlatılamadı (${error.code.name}).',
+      googleAccount = await _withTimeout(
+        'G0c',
+        _authenticateStepTimeout,
+        () => _googleSignIn.authenticate(),
       );
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled &&
+          !isGoogleConfigurationCancel(error)) {
+        return null;
+      }
+      throw StateError(describeGoogleSignInError(error));
     }
 
     final googleAuth = googleAccount.authentication;
@@ -161,21 +243,28 @@ class AuthService {
     var linkedAnonymous = false;
     var switchedToExisting = false;
 
-    if (before != null && before.isAnonymous) {
-      try {
-        firebaseCredential = await before.linkWithCredential(credential);
-        linkedAnonymous = true;
-      } on FirebaseAuthException catch (error) {
-        if (error.code == 'credential-already-in-use' ||
-            error.code == 'account-exists-with-different-credential') {
-          firebaseCredential = await _auth.signInWithCredential(credential);
-          switchedToExisting = true;
-        } else {
-          rethrow;
+    onStep?.call('4/6');
+    try {
+      firebaseCredential = await _withTimeout('G1', _firebaseStepTimeout, () async {
+        if (before != null && before.isAnonymous) {
+          try {
+            final linked = await before.linkWithCredential(credential);
+            linkedAnonymous = true;
+            return linked;
+          } on FirebaseAuthException catch (error) {
+            if (error.code == 'credential-already-in-use' ||
+                error.code == 'account-exists-with-different-credential') {
+              final existing = await _auth.signInWithCredential(credential);
+              switchedToExisting = true;
+              return existing;
+            }
+            rethrow;
+          }
         }
-      }
-    } else {
-      firebaseCredential = await _auth.signInWithCredential(credential);
+        return _auth.signInWithCredential(credential);
+      });
+    } on FirebaseAuthException catch (error) {
+      throw StateError(describeGoogleSignInError(error));
     }
 
     final user = firebaseCredential.user;
@@ -188,34 +277,96 @@ class AuthService {
     // Phase 16.1F: refresh the Firebase ID token immediately after Google
     // link/sign-in so RTDB Security Rules see firebase.identities["google.com"]
     // before the user enters a competitive Online path.
-    await user.getIdToken(true);
+    onStep?.call('5/6');
+    await _withTimeout('G2', _initStepTimeout, () => user.getIdToken(true));
 
-    final profileName = await _resolveLinkballDisplayName(
+    // The Firebase account is linked at this point. Profile/nickname sync is
+    // re-run on every app start (ensureGuestSignedIn), so a slow or failing
+    // backend here must not leave the sign-in button spinning forever, so it
+    // runs in the background (errors are caught and logged inside).
+    onStep?.call('6/6');
+    unawaited(_bestEffortProfileSync(
       user,
-      preferredExistingName: linkedAnonymous && beforeUid == user.uid
-          ? beforeDisplayName
-          : null,
-    );
-
-    // Do not expose the Google real name as the automatic public game identity.
-    if (user.displayName != profileName) {
-      await user.updateDisplayName(profileName);
-      await user.reload();
-    }
-
-    await _upsertUserProfile(
-      user,
-      profileName,
-      accountType: LinkballProfileSchema.googleAccountType,
-      accountUpgraded: linkedAnonymous,
-    );
-    await NicknameService.ensureCurrentNicknameIndex();
+      linkedAnonymous: linkedAnonymous,
+      beforeUid: beforeUid,
+      beforeDisplayName: beforeDisplayName,
+    ));
 
     return LinkballGoogleSignInResult(
       user: _auth.currentUser ?? user,
       linkedAnonymousAccount: linkedAnonymous,
       switchedToExistingGoogleAccount: switchedToExisting,
     );
+  }
+
+  static const Duration _initStepTimeout = Duration(seconds: 15);
+  static const Duration _authenticateStepTimeout = Duration(seconds: 45);
+  static const Duration _firebaseStepTimeout = Duration(seconds: 30);
+  static const Duration _profileStepTimeout = Duration(seconds: 10);
+
+  static Future<T> _withTimeout<T>(
+    String step,
+    Duration limit,
+    Future<T> Function() run,
+  ) {
+    return run().timeout(
+      limit,
+      onTimeout: () => throw StateError(
+        'Google ile giriş zaman aşımına uğradı ($step). '
+        'İnternet bağlantını kontrol edip tekrar dene.',
+      ),
+    );
+  }
+
+  static Future<void> _bestEffortProfileSync(
+    User user, {
+    required bool linkedAnonymous,
+    required String? beforeUid,
+    required String? beforeDisplayName,
+  }) async {
+    String step = 'P1';
+    try {
+      final profileName = await _withTimeout(
+        step,
+        _profileStepTimeout,
+        () => _resolveLinkballDisplayName(
+          user,
+          preferredExistingName: linkedAnonymous && beforeUid == user.uid
+              ? beforeDisplayName
+              : null,
+        ),
+      );
+
+      // Do not expose the Google real name as the automatic public game identity.
+      step = 'P2';
+      if (user.displayName != profileName) {
+        await _withTimeout(step, _profileStepTimeout, () async {
+          await user.updateDisplayName(profileName);
+          await user.reload();
+        });
+      }
+
+      step = 'P3';
+      await _withTimeout(
+        step,
+        _profileStepTimeout,
+        () => _upsertUserProfile(
+          user,
+          profileName,
+          accountType: LinkballProfileSchema.googleAccountType,
+          accountUpgraded: linkedAnonymous,
+        ),
+      );
+
+      step = 'P4';
+      await _withTimeout(
+        step,
+        _profileStepTimeout,
+        NicknameService.ensureCurrentNicknameIndex,
+      );
+    } catch (error) {
+      debugPrint('[AuthService] Google profile sync deferred at $step: $error');
+    }
   }
 
   static Future<void> signOut() async {

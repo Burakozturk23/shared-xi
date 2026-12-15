@@ -17,11 +17,19 @@ class PitchColors extends ThemeExtension<PitchColors> {
     required this.limeTint,
     required this.success,
     required this.error,
+    required this.gold,
+    required this.goldSoft,
+    required this.pitchTurf,
+    required this.stadiumTop,
+    required this.glass,
   });
 
   final Color background, surface, raised, text, muted, border, accent, tint;
   final Color limeInk, limeTint, success, error;
+  final Color gold, goldSoft, pitchTurf, stadiumTop, glass;
   static const lime = Color(0xFFC8FF3D);
+  static const limeDeep = Color(0xFF72C900);
+  static const goldBright = Color(0xFFFFD86B);
   static const onAction = Color(0xFF0B1210);
   static const dark = PitchColors(
     background: Color(0xFF0B1210),
@@ -36,6 +44,11 @@ class PitchColors extends ThemeExtension<PitchColors> {
     limeTint: Color(0xFF213016),
     success: Color(0xFF20D47B),
     error: Color(0xFFFF5C68),
+    gold: Color(0xFFE5B94C),
+    goldSoft: Color(0xFF2B2412),
+    pitchTurf: Color(0xFF0F2B1D),
+    stadiumTop: Color(0xFF0A1916),
+    glass: Color(0xCC101E19),
   );
   static const light = PitchColors(
     background: Color(0xFFF5F7F2),
@@ -50,6 +63,11 @@ class PitchColors extends ThemeExtension<PitchColors> {
     limeTint: Color(0xFFEFF7DF),
     success: Color(0xFF087C44),
     error: Color(0xFFBC283A),
+    gold: Color(0xFF9E6B00),
+    goldSoft: Color(0xFFFBF3DC),
+    pitchTurf: Color(0xFFE2F1E6),
+    stadiumTop: Color(0xFFE9F2EC),
+    glass: Color(0xEBFFFFFF),
   );
   static PitchColors of(BuildContext context) =>
       Theme.of(context).extension<PitchColors>() ??
@@ -69,6 +87,11 @@ class PitchColors extends ThemeExtension<PitchColors> {
     Color? limeTint,
     Color? success,
     Color? error,
+    Color? gold,
+    Color? goldSoft,
+    Color? pitchTurf,
+    Color? stadiumTop,
+    Color? glass,
   }) => PitchColors(
     background: background ?? this.background,
     surface: surface ?? this.surface,
@@ -82,6 +105,11 @@ class PitchColors extends ThemeExtension<PitchColors> {
     limeTint: limeTint ?? this.limeTint,
     success: success ?? this.success,
     error: error ?? this.error,
+    gold: gold ?? this.gold,
+    goldSoft: goldSoft ?? this.goldSoft,
+    pitchTurf: pitchTurf ?? this.pitchTurf,
+    stadiumTop: stadiumTop ?? this.stadiumTop,
+    glass: glass ?? this.glass,
   );
   @override
   PitchColors lerp(covariant PitchColors? other, double t) {
@@ -100,6 +128,11 @@ class PitchColors extends ThemeExtension<PitchColors> {
       limeTint: mix(limeTint, other.limeTint),
       success: mix(success, other.success),
       error: mix(error, other.error),
+      gold: mix(gold, other.gold),
+      goldSoft: mix(goldSoft, other.goldSoft),
+      pitchTurf: mix(pitchTurf, other.pitchTurf),
+      stadiumTop: mix(stadiumTop, other.stadiumTop),
+      glass: mix(glass, other.glass),
     );
   }
 }
@@ -265,6 +298,10 @@ class OrtakSahaTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: p.background,
         indicatorColor: p.tint,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: p.accent.withValues(alpha: .4)),
+        ),
         elevation: 0,
         height: 80,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/leaderboard_models.dart';
+import '../models/ranked_tier.dart';
 import '../services/social/social_gateways.dart';
-import '../widgets/pitch_ui.dart';
+import '../theme/ortak_saha_theme.dart';
+import '../widgets/cosmetic_frame.dart';
+import '../widgets/hub_ui.dart';
+import '../widgets/season_rules_sheet.dart';
 import '../widgets/social_ui.dart';
-import '../widgets/user_avatar_badge.dart';
+import 'sign_in_page.dart';
 
 class LeaderboardPage extends StatefulWidget {
   const LeaderboardPage({
@@ -12,10 +19,16 @@ class LeaderboardPage extends StatefulWidget {
     this.initialScope = LeaderboardScope.daily,
     this.dailyDate,
     this.gateway = const LeaderboardGateway(),
+    this.onOpenSignIn,
+    this.now,
   });
+
   final LeaderboardScope initialScope;
   final DateTime? dailyDate;
   final LeaderboardGateway gateway;
+  final VoidCallback? onOpenSignIn;
+  final DateTime Function()? now;
+
   @override
   State<LeaderboardPage> createState() => _LeaderboardPageState();
 }
@@ -27,6 +40,11 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   late DateTime _day;
   int _prepareEpoch = 0;
   final Map<LeaderboardScope, Stream<LeaderboardSnapshot>> _streams = {};
+  int? _knownElo;
+  RankedTier? _knownTier;
+
+  DateTime get _now => (widget.now ?? DateTime.now)();
+
   @override
   void initState() {
     super.initState();
@@ -36,7 +54,7 @@ class _LeaderboardPageState extends State<LeaderboardPage>
       vsync: this,
       initialIndex: widget.initialScope.index,
     );
-    _day = widget.dailyDate ?? DateTime.now();
+    _day = widget.dailyDate ?? _now;
     _ready = _prepare();
   }
 
@@ -57,24 +75,50 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   }
 
   void _retry() => setState(() => _ready = _prepare());
+
   void _refresh(LeaderboardScope scope) => setState(() {
-    final now = DateTime.now();
+    final current = _now;
     final changedDay =
         widget.dailyDate == null &&
-        LeaderboardPeriodKeys.day(now) != LeaderboardPeriodKeys.day(_day);
-    if (widget.dailyDate == null) _day = now;
+        LeaderboardPeriodKeys.day(current) != LeaderboardPeriodKeys.day(_day);
+    if (widget.dailyDate == null) _day = current;
     for (final target in changedDay ? LeaderboardScope.values : [scope]) {
       _streams[target] = widget.gateway.watch(target, _day);
     }
   });
+
+  void _openSignIn() {
+    if (widget.onOpenSignIn != null) {
+      widget.onOpenSignIn!.call();
+      return;
+    }
+    unawaited(
+      Navigator.of(context).push(
+        LinkballRoute(
+          builder: (_) => const LinkballSignInPage(allowSkip: false),
+        ),
+      ),
+    );
+  }
+
+  void _reportMyEntry(LeaderboardScope scope, LeaderboardEntry entry) {
+    if (scope == LeaderboardScope.global) {
+      _knownElo = entry.value;
+      _knownTier = RankedTier.fromElo(entry.value);
+    } else {
+      _knownTier ??= RankedTier.forLeaderboardValue(entry.value, scope);
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
         widget.dailyDate == null &&
         _streams.isNotEmpty) {
-      final now = DateTime.now();
-      if (LeaderboardPeriodKeys.day(now) != LeaderboardPeriodKeys.day(_day)) {
-        _day = now;
+      final current = _now;
+      if (LeaderboardPeriodKeys.day(current) !=
+          LeaderboardPeriodKeys.day(_day)) {
+        _day = current;
         _retry();
       }
     }
@@ -84,13 +128,26 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Liderlik Tablosu'),
+      actions: [
+        IconButton(
+          key: const ValueKey('leaderboard-season-rules-btn'),
+          tooltip: 'Sezon nasıl işler?',
+          onPressed: () => showSeasonRulesSheet(
+            context,
+            currentElo: _knownElo,
+            currentTier: _knownTier,
+            now: _now,
+          ),
+          icon: const Icon(Icons.info_outline_rounded),
+        ),
+      ],
       bottom: TabBar(
         isScrollable: MediaQuery.textScalerOf(context).scale(14) > 18,
         controller: _tabs,
         tabs: const [
           Tab(text: 'Günlük'),
           Tab(text: 'Haftalık'),
-          Tab(text: 'Genel'),
+          Tab(text: 'Genel · Elo'),
         ],
       ),
     ),
@@ -98,9 +155,10 @@ class _LeaderboardPageState extends State<LeaderboardPage>
       child: FutureBuilder<void>(
         future: _ready,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done)
+          if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError)
+          }
+          if (snapshot.hasError) {
             return ListView(
               padding: const EdgeInsets.all(24),
               children: [
@@ -112,6 +170,7 @@ class _LeaderboardPageState extends State<LeaderboardPage>
                 ),
               ],
             );
+          }
           return TabBarView(
             controller: _tabs,
             children: [
@@ -119,9 +178,12 @@ class _LeaderboardPageState extends State<LeaderboardPage>
                 _Board(
                   key: ValueKey(scope),
                   scope: scope,
+                  day: _day,
                   stream: _streams[scope]!,
-                  myUid: widget.gateway.uid,
+                  gateway: widget.gateway,
                   onRetry: () => _refresh(scope),
+                  onOpenSignIn: _openSignIn,
+                  onMyEntrySeen: (e) => _reportMyEntry(scope, e),
                 ),
             ],
           );
@@ -131,200 +193,299 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   );
 }
 
-class _Board extends StatelessWidget {
+class _Board extends StatefulWidget {
   const _Board({
     super.key,
     required this.scope,
+    required this.day,
     required this.stream,
-    required this.myUid,
+    required this.gateway,
     required this.onRetry,
+    required this.onOpenSignIn,
+    required this.onMyEntrySeen,
   });
+
   final LeaderboardScope scope;
+  final DateTime day;
   final Stream<LeaderboardSnapshot> stream;
-  final String? myUid;
+  final LeaderboardGateway gateway;
   final VoidCallback onRetry;
+  final VoidCallback onOpenSignIn;
+  final ValueChanged<LeaderboardEntry> onMyEntrySeen;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<LeaderboardSnapshot>(
-    stream: stream,
-    builder: (context, snapshot) {
-      if (!snapshot.hasData && !snapshot.hasError)
-        return const Center(child: CircularProgressIndicator());
-      final board = snapshot.data;
-      if (snapshot.hasError)
-        return ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            SocialNotice(
-              title: 'Sıralama yenilenemedi',
-              message:
-                  'Bağlantın kesilmiş olabilir. Yeniden bağlanarak güncel sıralamayı görebilirsin.',
-              icon: Icons.cloud_off_outlined,
-              onAction: onRetry,
-            ),
-          ],
-        );
-      if (board == null || !board.isAvailable)
-        return ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            SocialNotice(
-              title: 'Bu sıralama henüz hazır değil',
-              message: 'Skorlar hazır olduğunda burada görünecek.',
-              icon: Icons.schedule_rounded,
-              onAction: onRetry,
-            ),
-          ],
-        );
-      final entries = board.entries;
-      LeaderboardEntry? mine;
-      for (final entry in entries) {
-        if (entry.uid == myUid) {
-          mine = entry;
-          break;
-        }
+  State<_Board> createState() => _BoardState();
+}
+
+class _BoardState extends State<_Board> {
+  RankedTier? _selectedTier;
+  LeaderboardEntry? _ownOutsideEntry;
+  bool _fetchedOwn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOwnEntry();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Board oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stream != widget.stream || oldWidget.day != widget.day) {
+      _fetchedOwn = false;
+      _loadOwnEntry();
+    }
+  }
+
+  Future<void> _loadOwnEntry() async {
+    if (_fetchedOwn || widget.gateway.isGuest || widget.gateway.uid == null) {
+      return;
+    }
+    _fetchedOwn = true;
+    try {
+      final entry = await widget.gateway.fetchOwnEntry(
+        widget.scope,
+        widget.day,
+      );
+      if (!mounted) return;
+      if (entry != null) {
+        widget.onMyEntrySeen(entry);
+        setState(() => _ownOutsideEntry = entry);
       }
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-        children: [
-          SocialHero(
-            icon: Icons.emoji_events_outlined,
-            eyebrow: _period(board),
-            title: switch (scope) {
-              LeaderboardScope.daily => 'Bugünün en iyileri.',
-              LeaderboardScope.weekly => 'İstikrar kazandırır.',
-              LeaderboardScope.global => 'Rekabetin zirvesi.',
-            },
-            message: switch (scope) {
-              LeaderboardScope.daily => 'Günlük mücadeledeki en iyi skorlar.',
-              LeaderboardScope.weekly =>
-                'Her günün en iyi skorunun haftalık toplamı.',
-              LeaderboardScope.global =>
-                'Dereceli online maçlardaki Elo puanına göre sıralama.',
-            },
-            footer: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const SocialStatus('İlk 100'),
-                if (board.serverValidated)
-                  const SocialStatus('Doğrulanmış skorlar'),
-                IconButton(
-                  tooltip: 'Sıralamayı yenile',
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-              ],
+    } catch (_) {
+      // Optional outside-top-100 lookup never blocks the board.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final myUid = widget.gateway.uid;
+    final isGuest = widget.gateway.isGuest;
+    return StreamBuilder<LeaderboardSnapshot>(
+      stream: widget.stream,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData && !snapshot.hasError) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final board = snapshot.data;
+        if (snapshot.hasError) {
+          return ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              SocialNotice(
+                title: 'Sıralama yenilenemedi',
+                message:
+                    'Bağlantın kesilmiş olabilir. Yeniden bağlanarak güncel sıralamayı görebilirsin.',
+                icon: Icons.cloud_off_outlined,
+                onAction: widget.onRetry,
+              ),
+            ],
+          );
+        }
+        if (board == null || !board.isAvailable) {
+          return ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              SocialNotice(
+                title: 'Bu sıralama henüz hazır değil',
+                message: 'Skorlar hazır olduğunda burada görünecek.',
+                icon: Icons.schedule_rounded,
+                onAction: widget.onRetry,
+              ),
+            ],
+          );
+        }
+
+        final entries = board.entries;
+        LeaderboardEntry? mine;
+        for (final entry in entries) {
+          if (myUid != null && entry.uid == myUid) {
+            mine = entry;
+            widget.onMyEntrySeen(entry);
+            break;
+          }
+        }
+        final effectiveMine = mine ?? _ownOutsideEntry;
+
+        final filtered = _selectedTier == null
+            ? entries
+            : entries
+                  .where(
+                    (e) =>
+                        RankedTier.forLeaderboardValue(e.value, widget.scope) ==
+                        _selectedTier,
+                  )
+                  .toList(growable: false);
+
+        return Column(
+          children: [
+            _TierFilterStrip(
+              selected: _selectedTier,
+              onSelect: (tier) => setState(() => _selectedTier = tier),
             ),
-          ),
-          const SizedBox(height: 20),
-          if (entries.isEmpty)
-            const SocialNotice(
-              title: 'İlk skor henüz gelmedi',
-              message:
-                  'Bir maç tamamla; skorun doğrulandığında sıralamada yer alabilir.',
-              icon: Icons.flag_outlined,
-            )
-          else ...[
-            PitchPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 children: [
-                  Text(
-                    'Senin yerin',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  if (mine != null)
-                    Wrap(
-                      spacing: 12,
+                  SocialHero(
+                    icon: Icons.emoji_events_outlined,
+                    eyebrow: _period(board),
+                    title: switch (widget.scope) {
+                      LeaderboardScope.daily => 'Bugünün en iyileri.',
+                      LeaderboardScope.weekly => 'İstikrar kazandırır.',
+                      LeaderboardScope.global => 'Rekabetin zirvesi.',
+                    },
+                    message: switch (widget.scope) {
+                      LeaderboardScope.daily =>
+                        'Günlük mücadeledeki en iyi skorlar.',
+                      LeaderboardScope.weekly =>
+                        'Her günün en iyi skorunun haftalık toplamı.',
+                      LeaderboardScope.global =>
+                        'Dereceli online maçlardaki Elo puanına göre sıralama.',
+                    },
+                    footer: Wrap(
+                      spacing: 8,
                       runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(
-                          '#${mine.rank}',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                        ),
-                        Text(
-                          _score(mine, scope),
-                          style: Theme.of(context).textTheme.headlineSmall,
+                        const SocialStatus('İlk 100'),
+                        if (board.serverValidated)
+                          const SocialStatus('Doğrulanmış skorlar'),
+                        IconButton(
+                          tooltip: 'Sıralamayı yenile',
+                          onPressed: widget.onRetry,
+                          icon: const Icon(Icons.refresh_rounded),
                         ),
                       ],
-                    )
-                  else
-                    Text(
-                      'Gösterilen ilk 100 içinde görünmüyorsun. Bu, toplam sıralamanın olmadığı anlamına gelmez.',
-                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                ],
-              ),
-            ),
-            const PitchSectionTitle('Zirvedeki oyuncular'),
-            LayoutBuilder(
-              builder: (context, box) {
-                final compact =
-                    box.maxWidth < 340 ||
-                    MediaQuery.textScalerOf(context).scale(14) > 19;
-                final first = entries.take(3).toList();
-                if (compact)
-                  return Column(
-                    children: [
-                      for (final entry in first)
+                  ),
+                  const SizedBox(height: 16),
+                  if (entries.isEmpty)
+                    const SocialNotice(
+                      title: 'İlk skor henüz gelmedi',
+                      message:
+                          'Bir maç tamamla; skorun doğrulandığında sıralamada yer alabilir.',
+                      icon: Icons.flag_outlined,
+                    )
+                  else if (filtered.isEmpty)
+                    SocialNotice(
+                      title: 'Bu kümede henüz oyuncu yok',
+                      message:
+                          '${_selectedTier!.label} kümesinde gösterilen ilk 100 içinde kayıt bulunmuyor.',
+                      icon: Icons.filter_list_off_rounded,
+                      actionLabel: 'Tümünü Göster',
+                      onAction: () => setState(() => _selectedTier = null),
+                    )
+                  else if (_selectedTier == null) ...[
+                    HubSectionHeader(
+                      'Zirvedeki oyuncular',
+                      icon: Icons.military_tech_outlined,
+                      iconColor: hubAmber(context),
+                      trailing: Text('CANLI SIRALAMA', style: hubCaps(context)),
+                    ),
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final compact =
+                            box.maxWidth < 340 ||
+                            MediaQuery.textScalerOf(context).scale(14) > 19;
+                        final first = filtered.take(3).toList();
+                        if (compact) {
+                          return Column(
+                            children: [
+                              for (final entry in first)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: _RankRow(
+                                    entry: entry,
+                                    scope: widget.scope,
+                                    isMe: entry.uid == myUid,
+                                  ),
+                                ),
+                            ],
+                          );
+                        }
+                        // Runner-up, champion, third: the winner stands in the middle.
+                        final podium = first.length == 3
+                            ? [first[1], first[0], first[2]]
+                            : first;
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (var i = 0; i < podium.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 8),
+                              Expanded(
+                                child: _PodiumCard(
+                                  entry: podium[i],
+                                  scope: widget.scope,
+                                  isMe: podium[i].uid == myUid,
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                    if (filtered.length > 3) ...[
+                      HubSectionHeader(
+                        'Sıralama',
+                        trailing: Text(
+                          widget.scope == LeaderboardScope.global
+                              ? 'ELO'
+                              : 'PUAN DURUMU',
+                          style: hubCaps(context),
+                        ),
+                      ),
+                      for (final entry in filtered.skip(3))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: _RankRow(
                             entry: entry,
-                            scope: scope,
+                            scope: widget.scope,
                             isMe: entry.uid == myUid,
                           ),
                         ),
                     ],
-                  );
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < first.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: _PodiumCard(
-                          entry: first[i],
-                          scope: scope,
-                          isMe: first[i].uid == myUid,
+                  ] else ...[
+                    HubSectionHeader(
+                      '${_selectedTier!.label} Kümesi',
+                      trailing: Text(
+                        '${filtered.length} OYUNCU',
+                        style: hubCaps(context),
+                      ),
+                    ),
+                    for (final entry in filtered)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _RankRow(
+                          entry: entry,
+                          scope: widget.scope,
+                          isMe: entry.uid == myUid,
                         ),
                       ),
-                    ],
                   ],
-                );
-              },
-            ),
-            if (entries.length > 3) ...[
-              const PitchSectionTitle('Sıralama'),
-              for (final entry in entries.skip(3))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _RankRow(
-                    entry: entry,
-                    scope: scope,
-                    isMe: entry.uid == myUid,
+                  const SizedBox(height: 16),
+                  Text(
+                    'Skorlar yenilendikçe liste otomatik güncellenir.',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-                ),
-            ],
+                ],
+              ),
+            ),
+            _PinnedMyRankBar(
+              scope: widget.scope,
+              mine: effectiveMine,
+              isGuest: isGuest,
+              onOpenSignIn: widget.onOpenSignIn,
+            ),
           ],
-          const SizedBox(height: 20),
-          Text(
-            'Skorlar yenilendikçe liste otomatik güncellenir.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      );
-    },
-  );
+        );
+      },
+    );
+  }
+
   String _period(LeaderboardSnapshot board) {
-    if (scope == LeaderboardScope.global) return 'GENEL · ELO';
-    if (scope == LeaderboardScope.weekly) {
+    if (widget.scope == LeaderboardScope.global) return 'GENEL · ELO';
+    if (widget.scope == LeaderboardScope.weekly) {
       final parts = board.periodKey.split('-W');
       return parts.length == 2
           ? '${parts.first} · ${int.tryParse(parts.last) ?? parts.last}. HAFTA'
@@ -337,48 +498,396 @@ class _Board extends StatelessWidget {
   }
 }
 
+class _TierFilterStrip extends StatelessWidget {
+  const _TierFilterStrip({required this.selected, required this.onSelect});
+
+  final RankedTier? selected;
+  final ValueChanged<RankedTier?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+
+    Widget chip({
+      required Key chipKey,
+      required String label,
+      required bool active,
+      required VoidCallback onTap,
+      RankedTier? tier,
+    }) {
+      final palette = tier == null
+          ? null
+          : RankedTierPalette.of(tier, p, dark: dark);
+      final bg = active
+          ? (palette?.surface ?? p.tint)
+          : p.surface;
+      final border = active
+          ? (palette?.primary ?? p.accent)
+          : p.border;
+      final fg = active ? (palette?.foreground ?? p.accent) : p.muted;
+
+      return Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          key: chipKey,
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: border, width: active ? 1.3 : 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (tier != null) ...[
+                  RankedTierEmblem(
+                    tier: tier,
+                    size: 13,
+                    color: palette!.primary,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  label,
+                  style: text.labelSmall?.copyWith(
+                    color: fg,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      key: const ValueKey('leaderboard-tier-filter-strip'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      decoration: BoxDecoration(
+        color: p.background,
+        border: Border(bottom: BorderSide(color: p.border)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            chip(
+              chipKey: const ValueKey('leaderboard-tier-chip-all'),
+              label: 'Tümü',
+              active: selected == null,
+              onTap: () => onSelect(null),
+            ),
+            for (final tier in RankedTier.values) ...[
+              const SizedBox(width: 8),
+              chip(
+                chipKey: ValueKey('leaderboard-tier-chip-${tier.id}'),
+                label: tier.label,
+                tier: tier,
+                active: selected == tier,
+                onTap: () => onSelect(tier),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pinned bottom Ortak Saha bar displaying the player's own live rank or guest CTA.
+class _PinnedMyRankBar extends StatelessWidget {
+  const _PinnedMyRankBar({
+    required this.scope,
+    required this.mine,
+    required this.isGuest,
+    required this.onOpenSignIn,
+  });
+
+  final LeaderboardScope scope;
+  final LeaderboardEntry? mine;
+  final bool isGuest;
+  final VoidCallback onOpenSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final me = mine;
+    final tight =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(10) > 13;
+
+    return Container(
+      key: const ValueKey('leaderboard-pinned-my-rank'),
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(tight ? 12 : 16, 10, tight ? 12 : 16, 12),
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border(
+          top: BorderSide(color: p.accent.withValues(alpha: 0.45), width: 1.2),
+        ),
+      ),
+      child: isGuest
+          ? Row(
+              children: [
+                Icon(Icons.person_outline_rounded, color: p.accent, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Senin sıran',
+                        style: text.labelSmall?.copyWith(
+                          color: p.accent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Sıralamaya girmek için giriş yap',
+                        style: text.bodySmall?.copyWith(color: p.text),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const ValueKey('leaderboard-guest-signin-btn'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PitchColors.lime,
+                    foregroundColor: PitchColors.onAction,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 36),
+                  ),
+                  onPressed: onOpenSignIn,
+                  child: const Text('Giriş Yap'),
+                ),
+              ],
+            )
+          : me != null
+          ? Builder(
+              builder: (_) {
+                final tier = RankedTier.forLeaderboardValue(me.value, scope);
+                return Row(
+                  children: [
+                    Container(
+                      constraints: BoxConstraints(minWidth: tight ? 36 : 42),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.tint,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: p.accent.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        me.rank > 0 ? '#${me.rank}' : '100+',
+                        textAlign: TextAlign.center,
+                        style: text.labelMedium?.copyWith(
+                          color: p.accent,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: tight ? 8 : 10),
+                    CosmeticAvatarFrame(
+                      avatarId: me.avatarId ?? 'starter_ball',
+                      frameId: me.frameId ?? '',
+                      radius: tight ? 15 : 17,
+                    ),
+                    SizedBox(width: tight ? 8 : 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            me.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          RankedTierBadge(tier: tier, compact: true),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          groupedNumber(me.value),
+                          style: text.titleSmall?.copyWith(
+                            color: p.limeInk,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        Text(
+                          _unit(scope),
+                          style: text.labelSmall?.copyWith(color: p.muted),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            )
+          : Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: p.accent,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Senin sıran',
+                        style: text.labelSmall?.copyWith(
+                          color: p.accent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Gösterilen ilk 100 içinde görünmüyorsun. Maç tamamladığında sıran burada sabitlenir.',
+                        style: text.bodySmall?.copyWith(color: p.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
 class _PodiumCard extends StatelessWidget {
   const _PodiumCard({
     required this.entry,
     required this.scope,
     required this.isMe,
   });
+
   final LeaderboardEntry entry;
   final LeaderboardScope scope;
   final bool isMe;
+
   @override
-  Widget build(BuildContext context) => PitchPanel(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
-    child: Column(
-      children: [
-        Icon(
-          Icons.emoji_events_rounded,
-          color: entry.rank == 1
-              ? const Color(0xFFB8892D)
-              : Theme.of(context).colorScheme.primary,
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    final champion = entry.rank == 1;
+    final medalColor = switch (entry.rank) {
+      1 => dark ? PitchColors.goldBright : p.gold,
+      2 => dark ? const Color(0xFFB7C5D3) : const Color(0xFF64748B),
+      _ => dark ? const Color(0xFFD08C60) : const Color(0xFF9C5B33),
+    };
+    final tier = RankedTier.forLeaderboardValue(entry.value, scope);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        decoration: BoxDecoration(
+          color: champion ? medalColor.withValues(alpha: dark ? 0.10 : 0.07) : p.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: champion ? medalColor.withValues(alpha: 0.7) : p.border,
+            width: champion ? 1.4 : 1,
+          ),
         ),
-        const SizedBox(height: 8),
-        Text('#${entry.rank}', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 10),
-        UserAvatarBadge(avatarId: entry.avatarId ?? 'starter_ball', radius: 24),
-        const SizedBox(height: 12),
-        Text(
-          entry.displayName,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleSmall,
+        child: Column(
+          children: [
+            // Thin Ortak Saha metallic top ribbon for top 3 (gold / silver / bronze).
+            Container(height: 3, color: medalColor),
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: champion ? 16 : 12,
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '#${entry.rank}',
+                    style: text.labelLarge?.copyWith(
+                      color: medalColor,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  if (champion)
+                    Text('ZİRVE', style: hubCaps(context, color: medalColor)),
+                  const SizedBox(height: 8),
+                  CosmeticAvatarFrame(
+                    avatarId: entry.avatarId ?? 'starter_ball',
+                    frameId: entry.frameId ?? '',
+                    radius: champion ? 24 : 21,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    entry.displayName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: text.titleSmall,
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: RankedTierBadge(tier: tier, compact: true),
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      groupedNumber(entry.value),
+                      style: (champion ? text.titleLarge : text.titleMedium)
+                          ?.copyWith(
+                            color: champion ? p.limeInk : p.accent,
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                  ),
+                  Text(
+                    _unit(scope),
+                    style: text.labelSmall?.copyWith(color: p.muted),
+                  ),
+                  if (isMe) ...[
+                    const SizedBox(height: 6),
+                    const SocialStatus('Sen'),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          _score(entry, scope),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
-        if (isMe) ...[const SizedBox(height: 8), const SocialStatus('Sen')],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _RankRow extends StatelessWidget {
@@ -387,56 +896,116 @@ class _RankRow extends StatelessWidget {
     required this.scope,
     required this.isMe,
   });
+
   final LeaderboardEntry entry;
   final LeaderboardScope scope;
   final bool isMe;
+
   @override
-  Widget build(BuildContext context) => PitchPanel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            UserAvatarBadge(
-              avatarId: entry.avatarId ?? 'starter_ball',
-              radius: 22,
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    final tier = RankedTier.forLeaderboardValue(entry.value, scope);
+    final tight =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(10) > 13;
+    final rankAccent = switch (entry.rank) {
+      1 => dark ? PitchColors.goldBright : p.gold,
+      2 => dark ? const Color(0xFFB7C5D3) : const Color(0xFF64748B),
+      3 => dark ? const Color(0xFFD08C60) : const Color(0xFF9C5B33),
+      _ => p.limeInk,
+    };
+
+    return Container(
+      padding: tight
+          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
+          : const EdgeInsets.fromLTRB(12, 11, 14, 11),
+      decoration: BoxDecoration(
+        color: isMe ? p.tint : p.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isMe
+              ? p.accent.withValues(alpha: .6)
+              : entry.rank <= 3
+              ? rankAccent.withValues(alpha: .45)
+              : p.border,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            constraints: BoxConstraints(minWidth: tight ? 34 : 40),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: BoxDecoration(
+              color: p.raised,
+              borderRadius: BorderRadius.circular(10),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                entry.displayName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium,
+            child: Text(
+              '#${entry.rank}',
+              textAlign: TextAlign.center,
+              style: text.labelLarge?.copyWith(color: rankAccent),
+            ),
+          ),
+          SizedBox(width: tight ? 8 : 10),
+          CosmeticAvatarFrame(
+            avatarId: entry.avatarId ?? 'starter_ball',
+            frameId: entry.frameId ?? '',
+            radius: tight ? 16 : 18,
+          ),
+          SizedBox(width: tight ? 8 : 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      entry.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium,
+                    ),
+                    if (isMe) const SocialStatus('Sen'),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    RankedTierBadge(tier: tier, compact: true),
+                    if (scope == LeaderboardScope.weekly &&
+                        entry.daysPlayed != null)
+                      Text(
+                        '${entry.daysPlayed} gün oynadı',
+                        style: text.bodySmall?.copyWith(color: p.muted),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(groupedNumber(entry.value), style: text.titleMedium),
+              Text(
+                _unit(scope),
+                style: text.labelSmall?.copyWith(color: p.muted),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SocialStatus('#${entry.rank}'),
-            if (isMe) const SocialStatus('Sen'),
-            Text(
-              _score(entry, scope),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ],
-        ),
-        if (scope == LeaderboardScope.weekly && entry.daysPlayed != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            '${entry.daysPlayed} gün oynadı',
-            style: Theme.of(context).textTheme.bodySmall,
+            ],
           ),
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-String _score(LeaderboardEntry entry, LeaderboardScope scope) =>
-    '${entry.value} ${scope == LeaderboardScope.global ? 'Elo' : 'puan'}';
+String _unit(LeaderboardScope scope) =>
+    scope == LeaderboardScope.global ? 'Elo' : 'puan';

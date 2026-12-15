@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Cross-runtime fixtures: raw V4 -> Dart solo models versus private PvP catalog."""
-import gzip, json, pathlib, random, re, sqlite3, subprocess, sys
+import gzip, json, pathlib, random, re, sqlite3, subprocess, sys, tempfile
 from build_catalog import ROOT, DB, country, key, position_group
 
 catalog = json.loads(gzip.decompress((ROOT/'functions/config/pvp_catalog.json.gz').read_bytes()))
-c = sqlite3.connect(f'file:{DB}?mode=ro', uri=True); c.row_factory = sqlite3.Row
+_tmp_db = None
+if DB.exists():
+    _db_path = DB
+else:
+    _tmp_db = tempfile.NamedTemporaryFile(suffix='.sqlite')
+    _tmp_db.write(gzip.decompress(DB.with_suffix('.sqlite.gz').read_bytes())); _tmp_db.flush()
+    _db_path = pathlib.Path(_tmp_db.name)
+c = sqlite3.connect(f'file:{_db_path}?mode=ro', uri=True); c.row_factory = sqlite3.Row
 source = {str(r['id']):dict(r) for r in c.execute('select p.*,pr.detailed_position from players p left join profiles pr on pr.player_id=p.id')}
 script = '''const E=require('./functions/pvp_engine'),c=E.catalog;const cases=[];
 for(let i=0;i<8;i++) {
@@ -40,11 +47,11 @@ for i in sorted(ids,key=int):
     club_ids.update(clubs);club_ids.update(x['clubId'] for x in timeline)
 clubs=[{'id':i,'name':catalog['clubs'][str(i)]['name'],'league':catalog['clubs'][str(i)]['league'],
   'country':catalog['clubs'][str(i)]['country']} for i in sorted(club_ids) if str(i) in catalog['clubs']]
-block=(ROOT/'lib/utils/country_names.dart').read_text().split('_aliases = {',1)[1].split('};',1)[0]
+block=(ROOT/'lib/utils/country_names.dart').read_text(encoding='utf-8').split('_aliases = {',1)[1].split('};',1)[0]
 aliases=[m.group(2) for m in re.finditer(r"(['\"])(.*?)\1\s*:",block)]
 body=json.dumps({'year':catalog['ratingYear'],'version':catalog['version'],'clubs':clubs,'players':players,
   'cases':cases,'countryAliases':[{'raw':x,'expected':country(x)} for x in aliases]},ensure_ascii=False,indent=2)+'\n'
 output=ROOT/'tools/pvp/fixtures/parity.json'
-if '--check' in sys.argv: assert output.read_text()==body,'PvP cross-runtime vector drift'
-else: output.parent.mkdir(exist_ok=True);output.write_text(body)
+if '--check' in sys.argv: assert output.read_text(encoding='utf-8')==body,'PvP cross-runtime vector drift'
+else: output.parent.mkdir(exist_ok=True);output.write_text(body,encoding='utf-8',newline='\n')
 print(f'{len(players)} real V4 players, {len(cases)} team powers, {len(aliases)} country aliases')
