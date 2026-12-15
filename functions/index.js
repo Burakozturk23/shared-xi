@@ -8379,11 +8379,19 @@ async function lbMissionV3Claim(db, uid, missionId, config, periodKey) {
   const economy = await lbSettlePendingRewards(db, uid, "missionState/" + uid);
   const supportBonus = outcome.item.id === "daily_bonus" ?
     await lbGrantAllMissionsBonus(db, uid, outcome.periodKey) : null;
+  const awardedCrate = outcome.item.id === "daily_bonus" ?
+    await lbMatchCratesService().grantMatchCrate(
+        uid,
+        "mission_daily_bonus__" + outcome.periodKey,
+        "daily_mission",
+        outcome.periodKey,
+    ) : null;
   const profile = await lbMissionProject(db, uid, lbMissionState(tx.snapshot.val(), now), config);
   const settledAmount = economy.claims["mission_reward__" + outcome.sourceId]?.amount || outcome.claim.rewardCoins;
   return {granted: outcome.claim.nonce === nonce, alreadyClaimed: outcome.claim.nonce !== nonce,
     amount: settledAmount, walletCoins: economy.balances.coins, profile,
-    missionId, periodKey: outcome.periodKey, supportBonus};
+    missionId, periodKey: outcome.periodKey, supportBonus,
+    ...(awardedCrate ? {awardedCrate} : {})};
 }
 async function lbMissionRecordEvents(db, uid, events) {
   if (!events.length || !await lbAchievementEligible(db, uid)) return;
@@ -8578,6 +8586,7 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
   updates["rewardClaims/" + uid] = null;
   updates["inventory/" + uid] = null;
   updates["metaBoosts/" + uid] = null;
+  updates["matchCrateState/" + uid] = null;
   updates["premiumState/" + uid] = null;
   updates["premiumEntitlements/" + uid] = null;
 
@@ -9105,6 +9114,8 @@ function lbRewardedService() {
         lbDailyStreakService().settleRepair(uid, receipt) : lbDailyMatchesService().settleReward(uid, receipt),
       prepareFreeReward: (uid, placement) => lbFreeRewardsService().prepareReward(uid, placement),
       settleFreeReward: (uid, receipt) => lbFreeRewardsService().settleReward(uid, receipt),
+      prepareCrateReward: (uid, context) => lbMatchCratesService().prepareAdSpeedup(uid, context),
+      settleCrateReward: (uid, receipt) => lbMatchCratesService().settleAdSpeedup(uid, receipt),
       units: require("./config/admob.units.json"),
       now: () => Date.now(),
       grantCoins: (uid, id, source, placement, amount, configId) =>
@@ -10708,6 +10719,8 @@ function lbDailyStreakService() {
     });
     await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
   },
+  grantCrate: async (uid, id, reward) =>
+    lbMatchCratesService().grantMatchCrate(uid, "streak_crate__" + id, "streak_milestone", reward?.day || id),
   consumeStreakShield: async (uid, missedDay) => {
     const MB = require("./meta_boosts");
     let result = {consumed: false, replayed: false};
@@ -10913,7 +10926,19 @@ async function lbSettleBotMatch(room, kind, rewarded) {
   if (created && finished && participated && await lbAchievementEligible(db, human)) {
     await lbMissionRecordRanked(db, human, mode, room.id, result, settlement.settledAt, "bot_settlement");
   }
-  return {[human]: reward, [room.guest]: {status: "none", coins: 0, xp: 0, eloDelta: 0, bot: true}};
+  let awardedCrate = null;
+  if (finished && participated && result === "win" && await lbAchievementEligible(db, human)) {
+    awardedCrate = await lbMatchCratesService().grantMatchCrate(
+        human,
+        `bot_crate__${mode}__${room.id}__${human}`,
+        "pvp_win",
+        room.id,
+    );
+  }
+  return {
+    [human]: {...reward, ...(awardedCrate ? {awardedCrate} : {})},
+    [room.guest]: {status: "none", coins: 0, xp: 0, eloDelta: 0, bot: true},
+  };
 }
 async function lbSettlePvp(room, policy) {
   if (room.bot) {
@@ -10970,10 +10995,21 @@ async function lbSettlePvp(room, policy) {
     return s;
   });
   const s = tx.snapshot.val(); const result = s.settlements[mode][room.id].rewards;
+  const enriched = {};
   for (const uid of users) {
     const reward = result[uid]; const id = `pvp__${mode}__${room.id}__${uid}`;
     if (reward.coins > 0) await lbProgressionGrantCoins(db, uid, id, "ranked_match", room.id, reward.coins, "pvp-v1");
     if (reward.xp > 0) await lbCareerTransferGrantXp(uid, id, reward.xp);
+    let awardedCrate = null;
+    if (reward.result === "win" && s.settlements[mode][room.id]?.participants?.[uid] !== false) {
+      awardedCrate = await lbMatchCratesService().grantMatchCrate(
+          uid,
+          `pvp_crate__${mode}__${room.id}__${uid}`,
+          "pvp_win",
+          room.id,
+      );
+    }
+    enriched[uid] = {...reward, ...(awardedCrate ? {awardedCrate} : {})};
     if (s.profiles?.[uid]) {
       const user = (await db.ref("users/" + uid).get()).val() || {};
       const latest = lbRankedProfile((await db.ref("rankedState/profiles/" + uid).get()).val());
@@ -10987,7 +11023,7 @@ async function lbSettlePvp(room, policy) {
       await db.ref().update(updates);
     }
   }
-  return result;
+  return enriched;
 }
 // Name search trusts a link for a minute (a search only lists names), so each
 // keystroke skips the Auth lookup; moves always check the link live.
@@ -11097,6 +11133,18 @@ exports.spinDailyWheel = lbFreeRewardsCallable(
     (svc, uid, platform) => svc.spinWheel(uid, platform),
 );
 
+function lbMatchCratesService() {
+  const db = getDatabase();
+  return require("./match_crates").createService({
+    db,
+    normalizeWallet: lbEconomyState,
+    project: lbEconomyProject,
+    settlePendingAds: (uid) => lbRewardedService().settle(uid),
+    HttpsError: httpsV2.HttpsError,
+    now: () => Date.now(),
+  });
+}
+
 function lbMetaBoostsService() {
   const db = getDatabase();
   return require("./meta_boosts").createService({
@@ -11106,6 +11154,7 @@ function lbMetaBoostsService() {
     isPro: async (uid) => lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), Date.now()).active,
     HttpsError: httpsV2.HttpsError,
     seasonPass: require("./season_pass"),
+    matchCrates: lbMatchCratesService(),
     now: () => Date.now(),
   });
 }
@@ -11118,4 +11167,29 @@ exports.getMetaBoosts = lbGuardedOnCall({region: "europe-west1", maxInstances: 2
 exports.activateMetaBoost = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbMetaBoostsService().activateMetaBoost(request.auth.uid, request.data || {});
+});
+
+exports.getMatchCrates = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbMatchCratesService().getMatchCrates(request.auth.uid);
+});
+
+exports.startMatchCrateUnlock = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbMatchCratesService().startMatchCrateUnlock(request.auth.uid, request.data || {});
+});
+
+exports.openMatchCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbMatchCratesService().openMatchCrate(request.auth.uid, request.data || {});
+});
+
+exports.instantOpenMatchCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbMatchCratesService().instantOpenMatchCrate(request.auth.uid, request.data || {});
+});
+
+exports.speedupMatchCrateWithAd = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  lbRequireGoogleLinked(request);
+  return lbMatchCratesService().speedupMatchCrateWithAd(request.auth.uid, request.data || {});
 });

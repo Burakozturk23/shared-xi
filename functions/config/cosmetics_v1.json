@@ -1088,6 +1088,20 @@
         "emote_ay_yildiz_selam",
         "emote_sampiyon_taci"
       ]
+    },
+    {
+      "crateId": "crate_tactics",
+      "title": "Taktik Kasası",
+      "subtitle": "Anında açılır · 1 garantili Meta Takviye + maç içi destek & Link Coin",
+      "rarity": "epic",
+      "priceCoins": 180,
+      "kind": "tactics",
+      "tierWeights": {
+        "rare": 58,
+        "epic": 32,
+        "legendary": 10
+      },
+      "pool": []
     }
   ]
 }

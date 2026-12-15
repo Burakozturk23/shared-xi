@@ -7,8 +7,8 @@ const THREE_HINTS = ["burst_survival_hint", "fake_club_hint", "mystery_hint", "c
   "letter11_hint", "vault_hint"];
 const PLACEMENTS = new Set(["loto_result", "cinko_result", "team_race_result", "random_five_result",
   "grid_result", "daily_hint", "daily_double", "daily_streak", "free_rewards_daily_bonus", "free_gift_ad",
-  "piggy_bank_double", "story_hint", "story_double", "what_if_hint", "what_if_double", "energy_refill",
-  "quiz_hint", ...THREE_HINTS]);
+  "piggy_bank_double", "match_crate_speedup", "story_hint", "story_double", "what_if_hint", "what_if_double",
+  "energy_refill", "quiz_hint", ...THREE_HINTS]);
 const FREE_REWARDS = ["free_gift_ad", "piggy_bank_double"];
 const HINT_PLACEMENTS = new Set([...THREE_HINTS, "daily_hint", "quiz_hint", "story_hint", "what_if_hint"]);
 // Retained legacy tickets count toward the same Istanbul-day assistance budget.
@@ -71,7 +71,8 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
   randomId = () => crypto.randomBytes(24).toString("hex"), prepareDailyReward, settleDailyReward,
   prepareStoryReward, settleStoryReward, prepareWhatIfReward, settleWhatIfReward,
   prepareEnergyReward, settleEnergyReward, prepareQuizReward, settleQuizReward,
-  prepareThreeReward, settleThreeReward, prepareFreeReward, settleFreeReward}) {
+  prepareThreeReward, settleThreeReward, prepareFreeReward, settleFreeReward,
+  prepareCrateReward, settleCrateReward}) {
   const ref = (uid) => db.ref("rewardedAdState/" + uid);
   async function transact(uid, change) {
     let error;
@@ -117,6 +118,9 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
       } else if (FREE_REWARDS.includes(receipt.placement)) {
         if (!settleFreeReward) continue;
         await settleFreeReward(uid, receipt);
+      } else if (receipt.placement === "match_crate_speedup") {
+        if (!settleCrateReward) continue;
+        await settleCrateReward(uid, receipt);
       } else {
         if (!linked) continue;
         await grantCoins(uid, "reward_ad__" + id, receipt.sourceType, receipt.placement,
@@ -145,7 +149,8 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
     const ticket = ticketId ? state.tickets[ticketId] : Object.values(state.tickets)
         .filter((t) => !t.placement.startsWith("daily_") && !t.placement.startsWith("story_") &&
           !t.placement.startsWith("what_if_") &&
-          !["energy_refill", "quiz_hint", ...THREE_HINTS, ...FREE_REWARDS].includes(t.placement) &&
+          !["energy_refill", "quiz_hint", "match_crate_speedup", ...THREE_HINTS, ...FREE_REWARDS]
+              .includes(t.placement) &&
           (t.status === "verified" || t.status === "pending" && t.expiresAt > time))
         .sort((a, b) => b.createdAt - a.createdAt)[0];
     return {ok: true, dayKey: key, resetTimeZone: "Europe/Istanbul", pro,
@@ -173,6 +178,10 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
           existing.context?.boostId !== context.boostId) {
         fail("invalid-argument", "Reklam destek türü eşleşmiyor.");
       }
+      if (placement === "match_crate_speedup" && context?.slotIndex != null &&
+          Number(existing.context?.slotIndex) !== Number(context.slotIndex)) {
+        fail("invalid-argument", "Reklam kasa slotu eşleşmiyor.");
+      }
     };
     const existing = Object.values(stateOf((await ref(uid).get()).val()).tickets)
         .find((t) => t.requestId === requestId);
@@ -184,16 +193,20 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
     const whatIf = placement.startsWith("what_if_");
     const story = placement.startsWith("story_") || whatIf;
     const freeReward = FREE_REWARDS.includes(placement);
-    if ((story || freeReward) && !await isLinked(uid)) fail("permission-denied", "Google hesabına bağlan.");
+    const crateSpeedup = placement === "match_crate_speedup";
+    if ((story || freeReward || crateSpeedup) && !await isLinked(uid)) {
+      fail("permission-denied", "Google hesabına bağlan.");
+    }
     const special = ["energy_refill", "quiz_hint", ...THREE_HINTS].includes(placement);
     const benefit = THREE_HINTS.includes(placement) ? await prepareThreeReward?.(uid, placement, context) :
       placement === "energy_refill" ? await prepareEnergyReward?.(uid) :
       placement === "quiz_hint" ? await prepareQuizReward?.(uid) : whatIf ? await prepareWhatIfReward?.(uid,
           placement, context) :
       story ? await prepareStoryReward?.(uid, placement, context) : freeReward ?
-      await prepareFreeReward?.(uid, placement, context) : placement.startsWith("daily_") ?
+      await prepareFreeReward?.(uid, placement, context) : crateSpeedup ?
+      await prepareCrateReward?.(uid, context) : placement.startsWith("daily_") ?
       await prepareDailyReward?.(uid, placement, context) : null;
-    if ((special || story || freeReward || placement.startsWith("daily_")) && !benefit) {
+    if ((special || story || freeReward || crateSpeedup || placement.startsWith("daily_")) && !benefit) {
       fail("failed-precondition",
           "Bonus hazır değil.");
     }
@@ -213,13 +226,17 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
     if (freeReward) {
       policy.enabled = true; policy.limit = 1; policy.configId = "free-rewards-v1";
     }
+    if (crateSpeedup) {
+      policy.enabled = true; policy.limit = 8; policy.configId = "match-crates-v1";
+    }
     const pro = !benefit?.requireVerifiedAd && await isPro(uid);
     if (!policy.enabled) fail("failed-precondition", "Bonuslar şu anda kapalı.");
     if (!pro && !policy.unitId) fail("failed-precondition", "Reklam bağlantısı henüz hazır değil.");
     const key = dayKey(time);
     // Ads that pay coins share the end-of-game bonus; streak repair and hints pay none, so
     // spending the bonus must never block them (nor they use it up).
-    const ownCount = special || freeReward || placement === "daily_streak" || HINT_PLACEMENTS.has(placement);
+    const ownCount = special || freeReward || crateSpeedup || placement === "daily_streak" ||
+      HINT_PLACEMENTS.has(placement);
     const counterKey = THREE_HINTS.includes(placement) ? key + "__solo_hints" : ownCount ? key + "__" + placement : key;
     const id = randomId();
     const state = await transact(uid, (s) => {
@@ -294,7 +311,8 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
         fail("permission-denied", "Reward ticket expired");
       }
       if (t.status === "cancelled" &&
-          ["energy_refill", "quiz_hint", ...THREE_HINTS, ...FREE_REWARDS].includes(t.placement)) {
+          ["energy_refill", "quiz_hint", "match_crate_speedup", ...THREE_HINTS, ...FREE_REWARDS]
+              .includes(t.placement)) {
         fail("permission-denied", "Reward ticket cancelled");
       }
       const transactionHash = hash(event.transaction_id);

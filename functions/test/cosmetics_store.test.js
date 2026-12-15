@@ -17,7 +17,7 @@ test("cosmetics_v1 config integrity and all references resolve cleanly", () => {
   assert.equal(victories.length, 8);
   assert.equal(emotes.length, 19);
   assert.equal(bundles.length, 8);
-  assert.equal(crates.length, 3);
+  assert.equal(crates.length, 4);
 
   const enabledOfferIds = new Set(
       storeCatalog.offers.filter((o) => o.enabled === true).map((o) => o.itemId),
@@ -99,7 +99,7 @@ test("getStoreCatalog exposes cosmetics showcase while preserving legacy contrac
   assert.equal(res.cosmetics.victories.length, 8);
   assert.equal(res.cosmetics.emotes.length, 19);
   assert.equal(res.cosmetics.bundles.length, 8);
-  assert.equal(res.cosmetics.crates.length, 3);
+  assert.equal(res.cosmetics.crates.length, 4);
   assert.ok(res.cosmetics.featuredBundle.bundleId);
 
   const deals = res.cosmetics.dailyDeals.items;
@@ -526,4 +526,53 @@ test("purchaseCosmeticItem rejects season_pass exclusives without debiting coins
     );
   }
   assert.equal(h.read("economyState/alice/balances/coins"), 2000);
+});
+
+test("openStoreCrate crate_tactics opens immediately for 180 coins with Meta Boost + support + coins", async () => {
+  const h = funded(400);
+  const catalog = await h.call("getStoreCatalog");
+  const tactics = catalog.cosmetics.crates.find((c) => c.crateId === "crate_tactics");
+  assert.ok(tactics, "crate_tactics should exist in store catalog");
+  assert.equal(tactics.priceCoins, 180);
+  assert.equal(tactics.kind, "tactics");
+  assert.equal(tactics.alwaysAvailable, true);
+
+  // Price mismatch rejected without debiting coins.
+  await assert.rejects(
+      () => h.call("openStoreCrate", {
+        crateId: "crate_tactics",
+        expectedPriceCoins: 150,
+        requestId: "req_tactics_wrong_price_01",
+      }),
+      {code: "failed-precondition"},
+  );
+  assert.equal(h.read("economyState/alice/balances/coins"), 400);
+
+  // Valid instant open.
+  const open1 = await h.call("openStoreCrate", {
+    crateId: "crate_tactics",
+    expectedPriceCoins: 180,
+    requestId: "req_tactics_open_0001",
+  });
+  assert.equal(open1.ok, true);
+  assert.equal(open1.opened, true);
+  assert.equal(open1.replayed, false);
+  assert.equal(open1.priceCoins, 180);
+  assert.ok(open1.bonusMetaBoost && open1.bonusMetaBoost.granted === true);
+  assert.ok(open1.supportReward && open1.supportReward.itemId);
+  assert.ok(open1.bonusCoins >= 25 && open1.bonusCoins <= 50);
+  const expectedBal = 400 - 180 + open1.bonusCoins + (open1.bonusMetaBoost.convertedCoins || 0) +
+    (open1.supportReward.overflowCoins || 0);
+  assert.equal(open1.coins, expectedBal);
+  assert.equal(h.read("economyState/alice/balances/coins"), expectedBal);
+
+  // Replay is idempotent.
+  const replay = await h.call("openStoreCrate", {
+    crateId: "crate_tactics",
+    expectedPriceCoins: 180,
+    requestId: "req_tactics_open_0001",
+  });
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.opened, false);
+  assert.equal(h.read("economyState/alice/balances/coins"), expectedBal);
 });

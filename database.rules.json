@@ -286,6 +286,10 @@
         ".write": false
       }
     },
+    "matchCrateState": {
+      ".read": false,
+      ".write": false
+    },
     "premiumState": {
       ".read": false,
       ".write": false

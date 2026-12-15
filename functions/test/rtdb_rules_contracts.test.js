@@ -193,6 +193,8 @@ test("achievement projections are owner-readable and server-write-only", () => {
 test("economy state is private and all client projections are server-owned", () => {
   assert.equal(rules.economyState[".read"], false);
   assert.equal(rules.economyState[".write"], false);
+  assert.equal(rules.matchCrateState[".read"], false);
+  assert.equal(rules.matchCrateState[".write"], false);
 
   for (const root of [
     "walletBalances",

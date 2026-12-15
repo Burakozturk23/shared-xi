@@ -15,6 +15,7 @@ import '../services/game_error.dart';
 import '../app/app_feedback.dart';
 import '../app/game_audio.dart';
 import '../app/route_appearance.dart';
+import '../models/match_crate_models.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/pvp_service.dart';
 import '../services/telemetry_service.dart';
@@ -33,6 +34,7 @@ import '../widgets/stadium_backdrop.dart';
 import '../models/cosmetics_models.dart';
 import '../widgets/cosmetic_frame.dart';
 import '../widgets/matchday_emote.dart';
+import '../widgets/matchday_rarity.dart';
 import '../widgets/matchday_victory_overlay.dart';
 import '../widgets/matchday_victory_stage.dart';
 import '../widgets/matchday_vs_banner.dart';
@@ -2165,6 +2167,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     final setOver = set.active && set.over;
     final verified = ranked && reward['status'] != 'pending';
     final elo = (reward['eloDelta'] as num? ?? 0).toInt();
+    final awardedCrate = AwardedMatchCrateNotice.tryParse(
+      reward['awardedCrate'],
+    );
     final winMeta = _winnerPostMatch();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2225,11 +2230,88 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             notes: [
               if ('${room['reason'] ?? ''}'.isNotEmpty) '${room['reason']}',
               if (verified) 'Elo ${elo > 0 ? '+' : ''}$elo',
+              if (awardedCrate != null && awardedCrate.full)
+                'Kasa rafın dolu (4/4)',
               if (ranked && !verified) 'Sonuç ve ödül doğrulaması bekleniyor.',
               if (!ranked) 'Dostluk maçı · Elo ve ödül yok',
             ],
           ),
         ),
+        if (awardedCrate != null && awardedCrate.granted)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Builder(
+              builder: (ctx) {
+                final p = PitchColors.of(ctx);
+                final dark = Theme.of(ctx).brightness == Brightness.dark;
+                final rStyle = MatchdayRarityStyle.fromKey(
+                  awardedCrate.rarity,
+                  p,
+                  dark: dark,
+                );
+                return Container(
+                  key: const ValueKey('pvp-awarded-crate-badge'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: rStyle.borderColor.withValues(alpha: 0.7),
+                      width: 1.3,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: rStyle.badgeBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: rStyle.borderColor.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.inventory_2_rounded,
+                          size: 22,
+                          color: rStyle.badgeFg,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'YENİ KASA KAZANILDI!',
+                              style: Theme.of(ctx).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: rStyle.badgeFg,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.7,
+                                  ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${awardedCrate.title} · ${formatCrateDurationShort(awardedCrate.durationMs)}',
+                              style: Theme.of(ctx).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              "Arena Lobisi'ndeki kasa rafına eklendi",
+                              style: Theme.of(ctx).textTheme.bodySmall
+                                  ?.copyWith(color: p.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
         if (set.active) ...[
           OnlineSeriesStrip(
             series: set,

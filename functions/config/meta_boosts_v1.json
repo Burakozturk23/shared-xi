@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "defaultDurationMs": 86400000,
   "boosts": [
     {
@@ -78,6 +78,28 @@
       "maxStock": 2,
       "overflowCoins": 120,
       "description": "24 saat boyunca geçiş ve banner reklamlarını kapatır."
+    },
+    {
+      "id": "meta_crate_speedup",
+      "title": "Kasa Hızlandırıcı",
+      "shortTitle": "Kasa -2s",
+      "rarity": "common",
+      "kind": "instant",
+      "durationMs": 0,
+      "maxStock": 5,
+      "overflowCoins": 25,
+      "description": "Aktif açılan maç kasasının kalan süresinden 2 saat düşer."
+    },
+    {
+      "id": "meta_crate_upgrade",
+      "title": "Kasa Yükseltme",
+      "shortTitle": "Kasa Yükselt",
+      "rarity": "epic",
+      "kind": "instant",
+      "durationMs": 0,
+      "maxStock": 3,
+      "overflowCoins": 80,
+      "description": "Seçili slottaki maç kasasını bir üst kademeye yükseltir."
     }
   ]
 }

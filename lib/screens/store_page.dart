@@ -406,7 +406,9 @@ class _StorePageState extends State<StorePage> {
       );
       if (!mounted) return;
       final old = _data!;
-      final nextInv = {...old.inventory, openedResult.rewardItemId: openedResult.item};
+      final nextInv = openedResult.isTacticsCrate
+          ? old.inventory
+          : {...old.inventory, openedResult.rewardItemId: openedResult.item};
       setState(() {
         _data = old.copyWith(
           wallet: EconomyWallet(
@@ -1409,7 +1411,7 @@ class _StorePageState extends State<StorePage> {
                       !_busy &&
                       !_loading &&
                       showcase.serverBacked &&
-                      crate.unownedCount > 0 &&
+                      (crate.isTactics || crate.unownedCount > 0) &&
                       d.wallet.coins >= crate.priceCoins;
                   return MatchdayRarityCard(
                     key: ValueKey('store-crate-${crate.crateId}'),
@@ -1473,7 +1475,7 @@ class _StorePageState extends State<StorePage> {
                               onPressed: canOpen ? () => unawaited(_openCrate(crate)) : null,
                               icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                               label: Text(
-                                crate.unownedCount == 0
+                                !crate.isTactics && crate.unownedCount == 0
                                     ? 'Tamamlandı'
                                     : 'Aç · ${crate.priceCoins} Coin',
                               ),

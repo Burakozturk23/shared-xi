@@ -268,6 +268,7 @@ class StoreService {
     final reward = _map(data['reward']);
     final itemId = reward['itemId']?.toString() ?? '';
     final bonusMap = _map(data['bonusMetaBoost']);
+    final supportMap = _map(data['supportReward']);
     return StoreCrateOpenResult(
       opened: data['opened'] == true,
       replayed: data['replayed'] == true,
@@ -282,6 +283,10 @@ class StoreService {
       bonusMetaBoost: bonusMap.isEmpty
           ? null
           : BonusMetaBoostDrop.fromMap(bonusMap),
+      supportRewardItemId: supportMap['itemId']?.toString(),
+      supportRewardTitle: supportMap['title']?.toString(),
+      supportOverflowCoins: _int(supportMap['overflowCoins']),
+      bonusCoins: _int(data['bonusCoins']),
     );
   }
 

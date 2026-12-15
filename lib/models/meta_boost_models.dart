@@ -47,6 +47,8 @@ class MetaBoostDefinition {
   bool get isTimed => kind == MetaBoostKind.timed;
   bool get isAuto => kind == MetaBoostKind.auto;
   bool get isInstant => kind == MetaBoostKind.instant;
+  bool get isCrateBoost =>
+      id == 'meta_crate_speedup' || id == 'meta_crate_upgrade';
 
   factory MetaBoostDefinition.fromMap(Map<String, dynamic> map) {
     final title = map['title']?.toString() ?? '';
@@ -141,6 +143,28 @@ const List<MetaBoostDefinition> defaultMetaBoostCatalog = <MetaBoostDefinition>[
     durationMs: 86400000,
     maxStock: 2,
     overflowCoins: 120,
+  ),
+  MetaBoostDefinition(
+    id: 'meta_crate_speedup',
+    title: 'Kasa Hızlandırıcı',
+    shortTitle: 'Kasa -2s',
+    description: 'Aktif açılan maç kasasının kalan süresinden 2 saat düşer.',
+    rarity: 'common',
+    kind: MetaBoostKind.instant,
+    durationMs: 0,
+    maxStock: 5,
+    overflowCoins: 25,
+  ),
+  MetaBoostDefinition(
+    id: 'meta_crate_upgrade',
+    title: 'Kasa Yükseltme',
+    shortTitle: 'Kasa Yükselt',
+    description: 'Seçili slottaki maç kasasını bir üst kademeye yükseltir.',
+    rarity: 'epic',
+    kind: MetaBoostKind.instant,
+    durationMs: 0,
+    maxStock: 3,
+    overflowCoins: 80,
   ),
 ];
 
@@ -340,12 +364,14 @@ class ActivateMetaBoostResult {
     required this.boostId,
     required this.snapshot,
     this.proWarning,
+    this.crateResult,
   });
 
   final bool activated;
   final bool replayed;
   final String boostId;
   final String? proWarning;
+  final Map<String, dynamic>? crateResult;
   final MetaBoostsSnapshot snapshot;
 }
 

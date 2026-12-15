@@ -12,8 +12,8 @@ const {harness} = require("./support/economy_harness");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-test("catalog defines all 7 server-authoritative meta boosts with exact caps and overflow values", () => {
-  assert.equal(MB.CATALOG.length, 7);
+test("catalog defines all 9 server-authoritative meta boosts with exact caps and overflow values", () => {
+  assert.equal(MB.CATALOG.length, 9);
   const expected = {
     meta_extra_spin: {rarity: "common", kind: "instant", maxStock: 5, overflowCoins: 25},
     meta_pass_step: {rarity: "common", kind: "instant", maxStock: 5, overflowCoins: 35},
@@ -22,6 +22,8 @@ test("catalog defines all 7 server-authoritative meta boosts with exact caps and
     meta_streak_shield: {rarity: "rare", kind: "auto", maxStock: 3, overflowCoins: 50},
     meta_double_season_xp: {rarity: "epic", kind: "timed", maxStock: 3, overflowCoins: 80},
     meta_ad_free_day: {rarity: "legendary", kind: "timed", maxStock: 2, overflowCoins: 120},
+    meta_crate_speedup: {rarity: "common", kind: "instant", maxStock: 5, overflowCoins: 25},
+    meta_crate_upgrade: {rarity: "epic", kind: "instant", maxStock: 3, overflowCoins: 80},
   };
   for (const [id, spec] of Object.entries(expected)) {
     const def = MB.BY_ID[id];

@@ -3,25 +3,31 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/app_feedback.dart';
+import '../models/match_crate_models.dart';
 import '../models/meta_boost_models.dart';
 import '../services/game_error.dart';
+import '../services/match_crate_service.dart';
 import '../services/meta_boost_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/matchday_rarity.dart';
 import '../widgets/social_ui.dart';
 import '../widgets/stadium_backdrop.dart';
 
+enum _MetaBoostFilter { all, active, timed, crateInstant }
+
 /// Account-level Meta Takviyeler screen designed strictly in Ortak Saha / Matchday style.
 class MetaBoostsPage extends StatefulWidget {
   const MetaBoostsPage({
     super.key,
     this.gateway = const FirebaseMetaBoostGateway(),
+    this.crateGateway,
     this.onOpenCrates,
     this.onOpenFreeRewards,
     this.clock,
   });
 
   final MetaBoostGateway gateway;
+  final MatchCrateGateway? crateGateway;
   final VoidCallback? onOpenCrates;
   final VoidCallback? onOpenFreeRewards;
   final DateTime Function()? clock;
@@ -35,7 +41,11 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
   bool _loading = true;
   bool _error = false;
   String? _activatingId;
+  _MetaBoostFilter _filter = _MetaBoostFilter.all;
   Timer? _ticker;
+
+  MatchCrateGateway get _effectiveCrateGateway =>
+      widget.crateGateway ?? const FirebaseMatchCrateGateway();
 
   DateTime get _now => (widget.clock ?? DateTime.now)();
 
@@ -137,7 +147,7 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Takviyeleri Mağaza Kasaları, Günlük Çark ve Pro Aylık Kasası üzerinden kazanabilirsin.',
+                'Takviyeleri Maç Kasaları, Mağaza Taktik Kasası, Günlük Çark ve Pro Aylık Kasası üzerinden kazanabilirsin.',
                 style: text.bodySmall?.copyWith(color: p.muted),
               ),
             ],
@@ -174,7 +184,7 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Bu takviyeyi Mağaza Kasaları, Günlük Çark ve Pro Aylık Kasası ödüllerinden kazanabilirsin. Stok doluysa +${def.overflowCoins} Link Coin olarak hesabına eklenir.',
+                'Bu takviyeyi Maç Kasaları, Mağaza Kasaları (Taktik Kasası), Günlük Çark ve Pro Aylık Kasası ödüllerinden kazanabilirsin. Stok doluysa +${def.overflowCoins} Link Coin olarak hesabına eklenir.',
                 style: text.bodyMedium?.copyWith(color: p.muted),
               ),
               const SizedBox(height: 16),
@@ -239,6 +249,91 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
     return confirmed == true;
   }
 
+  Future<int?> _pickUpgradeSlot(List<MatchCrateSlot> eligible, int nowMs) async {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    return showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          key: const ValueKey('meta-boost-crate-slot-picker'),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Yükseltilecek Kasayı Seç',
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Açılmakta olan kasalarda geçen süre korunur.',
+                style: text.bodySmall?.copyWith(color: p.muted),
+              ),
+              const SizedBox(height: 12),
+              for (final slot in eligible) ...[
+                Builder(
+                  builder: (_) {
+                    final rStyle = MatchdayRarityStyle.fromKey(
+                      slot.rarity,
+                      p,
+                      dark: dark,
+                    );
+                    final st = slot.effectiveStatusAt(nowMs);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        key: ValueKey('crate-upgrade-slot-${slot.slotIndex}'),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: rStyle.borderColor.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        tileColor: p.raised,
+                        leading: Icon(
+                          Icons.upgrade_rounded,
+                          color: rStyle.badgeFg,
+                        ),
+                        title: Text(
+                          'Slot ${slot.slotIndex + 1} · ${slot.title} → ${slot.nextUpgradeTitle ?? 'Üst Kademe'}',
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        subtitle: Text(
+                          st == MatchCrateStatus.unlocking
+                              ? 'Açılıyor · Kalan ${formatCrateCountdown(slot.remainingAt(nowMs))}'
+                              : 'Bekliyor · ${formatCrateDurationShort(slot.durationMs)}',
+                          style: text.bodySmall?.copyWith(color: p.muted),
+                        ),
+                        onTap: () => Navigator.of(sheetCtx).pop(slot.slotIndex),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<MatchCratesSnapshot?> _loadCratesForBoost() async {
+    if (_effectiveCrateGateway.connected) {
+      try {
+        final fresh = await _effectiveCrateGateway.fetch();
+        MatchCrateService.instance.applySnapshot(fresh);
+        return fresh;
+      } catch (_) {}
+    }
+    return MatchCrateService.instance.snapshot;
+  }
+
   Future<void> _activate(MetaBoostDefinition def) async {
     final snap = _snapshot;
     if (snap == null || _activatingId != null || def.isAuto) return;
@@ -251,14 +346,48 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
       if (!proceed || !mounted) return;
     }
 
+    int? selectedSlotIndex;
+    if (def.id == 'meta_crate_speedup') {
+      final crates = await _loadCratesForBoost();
+      if (!mounted) return;
+      final activeSlot = crates?.activeCountdownSlot(_now);
+      if (activeSlot == null) {
+        _notice(
+          "Şu anda geri sayımda olan bir maç kasası yok. Arena Lobisi'nden bir kasanın açılışını başlat.",
+        );
+        return;
+      }
+      selectedSlotIndex = activeSlot.slotIndex;
+    } else if (def.id == 'meta_crate_upgrade') {
+      final crates = await _loadCratesForBoost();
+      if (!mounted) return;
+      final eligible = crates?.upgradeableSlots(_now) ?? const <MatchCrateSlot>[];
+      if (eligible.isEmpty) {
+        _notice(
+          'Yükseltilebilecek bir maç kasası bulunamadı (Şampiyonlar Kasası en üst kademededir).',
+        );
+        return;
+      }
+      final chosen = await _pickUpgradeSlot(
+        eligible,
+        crates!.estimatedNowMs(_now),
+      );
+      if (chosen == null || !mounted) return;
+      selectedSlotIndex = chosen;
+    }
+
     unawaited(AppFeedback.selection());
     setState(() => _activatingId = def.id);
     try {
       final result = await widget.gateway.activate(
         boostId: def.id,
         requestId: MetaBoostService.newRequestId(),
+        slotIndex: def.id == 'meta_crate_upgrade' ? selectedSlotIndex : null,
       );
       MetaBoostService.instance.applySnapshot(result.snapshot);
+      if (def.isCrateBoost && _effectiveCrateGateway.connected) {
+        unawaited(_effectiveCrateGateway.fetch().catchError((_) => MatchCratesSnapshot.empty()));
+      }
       if (!mounted) return;
       setState(() {
         _snapshot = result.snapshot;
@@ -269,6 +398,10 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
         'meta_extra_spin' =>
           'Ekstra Çevirme eklendi! Günlük Çark için ${result.snapshot.extraSpins} ekstra hakkın var.',
         'meta_pass_step' => "Sezon Rotası'nda +1 kademe ilerledin!",
+        'meta_crate_speedup' =>
+          'Kasa Hızlandırıcı kullanıldı! Açılan kasadan 2 saat düşüldü.',
+        'meta_crate_upgrade' =>
+          'Kasa Yükseltme tamamlandı! Seçili kasa bir üst kademeye çıktı.',
         _ => result.proWarning ?? '${def.title} etkinleştirildi (+24 saat).',
       };
       _notice(msg);
@@ -332,11 +465,89 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
     );
   }
 
+  List<MetaBoostDefinition> _filteredAndSortedCatalog(
+    MetaBoostsSnapshot snap,
+    DateTime now,
+  ) {
+    final nowMs = snap.estimatedNowMs(now);
+    bool matches(MetaBoostDefinition def) {
+      switch (_filter) {
+        case _MetaBoostFilter.all:
+          return true;
+        case _MetaBoostFilter.active:
+          final act = snap.activeEntryOf(def.id, now);
+          return (act != null && act.isActiveAt(nowMs)) ||
+              (def.isAuto && snap.stockOf(def.id) > 0);
+        case _MetaBoostFilter.timed:
+          return def.isTimed;
+        case _MetaBoostFilter.crateInstant:
+          return def.isInstant || def.isCrateBoost;
+      }
+    }
+
+    final indexed = <(int index, MetaBoostDefinition def)>[];
+    for (var i = 0; i < snap.catalog.length; i++) {
+      final def = snap.catalog[i];
+      if (matches(def)) indexed.add((i, def));
+    }
+
+    int priority(MetaBoostDefinition def) {
+      final act = snap.activeEntryOf(def.id, now);
+      if (act != null && act.isActiveAt(nowMs)) return 0;
+      if (snap.stockOf(def.id) > 0) return 1;
+      return 2;
+    }
+
+    indexed.sort((a, b) {
+      final pCmp = priority(a.$2).compareTo(priority(b.$2));
+      return pCmp != 0 ? pCmp : a.$1.compareTo(b.$1);
+    });
+    return [for (final item in indexed) item.$2];
+  }
+
+  Widget _buildFilterChips(PitchColors p) {
+    const items = <(_MetaBoostFilter, String, String)>[
+      (_MetaBoostFilter.all, 'Tümü', 'all'),
+      (_MetaBoostFilter.active, 'Aktif', 'active'),
+      (_MetaBoostFilter.timed, 'Süreli', 'timed'),
+      (_MetaBoostFilter.crateInstant, 'Kasa & Anlık', 'crate_instant'),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            ChoiceChip(
+              key: ValueKey('meta-boost-filter-${items[i].$3}'),
+              label: Text(items[i].$2),
+              selected: _filter == items[i].$1,
+              onSelected: (_) {
+                if (_filter != items[i].$1) {
+                  setState(() => _filter = items[i].$1);
+                }
+              },
+              selectedColor: p.tint,
+              side: BorderSide(
+                color: _filter == items[i].$1 ? p.accent : p.border,
+              ),
+              labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: _filter == items[i].$1 ? p.accent : p.text,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildContent(MetaBoostsSnapshot snap) {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final now = _now;
     final activeList = snap.activeTimedBoosts(now);
+    final visibleCatalog = _filteredAndSortedCatalog(snap, now);
 
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -351,84 +562,113 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
                 proActive: snap.proActive,
                 onOpenFreeRewards: widget.onOpenFreeRewards,
               ),
-              const SizedBox(height: 14),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final textScale = MediaQuery.textScalerOf(context).scale(1);
-                  final twoCols =
-                      constraints.maxWidth >= 340 && textScale <= 1.35;
-                  if (!twoCols) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < snap.catalog.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 12),
-                          _MetaBoostCard(
-                            def: snap.catalog[i],
-                            stock: snap.stockOf(snap.catalog[i].id),
-                            activeEntry: snap.activeEntryOf(snap.catalog[i].id, now),
-                            nowMs: snap.estimatedNowMs(now),
-                            proActive: snap.proActive,
-                            busy: _activatingId == snap.catalog[i].id,
-                            anyBusy: _activatingId != null,
-                            onAction: () => _activate(snap.catalog[i]),
-                            onEarnTap: () => _showEarnSheet(snap.catalog[i]),
-                          ),
-                        ],
-                      ],
-                    );
-                  }
-
-                  final rows = <Widget>[];
-                  for (var i = 0; i < snap.catalog.length; i += 2) {
-                    final first = snap.catalog[i];
-                    final second = i + 1 < snap.catalog.length
-                        ? snap.catalog[i + 1]
-                        : null;
-                    if (rows.isNotEmpty) rows.add(const SizedBox(height: 12));
-                    rows.add(
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _MetaBoostCard(
-                                def: first,
-                                stock: snap.stockOf(first.id),
-                                activeEntry: snap.activeEntryOf(first.id, now),
-                                nowMs: snap.estimatedNowMs(now),
-                                proActive: snap.proActive,
-                                busy: _activatingId == first.id,
-                                anyBusy: _activatingId != null,
-                                onAction: () => _activate(first),
-                                onEarnTap: () => _showEarnSheet(first),
+              const SizedBox(height: 12),
+              _buildFilterChips(p),
+              const SizedBox(height: 12),
+              if (visibleCatalog.isEmpty)
+                Container(
+                  key: const ValueKey('meta-boosts-filter-empty'),
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: p.surface.withValues(alpha: dark ? 0.85 : 0.95),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Text(
+                    'Bu filtrede şu anda aktif takviye bulunmuyor.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: p.muted,
+                    ),
+                  ),
+                )
+              else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final textScale = MediaQuery.textScalerOf(context).scale(1);
+                    final twoCols =
+                        constraints.maxWidth >= 340 && textScale <= 1.35;
+                    if (!twoCols) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < visibleCatalog.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 12),
+                            _MetaBoostCard(
+                              def: visibleCatalog[i],
+                              stock: snap.stockOf(visibleCatalog[i].id),
+                              activeEntry: snap.activeEntryOf(
+                                visibleCatalog[i].id,
+                                now,
                               ),
+                              nowMs: snap.estimatedNowMs(now),
+                              proActive: snap.proActive,
+                              busy: _activatingId == visibleCatalog[i].id,
+                              anyBusy: _activatingId != null,
+                              onAction: () => _activate(visibleCatalog[i]),
+                              onEarnTap: () => _showEarnSheet(visibleCatalog[i]),
                             ),
-                            const SizedBox(width: 12),
-                            if (second != null)
+                          ],
+                        ],
+                      );
+                    }
+
+                    final rows = <Widget>[];
+                    for (var i = 0; i < visibleCatalog.length; i += 2) {
+                      final first = visibleCatalog[i];
+                      final second = i + 1 < visibleCatalog.length
+                          ? visibleCatalog[i + 1]
+                          : null;
+                      if (rows.isNotEmpty) rows.add(const SizedBox(height: 12));
+                      rows.add(
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                               Expanded(
                                 child: _MetaBoostCard(
-                                  def: second,
-                                  stock: snap.stockOf(second.id),
-                                  activeEntry: snap.activeEntryOf(second.id, now),
+                                  def: first,
+                                  stock: snap.stockOf(first.id),
+                                  activeEntry: snap.activeEntryOf(
+                                    first.id,
+                                    now,
+                                  ),
                                   nowMs: snap.estimatedNowMs(now),
                                   proActive: snap.proActive,
-                                  busy: _activatingId == second.id,
+                                  busy: _activatingId == first.id,
                                   anyBusy: _activatingId != null,
-                                  onAction: () => _activate(second),
-                                  onEarnTap: () => _showEarnSheet(second),
+                                  onAction: () => _activate(first),
+                                  onEarnTap: () => _showEarnSheet(first),
                                 ),
-                              )
-                            else
-                              const Expanded(child: SizedBox.shrink()),
-                          ],
+                              ),
+                              const SizedBox(width: 12),
+                              if (second != null)
+                                Expanded(
+                                  child: _MetaBoostCard(
+                                    def: second,
+                                    stock: snap.stockOf(second.id),
+                                    activeEntry: snap.activeEntryOf(
+                                      second.id,
+                                      now,
+                                    ),
+                                    nowMs: snap.estimatedNowMs(now),
+                                    proActive: snap.proActive,
+                                    busy: _activatingId == second.id,
+                                    anyBusy: _activatingId != null,
+                                    onAction: () => _activate(second),
+                                    onEarnTap: () => _showEarnSheet(second),
+                                  ),
+                                )
+                              else
+                                const Expanded(child: SizedBox.shrink()),
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  }
-                  return Column(children: rows);
-                },
-              ),
+                      );
+                    }
+                    return Column(children: rows);
+                  },
+                ),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -943,5 +1183,7 @@ IconData _iconForBoost(String id) => switch (id) {
   'meta_streak_shield' => Icons.shield_rounded,
   'meta_double_season_xp' => Icons.military_tech_rounded,
   'meta_ad_free_day' => Icons.visibility_off_rounded,
+  'meta_crate_speedup' => Icons.fast_forward_rounded,
+  'meta_crate_upgrade' => Icons.upgrade_rounded,
   _ => Icons.bolt_rounded,
 };

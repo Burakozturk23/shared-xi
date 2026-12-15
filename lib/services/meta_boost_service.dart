@@ -18,6 +18,7 @@ abstract class MetaBoostGateway {
   Future<ActivateMetaBoostResult> activate({
     required String boostId,
     required String requestId,
+    int? slotIndex,
   });
 }
 
@@ -72,10 +73,12 @@ class FirebaseMetaBoostGateway extends MetaBoostGateway {
   Future<ActivateMetaBoostResult> activate({
     required String boostId,
     required String requestId,
+    int? slotIndex,
   }) async {
     final data = await _call('activateMetaBoost', <String, dynamic>{
       'boostId': boostId,
       'requestId': requestId,
+      'slotIndex': ?slotIndex,
     });
     if (data['ok'] != true) {
       throw StateError('Takviye etkinleştirilemedi.');
@@ -83,11 +86,13 @@ class FirebaseMetaBoostGateway extends MetaBoostGateway {
     final snapshot = MetaBoostsSnapshot.fromMap(data);
     MetaBoostService.instance.applySnapshot(snapshot);
     final warning = data['proWarning']?.toString().trim();
+    final rawCrate = data['crateResult'];
     return ActivateMetaBoostResult(
       activated: data['activated'] == true,
       replayed: data['replayed'] == true,
       boostId: data['boostId']?.toString() ?? boostId,
       proWarning: warning == null || warning.isEmpty ? null : warning,
+      crateResult: rawCrate is Map ? Map<String, dynamic>.from(rawCrate) : null,
       snapshot: snapshot,
     );
   }

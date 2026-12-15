@@ -11,13 +11,20 @@ import '../app/game_launcher.dart';
 import '../app/route_appearance.dart';
 import '../controllers/home_resources_controller.dart';
 import '../models/daily_streak.dart';
+import '../models/match_crate_models.dart';
 import '../models/mission_models.dart';
 import '../online/online_mode_catalog.dart';
 import '../online/online_mode_route.dart';
 import '../services/daily_reminders.dart';
+import '../services/match_crate_service.dart';
+import '../services/meta_boost_service.dart';
+import '../services/rewarded_ads_gateway.dart';
+import '../services/rewarded_ads_player.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/free_rewards_hub_dialog.dart';
 import '../widgets/hub_ui.dart';
+import '../widgets/match_crate_shelf.dart';
+import '../widgets/match_crate_sheet.dart';
 import '../widgets/stadium_backdrop.dart';
 import 'app_home_page.dart';
 import 'bot_game_detail_page.dart';
@@ -162,6 +169,10 @@ class ArenaLobbyPage extends StatefulWidget {
     this.onOpenDailyTab,
     this.onOpenModesTab,
     this.onOpenFreeRewards,
+    this.matchCrateGateway,
+    this.metaBoostGateway,
+    this.adsGateway,
+    this.adsPlayer,
     this.now = DateTime.now,
   });
 
@@ -173,6 +184,10 @@ class ArenaLobbyPage extends StatefulWidget {
   final VoidCallback? onOpenDailyTab;
   final VoidCallback? onOpenModesTab;
   final VoidCallback? onOpenFreeRewards;
+  final MatchCrateGateway? matchCrateGateway;
+  final MetaBoostGateway? metaBoostGateway;
+  final RewardedAdsGateway? adsGateway;
+  final RewardedAdsPlayer? adsPlayer;
   final DateTime Function() now;
 
   @override
@@ -188,6 +203,14 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
   DailyStreak? _seenStreak;
   bool _offering = false;
   bool _shieldNoticeShown = false;
+  MatchCratesSnapshot? _crateSnapshot;
+  bool _loadingCrates = false;
+
+  MatchCrateGateway get _effectiveCrateGateway =>
+      widget.matchCrateGateway ?? const FirebaseMatchCrateGateway();
+
+  MetaBoostGateway get _effectiveMetaBoostGateway =>
+      widget.metaBoostGateway ?? const FirebaseMetaBoostGateway();
 
   static const _leaderboardEntry = GameEntry(
     title: 'Liderlik Tablosu',
@@ -214,7 +237,82 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.resources.addListener(_onResources);
+    MatchCrateService.instance.addListener(_onSharedServicesChanged);
+    MetaBoostService.instance.addListener(_onSharedServicesChanged);
+    _crateSnapshot = MatchCrateService.instance.snapshot;
     if (widget.loadResources) unawaited(widget.resources.start());
+    unawaited(_refreshCratesAndBoosts());
+  }
+
+  void _onSharedServicesChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (MatchCrateService.instance.snapshot != null) {
+        _crateSnapshot = MatchCrateService.instance.snapshot;
+      }
+    });
+  }
+
+  Future<void> _refreshCratesAndBoosts() async {
+    final shouldFetchCrates =
+        widget.matchCrateGateway != null ||
+        (widget.loadResources && _effectiveCrateGateway.connected);
+    if (shouldFetchCrates && _effectiveCrateGateway.connected) {
+      if (mounted) setState(() => _loadingCrates = true);
+      try {
+        final fresh = await _effectiveCrateGateway.fetch();
+        MatchCrateService.instance.applySnapshot(fresh);
+        if (mounted) {
+          setState(() {
+            _crateSnapshot = fresh;
+            _loadingCrates = false;
+          });
+        }
+      } catch (_) {
+        if (mounted) setState(() => _loadingCrates = false);
+      }
+    }
+    final shouldFetchBoosts =
+        widget.metaBoostGateway != null ||
+        (widget.loadResources && _effectiveMetaBoostGateway.connected);
+    if (shouldFetchBoosts && _effectiveMetaBoostGateway.connected) {
+      try {
+        final fresh = await _effectiveMetaBoostGateway.fetch();
+        MetaBoostService.instance.applySnapshot(fresh);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _handleCrateSlotTap(MatchCrateSlot slot) async {
+    if (slot.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            '1v1 Online galibiyetleri ve günlük görev bonuslarıyla yeni maç kasası kazanabilirsin.',
+          ),
+        ),
+      );
+      return;
+    }
+    final snap = _crateSnapshot ?? MatchCratesSnapshot.empty(now: widget.now());
+    await showMatchCrateDetailSheet(
+      context,
+      initialSnapshot: snap,
+      slotIndex: slot.slotIndex,
+      gateway: _effectiveCrateGateway,
+      metaBoostGateway: _effectiveMetaBoostGateway,
+      adsGateway: widget.adsGateway,
+      adsPlayer: widget.adsPlayer,
+      clock: widget.now,
+      onSnapshotChanged: (next) {
+        if (mounted) setState(() => _crateSnapshot = next);
+      },
+      onRewardsClaimed: () {
+        if (widget.loadResources) unawaited(widget.resources.refresh());
+        unawaited(_refreshCratesAndBoosts());
+      },
+    );
   }
 
   @override
@@ -299,6 +397,7 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
     super.didUpdateWidget(oldWidget);
     if (widget.loadResources && widget.active && !oldWidget.active) {
       unawaited(widget.resources.refresh());
+      unawaited(_refreshCratesAndBoosts());
     }
   }
 
@@ -308,6 +407,7 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
         widget.active &&
         widget.loadResources) {
       unawaited(widget.resources.refresh());
+      unawaited(_refreshCratesAndBoosts());
     }
   }
 
@@ -315,6 +415,8 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.resources.removeListener(_onResources);
+    MatchCrateService.instance.removeListener(_onSharedServicesChanged);
+    MetaBoostService.instance.removeListener(_onSharedServicesChanged);
     _pageController.dispose();
     super.dispose();
   }
@@ -432,12 +534,25 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
     return RefreshIndicator(
       onRefresh: () async {
         if (widget.loadResources) await widget.resources.refresh();
+        await _refreshCratesAndBoosts();
       },
       child: ListView(
         key: const PageStorageKey('arena'),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
+          ActiveMetaBoostStrip(
+            snapshot: MetaBoostService.instance.snapshot,
+            clock: widget.now,
+            onTap: () => unawaited(
+              _page(
+                MetaBoostsPage(
+                  gateway: _effectiveMetaBoostGateway,
+                  crateGateway: _effectiveCrateGateway,
+                ),
+              ),
+            ),
+          ),
           _PillarSwitcher(
             key: const ValueKey('arena-pillar-switcher'),
             value: _pillar,
@@ -621,6 +736,14 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
             onAllModes: widget.onOpenModesTab,
           ),
           const SizedBox(height: 14),
+          MatchCrateShelf(
+            snapshot:
+                _crateSnapshot ?? MatchCratesSnapshot.empty(now: widget.now()),
+            loading: _loadingCrates,
+            clock: widget.now,
+            onSlotTap: (slot) => unawaited(_handleCrateSlotTap(slot)),
+          ),
+          const SizedBox(height: 14),
           ListenableBuilder(
             listenable: widget.resources,
             builder: (context, _) => _ArenaBottomCards(
@@ -648,9 +771,16 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
           FreeRewardsEntryBanner(
             key: const ValueKey('arena-meta-boosts-card'),
             title: 'Meta Takviyeler',
-            subtitle: 'Çifte Coin, Seri Kalkanı, Çifte Çark ve dahası',
+            subtitle: 'Çifte Coin, Kasa Hızlandırıcı, Seri Kalkanı ve dahası',
             ctaLabel: 'Aç',
-            onTap: () => unawaited(_page(const MetaBoostsPage())),
+            onTap: () => unawaited(
+              _page(
+                MetaBoostsPage(
+                  gateway: _effectiveMetaBoostGateway,
+                  crateGateway: _effectiveCrateGateway,
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 14),
           const AccountLinkCard(),

@@ -322,6 +322,31 @@ function unownedCrateItems(state, crate) {
 function crateOdds(state, crateId) {
   const crate = CRATE_BY_ID[crateId];
   if (!crate) return null;
+  if (crate.kind === "tactics") {
+    const MB = require("./meta_boosts");
+    const countsByRarity = {};
+    for (const item of MB.CATALOG) {
+      countsByRarity[item.rarity] = (countsByRarity[item.rarity] || 0) + 1;
+    }
+    const entries = Object.entries(crate.tierWeights || {}).filter(([, w]) => w > 0);
+    const weightSum = entries.reduce((sum, [, w]) => sum + w, 0);
+    const tiers = entries.map(([tier, weight]) => ({
+      rarity: tier,
+      count: countsByRarity[tier] || 1,
+      chance: weightSum > 0 ? Math.round((weight / weightSum) * 10000) / 10000 : 0,
+    }));
+    return {
+      crateId: crate.crateId,
+      title: crate.title,
+      subtitle: crate.subtitle,
+      rarity: crate.rarity,
+      priceCoins: crate.priceCoins,
+      kind: "tactics",
+      alwaysAvailable: true,
+      unownedCount: 1,
+      tiers,
+    };
+  }
   const unowned = unownedCrateItems(state, crate);
   const byTier = {};
   for (const item of unowned) {
@@ -347,6 +372,8 @@ function crateOdds(state, crateId) {
     subtitle: crate.subtitle,
     rarity: crate.rarity,
     priceCoins: crate.priceCoins,
+    kind: "cosmetic",
+    alwaysAvailable: false,
     unownedCount: unowned.length,
     tiers,
   };
@@ -387,6 +414,40 @@ function catalogFor(state, ms = Date.now()) {
     bundles,
     crates,
   };
+}
+
+function drawUnownedCrateCosmetic(state, poolCrateId, uid, seedKey) {
+  const crate = CRATE_BY_ID[poolCrateId];
+  if (!crate || crate.kind === "tactics") return null;
+  const unowned = unownedCrateItems(state, crate);
+  if (!unowned.length) return null;
+  const byTier = {};
+  for (const it of unowned) {
+    if (!byTier[it.rarity]) byTier[it.rarity] = [];
+    byTier[it.rarity].push(it);
+  }
+  const activeTiers = [];
+  let totalWeight = 0;
+  for (const [tier, weight] of Object.entries(crate.tierWeights || {})) {
+    if (byTier[tier]?.length && weight > 0) {
+      totalWeight += weight;
+      activeTiers.push({tier, weight});
+    }
+  }
+  let chosenTier = unowned[0].rarity;
+  if (activeTiers.length && totalWeight > 0) {
+    let cursor = rollFloat(uid, seedKey + "|tier") * totalWeight;
+    chosenTier = activeTiers[activeTiers.length - 1].tier;
+    for (const t of activeTiers) {
+      if ((cursor -= t.weight) < 0) {
+        chosenTier = t.tier;
+        break;
+      }
+    }
+  }
+  const tierPool = byTier[chosenTier]?.length ? byTier[chosenTier] : unowned;
+  const pickIdx = Math.floor(rollFloat(uid, seedKey + "|item") * tierPool.length);
+  return tierPool[Math.min(pickIdx, tierPool.length - 1)];
 }
 
 function validKey(key) {
@@ -562,6 +623,99 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
     const tx = await db.ref("economyState/" + uid).transaction((raw) => {
       const state = normalize(raw);
       if (state.purchases[key]) return state;
+      if (crate.kind === "tactics") {
+        if (state.balances.coins < crate.priceCoins) return state;
+        const MB = require("./meta_boosts");
+        const {grantSupport} = require("./daily_return");
+        const boostsCfg = require("./boosts");
+        const balanceBefore = state.balances.coins;
+        state.balances.coins -= crate.priceCoins;
+        state.lifetimeSpent += crate.priceCoins;
+
+        const pickedBoostId = MB.pickTacticsCrateMetaBoost(uid, key);
+        const boostGrant = MB.grantMetaBoost(
+            state,
+            "tactics_crate_mb__" + data.requestId,
+            pickedBoostId,
+            "store_crate_tactics",
+            crateId,
+            stamp,
+        );
+        const bonusMetaBoost = {
+          boostId: boostGrant.boostId,
+          title: boostGrant.title,
+          rarity: boostGrant.rarity,
+          granted: true,
+          overflow: boostGrant.overflow,
+          convertedCoins: boostGrant.convertedCoins,
+          stock: boostGrant.stock,
+          maxStock: boostGrant.maxStock,
+        };
+
+        const supportPool = ["boost_strong", "boost_connection", "boost_eliminate"];
+        const supportIdx = Math.floor(rollFloat(uid, key + "|support") * supportPool.length);
+        const supportId = supportPool[Math.min(supportIdx, supportPool.length - 1)];
+        const supportRes = grantSupport(
+            state,
+            "tactics_crate_sup__" + data.requestId,
+            supportId,
+            "store_crate_tactics",
+            crateId,
+            stamp,
+        );
+        const supportDef = boostsCfg.products?.[supportId];
+        const supportReward = {
+          itemId: supportId,
+          title: supportDef?.title || supportId,
+          overflowCoins: supportRes?.receipt?.coins || 0,
+          full: supportRes?.receipt?.full === true,
+        };
+
+        const bonusCoins = 25 + Math.floor(rollFloat(uid, key + "|coins") * 26);
+        const coinClaimId = "tactics_crate_coins__" + data.requestId;
+        if (!state.claims[coinClaimId]) {
+          const cbBefore = state.balances.coins;
+          state.balances.coins = cbBefore + bonusCoins;
+          state.lifetimeEarned = (state.lifetimeEarned || 0) + bonusCoins;
+          state.claims[coinClaimId] = {
+            txId: coinClaimId,
+            sourceType: "store_crate_tactics",
+            sourceId: crateId,
+            amount: bonusCoins,
+            balanceBefore: cbBefore,
+            balanceAfter: state.balances.coins,
+            claimedAt: stamp,
+            economyConfigId: "cosmetics-v" + config.version,
+          };
+        }
+
+        const reward = {
+          itemId: bonusMetaBoost.boostId,
+          itemType: "meta_boost",
+          title: bonusMetaBoost.title,
+          rarity: bonusMetaBoost.rarity,
+        };
+        state.purchases[key] = {
+          txId: key,
+          offerId: crateId,
+          crateId,
+          itemId: bonusMetaBoost.boostId,
+          itemType: "crate",
+          reward,
+          bonusMetaBoost,
+          supportReward,
+          bonusCoins,
+          priceCoins: crate.priceCoins,
+          balanceBefore,
+          balanceAfter: state.balances.coins,
+          purchasedAt: stamp,
+          nonce,
+          economyConfigId: "cosmetics-v" + config.version,
+        };
+        state.createdAt ||= stamp;
+        state.updatedAt = stamp;
+        return state;
+      }
       const unowned = unownedCrateItems(state, crate);
       if (!unowned.length) return state;
       if (state.balances.coins < crate.priceCoins) return state;
@@ -642,7 +796,7 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
     const receipt = state.purchases[key];
     if (receipt && receipt.crateId !== crateId) error("invalid-argument", "Request ID already used.");
     if (!receipt) {
-      if (!unownedCrateItems(state, crate).length) {
+      if (crate.kind !== "tactics" && !unownedCrateItems(state, crate).length) {
         error("failed-precondition", "Bu kasadaki tüm öğeler zaten dolabında; Coin harcanmadı.");
       }
       error("failed-precondition", "Yeterli Link Coin yok.");
@@ -656,8 +810,10 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
       priceCoins: receipt.priceCoins,
       crateId,
       reward: receipt.reward,
-      item: state.inventory[receipt.reward.itemId],
+      item: receipt.reward?.itemId ? (state.inventory[receipt.reward.itemId] || null) : null,
       bonusMetaBoost: receipt.bonusMetaBoost || null,
+      ...(receipt.supportReward ? {supportReward: receipt.supportReward} : {}),
+      ...(Number.isSafeInteger(receipt.bonusCoins) ? {bonusCoins: receipt.bonusCoins} : {}),
     };
   }
 
@@ -683,6 +839,7 @@ module.exports = {
   catalogFor,
   bundleQuote,
   crateOdds,
+  drawUnownedCrateCosmetic,
   dailyDealsFor,
   featuredBundleFor,
   SEASON_COSMETIC_ITEMS,

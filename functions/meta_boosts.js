@@ -42,26 +42,41 @@ const CRATE_DROP_RATES = Object.freeze({
   crate_stadium: 0.35,
   crate_derby: 0.50,
   crate_champions: 0.65,
+  crate_tactics: 1.0,
 });
 
 const CRATE_POOL_WEIGHTS = Object.freeze([
-  {id: "meta_extra_spin", weight: 24},
-  {id: "meta_pass_step", weight: 20},
-  {id: "meta_double_coin", weight: 16},
-  {id: "meta_double_wheel", weight: 15},
-  {id: "meta_streak_shield", weight: 13},
-  {id: "meta_double_season_xp", weight: 8},
-  {id: "meta_ad_free_day", weight: 4},
+  {id: "meta_extra_spin", weight: 20},
+  {id: "meta_pass_step", weight: 16},
+  {id: "meta_crate_speedup", weight: 18},
+  {id: "meta_double_coin", weight: 14},
+  {id: "meta_double_wheel", weight: 12},
+  {id: "meta_streak_shield", weight: 10},
+  {id: "meta_crate_upgrade", weight: 5},
+  {id: "meta_double_season_xp", weight: 3},
+  {id: "meta_ad_free_day", weight: 2},
 ]);
 
 const WHEEL_POOL_WEIGHTS = Object.freeze([
-  {id: "meta_extra_spin", weight: 26},
-  {id: "meta_pass_step", weight: 22},
+  {id: "meta_extra_spin", weight: 21},
+  {id: "meta_pass_step", weight: 17},
+  {id: "meta_crate_speedup", weight: 18},
+  {id: "meta_double_wheel", weight: 13},
+  {id: "meta_double_coin", weight: 12},
+  {id: "meta_streak_shield", weight: 9},
+  {id: "meta_crate_upgrade", weight: 5},
+  {id: "meta_double_season_xp", weight: 3},
+  {id: "meta_ad_free_day", weight: 2},
+]);
+
+const TACTICS_CRATE_POOL_WEIGHTS = Object.freeze([
+  {id: "meta_double_coin", weight: 20},
   {id: "meta_double_wheel", weight: 16},
-  {id: "meta_double_coin", weight: 15},
-  {id: "meta_streak_shield", weight: 12},
-  {id: "meta_double_season_xp", weight: 6},
-  {id: "meta_ad_free_day", weight: 3},
+  {id: "meta_streak_shield", weight: 14},
+  {id: "meta_crate_speedup", weight: 14},
+  {id: "meta_crate_upgrade", weight: 16},
+  {id: "meta_double_season_xp", weight: 12},
+  {id: "meta_ad_free_day", weight: 8},
 ]);
 
 const REQUEST_ID_RE = /^[A-Za-z0-9_:-]{6,80}$/;
@@ -270,6 +285,11 @@ function pickWheelMetaBoost(uid, seedKey) {
   return pickWeighted(WHEEL_POOL_WEIGHTS, r);
 }
 
+function pickTacticsCrateMetaBoost(uid, seedKey) {
+  const r = hashRoll(`${uid}:${seedKey}:tactics_crate_meta_boost`);
+  return pickWeighted(TACTICS_CRATE_POOL_WEIGHTS, r);
+}
+
 function consumeStreakShieldInWallet(wallet, missedDay, now = Date.now()) {
   const mb = normalize(wallet.metaBoosts);
   wallet.metaBoosts = mb;
@@ -368,6 +388,7 @@ function createService({
   isPro = async () => false,
   HttpsError,
   seasonPass = require("./season_pass"),
+  matchCrates = null,
   now = () => Date.now(),
 }) {
   const fail = (code, message) => {
@@ -388,6 +409,20 @@ function createService({
     };
   }
 
+  async function rollbackCrateBoost(uid, boostId, actKey, time) {
+    await db.ref("economyState/" + uid).transaction((raw) => {
+      const state = normalizeWallet(raw);
+      const mb = normalize(state.metaBoosts);
+      state.metaBoosts = mb;
+      if (!mb.claims[actKey] || mb.claims[actKey].boostId !== boostId) return state;
+      delete mb.claims[actKey];
+      const def = BY_ID[boostId];
+      mb.inventory[boostId] = Math.min(def.maxStock, (mb.inventory[boostId] || 0) + 1);
+      state.updatedAt = time;
+      return state;
+    });
+  }
+
   async function activateMetaBoost(uid, data = {}) {
     const boostId = String(data?.boostId || "").trim();
     const requestId = String(data?.requestId || "").trim();
@@ -403,9 +438,29 @@ function createService({
       );
     }
 
+    const isCrateBoost = boostId === "meta_crate_speedup" || boostId === "meta_crate_upgrade";
+    const slotIndex = data?.slotIndex == null ? null : Number(data.slotIndex);
+    if (boostId === "meta_crate_upgrade" && (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 3)) {
+      throw fail("invalid-argument", "Yükseltilecek kasa slotu seçilmelidir (0-3).");
+    }
+
     const time = now();
     const proActive = await isPro(uid);
     const actKey = "activate__" + requestId;
+
+    // Pre-validate match crate eligibility before touching wallet inventory (skip if replaying).
+    if (isCrateBoost) {
+      const preSnap = await db.ref("economyState/" + uid).get();
+      const preState = normalizeWallet(preSnap.exists() ? preSnap.val() : null);
+      const preMb = normalize(preState.metaBoosts);
+      if (!preMb.claims[actKey]) {
+        if (!matchCrates) {
+          throw fail("failed-precondition", "Maç kasası servisi şu anda kullanılamıyor.");
+        }
+        await matchCrates.validateBoostAction(uid, boostId, slotIndex, time);
+      }
+    }
+
     let txError = null;
     let replayed = false;
     let receipt = null;
@@ -422,11 +477,11 @@ function createService({
         const existing = mb.claims[actKey];
         if (existing.boostId !== boostId) {
           txError = fail("already-exists", "Bu işlem kimliği başka bir takviye için kullanıldı.");
-          return;
+          return raw;
         }
         replayed = true;
         receipt = existing;
-        return;
+        return state;
       }
 
       const currentStock = mb.inventory[boostId] || 0;
@@ -468,6 +523,15 @@ function createService({
           levelAfter: Math.min(seasonPass.STEPS, Math.floor(nextSp / seasonPass.STEP_SP)),
           at: time,
         };
+      } else if (boostId === "meta_crate_speedup" || boostId === "meta_crate_upgrade") {
+        mb.inventory[boostId] = currentStock - 1;
+        if (mb.inventory[boostId] <= 0) delete mb.inventory[boostId];
+        receipt = {
+          kind: "activate",
+          boostId,
+          ...(slotIndex != null ? {slotIndex} : {}),
+          at: time,
+        };
       } else if (def.kind === "timed") {
         const prevExpiresAt = mb.active[boostId]?.expiresAt || 0;
         const durationMs = def.durationMs || DEFAULT_DURATION_MS;
@@ -498,6 +562,20 @@ function createService({
 
     if (txError) throw txError;
 
+    let crateResult = null;
+    if (isCrateBoost && matchCrates) {
+      try {
+        crateResult = boostId === "meta_crate_speedup" ?
+          await matchCrates.applyBoostSpeedup(uid, requestId, time) :
+          await matchCrates.applyBoostUpgrade(uid, slotIndex, requestId, time);
+      } catch (err) {
+        if (!replayed) {
+          await rollbackCrateBoost(uid, boostId, actKey, time);
+        }
+        throw err;
+      }
+    }
+
     const finalState = normalizeWallet(tx.snapshot.val());
     if (!replayed) {
       await project(db, uid, finalState);
@@ -513,6 +591,7 @@ function createService({
       boostId,
       proWarning,
       receipt: receipt || finalState.metaBoosts.claims[actKey] || null,
+      ...(crateResult ? {crateResult} : {}),
       ...view(finalState, time, {proActive}),
     };
   }
@@ -533,6 +612,9 @@ module.exports = {
   CRATE_DROP_RATES,
   CRATE_POOL_WEIGHTS,
   WHEEL_POOL_WEIGHTS,
+  TACTICS_CRATE_POOL_WEIGHTS,
+  hashRoll,
+  pickWeighted,
   normalize,
   isBoostActive,
   coinMultiplierFor,
@@ -540,6 +622,7 @@ module.exports = {
   grantMetaBoost,
   rollCrateBonusBoost,
   pickWheelMetaBoost,
+  pickTacticsCrateMetaBoost,
   consumeStreakShieldInWallet,
   projection,
   view,

@@ -691,7 +691,9 @@ Future<void> showStoreCrateOddsSheet(
       final p = PitchColors.of(sheetCtx);
       final dark = Theme.of(sheetCtx).brightness == Brightness.dark;
       final crateRarity = MatchdayRarityStyle.fromKey(crate.rarity, p, dark: dark);
-      final canOpen = serverBacked && crate.unownedCount > 0 && coins >= crate.priceCoins;
+      final canOpen = serverBacked &&
+          (crate.isTactics || crate.unownedCount > 0) &&
+          coins >= crate.priceCoins;
 
       return SafeArea(
         child: Container(
@@ -732,7 +734,7 @@ Future<void> showStoreCrateOddsSheet(
                 ],
               ),
               const SizedBox(height: 12),
-              if (crate.unownedCount == 0)
+              if (!crate.isTactics && crate.unownedCount == 0)
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -763,7 +765,9 @@ Future<void> showStoreCrateOddsSheet(
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  '${tier.count} öğe kaldı',
+                                  crate.isTactics
+                                      ? '${tier.count} meta takviye havuzu'
+                                      : '${tier.count} öğe kaldı',
                                   style: Theme.of(sheetCtx).textTheme.bodySmall,
                                 ),
                               ),
@@ -783,7 +787,9 @@ Future<void> showStoreCrateOddsSheet(
                 ],
               const SizedBox(height: 4),
               Text(
-                'Tekrar koruması aktiftir: yalnızca dolabında bulunmayan öğeler çıkar.',
+                crate.isTactics
+                    ? 'Anında açılır: 1 garantili Meta Takviye, 1 maç içi destek ve +25–50 Link Coin verir. Tüm kozmetiklere sahip olsan bile her zaman açılabilir.'
+                    : 'Tekrar koruması aktiftir: yalnızca dolabında bulunmayan öğeler çıkar.',
                 style: Theme.of(sheetCtx).textTheme.bodySmall?.copyWith(color: p.muted),
               ),
               const SizedBox(height: 14),
@@ -807,7 +813,7 @@ Future<void> showStoreCrateOddsSheet(
                             }
                           : null,
                       child: Text(
-                        crate.unownedCount == 0
+                        !crate.isTactics && crate.unownedCount == 0
                             ? 'Tamamlandı'
                             : 'Kasayı Aç · ${crate.priceCoins} Coin',
                       ),
@@ -850,13 +856,31 @@ Future<void> showStoreCrateRevealDialog(
             const SizedBox(height: 6),
             Builder(
               builder: (ctx) {
-                final visual = buildCosmeticItemVisual(
-                  itemType: result.rewardItemType,
-                  itemId: result.rewardItemId,
-                  avatarForFrame: avatarForFrame,
-                  size: 76,
-                  animateEntrance: true,
-                );
+                final visual = result.isTacticsCrate
+                    ? Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          color: rStyle.badgeBg,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: rStyle.borderColor.withValues(alpha: 0.7),
+                            width: 1.6,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.bolt_rounded,
+                          size: 40,
+                          color: rStyle.badgeFg,
+                        ),
+                      )
+                    : buildCosmeticItemVisual(
+                        itemType: result.rewardItemType,
+                        itemId: result.rewardItemId,
+                        avatarForFrame: avatarForFrame,
+                        size: 76,
+                        animateEntrance: true,
+                      );
                 if (MediaQuery.disableAnimationsOf(ctx)) return visual;
                 return TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.78, end: 1.0),
@@ -870,10 +894,38 @@ Future<void> showStoreCrateRevealDialog(
             ),
             const SizedBox(height: 12),
             Text(
-              'Yeni ${cosmeticItemTypeLabel(result.rewardItemType).toLowerCase()} dolabına eklendi.',
+              result.isTacticsCrate
+                  ? 'Taktik Kasası anında açıldı! Ödüllerin hesabına eklendi.'
+                  : 'Yeni ${cosmeticItemTypeLabel(result.rewardItemType).toLowerCase()} dolabına eklendi.',
               textAlign: TextAlign.center,
               style: Theme.of(dialogCtx).textTheme.bodySmall,
             ),
+            if (result.isTacticsCrate &&
+                (result.bonusCoins > 0 || result.supportRewardTitle != null)) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (result.bonusCoins > 0)
+                    Chip(
+                      avatar: Icon(Icons.toll_rounded, size: 16, color: p.gold),
+                      label: Text('+${result.bonusCoins} Link Coin'),
+                    ),
+                  if (result.supportRewardTitle != null &&
+                      result.supportRewardTitle!.isNotEmpty)
+                    Chip(
+                      avatar: Icon(Icons.auto_awesome_rounded, size: 16, color: p.accent),
+                      label: Text(
+                        result.supportOverflowCoins > 0
+                            ? '+${result.supportOverflowCoins} Coin (Destek dolu)'
+                            : '+1 ${result.supportRewardTitle}',
+                      ),
+                    ),
+                ],
+              ),
+            ],
             if (result.bonusMetaBoost != null) ...[
               const SizedBox(height: 12),
               Builder(
@@ -948,18 +1000,25 @@ Future<void> showStoreCrateRevealDialog(
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Tamam'),
-          ),
-          FilledButton(
-            key: const ValueKey('crate-reveal-equip-btn'),
-            onPressed: () async {
-              Navigator.pop(dialogCtx);
-              await onEquip(result.rewardItemId);
-            },
-            child: const Text('Hemen Kuşan'),
-          ),
+          if (result.isTacticsCrate)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Tamam'),
+            )
+          else ...[
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Tamam'),
+            ),
+            FilledButton(
+              key: const ValueKey('crate-reveal-equip-btn'),
+              onPressed: () async {
+                Navigator.pop(dialogCtx);
+                await onEquip(result.rewardItemId);
+              },
+              child: const Text('Hemen Kuşan'),
+            ),
+          ],
         ],
       );
     },

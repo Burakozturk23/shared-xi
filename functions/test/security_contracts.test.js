@@ -353,12 +353,30 @@ test("player_auction enforces server-authoritative value/deck masking and bid/pa
 test("meta_boosts callables require Google-linked auth, App Check guard and server-only wallet mutation", () => {
   const mbSrc = fs.readFileSync(path.join(__dirname, "..", "meta_boosts.js"), "utf8");
   const getBlock = sliceBetween("exports.getMetaBoosts", "exports.activateMetaBoost");
-  const actBlock = sliceBetween("exports.activateMetaBoost", "// END_OF_INDEX");
+  const actBlock = sliceBetween("exports.activateMetaBoost", "exports.getMatchCrates");
   assert.ok(getBlock.includes("lbGuardedOnCall("));
   assert.ok(getBlock.includes("lbRequireGoogleLinked(request)"));
   assert.ok(actBlock.includes("lbGuardedOnCall("));
   assert.ok(actBlock.includes("lbRequireGoogleLinked(request)"));
   assert.ok(mbSrc.includes("boostId === \"meta_streak_shield\""));
   assert.ok(mbSrc.includes("sourceType: \"meta_boost_overflow\""));
+});
+
+test("match_crates callables require Google-linked auth, App Check guard, SSV check and server pricing", () => {
+  const mcSrc = fs.readFileSync(path.join(__dirname, "..", "match_crates.js"), "utf8");
+  const blocks = [
+    sliceBetween("exports.getMatchCrates", "exports.startMatchCrateUnlock"),
+    sliceBetween("exports.startMatchCrateUnlock", "exports.openMatchCrate"),
+    sliceBetween("exports.openMatchCrate", "exports.instantOpenMatchCrate"),
+    sliceBetween("exports.instantOpenMatchCrate", "exports.speedupMatchCrateWithAd"),
+    sliceBetween("exports.speedupMatchCrateWithAd", "// END_OF_INDEX"),
+  ];
+  for (const b of blocks) {
+    assert.ok(b.includes("lbGuardedOnCall("));
+    assert.ok(b.includes("lbRequireGoogleLinked(request)"));
+  }
+  assert.ok(mcSrc.includes("ticket.placement !== \"match_crate_speedup\""));
+  assert.ok(mcSrc.includes("priceCoins !== expectedPriceCoins"));
+  assert.ok(mcSrc.includes("Aynı anda yalnızca 1 kasa açılabilir."));
 });
 

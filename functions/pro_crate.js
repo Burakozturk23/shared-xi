@@ -14,7 +14,11 @@ const KITS = Object.freeze(catalog.filter((o) => o.itemType === "kit")
 // Kasa: 12 Temel + 4 Güçlü + 2 Bağlantı + 2 Tek seçenek ele + 1 avatar (450 tier).
 const CRATE = Object.freeze({boost_basic: 12, boost_strong: 4, boost_connection: 2, boost_eliminate: 2});
 // Balanced monthly meta boosts paired with the Pro Kasa.
-const CRATE_META_BOOSTS = Object.freeze({meta_streak_shield: 1, meta_double_coin: 1});
+const CRATE_META_BOOSTS = Object.freeze({
+  meta_streak_shield: 1,
+  meta_double_coin: 1,
+  meta_crate_speedup: 1,
+});
 // İpucu v2 wallets: 8 Joker + 12 typed hints (spec §5.1).
 const CRATE_V2 = Object.freeze({hint_joker: 8, hint_milliyet: 4, hint_mevki: 4, hint_kulup: 2, hint_harf: 2});
 const CRATE_TIER = 450;

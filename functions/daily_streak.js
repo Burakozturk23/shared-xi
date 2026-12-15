@@ -19,8 +19,8 @@ function bump(s, day, enabled) {
   if (enabled) s.outbox[id] = {...MILESTONE, day, streak: s.streak, boost: s.streak === 7 && !s.firstWeek};
   if (s.streak === 7) s.firstWeek = true;
 }
-function createService({db, grantCoins, grantXp, grantBoost, isLinked, legacy = async () => [],
-  getPolicy = async () => ({}), recordBest = async () => {},
+function createService({db, grantCoins, grantXp, grantBoost, grantCrate = async () => null, isLinked,
+  legacy = async () => [], getPolicy = async () => ({}), recordBest = async () => {},
   consumeStreakShield = async () => ({consumed: false}), now = Date.now}) {
   const ref = (uid) => db.ref("dailyStreakState/" + uid);
   const read = async (uid) => normalize((await ref(uid).get()).val());
@@ -79,6 +79,7 @@ function createService({db, grantCoins, grantXp, grantBoost, isLinked, legacy = 
       if (reward.coins) await grantCoins(uid, id, "daily_streak_reward", reward.day, reward.coins, "daily-streak-v1");
       if (reward.xp) await grantXp(uid, id, reward.xp);
       if (reward.boost) await grantBoost(uid, id);
+      if (reward.streak >= 7 && reward.streak % 7 === 0) await grantCrate(uid, id, reward);
       await change(uid, (next) => {
         next.paid[id] = true; delete next.outbox[id];
       });

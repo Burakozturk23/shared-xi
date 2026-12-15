@@ -4,10 +4,12 @@ import 'package:shared_xi/controllers/home_resources_controller.dart';
 import 'package:shared_xi/models/cosmetics_models.dart';
 import 'package:shared_xi/models/daily_streak.dart';
 import 'package:shared_xi/models/economy_models.dart';
+import 'package:shared_xi/models/match_crate_models.dart';
 import 'package:shared_xi/models/meta_boost_models.dart';
 import 'package:shared_xi/screens/arena_lobby_page.dart';
 import 'package:shared_xi/screens/meta_boosts_page.dart';
 import 'package:shared_xi/services/ads_consent_service.dart';
+import 'package:shared_xi/services/match_crate_service.dart';
 import 'package:shared_xi/services/meta_boost_service.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
 import 'package:shared_xi/widgets/store_showcase_sheets.dart';
@@ -21,6 +23,7 @@ class _FakeMetaBoostGateway extends MetaBoostGateway {
 
   MetaBoostsSnapshot _current;
   final List<String> activatedBoostIds = <String>[];
+  final List<int?> activatedSlotIndices = <int?>[];
 
   @override
   Future<MetaBoostsSnapshot> fetch() async => _current;
@@ -29,8 +32,10 @@ class _FakeMetaBoostGateway extends MetaBoostGateway {
   Future<ActivateMetaBoostResult> activate({
     required String boostId,
     required String requestId,
+    int? slotIndex,
   }) async {
     activatedBoostIds.add(boostId);
+    activatedSlotIndices.add(slotIndex);
     final nextInv = Map<String, int>.from(_current.inventory);
     final nextActive = Map<String, ActiveMetaBoost>.from(_current.active);
     var nextExtraSpins = _current.extraSpins;
@@ -38,7 +43,9 @@ class _FakeMetaBoostGateway extends MetaBoostGateway {
     nextInv[boostId] = ((nextInv[boostId] ?? 0) - 1).clamp(0, 99);
     if (boostId == 'meta_extra_spin') {
       nextExtraSpins += 1;
-    } else if (boostId != 'meta_pass_step') {
+    } else if (boostId != 'meta_pass_step' &&
+        boostId != 'meta_crate_speedup' &&
+        boostId != 'meta_crate_upgrade') {
       final prev = nextActive[boostId]?.expiresAtMs ?? _current.serverNowMs;
       final base = prev > _current.serverNowMs ? prev : _current.serverNowMs;
       nextActive[boostId] = ActiveMetaBoost(
@@ -174,7 +181,7 @@ void main() {
       // Stock pills & CTA labels match each state.
       expect(find.text('2 / 5'), findsOneWidget);
       expect(find.text('2 / 3'), findsOneWidget);
-      expect(find.text('0 / 5'), findsOneWidget);
+      expect(find.text('0 / 5'), findsWidgets);
       expect(find.text('Kullan'), findsWidgets);
       expect(find.text('+24s Uzat'), findsOneWidget);
       expect(find.text('Otomatik Koruma'), findsOneWidget);
@@ -200,7 +207,16 @@ void main() {
       expect(find.textContaining('1g 18s'), findsWidgets);
 
       // Tapping zero-stock boost opens the earn sources bottom sheet.
+      final verticalScroll = find.descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ).first;
       final emptyFinder = find.byKey(const ValueKey('meta-boost-cta-meta_pass_step'));
+      await tester.scrollUntilVisible(
+        emptyFinder,
+        220,
+        scrollable: verticalScroll,
+      );
       await tester.ensureVisible(emptyFinder);
       await tester.pump();
       await tester.tap(emptyFinder);
@@ -235,7 +251,15 @@ void main() {
       await tester.pump();
 
       final adFreeBtn = find.byKey(const ValueKey('meta-boost-cta-meta_ad_free_day'));
-      await tester.scrollUntilVisible(adFreeBtn, 220);
+      final verticalScroll = find.descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.scrollUntilVisible(
+        adFreeBtn,
+        220,
+        scrollable: verticalScroll,
+      );
       await tester.ensureVisible(adFreeBtn);
       await tester.pump();
       expect(find.text('Pro ile zaten reklamsız'), findsOneWidget);
@@ -444,4 +468,164 @@ void main() {
       expect(find.text('Takviyeler'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'MetaBoostsPage V2 supports 9 boosts, category filters, smart sorting and 1-tap crate upgrade picker',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      expect(defaultMetaBoostCatalog.length, 9);
+      final now = DateTime.utc(2026, 12, 16, 12, 0);
+      final nowMs = now.millisecondsSinceEpoch;
+      final gateway = _FakeMetaBoostGateway(
+        initial: _sampleSnapshot(
+          now: now,
+          inventory: <String, int>{
+            'meta_extra_spin': 0,
+            'meta_pass_step': 0,
+            'meta_double_coin': 1,
+            'meta_double_wheel': 0,
+            'meta_streak_shield': 1,
+            'meta_double_season_xp': 0,
+            'meta_ad_free_day': 0,
+            'meta_crate_speedup': 1,
+            'meta_crate_upgrade': 1,
+          },
+        ),
+      );
+      final crateGateway = _StubCrateGateway(
+        MatchCratesSnapshot(
+          serverNowMs: nowMs,
+          fetchedAt: now,
+          walletCoins: 200,
+          speedupBoostStock: 1,
+          upgradeBoostStock: 1,
+          catalog: defaultMatchCrateCatalog,
+          slots: <MatchCrateSlot>[
+            MatchCrateSlot(
+              slotIndex: 0,
+              status: MatchCrateStatus.locked,
+              instanceId: 'mc_u0',
+              crateId: 'match_tactics',
+              title: 'Taktik Kasası',
+              shortTitle: 'Taktik',
+              rarity: 'rare',
+              durationMs: 10800000,
+              nextUpgradeId: 'match_derby',
+              nextUpgradeTitle: 'Derbi Kasası',
+            ),
+            MatchCrateSlot.empty(1),
+            MatchCrateSlot.empty(2),
+            MatchCrateSlot.empty(3),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          MetaBoostsPage(
+            gateway: gateway,
+            crateGateway: crateGateway,
+            clock: () => now,
+          ),
+          size: const Size(420, 960),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      // Smart sorting: active timed boost (meta_double_coin) appears above zero-stock (meta_extra_spin).
+      final activeTop = tester.getTopLeft(
+        find.byKey(const ValueKey('meta-boost-card-meta_double_coin')),
+      );
+      final stockedTop = tester.getTopLeft(
+        find.byKey(const ValueKey('meta-boost-card-meta_crate_upgrade')),
+      );
+      expect(activeTop.dy <= stockedTop.dy, isTrue);
+
+      // Filter: "Aktif" shows active timed boost & hides zero-stock instant boosts.
+      await tester.tap(find.byKey(const ValueKey('meta-boost-filter-active')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('meta-boost-card-meta_double_coin')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('meta-boost-card-meta_extra_spin')),
+        findsNothing,
+      );
+
+      // Filter: "Kasa & Anlık" shows Kasa Hızlandırıcı and Kasa Yükseltme.
+      final crateFilter = find.byKey(
+        const ValueKey('meta-boost-filter-crate_instant'),
+      );
+      await tester.ensureVisible(crateFilter);
+      await tester.pump();
+      await tester.tap(crateFilter);
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('meta-boost-card-meta_crate_speedup')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('meta-boost-card-meta_crate_upgrade')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('meta-boost-card-meta_double_coin')),
+        findsNothing,
+      );
+
+      // Tap Kasa Yükseltme -> 1-tap slot picker opens -> select slot 0 -> activates with slotIndex: 0.
+      await tester.tap(
+        find.byKey(const ValueKey('meta-boost-cta-meta_crate_upgrade')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('meta-boost-crate-slot-picker')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('crate-upgrade-slot-0')));
+      await tester.pumpAndSettle();
+      expect(gateway.activatedBoostIds, contains('meta_crate_upgrade'));
+      expect(gateway.activatedSlotIndices, contains(0));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _StubCrateGateway extends MatchCrateGateway {
+  _StubCrateGateway(this._snapshot);
+
+  final MatchCratesSnapshot _snapshot;
+
+  @override
+  bool get connected => true;
+
+  @override
+  Future<MatchCratesSnapshot> fetch() async => _snapshot;
+
+  @override
+  Future<MatchCratesSnapshot> startUnlock(int slotIndex) async => _snapshot;
+
+  @override
+  Future<MatchCrateOpenResponse> open({
+    required int slotIndex,
+    required String requestId,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<MatchCrateOpenResponse> instantOpen({
+    required int slotIndex,
+    required int expectedPriceCoins,
+    required String requestId,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<MatchCrateAdSpeedupResponse> speedupWithAd({
+    required String ticketId,
+    required int slotIndex,
+  }) => throw UnimplementedError();
 }

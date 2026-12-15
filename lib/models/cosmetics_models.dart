@@ -1424,6 +1424,7 @@ class StoreCrateOffer {
   final String rarity;
   final int priceCoins;
   final int unownedCount;
+  final String kind;
   final List<StoreCrateTierOdds> tiers;
 
   const StoreCrateOffer({
@@ -1434,17 +1435,23 @@ class StoreCrateOffer {
     required this.priceCoins,
     required this.unownedCount,
     required this.tiers,
+    this.kind = 'cosmetic',
   });
+
+  bool get isTactics => kind == 'tactics' || crateId == 'crate_tactics';
 
   factory StoreCrateOffer.fromMap(Map<String, dynamic> m) {
     final rawTiers = m['tiers'] is List ? m['tiers'] as List : const [];
+    final crateId = m['crateId']?.toString() ?? '';
     return StoreCrateOffer(
-      crateId: m['crateId']?.toString() ?? '',
+      crateId: crateId,
       title: m['title']?.toString() ?? '',
       subtitle: m['subtitle']?.toString() ?? '',
       rarity: m['rarity']?.toString() ?? 'rare',
       priceCoins: _cInt(m['priceCoins']),
       unownedCount: _cInt(m['unownedCount']),
+      kind: m['kind']?.toString() ??
+          (crateId == 'crate_tactics' ? 'tactics' : 'cosmetic'),
       tiers: [
         for (final t in rawTiers.whereType<Map>())
           StoreCrateTierOdds.fromMap(Map<String, dynamic>.from(t)),
@@ -1766,6 +1773,20 @@ class StoreShowcaseSnapshot {
           StoreCrateTierOdds(rarity: 'legendary', count: 23, chance: 0.35),
         ],
       ),
+      StoreCrateOffer(
+        crateId: 'crate_tactics',
+        title: 'Taktik Kasası',
+        subtitle: 'Anında açılır · 1 garantili Meta Takviye + maç içi destek & Link Coin',
+        rarity: 'epic',
+        priceCoins: 180,
+        unownedCount: 1,
+        kind: 'tactics',
+        tiers: [
+          StoreCrateTierOdds(rarity: 'rare', count: 3, chance: 0.58),
+          StoreCrateTierOdds(rarity: 'epic', count: 2, chance: 0.32),
+          StoreCrateTierOdds(rarity: 'legendary', count: 1, chance: 0.10),
+        ],
+      ),
     ];
 
     const dailyDeals = <StoreDailyDeal>[
@@ -1875,6 +1896,10 @@ class StoreCrateOpenResult {
   final String rewardRarity;
   final EconomyInventoryItem item;
   final BonusMetaBoostDrop? bonusMetaBoost;
+  final String? supportRewardItemId;
+  final String? supportRewardTitle;
+  final int supportOverflowCoins;
+  final int bonusCoins;
 
   const StoreCrateOpenResult({
     required this.opened,
@@ -1888,7 +1913,14 @@ class StoreCrateOpenResult {
     required this.rewardRarity,
     required this.item,
     this.bonusMetaBoost,
+    this.supportRewardItemId,
+    this.supportRewardTitle,
+    this.supportOverflowCoins = 0,
+    this.bonusCoins = 0,
   });
+
+  bool get isTacticsCrate =>
+      crateId == 'crate_tactics' || rewardItemType == 'meta_boost';
 }
 
 int _cInt(Object? value, {int fallback = 0}) {
