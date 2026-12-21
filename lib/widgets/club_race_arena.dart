@@ -661,6 +661,10 @@ class ClubRaceInputBar extends StatelessWidget {
         ? 'Yanlış hakkın doldu; bu maçta yeni hamle yapamazsın.'
         : noMatch && results.isEmpty
         ? 'Bu isimle futbolcu bulunamadı. Soyadını ya da kısa adını dene.'
+        : !showSend && lockSeconds > 0
+        ? '$lockSeconds sn bekle'
+        : !showSend && blocked != null
+        ? blocked
         : null;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
@@ -874,28 +878,13 @@ class ArenaGrid extends StatelessWidget {
                     padding: const EdgeInsets.all(8),
                     child: Container(
                       decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          colors: [
-                            Arena.lime.withValues(alpha: dark ? 0.28 : 0.22),
-                            p.limeTint,
-                          ],
-                        ),
+                        color: p.raised.withValues(alpha: dark ? 0.72 : 0.90),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Arena.lime.withValues(alpha: 0.45),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Arena.lime.withValues(
-                              alpha: dark ? 0.18 : 0.10,
-                            ),
-                            blurRadius: 10,
-                          ),
-                        ],
+                        border: Border.all(color: p.border),
                       ),
                       child: Icon(
                         Icons.grid_3x3_rounded,
-                        color: dark ? Arena.lime : p.limeInk,
+                        color: p.accent.withValues(alpha: 0.75),
                       ),
                     ),
                   ),

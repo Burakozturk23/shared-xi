@@ -74,7 +74,7 @@ class _MatchCrateShelfState extends State<MatchCrateShelf> {
 
     return Container(
       key: const ValueKey('match-crate-shelf'),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
       decoration: BoxDecoration(
         color: p.surface.withValues(alpha: dark ? 0.90 : 0.96),
         borderRadius: BorderRadius.circular(20),
@@ -131,12 +131,12 @@ class _MatchCrateShelfState extends State<MatchCrateShelf> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
               final textScale = MediaQuery.textScalerOf(context).scale(1);
               final useTwoByTwo =
-                  constraints.maxWidth < 340 || textScale > 1.35;
+                  constraints.maxWidth < 300 || textScale > 1.35;
               if (useTwoByTwo) {
                 return Column(
                   children: [
@@ -198,11 +198,12 @@ class _MatchCrateShelfState extends State<MatchCrateShelf> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var i = 0; i < 4; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
+                      if (i > 0) const SizedBox(width: 6),
                       Expanded(
                         child: _CrateSlotTile(
                           slot: widget.snapshot.slots[i],
                           nowMs: nowMs,
+                          compactRow: true,
                           onTap: () =>
                               widget.onSlotTap(widget.snapshot.slots[i]),
                         ),
@@ -224,11 +225,13 @@ class _CrateSlotTile extends StatelessWidget {
     required this.slot,
     required this.nowMs,
     required this.onTap,
+    this.compactRow = false,
   });
 
   final MatchCrateSlot slot;
   final int nowMs;
   final VoidCallback onTap;
+  final bool compactRow;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +245,10 @@ class _CrateSlotTile extends StatelessWidget {
         label: 'Boş kasa slotu ${slot.slotIndex + 1}',
         child: Container(
           key: ValueKey('match-crate-slot-${slot.slotIndex}'),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          padding: EdgeInsets.symmetric(
+            horizontal: compactRow ? 4 : 6,
+            vertical: compactRow ? 8 : 12,
+          ),
           decoration: BoxDecoration(
             color: p.raised.withValues(alpha: dark ? 0.50 : 0.65),
             borderRadius: BorderRadius.circular(14),
@@ -259,25 +265,29 @@ class _CrateSlotTile extends StatelessWidget {
                 size: 18,
                 color: p.muted.withValues(alpha: 0.75),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Maç kazan',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: text.labelSmall?.copyWith(
-                  color: p.muted,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(height: 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Maç kazan',
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: text.labelSmall?.copyWith(
+                    color: p.muted,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              Text(
-                'Kasa düşür',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: text.labelSmall?.copyWith(
-                  color: p.muted.withValues(alpha: 0.72),
-                  fontSize: 10,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Kasa düşür',
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: text.labelSmall?.copyWith(
+                    color: p.muted.withValues(alpha: 0.72),
+                    fontSize: 10,
+                  ),
                 ),
               ),
             ],
@@ -335,15 +345,20 @@ class _CrateSlotTile extends StatelessWidget {
                 Stack(
                   children: [
                     Padding(
-                      padding: EdgeInsets.fromLTRB(6, showAdBadge ? 14 : 7, 6, 7),
+                      padding: EdgeInsets.fromLTRB(
+                        compactRow ? 4 : 6,
+                        showAdBadge ? (compactRow ? 13 : 14) : 8,
+                        compactRow ? 4 : 6,
+                        8,
+                      ),
                       child: SizedBox(
                         width: double.infinity,
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             SizedBox(
-                              width: 40,
-                              height: 40,
+                              width: compactRow ? 46 : 42,
+                              height: compactRow ? 46 : 42,
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
@@ -352,8 +367,8 @@ class _CrateSlotTile extends StatelessWidget {
                                       key: ValueKey(
                                         'match-crate-ready-glow-${slot.slotIndex}',
                                       ),
-                                      width: 40,
-                                      height: 40,
+                                      width: compactRow ? 46 : 42,
+                                      height: compactRow ? 46 : 42,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         gradient: RadialGradient(
@@ -371,7 +386,7 @@ class _CrateSlotTile extends StatelessWidget {
                                     ),
                                   ArenaJeCrateImage(
                                     crateId: slot.crateId,
-                                    size: 38,
+                                    size: compactRow ? 44 : 40,
                                     fallback: Center(
                                       child: Container(
                                         width: 30,
@@ -404,56 +419,64 @@ class _CrateSlotTile extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 5),
-                            Text(
-                              slot.shortTitle.isNotEmpty
-                                  ? slot.shortTitle
-                                  : slot.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: text.labelSmall?.copyWith(
-                                color: p.text,
-                                fontWeight: FontWeight.w800,
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                slot.shortTitle.isNotEmpty
+                                    ? slot.shortTitle
+                                    : slot.title,
+                                maxLines: 1,
+                                textAlign: TextAlign.center,
+                                style: text.labelSmall?.copyWith(
+                                  color: p.text,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 3),
                             if (isReady)
-                              Container(
-                                key: ValueKey(
-                                  'match-crate-ready-${slot.slotIndex}',
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: PitchColors.lime,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  'AÇ!',
-                                  style: text.labelSmall?.copyWith(
-                                    color: PitchColors.onAction,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.5,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Container(
+                                  key: ValueKey(
+                                    'match-crate-ready-${slot.slotIndex}',
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: PitchColors.lime,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    'AÇ!',
+                                    maxLines: 1,
+                                    style: text.labelSmall?.copyWith(
+                                      color: PitchColors.onAction,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                    ),
                                   ),
                                 ),
                               )
                             else if (isUnlocking) ...[
-                              Text(
-                                formatCrateCountdown(remaining),
-                                key: ValueKey(
-                                  'match-crate-timer-${slot.slotIndex}',
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.labelSmall?.copyWith(
-                                  color: rStyle.badgeFg,
-                                  fontWeight: FontWeight.w900,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  formatCrateCountdown(remaining),
+                                  key: ValueKey(
+                                    'match-crate-timer-${slot.slotIndex}',
+                                  ),
+                                  maxLines: 1,
+                                  style: text.labelSmall?.copyWith(
+                                    color: rStyle.badgeFg,
+                                    fontWeight: FontWeight.w900,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -471,23 +494,25 @@ class _CrateSlotTile extends StatelessWidget {
                                 ),
                               ),
                             ] else
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.surface,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: p.border),
-                                ),
-                                child: Text(
-                                  formatCrateDurationShort(slot.durationMs),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: text.labelSmall?.copyWith(
-                                    color: p.muted,
-                                    fontWeight: FontWeight.w700,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: p.surface,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: p.border),
+                                  ),
+                                  child: Text(
+                                    formatCrateDurationShort(slot.durationMs),
+                                    maxLines: 1,
+                                    style: text.labelSmall?.copyWith(
+                                      color: p.muted,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),

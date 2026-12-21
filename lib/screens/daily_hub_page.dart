@@ -1079,7 +1079,7 @@ class _CompactPlayPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 5),
       decoration: BoxDecoration(
         color: completed ? p.success.withValues(alpha: 0.16) : null,
         gradient: completed
@@ -1101,13 +1101,16 @@ class _CompactPlayPill extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: completed ? p.success : PitchColors.onAction,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: completed ? p.success : PitchColors.onAction,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.15,
+                ),
               ),
             ),
           ),

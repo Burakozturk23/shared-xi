@@ -33,6 +33,7 @@ Future<void> showMatchCrateDetailSheet(
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     backgroundColor: Colors.transparent,
     builder: (sheetCtx) => _MatchCrateDetailSheet(
       initialSnapshot: initialSnapshot,
@@ -683,34 +684,98 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
               if (status == MatchCrateStatus.unlocking &&
                   _snapshot.speedupBoostStock > 0) ...[
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
+                OutlinedButton(
                   key: const ValueKey('crate-sheet-boost-speedup-btn'),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(42),
+                    minimumSize: const Size.fromHeight(44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   onPressed: _busy
                       ? null
                       : () => _useMetaBoost('meta_crate_speedup'),
-                  icon: const Icon(Icons.fast_forward_rounded, size: 18),
-                  label: Text(
-                    'Kasa Hızlandırıcı Kullan (-2s) · Stok: ${_snapshot.speedupBoostStock}',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.fast_forward_rounded, size: 18),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Hızlandır (-2s)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.tint,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: p.accent.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Text(
+                          'Stok: ${_snapshot.speedupBoostStock}',
+                          maxLines: 1,
+                          style: text.labelSmall?.copyWith(
+                            color: p.accent,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
               if (slot.canUpgradeAt(nowMs) &&
                   _snapshot.upgradeBoostStock > 0) ...[
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
+                OutlinedButton(
                   key: const ValueKey('crate-sheet-boost-upgrade-btn'),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(42),
+                    minimumSize: const Size.fromHeight(44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   onPressed: _busy
                       ? null
                       : () => _useMetaBoost('meta_crate_upgrade'),
-                  icon: const Icon(Icons.upgrade_rounded, size: 18),
-                  label: Text(
-                    'Kasayı Yükselt → ${slot.nextUpgradeTitle ?? 'Üst Kademe'} · Stok: ${_snapshot.upgradeBoostStock}',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.upgrade_rounded, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Yükselt → ${slot.nextUpgradeTitle ?? 'Üst Kademe'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.goldSoft,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: p.gold.withValues(alpha: 0.50),
+                          ),
+                        ),
+                        child: Text(
+                          'Stok: ${_snapshot.upgradeBoostStock}',
+                          maxLines: 1,
+                          style: text.labelSmall?.copyWith(
+                            color: dark ? PitchColors.goldBright : p.gold,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

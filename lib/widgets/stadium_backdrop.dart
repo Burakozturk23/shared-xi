@@ -162,7 +162,13 @@ class StadiumBackdrop extends StatelessWidget {
                         center: const Alignment(-0.9, -0.95),
                         radius: 1.25,
                         colors: [
-                          p.gold.withValues(alpha: dark ? 0.18 : 0.07),
+                          p.gold.withValues(
+                            alpha: dark
+                                ? 0.18
+                                : (activeVariant == StadiumBackdropVariant.arena
+                                      ? 0.12
+                                      : 0.07),
+                          ),
                           Colors.transparent,
                         ],
                       ),
@@ -175,7 +181,13 @@ class StadiumBackdrop extends StatelessWidget {
                         center: const Alignment(0.95, -0.9),
                         radius: 1.25,
                         colors: [
-                          p.accent.withValues(alpha: dark ? 0.16 : 0.06),
+                          p.accent.withValues(
+                            alpha: dark
+                                ? 0.16
+                                : (activeVariant == StadiumBackdropVariant.arena
+                                      ? 0.10
+                                      : 0.06),
+                          ),
                           Colors.transparent,
                         ],
                       ),

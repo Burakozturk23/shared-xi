@@ -1256,6 +1256,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       outOfWrong: false,
       blocked: _blockedReason,
       sending: _busy,
+      showSend: _reverse,
       label: _reverse ? 'Ortak kriter ara' : 'Futbolcu ara',
       hint: _reverse
           ? 'Kulüp, milliyet, mevki ya da TD; dokun, gitsin'

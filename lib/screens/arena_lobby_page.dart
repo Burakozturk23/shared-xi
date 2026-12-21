@@ -620,15 +620,15 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compactHeight =
-              constraints.maxHeight.isFinite && constraints.maxHeight < 660;
-          final heroHeight = (compactHeight ? 172.0 : 214.0) +
+              constraints.maxHeight.isFinite && constraints.maxHeight < 560;
+          final heroHeight = (compactHeight ? 176.0 : 206.0) +
               (textScale - 1.0).clamp(0.0, 1.5) * 96.0;
-          final emblemSize = compactHeight ? 86.0 : 108.0;
+          final emblemSize = compactHeight ? 94.0 : 128.0;
 
           return ListView(
             key: const PageStorageKey('arena'),
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
             children: [
               // 1. Single-line VIP Canopy Telemetry Strip.
               ListenableBuilder(
@@ -658,7 +658,7 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                       unawaited(_page(const ProgressionCenterPage())),
                 ),
               ),
-              SizedBox(height: compactHeight ? 8 : 12),
+              SizedBox(height: compactHeight ? 6 : 8),
 
               // 2. Frameless Panoramic Hero Stage floating over VIP skybox glass.
               _PanoramicHeroStage(
@@ -679,7 +679,7 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                 onPrev: () => _stepMode(-1),
                 onNext: () => _stepMode(1),
               ),
-              SizedBox(height: compactHeight ? 8 : 12),
+              SizedBox(height: compactHeight ? 6 : 8),
 
               // 3. Flat Single-Column Control Stack.
               SingleChildScrollView(
@@ -698,7 +698,7 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               _PillarSwitcher(
                 key: const ValueKey('arena-pillar-switcher'),
                 value: _pillar,
@@ -711,14 +711,14 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                   onJoinRoom: () => unawaited(_open(GameCatalog.onlineFriends)),
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               MatchdayActionButton(
                 key: const ValueKey('arena-play-cta'),
                 label: 'SAHAYA ÇIK',
                 trailingIcon: Icons.sports_rounded,
                 onPressed: _launchSelectedMode,
               ),
-              SizedBox(height: compactHeight ? 10 : 12),
+              SizedBox(height: compactHeight ? 8 : 10),
 
               // 4. 4-Slot Match Crate Shelf anchored above bottom navigation.
               MatchCrateShelf(
@@ -913,7 +913,7 @@ class _ArenaCanopyBar extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final wrapLayout = constraints.maxWidth < 360 || textScale > 1.3;
+          final wrapLayout = constraints.maxWidth < 280 || textScale > 1.35;
           if (wrapLayout) {
             return Wrap(
               spacing: 6,
@@ -1296,6 +1296,13 @@ class _ModeHeroSlide extends StatelessWidget {
       ArenaPillar.friends => spec.friendSub,
     };
 
+    final spotColor = switch (spec.id) {
+      'cinko' || 'letter_duel' => PitchColors.lime,
+      'loto' || 'player_auction' => PitchColors.goldBright,
+      'duel' => const Color(0xFFFFA53D),
+      _ => p.accent,
+    };
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
@@ -1303,25 +1310,44 @@ class _ModeHeroSlide extends StatelessWidget {
         children: [
           SizedBox(
             height: emblemSize + 8,
-            child: Center(
-              child: AnimatedBuilder(
-                animation: floatOffset,
-                builder: (context, child) => Transform.translate(
-                  key: ValueKey('arena-hero-float-${spec.id}'),
-                  offset: Offset(0, isActive ? floatOffset.value : 0.0),
-                  child: child,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                IgnorePointer(
+                  child: Container(
+                    width: emblemSize * 1.18,
+                    height: emblemSize * 1.18,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          spotColor.withValues(alpha: dark ? 0.24 : 0.14),
+                          spotColor.withValues(alpha: dark ? 0.08 : 0.04),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                child: Image.asset(
-                  arenaJeModeAsset(spec.id),
-                  width: emblemSize,
-                  height: emblemSize,
-                  cacheWidth: 512,
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, _, _) => _fallbackEmblem(),
+                AnimatedBuilder(
+                  animation: floatOffset,
+                  builder: (context, child) => Transform.translate(
+                    key: ValueKey('arena-hero-float-${spec.id}'),
+                    offset: Offset(0, isActive ? floatOffset.value : 0.0),
+                    child: child,
+                  ),
+                  child: Image.asset(
+                    arenaJeModeAsset(spec.id),
+                    width: emblemSize,
+                    height: emblemSize,
+                    cacheWidth: 512,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, _, _) => _fallbackEmblem(),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
           const SizedBox(height: 6),

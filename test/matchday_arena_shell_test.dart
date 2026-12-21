@@ -701,4 +701,63 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'AppShell ARENA on 390x844 keeps canopy bar single-line and all 4 match crate slots in one visible row',
+    (tester) async {
+      final prefs = await AppPreferences.load();
+      addTearDown(prefs.dispose);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        PreferencesScope(
+          preferences: prefs,
+          child: MaterialApp(
+            theme: OrtakSahaTheme.dark,
+            home: const AppShell(observeAuth: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Canopy bar stays on a single row at 390px width.
+      final seasonRect = tester.getRect(
+        find.byKey(const ValueKey('arena-season-canopy-pill')),
+      );
+      final boostsRect = tester.getRect(
+        find.byKey(const ValueKey('arena-meta-boosts-card')),
+      );
+      expect(seasonRect.center.dy, moreOrLessEquals(boostsRect.center.dy, epsilon: 4.0));
+
+      // All 4 match crate slots sit side-by-side in one row and fit inside the 844px screen.
+      final slot0 = tester.getRect(
+        find.byKey(const ValueKey('match-crate-slot-0')),
+      );
+      final slot1 = tester.getRect(
+        find.byKey(const ValueKey('match-crate-slot-1')),
+      );
+      final slot2 = tester.getRect(
+        find.byKey(const ValueKey('match-crate-slot-2')),
+      );
+      final slot3 = tester.getRect(
+        find.byKey(const ValueKey('match-crate-slot-3')),
+      );
+      expect(slot0.top, moreOrLessEquals(slot1.top, epsilon: 1.0));
+      expect(slot1.top, moreOrLessEquals(slot2.top, epsilon: 1.0));
+      expect(slot2.top, moreOrLessEquals(slot3.top, epsilon: 1.0));
+      expect(slot0.right, lessThan(slot1.left));
+      expect(slot1.right, lessThan(slot2.left));
+      expect(slot2.right, lessThan(slot3.left));
+
+      final shelfRect = tester.getRect(
+        find.byKey(const ValueKey('match-crate-shelf')),
+      );
+      final bottomNavRect = tester.getRect(find.byType(MatchdayBottomNav));
+      expect(shelfRect.bottom, lessThanOrEqualTo(bottomNavRect.top + 18));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
