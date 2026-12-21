@@ -422,6 +422,17 @@ void main() {
         safeInsets: const EdgeInsets.only(top: 24, bottom: 16),
       );
       // Verify ARENA (default) & Günlük layout stability at this size/scale/theme.
+      if (find.text('SAHAYA ÇIK').evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          find.text('SAHAYA ÇIK'),
+          200,
+          scrollable: find.descendant(
+            of: find.byKey(const PageStorageKey('arena')),
+            matching: find.byType(Scrollable),
+          ).first,
+        );
+        await tester.pumpAndSettle();
+      }
       expect(find.text('SAHAYA ÇIK'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'ARENA $size scale=$scale');
 

@@ -54,6 +54,7 @@ flutter:
     - assets/audio/music/
     - assets/audio/sfx/
     - assets/brand/
+    - assets/arena_je/
     - assets/uploaded_portraits/
     - assets/player_portraits/
     - assets/season_portraits/

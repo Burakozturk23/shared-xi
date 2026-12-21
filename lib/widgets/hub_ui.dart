@@ -194,8 +194,10 @@ class HubHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final tone = accent;
     return Material(
+      color: dark ? p.glass : Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
         side: BorderSide(color: (tone ?? p.accent).withValues(alpha: .4)),
@@ -207,12 +209,18 @@ class HubHeroCard extends StatelessWidget {
               ? LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [p.tint, p.surface],
+                  colors: [
+                    dark ? p.tint.withValues(alpha: 0.85) : p.tint,
+                    dark ? p.glass : p.surface,
+                  ],
                 )
               : LinearGradient(
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
-                  colors: [tone.withValues(alpha: .09), p.raised],
+                  colors: [
+                    tone.withValues(alpha: dark ? .14 : .09),
+                    dark ? p.glass : p.raised,
+                  ],
                 ),
         ),
         child: InkWell(

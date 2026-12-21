@@ -599,6 +599,7 @@ class _StorePageState extends State<StorePage> {
       child: StadiumBackdrop(
         imageOpacity: 0.35,
         showPitchLines: false,
+        variant: StadiumBackdropVariant.hub,
         child: Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(

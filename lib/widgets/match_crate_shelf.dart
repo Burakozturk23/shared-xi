@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/match_crate_models.dart';
 import '../models/meta_boost_models.dart';
 import '../theme/ortak_saha_theme.dart';
+import 'arena_je_assets.dart';
 import 'matchday_rarity.dart';
 
 /// Compact Ortak Saha 4-slot timed Match Crate shelf for Arena Lobby.
@@ -288,6 +289,7 @@ class _CrateSlotTile extends StatelessWidget {
     final rStyle = MatchdayRarityStyle.fromKey(slot.rarity, p, dark: dark);
     final isReady = status == MatchCrateStatus.ready;
     final isUnlocking = status == MatchCrateStatus.unlocking;
+    final showAdBadge = isUnlocking && slot.adSpeedupsUsed < slot.maxAdSpeedups;
     final remaining = slot.remainingAt(nowMs);
     final progress = slot.progressAt(nowMs);
     final iconData = switch (slot.crateId) {
@@ -330,113 +332,208 @@ class _CrateSlotTile extends StatelessWidget {
                   height: 3.5,
                   color: isReady ? PitchColors.lime : rStyle.borderColor,
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: isReady
-                              ? PitchColors.lime.withValues(alpha: 0.22)
-                              : rStyle.badgeBg,
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: (isReady
-                                    ? PitchColors.lime
-                                    : rStyle.borderColor)
-                                .withValues(alpha: 0.55),
-                          ),
-                        ),
-                        child: Icon(
-                          iconData,
-                          size: 16,
-                          color: isReady ? p.limeInk : rStyle.badgeFg,
+                Stack(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(6, showAdBadge ? 14 : 7, 6, 7),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  if (isReady)
+                                    Container(
+                                      key: ValueKey(
+                                        'match-crate-ready-glow-${slot.slotIndex}',
+                                      ),
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: RadialGradient(
+                                          colors: [
+                                            PitchColors.lime.withValues(
+                                              alpha: dark ? 0.44 : 0.34,
+                                            ),
+                                            PitchColors.goldBright.withValues(
+                                              alpha: dark ? 0.24 : 0.18,
+                                            ),
+                                            Colors.transparent,
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ArenaJeCrateImage(
+                                    crateId: slot.crateId,
+                                    size: 38,
+                                    fallback: Center(
+                                      child: Container(
+                                        width: 30,
+                                        height: 30,
+                                        decoration: BoxDecoration(
+                                          color: isReady
+                                              ? PitchColors.lime.withValues(
+                                                  alpha: 0.22,
+                                                )
+                                              : rStyle.badgeBg,
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                          border: Border.all(
+                                            color: (isReady
+                                                    ? PitchColors.lime
+                                                    : rStyle.borderColor)
+                                                .withValues(alpha: 0.55),
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          iconData,
+                                          size: 16,
+                                          color: isReady
+                                              ? p.limeInk
+                                              : rStyle.badgeFg,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              slot.shortTitle.isNotEmpty
+                                  ? slot.shortTitle
+                                  : slot.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: text.labelSmall?.copyWith(
+                                color: p.text,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            if (isReady)
+                              Container(
+                                key: ValueKey(
+                                  'match-crate-ready-${slot.slotIndex}',
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: PitchColors.lime,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  'AÇ!',
+                                  style: text.labelSmall?.copyWith(
+                                    color: PitchColors.onAction,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              )
+                            else if (isUnlocking) ...[
+                              Text(
+                                formatCrateCountdown(remaining),
+                                key: ValueKey(
+                                  'match-crate-timer-${slot.slotIndex}',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall?.copyWith(
+                                  color: rStyle.badgeFg,
+                                  fontWeight: FontWeight.w900,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(99),
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 3,
+                                  backgroundColor: p.border.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    rStyle.borderColor,
+                                  ),
+                                ),
+                              ),
+                            ] else
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: p.surface,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: p.border),
+                                ),
+                                child: Text(
+                                  formatCrateDurationShort(slot.durationMs),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelSmall?.copyWith(
+                                    color: p.muted,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        slot.shortTitle.isNotEmpty
-                            ? slot.shortTitle
-                            : slot.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: text.labelSmall?.copyWith(
-                          color: p.text,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      if (isReady)
-                        Container(
-                          key: ValueKey('match-crate-ready-${slot.slotIndex}'),
+                    ),
+                    if (showAdBadge)
+                      Positioned(
+                        top: 3,
+                        right: 3,
+                        child: Container(
+                          key: ValueKey(
+                            'match-crate-ad-badge-${slot.slotIndex}',
+                          ),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
+                            horizontal: 4,
+                            vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: PitchColors.lime,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            'AÇ!',
-                            style: text.labelSmall?.copyWith(
-                              color: PitchColors.onAction,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.5,
+                            color: dark
+                                ? p.success.withValues(alpha: 0.24)
+                                : PitchColors.lime.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: dark
+                                  ? PitchColors.lime.withValues(alpha: 0.75)
+                                  : p.limeInk.withValues(alpha: 0.35),
+                              width: 0.8,
                             ),
                           ),
-                        )
-                      else if (isUnlocking) ...[
-                        Text(
-                          formatCrateCountdown(remaining),
-                          key: ValueKey('match-crate-timer-${slot.slotIndex}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelSmall?.copyWith(
-                            color: rStyle.badgeFg,
-                            fontWeight: FontWeight.w900,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: LinearProgressIndicator(
-                            value: progress,
-                            minHeight: 3,
-                            backgroundColor: p.border.withValues(alpha: 0.5),
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              rStyle.borderColor,
-                            ),
-                          ),
-                        ),
-                      ] else
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.surface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: p.border),
-                          ),
                           child: Text(
-                            formatCrateDurationShort(slot.durationMs),
+                            '-60dk',
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: text.labelSmall?.copyWith(
-                              color: p.muted,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 8.5,
+                              height: 1.0,
+                              fontWeight: FontWeight.w900,
+                              color: dark
+                                  ? PitchColors.lime
+                                  : PitchColors.onAction,
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ],
             ),

@@ -4995,8 +4995,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       track: _inMatch ? _matchTrack : MusicTrack.menu,
       quiet: !_inMatch,
       child: StadiumBackdrop(
-        imageOpacity: 0.28,
+        imageOpacity: 0.26,
         showPitchLines: false,
+        variant: StadiumBackdropVariant.match,
         child: _arena
             ? Scaffold(
                 backgroundColor: Colors.transparent,

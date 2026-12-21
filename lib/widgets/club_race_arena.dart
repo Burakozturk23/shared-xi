@@ -91,7 +91,7 @@ class ClubRaceScoreCard extends StatelessWidget {
         ? hubAmber(context)
         : Arena.lime;
     Widget side(ClubRaceSide s, {required bool mine}) {
-      final tone = mine ? Arena.lime : hubAmber(context);
+      final tone = mine ? (dark ? Arena.lime : p.limeInk) : hubAmber(context);
       final scoreValue = s.display ?? '${s.score}';
       final avatar = s.avatarId?.trim() ?? '';
       final frame = s.frameId?.trim() ?? '';
@@ -231,116 +231,155 @@ class ClubRaceScoreCard extends StatelessWidget {
         ? hubAmber(context)
         : p.accent;
 
-    return ArenaCard(
-      glow: turnGlow,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Stack(
         children: [
-          side(me, mine: true),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Column(
+          ArenaCard(
+            glow: turnGlow,
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!timed)
-                  _Versus(color: clock)
-                else
-                  Semantics(
-                    label: countdown != null
-                        ? 'Başlamasına $shown saniye'
-                        : 'Kalan süre $shown saniye',
-                    excludeSemantics: true,
-                    child: RepaintBoundary(
-                      child: Container(
-                        width: 68,
-                        height: 68,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [
-                              clock.withValues(alpha: dark ? 0.20 : 0.10),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CircularProgressIndicator(
-                              value: countdown != null
-                                  ? 1
-                                  : (left / (totalSeconds ?? 1).clamp(1, 9999))
-                                        .clamp(0.0, 1.0),
-                              strokeWidth: 5,
-                              strokeCap: StrokeCap.round,
-                              backgroundColor: p.border,
-                              color: clock,
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: FittedBox(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '$shown',
-                                      style: text.titleLarge?.copyWith(
-                                        fontWeight: FontWeight.w900,
-                                        color: clock,
-                                      ),
-                                    ),
-                                    Text(
-                                      countdown != null ? 'BAŞLIYOR' : 'SN',
-                                      style: text.labelSmall?.copyWith(
-                                        color: p.muted,
-                                      ),
-                                    ),
+                side(me, mine: true),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Column(
+                    children: [
+                      if (!timed)
+                        _Versus(color: clock)
+                      else
+                        Semantics(
+                          label: countdown != null
+                              ? 'Başlamasına $shown saniye'
+                              : 'Kalan süre $shown saniye',
+                          excludeSemantics: true,
+                          child: RepaintBoundary(
+                            child: Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    clock.withValues(alpha: dark ? 0.20 : 0.10),
+                                    Colors.transparent,
                                   ],
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                if (status != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 96),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: statusBg,
-                            borderRadius: BorderRadius.circular(999),
-                            border: myTurn == true
-                                ? null
-                                : Border.all(
-                                    color: statusFg.withValues(alpha: 0.45),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  CircularProgressIndicator(
+                                    value: countdown != null
+                                        ? 1
+                                        : (left /
+                                                  (totalSeconds ?? 1).clamp(
+                                                    1,
+                                                    9999,
+                                                  ))
+                                              .clamp(0.0, 1.0),
+                                    strokeWidth: 5,
+                                    strokeCap: StrokeCap.round,
+                                    backgroundColor: p.border,
+                                    color: clock,
                                   ),
-                          ),
-                          child: Text(
-                            status!,
-                            style: text.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: .7,
-                              color: statusFg,
+                                  Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: FittedBox(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '$shown',
+                                            style: text.titleLarge?.copyWith(
+                                              fontWeight: FontWeight.w900,
+                                              color: clock,
+                                            ),
+                                          ),
+                                          Text(
+                                            countdown != null
+                                                ? 'BAŞLIYOR'
+                                                : 'SN',
+                                            style: text.labelSmall?.copyWith(
+                                              color: p.muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      if (status != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 96),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusBg,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: myTurn == true
+                                      ? null
+                                      : Border.all(
+                                          color: statusFg.withValues(
+                                            alpha: 0.45,
+                                          ),
+                                        ),
+                                ),
+                                child: Text(
+                                  status!,
+                                  style: text.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: .7,
+                                    color: statusFg,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
+                ),
+                side(rival, mine: false),
               ],
             ),
           ),
-          side(rival, mine: false),
+          Positioned(
+            top: 0,
+            left: 16,
+            right: 16,
+            height: 2,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      PitchColors.lime.withValues(alpha: dark ? 0.72 : 0.50),
+                      Colors.white.withValues(alpha: dark ? 0.25 : 0.40),
+                      PitchColors.goldBright.withValues(
+                        alpha: dark ? 0.72 : 0.50,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -625,22 +664,34 @@ class ClubRaceInputBar extends StatelessWidget {
         : null;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: p.glass,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: _open
-                  ? p.accent.withValues(alpha: dark ? 0.38 : 0.28)
-                  : p.border,
+      color: dark
+          ? p.glass.withValues(alpha: 0.90)
+          : p.surface.withValues(alpha: 0.96),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            height: 1.2,
+            decoration: BoxDecoration(
+              gradient: _open
+                  ? LinearGradient(
+                      colors: [
+                        PitchColors.goldBright.withValues(
+                          alpha: dark ? 0.56 : 0.36,
+                        ),
+                        p.accent.withValues(alpha: dark ? 0.62 : 0.42),
+                      ],
+                    )
+                  : null,
+              color: _open ? null : p.border,
             ),
           ),
-        ),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
             if (results.isNotEmpty)
               ConstrainedBox(
                 constraints: BoxConstraints(
@@ -773,6 +824,8 @@ class ClubRaceInputBar extends StatelessWidget {
             ],
           ],
         ),
+      ),
+      ],
       ),
     );
   }

@@ -28,7 +28,7 @@ class MatchdayBottomNav extends StatelessWidget {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
-    final dockFill = dark ? p.surface.withValues(alpha: 0.96) : p.surface;
+    final dockFill = dark ? p.surface.withValues(alpha: 0.92) : p.surface;
 
     return SizedBox(
       height: _totalHeight + bottomPadding,
@@ -52,6 +52,10 @@ class MatchdayBottomNav extends StatelessWidget {
               painter: _CurvedDockPainter(
                 fillColor: dockFill,
                 wingBorderColor: p.border,
+                leftGoldColor: PitchColors.goldBright.withValues(
+                  alpha: dark ? 0.42 : 0.28,
+                ),
+                rightCyanColor: p.accent.withValues(alpha: dark ? 0.40 : 0.26),
                 archGoldColor: p.gold.withValues(alpha: dark ? 0.72 : 0.52),
                 archRise: _archRise,
               ),
@@ -354,12 +358,16 @@ class _CurvedDockPainter extends CustomPainter {
   const _CurvedDockPainter({
     required this.fillColor,
     required this.wingBorderColor,
+    required this.leftGoldColor,
+    required this.rightCyanColor,
     required this.archGoldColor,
     required this.archRise,
   });
 
   final Color fillColor;
   final Color wingBorderColor;
+  final Color leftGoldColor;
+  final Color rightCyanColor;
   final Color archGoldColor;
   final double archRise;
 
@@ -413,13 +421,13 @@ class _CurvedDockPainter extends CustomPainter {
       ..strokeWidth = 1.3
       ..shader = LinearGradient(
         colors: [
-          wingBorderColor,
+          leftGoldColor,
           wingBorderColor,
           archGoldColor,
           wingBorderColor,
-          wingBorderColor,
+          rightCyanColor,
         ],
-        stops: const [0.0, 0.30, 0.50, 0.70, 1.0],
+        stops: const [0.0, 0.28, 0.50, 0.72, 1.0],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 
     canvas.drawPath(top, borderPaint);
@@ -429,6 +437,8 @@ class _CurvedDockPainter extends CustomPainter {
   bool shouldRepaint(covariant _CurvedDockPainter oldDelegate) =>
       oldDelegate.fillColor != fillColor ||
       oldDelegate.wingBorderColor != wingBorderColor ||
+      oldDelegate.leftGoldColor != leftGoldColor ||
+      oldDelegate.rightCyanColor != rightCyanColor ||
       oldDelegate.archGoldColor != archGoldColor ||
       oldDelegate.archRise != archRise;
 }

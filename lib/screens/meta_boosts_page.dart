@@ -439,6 +439,7 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
     return StadiumBackdrop(
       imageOpacity: 0.35,
       showPitchLines: false,
+      variant: StadiumBackdropVariant.hub,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(

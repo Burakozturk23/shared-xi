@@ -212,6 +212,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         imageOpacity: 0.44,
         showPitchLines: _index == AppShell.arenaTabIndex,
         tunnelVignette: _index == AppShell.arenaTabIndex,
+        variant: _index == AppShell.arenaTabIndex
+            ? StadiumBackdropVariant.arena
+            : StadiumBackdropVariant.hub,
         child: Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(

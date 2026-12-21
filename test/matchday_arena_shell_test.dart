@@ -8,17 +8,34 @@ import 'package:shared_xi/controllers/home_resources_controller.dart';
 import 'package:shared_xi/models/daily_streak.dart';
 import 'package:shared_xi/models/economy_models.dart';
 import 'package:shared_xi/models/mission_models.dart';
+import 'package:shared_xi/models/season_pass.dart';
 import 'package:shared_xi/screens/app_shell.dart';
 import 'package:shared_xi/screens/arena_lobby_page.dart';
 import 'package:shared_xi/screens/bot_game_detail_page.dart';
 import 'package:shared_xi/screens/daily_hub_page.dart';
+import 'package:shared_xi/screens/meta_boosts_page.dart';
 import 'package:shared_xi/screens/progression_center_page.dart';
+import 'package:shared_xi/screens/season_pass_page.dart';
+import 'package:shared_xi/services/experience/season_gateway.dart';
 import 'package:shared_xi/services/profile_service.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
 import 'package:shared_xi/widgets/brand_mark.dart';
 import 'package:shared_xi/widgets/hub_ui.dart';
 import 'package:shared_xi/widgets/matchday_bottom_nav.dart';
 import 'package:shared_xi/widgets/matchday_top_hud.dart';
+import 'package:shared_xi/widgets/stadium_backdrop.dart';
+
+class _FakeSeasonGateway extends SeasonGateway {
+  const _FakeSeasonGateway(this._pass);
+
+  final SeasonPass _pass;
+
+  @override
+  bool get connected => true;
+
+  @override
+  Future<SeasonPass> load() async => _pass;
+}
 
 HomeResourcesController _resources({
   DailyStreak? streak,
@@ -242,7 +259,7 @@ void main() {
   );
 
   testWidgets(
-    'ArenaLobbyPage switches pillars and modes, launches targets, and wires live daily/mission cards',
+    'ArenaLobbyPage Hibrit J/E canopy bar, hero arrows, 7-mode rail, pillars and crate shelf fit 416x896 and wire targets',
     (tester) async {
       tester.view.physicalSize = const Size(416, 896);
       tester.view.devicePixelRatio = 1;
@@ -259,9 +276,21 @@ void main() {
       );
       addTearDown(res.dispose);
 
+      const sampleSeason = SeasonPass(
+        id: '2026-12',
+        endsOn: '2026-12-31',
+        sp: 460,
+        todaySp: 60,
+        level: 4,
+        daysLeft: 10,
+        pro: false,
+        tiers: <SeasonTier>[],
+      );
+
       GameEntry? openedGame;
       Widget? openedPage;
       var dailyTabCalls = 0;
+      var freeRewardsCalls = 0;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -270,15 +299,56 @@ void main() {
             body: ArenaLobbyPage(
               resources: res,
               loadResources: false,
+              seasonGateway: const _FakeSeasonGateway(sampleSeason),
               onOpen: (g) => openedGame = g,
               onOpenPage: (p) => openedPage = p,
               onOpenDailyTab: () => dailyTabCalls++,
+              onOpenFreeRewards: () => freeRewardsCalls++,
               now: () => DateTime.utc(2026, 12, 5, 15, 0, 0),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+
+      // Canopy telemetry bar displays Season Pass level, Streak 3/6, Çark, Takviyeler and Missions.
+      expect(find.byKey(const ValueKey('arena-canopy-bar')), findsOneWidget);
+      expect(find.text('SEZON · Sv. 4'), findsOneWidget);
+      expect(find.text('3/6'), findsOneWidget);
+      expect(find.text('Çark'), findsOneWidget);
+      expect(find.text('Takviyeler'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('arena-season-canopy-pill')));
+      await tester.pumpAndSettle();
+      expect(openedPage, isA<SeasonPassPage>());
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('arena-meta-boosts-card')),
+      );
+      await tester.tap(find.byKey(const ValueKey('arena-meta-boosts-card')));
+      await tester.pumpAndSettle();
+      expect(openedPage, isA<MetaBoostsPage>());
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('arena-free-rewards-card')),
+      );
+      await tester.tap(find.byKey(const ValueKey('arena-free-rewards-card')));
+      await tester.pumpAndSettle();
+      expect(freeRewardsCalls, 1);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('arena-daily-streak-card')),
+      );
+      await tester.tap(find.byKey(const ValueKey('arena-daily-streak-card')));
+      await tester.pumpAndSettle();
+      expect(dailyTabCalls, 1);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('arena-missions-crate-card')),
+      );
+      await tester.tap(find.byKey(const ValueKey('arena-missions-crate-card')));
+      await tester.pumpAndSettle();
+      expect(openedPage, isA<ProgressionCenterPage>());
 
       // Default hero shows Grid Düellosu & SAHAYA ÇIK launches persistent online ranked mode.
       expect(find.text('GRİD DÜELLOSU'), findsOneWidget);
@@ -287,7 +357,16 @@ void main() {
       expect(openedGame, isNotNull);
       expect(openedGame!.requiresPersistentAccount, isTrue);
 
-      // Select Çinko 5×5 chip and switch to Botla Kapış -> launches BotGameDetailPage.
+      // Step hero with ">" arrow -> ÇİNKO 5×5, then "<" back -> GRİD DÜELLOSU.
+      await tester.tap(find.byKey(const ValueKey('arena-hero-next')));
+      await tester.pumpAndSettle();
+      expect(find.text('ÇİNKO 5×5'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('arena-hero-prev')));
+      await tester.pumpAndSettle();
+      expect(find.text('GRİD DÜELLOSU'), findsOneWidget);
+
+      // Select Çinko 5×5 chip from 7-mode horizontal rail and switch to Botla Kapış.
+      expect(find.byKey(const ValueKey('arena-mode-rail')), findsOneWidget);
       await tester.tap(find.text('Çinko 5×5'));
       await tester.pumpAndSettle();
       expect(find.text('ÇİNKO 5×5'), findsOneWidget);
@@ -310,23 +389,117 @@ void main() {
       await tester.pumpAndSettle();
       expect(openedGame!.requiresPersistentAccount, isTrue);
 
-      // Live Daily Streak & Mission Crate cards display real counts and navigate.
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('arena-daily-streak-card')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('7 Gün'), findsOneWidget);
-      expect(find.text('3 / 6'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('arena-daily-streak-card')));
-      await tester.pumpAndSettle();
-      expect(dailyTabCalls, 1);
+      expect(find.byKey(const ValueKey('match-crate-shelf')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-      expect(find.text('2 ÖDÜL HAZIR'), findsOneWidget);
-      await tester.tap(
-        find.byKey(const ValueKey('arena-missions-crate-card')),
+  testWidgets(
+    'Hibrit J/E assets use expected cacheWidth and hero float respects disableAnimations',
+    (tester) async {
+      tester.view.physicalSize = const Size(416, 896);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final res = _resources();
+      addTearDown(res.dispose);
+
+      // Verify skybox_vip_bg.webp uses cacheWidth 900 inside StadiumBackdrop(skyboxFrame: true).
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: OrtakSahaTheme.dark,
+          home: Scaffold(
+            body: StadiumBackdrop(
+              skyboxFrame: true,
+              child: ArenaLobbyPage(
+                resources: res,
+                loadResources: false,
+                enableHeroFloat: true,
+                now: () => DateTime.utc(2026, 12, 21, 12, 0),
+              ),
+            ),
+          ),
+        ),
       );
-      await tester.pumpAndSettle();
-      expect(openedPage, isA<ProgressionCenterPage>());
+      await tester.pump();
+
+      bool hasResizedAsset(String assetName, int width) {
+        final images = tester.widgetList<Image>(find.byType(Image));
+        for (final img in images) {
+          final provider = img.image;
+          if (provider is ResizeImage && provider.width == width) {
+            final inner = provider.imageProvider;
+            if (inner is AssetImage && inner.assetName == assetName) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      expect(
+        hasResizedAsset('assets/arena_je/skybox_vip_bg.webp', 900),
+        isTrue,
+      );
+      expect(hasResizedAsset('assets/arena_je/mode_grid.webp', 512), isTrue);
+
+      // Hero float animates smoothly when enabled and animations are allowed.
+      final floatFinder = find.byKey(const ValueKey('arena-hero-float-grid'));
+      expect(floatFinder, findsOneWidget);
+      final dyBefore = tester
+          .widget<Transform>(floatFinder)
+          .transform
+          .getTranslation()
+          .y;
+      await tester.pump(const Duration(milliseconds: 900));
+      final dyAfter = tester
+          .widget<Transform>(floatFinder)
+          .transform
+          .getTranslation()
+          .y;
+      expect(dyAfter, isNot(equals(dyBefore)));
+
+      // Stepping to Çinko loads mode_cinko.webp with cacheWidth 512.
+      await tester.tap(find.byKey(const ValueKey('arena-hero-next')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(hasResizedAsset('assets/arena_je/mode_cinko.webp', 512), isTrue);
+
+      // Respect MediaQuery.disableAnimationsOf(context): float remains pinned at 0.0.
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: OrtakSahaTheme.light,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(416, 896),
+              disableAnimations: true,
+            ),
+            child: Scaffold(
+              body: StadiumBackdrop(
+                skyboxFrame: true,
+                child: ArenaLobbyPage(
+                  resources: res,
+                  loadResources: false,
+                  enableHeroFloat: true,
+                  now: () => DateTime.utc(2026, 12, 21, 12, 0),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 900));
+      final dyDisabled = tester
+          .widget<Transform>(
+            find.byKey(const ValueKey('arena-hero-float-grid')),
+          )
+          .transform
+          .getTranslation()
+          .y;
+      expect(dyDisabled, 0.0);
       expect(tester.takeException(), isNull);
     },
   );
@@ -438,6 +611,7 @@ void main() {
           (Size(320, 640), 1.0),
           (Size(360, 640), 2.0),
           (Size(700, 400), 2.0),
+          (Size(416, 896), 1.0),
         ]) {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
@@ -467,11 +641,62 @@ void main() {
             await tester.tap(find.byKey(ValueKey('nav-tab-$tabIndex')));
             await tester.pumpAndSettle();
             expect(
+              tester.widget<StadiumBackdrop>(find.byType(StadiumBackdrop)).variant,
+              tabIndex == AppShell.arenaTabIndex
+                  ? StadiumBackdropVariant.arena
+                  : StadiumBackdropVariant.hub,
+              reason: 'backdrop variant tab=$tabIndex dark=$dark size=$size',
+            );
+            expect(
               tester.takeException(),
               isNull,
               reason: 'tab=$tabIndex dark=$dark size=$size scale=$scale',
             );
           }
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'StadiumBackdrop arena/match/hub variants render skybox_vip_bg (cacheWidth 900) cleanly in Dark and Light',
+    (tester) async {
+      for (final dark in const [true, false]) {
+        for (final variant in StadiumBackdropVariant.values) {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: dark ? OrtakSahaTheme.dark : OrtakSahaTheme.light,
+              home: Scaffold(
+                body: StadiumBackdrop(
+                  variant: variant,
+                  imageOpacity: variant == StadiumBackdropVariant.match
+                      ? 0.26
+                      : variant == StadiumBackdropVariant.hub
+                      ? 0.35
+                      : 0.44,
+                  showPitchLines: variant == StadiumBackdropVariant.arena,
+                  child: const Center(child: Text('İçerik')),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          final images = tester.widgetList<Image>(find.byType(Image));
+          final hasSkybox900 = images.any((img) {
+            final p = img.image;
+            return p is ResizeImage &&
+                p.width == 900 &&
+                p.imageProvider is AssetImage &&
+                (p.imageProvider as AssetImage).assetName ==
+                    'assets/arena_je/skybox_vip_bg.webp';
+          });
+          expect(
+            hasSkybox900,
+            isTrue,
+            reason: 'dark=$dark variant=$variant',
+          );
+          expect(tester.takeException(), isNull);
         }
       }
     },

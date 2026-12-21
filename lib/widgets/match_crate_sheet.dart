@@ -12,6 +12,7 @@ import '../services/meta_boost_service.dart';
 import '../services/rewarded_ads_gateway.dart';
 import '../services/rewarded_ads_player.dart';
 import '../theme/ortak_saha_theme.dart';
+import 'arena_je_assets.dart';
 import 'matchday_rarity.dart';
 import 'store_showcase_sheets.dart';
 
@@ -327,80 +328,150 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
     final adRemaining = (slot.maxAdSpeedups - slot.adSpeedupsUsed).clamp(0, 2);
 
     return SafeArea(
-      child: Container(
-        key: const ValueKey('match-crate-detail-sheet'),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border.all(color: p.border),
-        ),
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-        child: SingleChildScrollView(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Container(
+          key: const ValueKey('match-crate-detail-sheet'),
+          decoration: BoxDecoration(
+            color: dark ? p.glass.withValues(alpha: 0.95) : p.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(
+              color: rStyle.borderColor.withValues(alpha: dark ? 0.42 : 0.28),
+            ),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            MatchdayRarityBadge(style: rStyle),
-                            if (slot.specialTag != null &&
-                                slot.specialTag!.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.tint,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: p.accent.withValues(alpha: 0.45),
-                                  ),
-                                ),
-                                child: Text(
-                                  slot.specialTag!,
-                                  style: text.labelSmall?.copyWith(
-                                    color: p.accent,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          slot.title,
-                          style: text.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w900,
+              // Thin rarity -> gold sheen along top edge.
+              Container(
+                height: 2.5,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      rStyle.borderColor.withValues(alpha: dark ? 0.90 : 0.72),
+                      PitchColors.goldBright.withValues(
+                        alpha: dark ? 0.85 : 0.65,
+                      ),
+                      p.accent.withValues(alpha: dark ? 0.65 : 0.45),
+                    ],
+                  ),
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: p.border.withValues(
+                              alpha: dark ? 0.90 : 0.75,
+                            ),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                         ),
-                        if (slot.subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            slot.subtitle,
-                            style: text.bodySmall?.copyWith(color: p.muted),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            key: const ValueKey('match-crate-sheet-visual'),
+                            width: 74,
+                            height: 74,
+                            margin: const EdgeInsets.only(right: 12),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  rStyle.borderColor.withValues(
+                                    alpha: dark ? 0.34 : 0.22,
+                                  ),
+                                  PitchColors.goldBright.withValues(
+                                    alpha: dark ? 0.14 : 0.08,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: ArenaJeCrateImage(
+                              crateId: slot.crateId,
+                              size: 68,
+                              fallbackIconColor: rStyle.badgeFg,
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    MatchdayRarityBadge(style: rStyle),
+                                    if (slot.specialTag != null &&
+                                        slot.specialTag!.isNotEmpty)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: p.tint,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: p.accent.withValues(
+                                              alpha: 0.45,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          slot.specialTag!,
+                                          style: text.labelSmall?.copyWith(
+                                            color: p.accent,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  slot.title,
+                                  style: text.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                if (slot.subtitle.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    slot.subtitle,
+                                    style: text.bodySmall?.copyWith(
+                                      color: p.muted,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Kapat',
+                            onPressed: _busy
+                                ? null
+                                : () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.close_rounded),
                           ),
                         ],
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Kapat',
-                    onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
+                      ),
               const SizedBox(height: 12),
               // Status & live countdown bar.
               Container(
@@ -643,6 +714,10 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
                   ),
                 ),
               ],
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -719,21 +794,37 @@ Future<void> showMatchCrateRevealDialog(
       );
 
       final headerIcon = Container(
-        width: 68,
-        height: 68,
+        key: const ValueKey('match-crate-reveal-visual'),
+        width: 96,
+        height: 96,
         decoration: BoxDecoration(
-          color: rStyle.badgeBg,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: rStyle.borderColor.withValues(alpha: 0.75),
-            width: 1.5,
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              rStyle.borderColor.withValues(alpha: dark ? 0.36 : 0.24),
+              PitchColors.goldBright.withValues(alpha: dark ? 0.16 : 0.10),
+              Colors.transparent,
+            ],
           ),
         ),
-        child: Icon(Icons.inventory_2_rounded, size: 34, color: rStyle.badgeFg),
+        alignment: Alignment.center,
+        child: ArenaJeCrateImage(
+          crateId: reward.crateId,
+          size: 80,
+          fallbackIconColor: rStyle.badgeFg,
+        ),
       );
 
       return AlertDialog(
         key: const ValueKey('match-crate-reveal-dialog'),
+        backgroundColor: dark ? p.glass.withValues(alpha: 0.96) : p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: rStyle.borderColor.withValues(alpha: dark ? 0.50 : 0.36),
+            width: 1.2,
+          ),
+        ),
         title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

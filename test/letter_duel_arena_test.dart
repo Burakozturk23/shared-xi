@@ -333,7 +333,9 @@ void main() {
         ),
       ),
     );
-    await t.tap(find.text('Harf Düellosu'));
+    final chip = find.text('Harf Düellosu');
+    await t.ensureVisible(chip);
+    await t.tap(chip);
     await t.pumpAndSettle();
     expect(find.text('HARF DÜELLOSU'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('arena-play-cta')));

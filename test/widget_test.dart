@@ -19,8 +19,21 @@ void main() {
       expect(find.text('ARENA'), findsWidgets);
       expect(find.text('SAHAYA ÇIK'), findsOneWidget);
       expect(find.byType(MatchdayBottomNav), findsOneWidget);
+      expect(find.byKey(const ValueKey('arena-canopy-bar')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('arena-season-canopy-pill')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('arena-daily-streak-card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('arena-missions-crate-card')),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
-        find.text('GÜNÜN SERİSİ'),
+        find.byKey(const ValueKey('match-crate-shelf')),
         200,
         scrollable: find.descendant(
           of: find.byKey(const PageStorageKey('arena')),
@@ -28,8 +41,7 @@ void main() {
         ).first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('GÜNÜN SERİSİ'), findsOneWidget);
-      expect(find.text('GÖREV & SANDIK'), findsOneWidget);
+      expect(find.byKey(const ValueKey('match-crate-shelf')), findsOneWidget);
 
       await tester.tap(find.text('Günlük').last);
       await tester.pumpAndSettle();

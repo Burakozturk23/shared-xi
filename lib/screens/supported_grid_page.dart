@@ -519,8 +519,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
     return PopScope(
       canPop: !_busy,
       child: StadiumBackdrop(
-        imageOpacity: 0.28,
+        imageOpacity: 0.26,
         showPitchLines: false,
+        variant: StadiumBackdropVariant.match,
         child: Scaffold(
           backgroundColor: Colors.transparent,
           body: SafeArea(

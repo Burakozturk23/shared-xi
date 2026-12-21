@@ -375,6 +375,10 @@ void main() {
       expect(find.byKey(const ValueKey('match-crate-ready-0')), findsOneWidget);
       expect(find.text('AÇ!'), findsOneWidget);
       expect(find.byKey(const ValueKey('match-crate-timer-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('match-crate-ad-badge-1')), findsOneWidget);
+      expect(find.text('-60dk'), findsOneWidget);
+      expect(find.byKey(const ValueKey('match-crate-ad-badge-0')), findsNothing);
+      expect(find.byKey(const ValueKey('match-crate-ad-badge-2')), findsNothing);
       expect(find.text('3s'), findsOneWidget);
       expect(find.text('Maç kazan'), findsOneWidget);
 
@@ -383,6 +387,23 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('match-crate-detail-sheet')), findsOneWidget);
+      expect(find.byKey(const ValueKey('match-crate-sheet-visual')), findsOneWidget);
+      expect(
+        tester.widgetList<Image>(
+          find.descendant(
+            of: find.byKey(const ValueKey('match-crate-sheet-visual')),
+            matching: find.byType(Image),
+          ),
+        ).any((img) {
+          final p = img.image;
+          return p is ResizeImage &&
+              p.width == 256 &&
+              p.imageProvider is AssetImage &&
+              (p.imageProvider as AssetImage).assetName ==
+                  'assets/arena_je/crate_match_stadium.webp';
+        }),
+        isTrue,
+      );
       expect(find.text('Stadyum Kasası'), findsOneWidget);
       expect(find.byKey(const ValueKey('crate-sheet-open-free-btn')), findsOneWidget);
 
@@ -391,6 +412,23 @@ void main() {
 
       expect(fake.calls, contains('open:0'));
       expect(find.byKey(const ValueKey('match-crate-reveal-dialog')), findsOneWidget);
+      expect(find.byKey(const ValueKey('match-crate-reveal-visual')), findsOneWidget);
+      expect(
+        tester.widgetList<Image>(
+          find.descendant(
+            of: find.byKey(const ValueKey('match-crate-reveal-visual')),
+            matching: find.byType(Image),
+          ),
+        ).any((img) {
+          final p = img.image;
+          return p is ResizeImage &&
+              p.width == 256 &&
+              p.imageProvider is AssetImage &&
+              (p.imageProvider as AssetImage).assetName ==
+                  'assets/arena_je/crate_match_stadium.webp';
+        }),
+        isTrue,
+      );
       expect(find.text('+55 Link Coin'), findsOneWidget);
       expect(find.text('+1 Takviye · Çifte Link Coin'), findsOneWidget);
       expect(find.text('YENİ!'), findsOneWidget);
@@ -520,7 +558,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(
-        find.byKey(const ValueKey('home-active-meta-boosts-strip')),
+        find.byKey(const ValueKey('arena-meta-boosts-card')),
         findsOneWidget,
       );
       expect(find.textContaining('2x Coin'), findsOneWidget);
@@ -532,6 +570,228 @@ void main() {
       );
       await tester.pump();
       expect(shelfFinder, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'MatchCrateShelf maps all 5 crate WebP assets (cacheWidth 256), shows ready halo, and clears -60dk across sizes/themes',
+    (tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final now = DateTime.utc(2026, 12, 21, 12, 0);
+      final nowMs = now.millisecondsSinceEpoch;
+
+      MatchCrateSlot slotFor(int index, String id, MatchCrateStatus status) =>
+          MatchCrateSlot(
+            slotIndex: index,
+            status: status,
+            instanceId: 'inst_$id',
+            crateId: id,
+            title: id,
+            shortTitle: id.replaceFirst('match_', ''),
+            subtitle: '',
+            rarity: id == 'match_champions'
+                ? 'legendary'
+                : id == 'match_derby'
+                ? 'epic'
+                : id == 'match_training'
+                ? 'standard'
+                : 'rare',
+            durationMs: 2 * 3600000,
+            unlockStartedAt:
+                status == MatchCrateStatus.unlocking ? nowMs - 600000 : 0,
+            unlockEndsAt: status == MatchCrateStatus.unlocking
+                ? nowMs + 6000000
+                : status == MatchCrateStatus.ready
+                ? nowMs - 1000
+                : 0,
+            adSpeedupsUsed: 0,
+            maxAdSpeedups: 2,
+          );
+
+      final expectedIds = const [
+        'match_training',
+        'match_stadium',
+        'match_tactics',
+        'match_derby',
+        'match_champions',
+      ];
+
+      bool hasResizedCrateAsset(String crateId) {
+        final target = 'assets/arena_je/crate_$crateId.webp';
+        for (final img in tester.widgetList<Image>(find.byType(Image))) {
+          final provider = img.image;
+          if (provider is ResizeImage && provider.width == 256) {
+            final inner = provider.imageProvider;
+            if (inner is AssetImage && inner.assetName == target) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      // First batch: first 4 crate IDs including ready & unlocking slots.
+      final snapA = MatchCratesSnapshot(
+        serverNowMs: nowMs,
+        fetchedAt: now,
+        walletCoins: 300,
+        slots: [
+          slotFor(0, expectedIds[0], MatchCrateStatus.ready),
+          slotFor(1, expectedIds[1], MatchCrateStatus.unlocking),
+          slotFor(2, expectedIds[2], MatchCrateStatus.locked),
+          slotFor(3, expectedIds[3], MatchCrateStatus.locked),
+        ],
+        catalog: const [],
+        speedupBoostStock: 0,
+        upgradeBoostStock: 0,
+      );
+
+      for (final dark in const [true, false]) {
+        for (final (size, scale) in const [
+          (Size(320, 640), 1.0),
+          (Size(360, 640), 2.0),
+          (Size(700, 400), 2.0),
+          (Size(416, 896), 1.0),
+        ]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: dark ? OrtakSahaTheme.dark : OrtakSahaTheme.light,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  padding: const EdgeInsets.all(14),
+                  child: MatchCrateShelf(
+                    snapshot: snapA,
+                    clock: () => now,
+                    onSlotTap: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          for (var i = 0; i < 4; i++) {
+            expect(hasResizedCrateAsset(expectedIds[i]), isTrue);
+          }
+          expect(
+            find.byKey(const ValueKey('match-crate-ready-glow-0')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('match-crate-ad-badge-1')),
+            findsOneWidget,
+          );
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'dark=$dark size=$size scale=$scale',
+          );
+        }
+      }
+
+      // Second batch: verify 5th crate ID (match_champions).
+      final snapB = MatchCratesSnapshot(
+        serverNowMs: nowMs,
+        fetchedAt: now,
+        walletCoins: 300,
+        slots: [
+          slotFor(0, expectedIds[4], MatchCrateStatus.ready),
+          MatchCrateSlot.empty(1),
+          MatchCrateSlot.empty(2),
+          MatchCrateSlot.empty(3),
+        ],
+        catalog: const [],
+        speedupBoostStock: 0,
+        upgradeBoostStock: 0,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: OrtakSahaTheme.dark,
+          home: Scaffold(
+            body: MatchCrateShelf(
+              snapshot: snapB,
+              clock: () => now,
+              onSlotTap: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(hasResizedCrateAsset('match_champions'), isTrue);
+      expect(
+        find.byKey(const ValueKey('match-crate-ready-glow-0')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'showMatchCrateRevealDialog renders 3D WebP crate visual cleanly with disableAnimations',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: OrtakSahaTheme.dark,
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: Builder(
+                builder: (ctx) => Center(
+                  child: FilledButton(
+                    onPressed: () => showMatchCrateRevealDialog(
+                      ctx,
+                      reward: const MatchCrateReward(
+                        crateId: 'match_champions',
+                        crateTitle: 'Şampiyonlar Kasası',
+                        crateRarity: 'legendary',
+                        coins: 180,
+                        totalCoinsAwarded: 180,
+                      ),
+                    ),
+                    child: const Text('Aç'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Aç'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('match-crate-reveal-dialog')), findsOneWidget);
+      expect(find.byKey(const ValueKey('match-crate-reveal-visual')), findsOneWidget);
+      expect(
+        tester.widgetList<Image>(
+          find.descendant(
+            of: find.byKey(const ValueKey('match-crate-reveal-visual')),
+            matching: find.byType(Image),
+          ),
+        ).any((img) {
+          final p = img.image;
+          return p is ResizeImage &&
+              p.width == 256 &&
+              p.imageProvider is AssetImage &&
+              (p.imageProvider as AssetImage).assetName ==
+                  'assets/arena_je/crate_match_champions.webp';
+        }),
+        isTrue,
+      );
+      expect(find.byKey(const ValueKey('match-crate-reveal-ok-btn')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('match-crate-reveal-ok-btn')));
+      await tester.pump();
       expect(tester.takeException(), isNull);
     },
   );
