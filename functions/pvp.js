@@ -8,6 +8,10 @@ const {validId} = require("./career_transfer");
 const cosmeticsStore = require("./cosmetics_store");
 const {fail, hash, norm, catalog} = E;
 const EMOTE_COOLDOWN_MS = 3500;
+// Finished rooms stay this long for match history, then the sweep drops them.
+const ROOM_RETENTION_MS = 7 * 86400000;
+// Full-node housekeeping runs at this cadence; normal minutes only inspect open rooms and queue.
+const PRUNE_INTERVAL_MS = 6 * 3600000;
 const catalogBody = JSON.stringify(catalog);
 const catalogArchive = {hash: hash(catalogBody), gzip: zlib.gzipSync(catalogBody).toString("base64")};
 const defaults = {friendEnabled: false, rankedEnabled: false, rewardsEnabled: false, eloEnabled: false};
@@ -50,12 +54,19 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
     const p = await getPolicy(); const result = {...defaults, ...p, ...p.modes?.[mode]};
     return result;
   }
+  const isOpen = (r) => !!r && (!E.terminal(r) || r.playKind === "ranked" && !r.settlement);
+  const syncOpen = (s, r) => {
+    if (!r?.id) return;
+    if (isOpen(r)) s.open[r.id] = true; else delete s.open[r.id];
+  };
   async function change(mode, fn) {
     let error; const time = now();
     const tx = await db.ref(`pvpV1/${mode}`).transaction((raw) => {
       error = null;
-      const s = {rooms: {}, active: {}, queue: {}, requests: {}, rate: {}, pairs: {}, ...structuredClone(raw)};
-      for (const k of ["rooms", "active", "queue", "requests", "rate", "pairs"]) s[k] ||= {};
+      const s = {
+        rooms: {}, active: {}, queue: {}, requests: {}, rate: {}, pairs: {}, open: {}, ...structuredClone(raw),
+      };
+      for (const k of ["rooms", "active", "queue", "requests", "rate", "pairs", "open"]) s[k] ||= {};
       try {
         fn(s, time); return s;
       } catch (e) {
@@ -84,6 +95,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
       names: r.names, cosmetics: r.cosmetics || {}, status: "ready", revision: 0, createdAt: time,
       seed: hash([seed, id]), schemaVersion: 1, ruleVersion: E.RULE, dataRevision: catalog.version,
       profile: r.profile, series, rankedEligible: false, rewardPolicy: {rewardsEnabled: false, eloEnabled: false}});
+    s.open[id] = true;
     for (const u of [r.host, r.guest]) if (!s.active[u] || s.active[u] === r.id) s.active[u] = id;
     r.nextRoom = id;
   }
@@ -177,7 +189,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
         s.requests[key] = {id: old.id, fingerprint}; return;
       }
       if (old) {
-        E.advance(old, time); s.rooms[old.id] = old;
+        E.advance(old, time); s.rooms[old.id] = old; syncOpen(s, old);
         if (!E.terminal(old)) fail("already-exists", "Önce kayıtlı maça devam et veya aramayı iptal et.");
       }
       const rate = s.rate[uid] || {at: time, count: 0};
@@ -190,7 +202,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
         if (time >= q.expiresAt) {
           const stale = E.hydrate(s.rooms[q.id]);
           if (stale && stale.status === "waiting") {
-            E.finish(stale, "expired", "Rakip bulunamadı.", time, null); s.rooms[q.id] = stale;
+            E.finish(stale, "expired", "Rakip bulunamadı.", time, null); s.rooms[q.id] = stale; syncOpen(s, stale);
           }
           delete s.queue[u];
         }
@@ -235,7 +247,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
         room.cosmetics = {...(room.cosmetics || {}), [uid]: cosmetic};
         room.presence = {[uid]: time, [room.host]: time};
       }
-      s.rooms[room.id] = room; s.active[uid] = room.id; s.requests[key] = {id: room.id, fingerprint};
+      s.rooms[room.id] = room; syncOpen(s, room); s.active[uid] = room.id; s.requests[key] = {id: room.id, fingerprint};
       if (room.guest) {
         s.active[room.host] = room.id; s.active[room.guest] = room.id;
       }
@@ -268,7 +280,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
           room.revision++;
           room.settlement = Object.fromEntries([room.host, room.guest].filter(Boolean).map((u) =>
             [u, {status: "none", coins: 0, xp: 0, eloDelta: 0}]));
-          s.rooms[room.id] = room;
+          s.rooms[room.id] = room; syncOpen(s, room);
         }
       });
       const cancelled = E.hydrate(state.rooms[before.id]);
@@ -426,13 +438,14 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
       }
       if (!E.terminal(r)) r.presence[uid] = time;
       if (event) r.receipts[key] = {fingerprint: fp, result: receipt || {accepted: false}};
-      s.rooms[r.id] = r;
+      s.rooms[r.id] = r; syncOpen(s, r);
     });
     let r = E.hydrate(s.rooms[input.roomId]);
     if (E.terminal(r) && !r.settlement && r.playKind === "ranked") {
       const result = await settle(r, p);
       await change(input.mode, (s) => {
-        s.rooms[r.id].settlement = result;
+        if (s.rooms[r.id]) s.rooms[r.id].settlement = result;
+        delete s.open[r.id];
       });
       r = E.hydrate((await db.ref(`pvpV1/${input.mode}/rooms/${r.id}`).get()).val());
     }
@@ -467,33 +480,124 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
     return {players: hits.sort(([f, a], [g, b]) => f - g || a.rank - b.rank || a.id.localeCompare(b.id))
         .slice(0, 24).map(([, p]) => E.player(c, p.id))};
   }
+  // One sweep pass over a mode's state. Returns true only when something must be written,
+  // so an idle minute costs a read and no write.
+  function sweepState(s, time, {prune = true} = {}) {
+    let dirty = false;
+    const pruned = new Set();
+    for (const [id, raw] of Object.entries(s.rooms)) {
+      const r = E.hydrate(raw); const before = JSON.stringify(r);
+      const was = hash([r.status, r.turnUid, r.turnDeadline, r.scores,
+        r.letterRounds || null, r.auction || null]);
+      E.advance(r, time);
+      if (r.status === "waiting" && r.playKind === "ranked" && time >= r.createdAt + 30000) {
+        E.finish(r, "expired", "Rakip bulunamadı.", time, null);
+      }
+      if (was !== hash([r.status, r.turnUid, r.turnDeadline, r.scores,
+        r.letterRounds || null, r.auction || null])) r.revision++;
+      if (JSON.stringify(r) !== before) {
+        s.rooms[id] = r; dirty = true;
+      }
+      // Finished rooms are kept for history, then dropped. Ranked rooms wait for their settlement.
+      if (prune && E.terminal(r) && (r.playKind !== "ranked" || r.settlement) &&
+          (r.finishedAt || r.createdAt || 0) + ROOM_RETENTION_MS < time) {
+        delete s.rooms[id]; pruned.add(id); dirty = true;
+      }
+      const wantOpen = !!s.rooms[id] && isOpen(r);
+      if (wantOpen && !s.open[id]) {
+        s.open[id] = true; dirty = true;
+      } else if (!wantOpen && s.open[id]) {
+        delete s.open[id]; dirty = true;
+      }
+    }
+    for (const id of Object.keys(s.open)) {
+      if (!s.rooms[id]) {
+        delete s.open[id]; dirty = true;
+      }
+    }
+    for (const [u, q] of Object.entries(s.queue)) {
+      if (time >= q.expiresAt || !s.rooms[q.id] || E.terminal(s.rooms[q.id])) {
+        delete s.queue[u]; dirty = true;
+      }
+    }
+    if (prune) {
+      if (pruned.size) {
+        for (const [u, id] of Object.entries(s.active)) if (pruned.has(id)) delete s.active[u];
+        for (const [k, receipt] of Object.entries(s.requests)) if (pruned.has(receipt?.id)) delete s.requests[k];
+      }
+      // Rate windows and pair limits only look back 1 minute and 24 hours.
+      for (const [u, rate] of Object.entries(s.rate)) {
+        if (!rate || time - rate.at >= 86400000) {
+          delete s.rate[u]; dirty = true;
+        }
+      }
+      for (const [k, times] of Object.entries(s.pairs)) {
+        if (!E.list(times).some((t) => time - t < 86400000)) {
+          delete s.pairs[k]; dirty = true;
+        }
+      }
+    }
+    return dirty;
+  }
   async function sweep() {
     for (const mode of E.MODES) {
-      const s = await change(mode, (s, time) => {
-        for (const [id, raw] of Object.entries(s.rooms)) {
-          const r = E.hydrate(raw); const was = hash([r.status, r.turnUid, r.turnDeadline, r.scores,
-            r.letterRounds || null, r.auction || null]);
-          E.advance(r, time);
-          if (r.status === "waiting" && r.playKind === "ranked" && time >= r.createdAt + 30000) {
-            E.finish(r, "expired", "Rakip bulunamadı.", time, null);
-          }
-          if (was !== hash([r.status, r.turnUid, r.turnDeadline, r.scores,
-            r.letterRounds || null, r.auction || null])) r.revision++;
-          s.rooms[id] = r;
+      const time = now();
+      const [lastPruneSnap, openSnap, queueSnap] = await Promise.all([
+        db.ref(`pvpV1/${mode}/lastPruneAt`).get(),
+        db.ref(`pvpV1/${mode}/open`).get(),
+        db.ref(`pvpV1/${mode}/queue`).get(),
+      ]);
+      const lastPruneAt = lastPruneSnap.val();
+      const pruneDue = typeof lastPruneAt !== "number" || time - lastPruneAt >= PRUNE_INTERVAL_MS;
+      let roomsToCheck = [];
+      if (pruneDue) {
+        const raw = (await db.ref(`pvpV1/${mode}`).get()).val();
+        const probe = {
+          rooms: {}, active: {}, queue: {}, requests: {}, rate: {}, pairs: {}, open: {}, ...structuredClone(raw),
+        };
+        for (const k of ["rooms", "active", "queue", "requests", "rate", "pairs", "open"]) probe[k] ||= {};
+        if (sweepState(probe, time, {prune: true})) {
+          const s = await change(mode, (state, t) => {
+            sweepState(state, t, {prune: true});
+            state.lastPruneAt = t;
+          });
+          roomsToCheck = Object.values(s?.rooms || {});
+        } else {
+          await db.ref(`pvpV1/${mode}/lastPruneAt`).set(time);
+          roomsToCheck = Object.values(probe.rooms);
         }
-        for (const [u, q] of Object.entries(s.queue)) {
-          if (time >= q.expiresAt || E.terminal(
-              s.rooms[q.id])) delete s.queue[u];
+      } else {
+        const open = openSnap.val() || {};
+        const queue = queueSnap.val() || {};
+        const ids = [...new Set([...Object.keys(open), ...Object.values(queue).map((q) => q?.id).filter(Boolean)])];
+        if (!ids.length && !Object.keys(queue).length) continue;
+        const snaps = await Promise.all(ids.map((id) => db.ref(`pvpV1/${mode}/rooms/${id}`).get()));
+        const rooms = {};
+        for (let i = 0; i < ids.length; i++) {
+          const val = snaps[i].val();
+          if (val) rooms[ids[i]] = val;
         }
-      });
+        const probe = {
+          rooms: structuredClone(rooms), queue: structuredClone(queue), open: {...open},
+          active: {}, requests: {}, rate: {}, pairs: {},
+        };
+        if (sweepState(probe, time, {prune: false})) {
+          const s = await change(mode, (state, t) => sweepState(state, t, {prune: false}));
+          roomsToCheck = Object.keys(s?.open || {}).map((id) => s?.rooms?.[id]).filter(Boolean);
+        } else {
+          roomsToCheck = Object.values(rooms);
+        }
+      }
       // Durable reward outbox is retried even if neither app returns to the result page.
-      const p = await policy(mode);
-      for (const raw of Object.values(s?.rooms || {})) {
+      let p = null;
+      for (const raw of roomsToCheck) {
         const r = E.hydrate(raw);
         if (E.terminal(r) && r.playKind === "ranked" && !r.settlement) {
+          p ||= await policy(mode);
           const result = await settle(r, p);
           await change(mode, (state) => {
-            state.rooms[r.id].settlement = result;
+            if (state.rooms[r.id]) state.rooms[r.id].settlement = result;
+            delete state.open[r.id];
           });
         }
       }

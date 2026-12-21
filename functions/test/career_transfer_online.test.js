@@ -400,3 +400,51 @@ for (const mode of ["transfer_duel", "mystery_duel", "fake_club_duel"]) {
     assert.deepEqual([reward.coins, reward.xp], {win: [2, 4], draw: [1, 3], loss: [0, 2]}[reward.result]);
   });
 }
+
+test("scheduled reconcile skips idle transactions and room reads, yet closes open rooms between prunes", async () => {
+  const h = harness();
+  let r = await pair(h, "transfer_duel", true);
+  r = await play(h, r);
+  assert.equal(read(h, r).settled, true);
+  assert.equal(h.read(`careerTransferOnline/transfer_duel/open/${r.id}`), null);
+
+  let txCalls = 0;
+  let roomReads = 0;
+  const realRef = h.db.ref;
+  h.db.ref = (key = "") => {
+    const ref = realRef(key);
+    return {
+      ...ref,
+      get: () => {
+        if (/^careerTransferOnline\/[^/]+(\/rooms(\/.*)?)?$/.test(key)) roomReads++;
+        return ref.get();
+      },
+      transaction: (fn) => {
+        txCalls++;
+        return ref.transaction(fn);
+      },
+    };
+  };
+
+  // First housekeeping pass sets lastPruneAt without rewriting the node.
+  h.setTime(h.now + 60000);
+  await h.call("reconcileCareerTransferOnline");
+  assert.equal(txCalls, 0);
+
+  // Normal minute between housekeeping passes skips both transactions and room downloads.
+  txCalls = 0;
+  roomReads = 0;
+  h.setTime(h.now + 60000);
+  await h.call("reconcileCareerTransferOnline");
+  assert.equal(txCalls, 0);
+  assert.equal(roomReads, 0);
+
+  // An open waiting room created after lastPruneAt still closes on a non-housekeeping minute.
+  const waiting = await enter(h, "alice", "career_race", "create");
+  assert.equal(h.read(`careerTransferOnline/career_race/open/${waiting.id}`), true);
+  h.setTime(h.now + 300000);
+  await h.call("reconcileCareerTransferOnline");
+  assert.equal(read(h, waiting).status, "cancelled");
+  assert.equal(h.read(`careerTransferOnline/career_race/open/${waiting.id}`), null);
+});
+

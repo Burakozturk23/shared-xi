@@ -6,6 +6,8 @@ const cosmeticsStore = require("./cosmetics_store");
 const mysteryCatalog = require("./config/mystery_chain_catalog.json");
 const fakeClub = require("./fake_club");
 const EMOTE_COOLDOWN_MS = 3500;
+const ROOM_RETENTION_MS = 7 * 86400000;
+const PRUNE_INTERVAL_MS = 6 * 3600000;
 const MODES = ["career_race", "transfer_duel", "mystery_duel", "fake_club_duel"];
 const modeVersion = (mode) => mode === "fake_club_duel" ? fakeClub.catalog.version :
   mode === "mystery_duel" ? mysteryCatalog.version : catalog.version;
@@ -524,10 +526,19 @@ function view(room, uid, time) {
 function createService({db, isLinked, blocked, settleRanked, getFakePolicy = async () => ({}),
   getBotEnabled = async () => true, profile = async () => ({}), now = Date.now,
   random = () => crypto.randomBytes(16).toString("hex")}) {
+  const needsSettle = (room) => !!room && (room.status === "finished" ||
+    room.mode === "fake_club_duel" && room.status === "forfeit") && room.ranked && !room.settled;
+  const isOpen = (room) => !!room && (room.status === "waiting" || room.status === "playing" || needsSettle(room));
+  const syncOpen = (s, room) => {
+    if (!room?.id) return;
+    if (isOpen(room)) s.open[room.id] = true; else delete s.open[room.id];
+  };
   async function change(mode, fn) {
     let error; const time = now();
     const tx = await db.ref(`careerTransferOnline/${mode}`).transaction((raw) => {
-      error = null; const s = {rooms: {}, queue: {}, active: {}, requests: {}, ...raw};
+      error = null;
+      const s = {rooms: {}, queue: {}, active: {}, requests: {}, open: {}, ...structuredClone(raw)};
+      for (const k of ["rooms", "queue", "active", "requests", "open"]) s[k] ||= {};
       try {
         fn(s, time); return s;
       } catch (err) {
@@ -536,7 +547,7 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
     });
     if (error) throw error;
     if (!tx.committed) fail("aborted", "İsteği tekrar gönder.");
-    return {rooms: {}, queue: {}, active: {}, requests: {}, ...tx.snapshot.val()};
+    return {rooms: {}, queue: {}, active: {}, requests: {}, open: {}, ...tx.snapshot.val()};
   }
   function check(input) {
     if (!MODES.includes(input.mode) || input.version !== modeVersion(input.mode)) {
@@ -586,7 +597,7 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
       }
       const old = roomOf(s.rooms[s.active[uid]]);
       if (old) {
-        advance(old, time); s.rooms[old.id] = old;
+        advance(old, time); s.rooms[old.id] = old; syncOpen(s, old);
         if (old.status === "playing" || old.status === "waiting") {
           if (input.action !== "resume" && (old.ranked !== (input.action === "ranked") ||
               input.action === "join" && input.code !== old.code)) {
@@ -636,7 +647,7 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
           answers: {}, receipts: {}, presence: {[uid]: time}, ...botOn ? {botAt: time + BOT_AFTER_MS} : {}};
         if (room.ranked) s.queue[uid] = {id: code, at: time};
       }
-      s.rooms[room.id] = room; s.active[uid] = room.id; s.active[room.host] = room.id;
+      s.rooms[room.id] = room; syncOpen(s, room); s.active[uid] = room.id; s.active[room.host] = room.id;
       s.requests[key] = {id: room.id, fingerprint};
     });
     const room = roomOf(s.rooms[s.requests[uid + "__" + input.requestId].id]);
@@ -681,7 +692,7 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
           emoteId: input.emoteId,
           at: time,
         };
-        s.rooms[room.id] = room;
+        s.rooms[room.id] = room; syncOpen(s, room);
       });
       const room = roomOf(s.rooms[input.roomId]);
       return {room: view(room, uid, now()), receipt: {accepted: true, emote: room.lastEmote}};
@@ -694,7 +705,7 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
         input.roundToken ?? null]));
       if (input.requestId && room.receipts[uid + input.requestId]) {
         if (room.receipts[uid + input.requestId] !== fingerprint) fail("invalid-argument", "İstek başka cevaba ait.");
-        advance(room, time); s.rooms[room.id] = room; return;
+        advance(room, time); s.rooms[room.id] = room; syncOpen(s, room); return;
       }
       advance(room, time);
       if (room.botAt && room.status === "waiting" && !room.guest && botOn && time >= room.botAt) {
@@ -736,34 +747,95 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
       // Polling is presence, not an extension of the 30-second matchmaking window.
       if (room.status === "waiting" && room.ranked) s.queue[uid] = {id: room.id, at: room.createdAt};
       if (input.requestId) room.receipts[uid + input.requestId] = fingerprint;
-      s.rooms[room.id] = room;
+      s.rooms[room.id] = room; syncOpen(s, room);
     });
     const room = roomOf(s.rooms[input.roomId]);
-    if ((room.status === "finished" || room.mode === "fake_club_duel" && room.status === "forfeit") &&
-        room.ranked && !room.settled) {
+    if (needsSettle(room)) {
       await settleRanked(room);
     }
     return {room: view(room, uid, now())};
   }
+  // One sweep pass; returns true only when the node must be rewritten.
+  function sweepState(s, time, {prune = true} = {}) {
+    let dirty = false;
+    for (const [id, raw] of Object.entries(s.rooms)) {
+      const room = roomOf(raw); const before = JSON.stringify(room);
+      advance(room, time);
+      if (JSON.stringify(room) !== before) {
+        s.rooms[id] = room; dirty = true;
+      }
+      if (prune && !needsSettle(room) && room.createdAt + ROOM_RETENTION_MS < time) {
+        delete s.rooms[id]; dirty = true;
+        for (const [uid, active] of Object.entries(s.active)) if (active === id) delete s.active[uid];
+        for (const r of Object.values(s.requests)) if (r.id === id) r.expired = true;
+      }
+      const wantOpen = !!s.rooms[id] && isOpen(room);
+      if (wantOpen && !s.open[id]) {
+        s.open[id] = true; dirty = true;
+      } else if (!wantOpen && s.open[id]) {
+        delete s.open[id]; dirty = true;
+      }
+    }
+    for (const id of Object.keys(s.open)) {
+      if (!s.rooms[id]) {
+        delete s.open[id]; dirty = true;
+      }
+    }
+    for (const [uid, q] of Object.entries(s.queue)) {
+      if (q.at + 30000 <= time || s.rooms[q.id]?.status !== "waiting") {
+        delete s.queue[uid]; dirty = true;
+      }
+    }
+    return dirty;
+  }
   async function sweep() {
     for (const mode of MODES) {
-      const state = await change(mode, (s, time) => {
-        for (const [id, raw] of Object.entries(s.rooms)) {
-          const room = roomOf(raw); advance(room, time);
-          s.rooms[id] = room;
-          if (room.createdAt + 7 * 86400000 < time) {
-            delete s.rooms[id];
-            for (const [uid, active] of Object.entries(s.active)) if (active === id) delete s.active[uid];
-            for (const r of Object.values(s.requests)) if (r.id === id) r.expired = true;
-          }
+      const time = now();
+      const [lastPruneSnap, openSnap, queueSnap] = await Promise.all([
+        db.ref(`careerTransferOnline/${mode}/lastPruneAt`).get(),
+        db.ref(`careerTransferOnline/${mode}/open`).get(),
+        db.ref(`careerTransferOnline/${mode}/queue`).get(),
+      ]);
+      const lastPruneAt = lastPruneSnap.val();
+      const pruneDue = typeof lastPruneAt !== "number" || time - lastPruneAt >= PRUNE_INTERVAL_MS;
+      let roomsToCheck = [];
+      if (pruneDue) {
+        const raw = (await db.ref(`careerTransferOnline/${mode}`).get()).val();
+        const probe = {rooms: {}, queue: {}, active: {}, requests: {}, open: {}, ...structuredClone(raw)};
+        for (const k of ["rooms", "queue", "active", "requests", "open"]) probe[k] ||= {};
+        if (sweepState(probe, time, {prune: true})) {
+          const state = await change(mode, (s, t) => {
+            sweepState(s, t, {prune: true});
+            s.lastPruneAt = t;
+          });
+          roomsToCheck = Object.values(state.rooms);
+        } else {
+          await db.ref(`careerTransferOnline/${mode}/lastPruneAt`).set(time);
+          roomsToCheck = Object.values(probe.rooms);
         }
-        for (const [uid, q] of Object.entries(s.queue)) {
-          if (q.at + 30000 <= time || s.rooms[q.id]?.status !== "waiting") delete s.queue[uid];
+      } else {
+        const open = openSnap.val() || {};
+        const queue = queueSnap.val() || {};
+        const ids = [...new Set([...Object.keys(open), ...Object.values(queue).map((q) => q?.id).filter(Boolean)])];
+        if (!ids.length && !Object.keys(queue).length) continue;
+        const snaps = await Promise.all(ids.map((id) => db.ref(`careerTransferOnline/${mode}/rooms/${id}`).get()));
+        const rooms = {};
+        for (let i = 0; i < ids.length; i++) {
+          const val = snaps[i].val();
+          if (val) rooms[ids[i]] = val;
         }
-      });
-      for (const room of Object.values(state.rooms)) {
-        if ((room.status === "finished" || room.mode === "fake_club_duel" && room.status === "forfeit") &&
-        room.ranked && !room.settled) {
+        const probe = {
+          rooms: structuredClone(rooms), queue: structuredClone(queue), open: {...open}, active: {}, requests: {},
+        };
+        if (sweepState(probe, time, {prune: false})) {
+          const state = await change(mode, (s, t) => sweepState(s, t, {prune: false}));
+          roomsToCheck = Object.keys(state.open || {}).map((id) => state.rooms?.[id]).filter(Boolean);
+        } else {
+          roomsToCheck = Object.values(rooms);
+        }
+      }
+      for (const room of roomsToCheck) {
+        if (needsSettle(room)) {
           await settleRanked(room);
         }
       }

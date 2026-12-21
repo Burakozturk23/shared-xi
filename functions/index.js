@@ -88,6 +88,7 @@ const apiKey = defineSecret("GOAL_API_KEY");
 
 // Günün maçları: the only GOAL API caller (one key, shared daily budget, no overlap).
 // Only today is requested: at 00:05, then every 30 minutes 13:00-23:30 while matches are open.
+// europe-west1 like every other function: one image repository and one source bucket to keep.
 async function lbFixtureSync(mode) {
   const {runSync, failed} = require("./daily_fixture_api");
   const result = await runSync({db: getDatabase(), apiKey: apiKey.value(), mode});
@@ -99,12 +100,13 @@ async function lbFixtureSync(mode) {
   logger.info("Daily fixture sync", mode, result);
 }
 exports.syncDailyFixtures = onSchedule(
-    {schedule: "5 0 * * *", timeZone: "Europe/Istanbul", secrets: [apiKey], memory: "256MiB",
+    {region: "europe-west1", schedule: "5 0 * * *", timeZone: "Europe/Istanbul", secrets: [apiKey], memory: "256MiB",
       timeoutSeconds: 120, retryCount: 0},
     () => lbFixtureSync("day"),
 );
 exports.syncLiveFixtures = onSchedule(
-    {schedule: "*/30 13-23 * * *", timeZone: "Europe/Istanbul", secrets: [apiKey], memory: "256MiB",
+    {region: "europe-west1", schedule: "*/30 13-23 * * *", timeZone: "Europe/Istanbul", secrets: [apiKey],
+      memory: "256MiB",
       timeoutSeconds: 120, retryCount: 0},
     () => lbFixtureSync("live"),
 );
@@ -8701,7 +8703,9 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
     const removed = new Set();
     for (const [id, room] of Object.entries(online.rooms || {})) {
       if ([room.host, room.guest].includes(uid)) {
-        updates[`${root}/rooms/${id}`] = null; removed.add(id);
+        updates[`${root}/rooms/${id}`] = null;
+        updates[`${root}/open/${id}`] = null;
+        removed.add(id);
       }
     }
     for (const [key, request] of Object.entries(online.requests || {})) {
@@ -10385,7 +10389,10 @@ async function lbSettleCareerTransferRanked(room) {
   if (room.bot) {
     if (room.settled || !["finished", "forfeit"].includes(room.status)) return;
     await lbSettleBotMatch(room, "duel", true);
-    await getDatabase().ref(`careerTransferOnline/${room.mode}/rooms/${room.id}/settled`).set(true);
+    await getDatabase().ref(`careerTransferOnline/${room.mode}`).update({
+      [`rooms/${room.id}/settled`]: true,
+      [`open/${room.id}`]: null,
+    });
     return;
   }
   if (room.settled || !(room.status === "finished" || room.mode === "fake_club_duel" && room.status === "forfeit") ||
@@ -10437,7 +10444,10 @@ async function lbSettleCareerTransferRanked(room) {
     }
   }
   // Mark only after both players' mirrors and idempotent payments succeeded.
-  await db.ref(`careerTransferOnline/${mode}/rooms/${room.id}/settled`).set(true);
+  await db.ref(`careerTransferOnline/${mode}`).update({
+    [`rooms/${room.id}/settled`]: true,
+    [`open/${room.id}`]: null,
+  });
 }
 function lbCareerTransferOnlineService() {
   const db = getDatabase();

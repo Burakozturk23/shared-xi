@@ -1701,5 +1701,78 @@ test("PLAYER_AUCTION: mandatory slot guard prevents missing squads and tie-break
   assert.equal(E.auctionTieBreak({host: "a", guest: "b", auction: {budgets: {a: 5, b: 5}}}), null);
 });
 
+test("reconcilePvp: prunes finished rooms after 7 days, keeps unsettled ranked rooms, and skips idle reads/writes",
+    async () => {
+      const h = boot();
+      let r = await pair(h, "club_country");
+      r = await act(h, "alice", r, "leave");
+      assert.equal(h.read(`pvpV1/club_country/open/${r.id}`), null);
 
+      let txCalls = 0;
+      let roomReads = 0;
+      const realRef = h.db.ref;
+      h.db.ref = (key = "") => {
+        const ref = realRef(key);
+        return {
+          ...ref,
+          get: () => {
+            if (/^pvpV1\/[^/]+(\/rooms(\/.*)?)?$/.test(key)) roomReads++;
+            return ref.get();
+          },
+          transaction: (fn) => {
+            txCalls++;
+            return ref.transaction(fn);
+          },
+        };
+      };
 
+      // First housekeeping pass: recent finished room is retained without rewriting the node.
+      h.setTime(h.now + 60000);
+      await h.call("reconcilePvp");
+      assert.equal(txCalls, 0);
+      assert.ok(raw(h, r));
+
+      // Normal minute between housekeeping passes: finished room is not downloaded and no transaction runs.
+      txCalls = 0;
+      roomReads = 0;
+      h.setTime(h.now + 60000);
+      await h.call("reconcilePvp");
+      assert.equal(txCalls, 0);
+      assert.equal(roomReads, 0);
+
+      // Past 7 days: housekeeping drops the room, its active pointers, receipts, and stale rate entries.
+      h.setTime(h.now + 7 * 86400000 + 60000);
+      await h.call("reconcilePvp");
+      assert.equal(raw(h, r), null);
+      assert.equal(h.read("pvpV1/club_country/active/alice"), null);
+      assert.equal(h.read("pvpV1/club_country/active/bob"), null);
+      assert.equal(h.read("pvpV1/club_country/rate/alice"), null);
+      const requests = h.read("pvpV1/club_country/requests") || {};
+      assert.ok(Object.values(requests).every((rec) => rec?.id !== r.id));
+
+      // An unsettled ranked terminal room stays in open and is never pruned before settlement completes.
+      const h2 = boot();
+      const r2 = await pair(h2, "club_club", true);
+      await assert.rejects(finishRanked(h2, r2, "bob", {losePayment: true}), /Simulated interrupted write/);
+      assert.equal(h2.read(`pvpV1/club_club/open/${r2.id}`), true);
+      h2.setTime(h2.now + 8 * 86400000);
+      h2.failNext("economyState/alice");
+      await assert.rejects(h2.call("reconcilePvp"), /Simulated interrupted write/);
+      assert.ok(raw(h2, r2));
+      await h2.call("reconcilePvp");
+      assert.ok(raw(h2, r2).settlement);
+      assert.equal(h2.read(`pvpV1/club_club/open/${r2.id}`), null);
+    });
+
+test("reconcilePvp: advances an active open room on a non-housekeeping minute", async () => {
+  const h = boot({botEnabled: false});
+  await h.call("reconcilePvp");
+  const r = await enter(h, "alice", "cinko", "search", {playKind: "ranked"});
+  assert.equal(h.read(`pvpV1/cinko/open/${r.id}`), true);
+  h.setTime(h.now + 31000);
+  await h.call("reconcilePvp");
+  assert.equal(raw(h, r).status, "expired");
+  assert.equal(h.read("pvpV1/cinko/queue/alice"), null);
+  assert.ok(raw(h, r).settlement);
+  assert.equal(h.read(`pvpV1/cinko/open/${r.id}`), null);
+});
