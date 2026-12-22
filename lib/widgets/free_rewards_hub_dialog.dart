@@ -16,6 +16,7 @@ import '../services/rewarded_ad_analytics.dart';
 import '../services/rewarded_ads_gateway.dart';
 import '../services/rewarded_ads_player.dart';
 import '../theme/ortak_saha_theme.dart';
+import 'arena_je_assets.dart';
 import 'daily_wheel_dialog.dart';
 import 'matchday_promo_dialog.dart';
 import 'stadium_backdrop.dart';
@@ -400,6 +401,7 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
       title: 'Ücretsiz Ödüller',
       subtitle: 'Link Coin ve ipuçlarını her gün topla',
       heroIcon: Icons.card_giftcard_rounded,
+      heroAsset: kArenaJeHudGiftAsset,
       accentColor: p.gold,
       child: _loading
           ? const Padding(
@@ -451,17 +453,11 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
                             fontWeight: FontWeight.w600,
                           ),
                         );
-                        final linkBtn = FilledButton(
-                          key: const ValueKey('free-rewards-link-btn'),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(76, 36),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                          ),
+                        final linkBtn = _RowActionButton(
+                          actionKey: const ValueKey('free-rewards-link-btn'),
+                          label: 'Bağlan',
+                          accent: p.limeInk,
                           onPressed: _openSignIn,
-                          child: const Text('Bağlan'),
                         );
                         return stacked
                             ? Column(
@@ -539,6 +535,7 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
     return _RewardRowCard(
       rowKey: const ValueKey('free-reward-gift-row'),
       icon: Icons.card_giftcard_rounded,
+      assetPath: kArenaJeHudGiftAsset,
       accent: p.gold,
       title: 'Ücretsiz Hediye',
       subtitle: sub,
@@ -608,6 +605,7 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
     return _RewardRowCard(
       rowKey: const ValueKey('free-reward-piggy-row'),
       icon: Icons.savings_rounded,
+      assetPath: kArenaJeHudCoinAsset,
       accent: p.limeInk,
       title: 'Maç Kumbarası',
       subtitle: subtitle,
@@ -639,6 +637,7 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
     return _RewardRowCard(
       rowKey: const ValueKey('free-reward-daily-bonus-row'),
       icon: Icons.play_circle_fill_rounded,
+      assetPath: kArenaJeHudCoinAsset,
       accent: p.accent,
       title: 'Günün Bonusu',
       subtitle: sub,
@@ -706,6 +705,7 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
     return _RewardRowCard(
       rowKey: const ValueKey('free-reward-meta-boosts-row'),
       icon: Icons.bolt_rounded,
+      assetPath: kArenaJeHudEnergyAsset,
       accent: p.gold,
       title: 'Meta Takviyeler',
       subtitle: 'Çifte Coin, Çifte Çark, Seri Kalkanı ve diğer takviyelerin',
@@ -736,6 +736,7 @@ class _RewardRowCard extends StatelessWidget {
   const _RewardRowCard({
     required this.rowKey,
     required this.icon,
+    this.assetPath,
     required this.accent,
     required this.title,
     required this.subtitle,
@@ -747,6 +748,7 @@ class _RewardRowCard extends StatelessWidget {
 
   final Key rowKey;
   final IconData icon;
+  final String? assetPath;
   final Color accent;
   final String title;
   final String subtitle;
@@ -760,124 +762,180 @@ class _RewardRowCard extends StatelessWidget {
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = dark
+        ? const Color(0xFF0F1B22).withValues(alpha: 0.86)
+        : p.surface.withValues(alpha: 0.96);
 
     return Container(
       key: rowKey,
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: p.raised,
+        color: bg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: accent.withValues(alpha: dark ? 0.34 : 0.24),
+          color: accent.withValues(alpha: dark ? 0.36 : 0.26),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.24 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final narrow =
-              constraints.maxWidth < 290 ||
-              MediaQuery.textScalerOf(context).scale(1) > 1.3;
-
-          final leading = Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: dark ? 0.16 : 0.12),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: accent.withValues(alpha: 0.32)),
-            ),
-            child: Icon(icon, size: 22, color: accent),
-          );
-
-          final titleBlock = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: p.text,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 1.4,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        accent.withValues(alpha: dark ? 0.55 : 0.32),
+                        Colors.transparent,
+                      ],
                     ),
                   ),
-                  if (badge != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: (badgeColor ?? accent).withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: (badgeColor ?? accent).withValues(alpha: 0.38),
-                        ),
-                      ),
-                      child: Text(
-                        badge!,
-                        style: text.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: badgeColor ?? accent,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: text.bodySmall?.copyWith(color: p.muted),
-              ),
-              if (extraContent != null) ...[
-                const SizedBox(height: 6),
-                extraContent!,
-              ],
-            ],
-          );
-
-          final actionWrap = Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            alignment: narrow ? WrapAlignment.start : WrapAlignment.end,
-            children: actions,
-          );
-
-          if (narrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    leading,
-                    const SizedBox(width: 10),
-                    Expanded(child: titleBlock),
-                  ],
                 ),
-                const SizedBox(height: 10),
-                actionWrap,
-              ],
-            );
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              leading,
-              const SizedBox(width: 10),
-              Expanded(child: titleBlock),
-              const SizedBox(width: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 112),
-                child: actionWrap,
               ),
-            ],
-          );
-        },
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final narrow =
+                      constraints.maxWidth < 290 ||
+                      MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+                  final leading = Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: dark ? 0.16 : 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: accent.withValues(alpha: 0.35)),
+                    ),
+                    child: Center(
+                      child: assetPath != null
+                          ? Image.asset(
+                              assetPath!,
+                              width: 28,
+                              height: 28,
+                              cacheWidth: 96,
+                              gaplessPlayback: true,
+                              errorBuilder: (_, _, _) =>
+                                  Icon(icon, size: 22, color: accent),
+                            )
+                          : Icon(icon, size: 22, color: accent),
+                    ),
+                  );
+
+                  final titleBlock = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            title,
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: p.text,
+                            ),
+                          ),
+                          if (badge != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (badgeColor ?? accent).withValues(
+                                  alpha: 0.14,
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: (badgeColor ?? accent).withValues(
+                                    alpha: 0.38,
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                badge!,
+                                style: text.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: badgeColor ?? accent,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: text.bodySmall?.copyWith(color: p.muted),
+                      ),
+                      if (extraContent != null) ...[
+                        const SizedBox(height: 6),
+                        extraContent!,
+                      ],
+                    ],
+                  );
+
+                  final actionWrap = Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    alignment: narrow
+                        ? WrapAlignment.start
+                        : WrapAlignment.end,
+                    children: actions,
+                  );
+
+                  if (narrow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            leading,
+                            const SizedBox(width: 10),
+                            Expanded(child: titleBlock),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        actionWrap,
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      leading,
+                      const SizedBox(width: 10),
+                      Expanded(child: titleBlock),
+                      const SizedBox(width: 10),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 112),
+                        child: actionWrap,
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -903,19 +961,9 @@ class _RowActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size(64, 36)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      ),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      textStyle: WidgetStatePropertyAll(
-        Theme.of(context).textTheme.labelMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-        ),
-      ),
+    final enabled = onPressed != null && !busy;
+    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w800,
     );
 
     final labelChild = busy
@@ -929,13 +977,17 @@ class _RowActionButton extends StatelessWidget {
     if (outlined) {
       return OutlinedButton(
         key: actionKey,
-        style: style.merge(
-          OutlinedButton.styleFrom(
-            foregroundColor: onPressed == null ? p.muted : accent,
-            side: BorderSide(
-              color: (onPressed == null ? p.border : accent).withValues(
-                alpha: 0.6,
-              ),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: labelStyle,
+          foregroundColor: onPressed == null ? p.muted : accent,
+          side: BorderSide(
+            color: (onPressed == null ? p.border : accent).withValues(
+              alpha: 0.6,
             ),
           ),
         ),
@@ -944,16 +996,63 @@ class _RowActionButton extends StatelessWidget {
       );
     }
 
-    return FilledButton(
-      key: actionKey,
-      style: style.merge(
-        FilledButton.styleFrom(
-          backgroundColor: onPressed == null ? p.border : PitchColors.lime,
-          foregroundColor: onPressed == null ? p.muted : PitchColors.onAction,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: enabled ? const Color(0xFF4C8E00) : p.border,
+        boxShadow: enabled
+            ? [
+                BoxShadow(
+                  color: PitchColors.lime.withValues(alpha: 0.28),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: enabled ? 3 : 0),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            key: actionKey,
+            borderRadius: BorderRadius.circular(12),
+            onTap: enabled ? onPressed : null,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: enabled ? null : p.border,
+                gradient: enabled
+                    ? const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [PitchColors.lime, PitchColors.limeDeep],
+                      )
+                    : null,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 64, minHeight: 34),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: DefaultTextStyle.merge(
+                      style: labelStyle?.copyWith(
+                        color: enabled ? PitchColors.onAction : p.muted,
+                      ),
+                      child: labelChild,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
-      onPressed: busy ? null : onPressed,
-      child: labelChild,
     );
   }
 }
@@ -983,7 +1082,10 @@ class FreeRewardsEntryBanner extends StatelessWidget {
     return MatchdayGlassCard(
       borderRadius: 18,
       padding: EdgeInsets.zero,
-      borderColor: p.gold.withValues(alpha: dark ? 0.48 : 0.34),
+      backgroundColor: dark
+          ? const Color(0xFF131F26).withValues(alpha: 0.86)
+          : p.surface.withValues(alpha: 0.94),
+      borderColor: p.gold.withValues(alpha: dark ? 0.50 : 0.34),
       glowColor: p.gold,
       child: Material(
         type: MaterialType.transparency,
@@ -998,17 +1100,26 @@ class FreeRewardsEntryBanner extends StatelessWidget {
                     constraints.maxWidth < 250 ||
                     MediaQuery.textScalerOf(context).scale(1) > 1.3;
                 final iconBox = Container(
-                  width: 42,
-                  height: 42,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: p.gold.withValues(alpha: dark ? 0.18 : 0.12),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: p.gold.withValues(alpha: 0.38)),
+                    border: Border.all(color: p.gold.withValues(alpha: 0.40)),
                   ),
-                  child: Icon(
-                    Icons.card_giftcard_rounded,
-                    size: 22,
-                    color: dark ? PitchColors.goldBright : p.gold,
+                  child: Center(
+                    child: Image.asset(
+                      kArenaJeHudGiftAsset,
+                      width: 28,
+                      height: 28,
+                      cacheWidth: 96,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.card_giftcard_rounded,
+                        size: 22,
+                        color: dark ? PitchColors.goldBright : p.gold,
+                      ),
+                    ),
                   ),
                 );
                 final copy = Column(
@@ -1029,36 +1140,52 @@ class FreeRewardsEntryBanner extends StatelessWidget {
                     ),
                   ],
                 );
-                final cta = Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
+                final cta = DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [PitchColors.lime, PitchColors.limeDeep],
-                    ),
+                    color: const Color(0xFF4C8E00),
                     borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        ctaLabel,
-                        style: text.labelMedium?.copyWith(
-                          color: PitchColors.onAction,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 14,
-                        color: PitchColors.onAction,
+                    boxShadow: [
+                      BoxShadow(
+                        color: PitchColors.lime.withValues(alpha: 0.24),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
                       ),
                     ],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 2.5),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [PitchColors.lime, PitchColors.limeDeep],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            ctaLabel,
+                            style: text.labelMedium?.copyWith(
+                              color: PitchColors.onAction,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 14,
+                            color: PitchColors.onAction,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 );
 

@@ -21,15 +21,14 @@ import '../widgets/profile_kit.dart';
 import '../models/store_collection.dart';
 
 import '../models/premium_models.dart';
-import '../models/user_avatar_catalog.dart';
 import '../services/auth_service.dart';
-import '../services/avatar_service.dart';
 import '../services/nickname_service.dart';
 import '../services/profile_service.dart';
 import '../services/profile_runtime_audit_service.dart';
 import '../services/premium_service.dart';
 import '../widgets/achievement_profile_preview_card.dart';
 import '../widgets/cosmetic_frame.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../app/route_appearance.dart';
 import '../widgets/empty_state.dart';
@@ -37,7 +36,6 @@ import 'community_center_page.dart';
 import 'friends_page.dart';
 import 'sign_in_page.dart';
 import 'store_page.dart';
-import 'avatar_collection_page.dart';
 import 'progression_center_page.dart';
 import 'premium_page.dart';
 import 'social_safety_center_page.dart';
@@ -114,24 +112,8 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
       context,
       LinkballRoute(
         modern: true,
-        builder: (_) => AvatarCollectionPage(
-          initialState: AvatarOwnershipState(
-            selectedAvatarId: profile.avatarId,
-            ownedAvatarIds: profile.ownedAvatarIds,
-          ),
-          onSelect: AvatarService.selectAvatar,
-          onReload: AvatarService.fetchMyAvatarState,
-          onVisitStore: (id) async {
-            await Navigator.push<void>(
-              context,
-              LinkballRoute(
-                modern: true,
-                builder: (_) =>
-                    StorePage(initialTab: 'avatar', initialAvatarId: id),
-              ),
-            );
-          },
-        ),
+        builder: (_) =>
+            const StorePage(initialMode: 'dolabim', initialTab: 'avatar'),
       ),
     );
   }
@@ -171,10 +153,15 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final scaffold = Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: widget.embedded
           ? null
           : AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
               title: const Text('Profilim'),
               actions: [
                 IconButton(
@@ -273,6 +260,13 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
                 );
               },
             ),
+    );
+    if (widget.embedded) return scaffold;
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      imageOpacity: 0.35,
+      showPitchLines: false,
+      child: scaffold,
     );
   }
 }
@@ -378,9 +372,6 @@ class PlayerProfileBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
-    final owned = UserAvatarCatalog.all
-        .where((a) => profile.ownedAvatarIds.contains(a.id))
-        .length;
     return ListView(
       key: const PageStorageKey('player-profile'),
       physics: const AlwaysScrollableScrollPhysics(),
@@ -475,13 +466,6 @@ class PlayerProfileBody extends StatelessWidget {
           badgePreview!,
           const SizedBox(height: 12),
         ],
-        PitchRow(
-          title: 'Avatar koleksiyonu',
-          subtitle: '$owned / ${UserAvatarCatalog.all.length} avatar açık',
-          icon: Icons.face_retouching_natural_outlined,
-          onTap: onEditAvatar,
-        ),
-        const SizedBox(height: 12),
         PitchRow(
           title: 'Hikâye koleksiyonlarım',
           subtitle: '8 hikâyeden damgalar, kartlar ve hatıralar',
@@ -670,13 +654,50 @@ class _ProfileHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final lvl = level;
-    return HubHeroCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        decoration: BoxDecoration(
+          color: dark
+              ? const Color(0xFF131F26).withValues(alpha: 0.84)
+              : p.surface.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: p.accent.withValues(alpha: dark ? 0.38 : 0.32),
+            width: 1.1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.34 : 0.08),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 2,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    PitchColors.goldBright.withValues(
+                      alpha: dark ? 0.72 : 0.48,
+                    ),
+                    p.accent.withValues(alpha: dark ? 0.78 : 0.55),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -833,30 +854,52 @@ class _ProfileHero extends StatelessWidget {
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
-            runSpacing: 4,
+            runSpacing: 8,
             children: [
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 44),
+                  backgroundColor: dark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : p.raised.withValues(alpha: 0.90),
+                  side: BorderSide(
+                    color: dark
+                        ? Colors.white.withValues(alpha: 0.16)
+                        : p.border,
+                  ),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(48, 42),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  textStyle: text.labelLarge?.copyWith(fontSize: 14),
+                  textStyle: text.labelLarge?.copyWith(fontSize: 13.5),
                 ),
                 onPressed: onEditNickname,
-                icon: const Icon(Icons.edit_outlined, size: 18),
+                icon: const Icon(Icons.edit_outlined, size: 17),
                 label: const Text('İsmi düzenle'),
               ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 44),
-                  textStyle: text.labelLarge?.copyWith(fontSize: 14),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: p.accent,
+                  backgroundColor: p.accent.withValues(
+                    alpha: dark ? 0.12 : 0.08,
+                  ),
+                  side: BorderSide(
+                    color: p.accent.withValues(alpha: dark ? 0.45 : 0.35),
+                  ),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(48, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  textStyle: text.labelLarge?.copyWith(fontSize: 13.5),
                 ),
                 onPressed: onEditAvatar,
-                icon: const Icon(Icons.face_outlined, size: 18),
+                icon: const Icon(Icons.face_outlined, size: 17),
                 label: const Text('Avatarı değiştir'),
               ),
             ],
           ),
-        ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -948,31 +991,75 @@ class _CareerTile extends StatelessWidget {
   final IconData icon;
   final Color color, accent;
   @override
-  Widget build(BuildContext context) => PitchPanel(
-    padding: const EdgeInsets.all(14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: hubCaps(context)),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: Text(value, style: hubMetric(context, color: color)),
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        decoration: BoxDecoration(
+          color: dark
+              ? const Color(0xFF131F26).withValues(alpha: 0.84)
+              : p.surface.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: dark ? Colors.white.withValues(alpha: 0.11) : p.border,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
-            HubIconBox(icon, size: 36, color: accent),
           ],
         ),
-        const SizedBox(height: 6),
-        Text(
-          caption,
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(color: accent),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 1.5,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    accent.withValues(alpha: dark ? 0.65 : 0.40),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: hubCaps(context)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          value,
+                          style: hubMetric(context, color: color),
+                        ),
+                      ),
+                      HubIconBox(icon, size: 36, color: accent),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    caption,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: accent),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _ProInsightsCard extends StatelessWidget {
@@ -1374,24 +1461,52 @@ class _ActiveSeasonCard extends StatelessWidget {
         : RankedSeasonInfo.at(now ?? DateTime.now());
     final tier = RankedTier.fromElo(profile.elo);
 
-    return Material(
-      color: p.surface,
+    return ClipRRect(
       borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        key: const ValueKey('profile-active-season-card'),
+      child: Material(
+        color: dark
+            ? const Color(0xFF131F26).withValues(alpha: 0.84)
+            : p.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(18),
-        onTap: onOpenRules,
-        child: Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: p.accent.withValues(alpha: dark ? 0.45 : 0.35),
+        child: InkWell(
+          key: const ValueKey('profile-active-season-card'),
+          borderRadius: BorderRadius.circular(18),
+          onTap: onOpenRules,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: p.accent.withValues(alpha: dark ? 0.45 : 0.35),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  height: 2,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        p.accent.withValues(alpha: dark ? 0.75 : 0.50),
+                        PitchColors.goldBright.withValues(
+                          alpha: dark ? 0.70 : 0.45,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1504,6 +1619,10 @@ class _ActiveSeasonCard extends StatelessWidget {
               ],
             ],
           ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -1602,50 +1721,79 @@ class _GoogleUpgradeCard extends StatelessWidget {
     final amber = dark ? PitchColors.goldBright : p.gold;
     final text = Theme.of(context).textTheme;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: amber.withValues(alpha: 0.45)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.shield_outlined, size: 22, color: amber),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'İlerlemen risk altında',
-                  style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        decoration: BoxDecoration(
+          color: dark
+              ? const Color(0xFF131F26).withValues(alpha: 0.84)
+              : p.surface.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: amber.withValues(alpha: 0.48)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 2,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    amber.withValues(alpha: dark ? 0.80 : 0.55),
+                    p.accent.withValues(alpha: dark ? 0.55 : 0.35),
+                  ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Hesabını bağlamazsan uygulamayı sildiğinde veya cihaz değiştirdiğinde rütben, seviyen ve rekorların kaybolur.',
-            style: text.bodySmall?.copyWith(color: p.muted, height: 1.35),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: PitchColors.lime,
-              foregroundColor: PitchColors.onAction,
-              minimumSize: const Size.fromHeight(44),
             ),
-            onPressed: onTap,
-            icon: const Icon(Icons.verified_user_outlined, size: 18),
-            label: const Text(
-              'Google ile Hesabını Koru',
-              style: TextStyle(fontWeight: FontWeight.w800),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.shield_outlined, size: 22, color: amber),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'İlerlemen risk altında',
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Hesabını bağlamazsan uygulamayı sildiğinde veya cihaz değiştirdiğinde rütben, seviyen ve rekorların kaybolur.',
+                    style: text.bodySmall?.copyWith(
+                      color: p.muted,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  MatchdayActionButton(
+                    label: 'Google ile Hesabını Koru',
+                    leadingIcon: Icons.verified_user_outlined,
+                    topColor: const Color(0xFFD4FF52),
+                    bottomColor: const Color(0xFF7DD612),
+                    lipColor: const Color(0xFF4C9900),
+                    lipHeight: 4.5,
+                    onPressed: onTap,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

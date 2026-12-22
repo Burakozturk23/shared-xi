@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/manager_rating.dart';
 import '../online/online_mode_catalog.dart';
 import '../services/manager_career_store.dart';
 import '../services/manager_roster_service.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/friend_room_section.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/manager_ui.dart';
 import '../widgets/pitch_ui.dart';
 import 'club_manager_season_page.dart';
@@ -51,7 +54,7 @@ class _ClubManagerHubPageState extends State<ClubManagerHubPage> {
       await _store.startIfNeeded(d);
       if (!mounted) return;
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        LinkballRoute<void>(
           builder: (_) => ClubManagerSeasonPage(
             difficulty: d,
             store: _store,
@@ -105,7 +108,13 @@ class _ClubManagerHubPageState extends State<ClubManagerHubPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Club Manager')),
+    appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      title: const Text('Club Manager'),
+    ),
     body: SafeArea(
       top: false,
       child: _loading
@@ -123,21 +132,59 @@ class _ClubManagerHubPageState extends State<ClubManagerHubPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
-                Text(
-                  '38 HAFTA · 20 TAKIM',
-                  style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: PitchColors.of(context).accent),
+                HubHeroCard(
+                  accent: PitchColors.of(context).gold,
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          ArenaJeEmblemBadge(
+                            assetPath: kArenaJeModeManagerAsset,
+                            size: 56,
+                            accent: PitchColors.of(context).gold,
+                            fallback: HubIconBox(
+                              Icons.groups_rounded,
+                              size: 52,
+                              color: PitchColors.of(context).gold,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '38 HAFTA · 20 TAKIM',
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: PitchColors.of(context).accent,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Kulübün.\nSenin kararların.',
+                                  style: Theme.of(context).textTheme.headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        '19 rakip, iki devre. Kadronu kur, taktiğini belirle ve zirveye oyna.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: PitchColors.of(context).muted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'Kulübün.\nSenin kararların.',
-                  style: Theme.of(context).textTheme.headlineLarge,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  '19 rakip, iki devre. Kadronu kur, taktiğini belirle ve zirveye oyna.',
-                ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 for (final d in ManagerDifficulty.values) ...[
                   _career(d),
                   const SizedBox(height: 14),

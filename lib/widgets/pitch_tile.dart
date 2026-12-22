@@ -130,37 +130,53 @@ class PitchTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             if (featured && !compactScale)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 5,
-                ),
+              DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [PitchColors.lime, PitchColors.limeDeep],
-                  ),
+                  color: const Color(0xFF4C8E00),
                   borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'OYNA',
-                      style: text.labelSmall?.copyWith(
-                        color: PitchColors.onAction,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 14,
-                      color: PitchColors.onAction,
+                  boxShadow: [
+                    BoxShadow(
+                      color: PitchColors.lime.withValues(alpha: 0.26),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
                   ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 2.5),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [PitchColors.lime, PitchColors.limeDeep],
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'OYNA',
+                          style: text.labelSmall?.copyWith(
+                            color: PitchColors.onAction,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 14,
+                          color: PitchColors.onAction,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               )
             else
@@ -180,7 +196,9 @@ class PitchTile extends StatelessWidget {
     final card = Container(
       decoration: BoxDecoration(
         borderRadius: radius,
-        color: p.glass,
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+            : p.surface.withValues(alpha: 0.95),
         border: Border.all(
           color: tone.withValues(
             alpha: featured
@@ -194,7 +212,7 @@ class PitchTile extends StatelessWidget {
             color: (featured ? p.gold : Colors.black).withValues(
               alpha: featured
                   ? (dark ? 0.22 : 0.12)
-                  : (dark ? 0.28 : 0.05),
+                  : (dark ? 0.30 : 0.05),
             ),
             blurRadius: featured ? 22 : 14,
             offset: Offset(0, featured ? 8 : 5),
@@ -225,6 +243,26 @@ class PitchTile extends StatelessWidget {
                                   ? (dark ? 0.22 : 0.11)
                                   : (dark ? 0.18 : 0.08),
                             ),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 1.5,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.transparent,
+                            tone.withValues(alpha: dark ? 0.65 : 0.38),
+                            Colors.white.withValues(alpha: dark ? 0.32 : 0.45),
                             Colors.transparent,
                           ],
                         ),

@@ -1,6 +1,7 @@
 import 'supported_grid_page.dart';
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../controllers/vs_bot_reverse_grid_controller.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/grid_player_identity.dart';
@@ -92,7 +93,6 @@ class __LegacyVsBotReverseGridPageState extends State<_LegacyVsBotReverseGridPag
     }
     if (_c.isLoading) {
       return Scaffold(
-        backgroundColor: PitchColors.of(context).background,
         body: Center(child: CircularProgressIndicator()),
       );
     }
@@ -104,7 +104,6 @@ class __LegacyVsBotReverseGridPageState extends State<_LegacyVsBotReverseGridPag
     final s = _c.puzzle;
     if (s.cellPlayers.length < 9) {
       return Scaffold(
-        backgroundColor: PitchColors.of(context).background,
         appBar: AppBar(title: Text('Bot · Tersten Grid')),
         body: Center(
           child: Padding(
@@ -123,7 +122,6 @@ class __LegacyVsBotReverseGridPageState extends State<_LegacyVsBotReverseGridPag
     final isRow = axis != null && axis < 3;
 
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(
         title: Text('Bot · Tersten Grid'),
         centerTitle: true,
@@ -321,7 +319,6 @@ class __LegacyVsBotReverseGridPageState extends State<_LegacyVsBotReverseGridPag
         : (_c.userScore > _c.botScore ? 'Kazandın! 🏆' : 'Bot Kazandı');
 
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(title: Text('Tersten Grid Bitti')),
       body: Center(
         child: Padding(
@@ -345,7 +342,8 @@ class __LegacyVsBotReverseGridPageState extends State<_LegacyVsBotReverseGridPag
                 child: ElevatedButton(
                   onPressed: () => Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(
+                    LinkballRoute(
+                        modern: false,
                         builder: (_) => _LegacyVsBotReverseGridPage()),
                   ),
                   child: Text('YENİDEN OYNA',

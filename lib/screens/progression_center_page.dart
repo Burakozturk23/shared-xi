@@ -16,6 +16,7 @@ import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'achievements_page.dart';
 import 'season_pass_page.dart';
 
@@ -186,13 +187,16 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
       game = await showModalBottomSheet<GameEntry>(
         context: context,
         isScrollControlled: true,
-        builder: (sheetContext) => SafeArea(
+        backgroundColor: Colors.transparent,
+        showDragHandle: false,
+        builder: (sheetContext) => MatchdaySheetFrame(
+          accentColor: PitchColors.of(sheetContext).accent,
           child: SizedBox(
             height: MediaQuery.sizeOf(sheetContext).height * .7,
             child: ListView(
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                   child: Text(
                     c('Bir mod seç', 'Choose a mode'),
                     style: Theme.of(sheetContext).textTheme.titleLarge,
@@ -226,81 +230,100 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
   @override
   Widget build(BuildContext context) {
     final pc = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final scaler = MediaQuery.textScalerOf(context);
     final season = _progression?.season.title ?? '';
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: scaler.scale(16) > 24
-            ? 144
-            : math.max(
-                64,
-                scaler.scale(20) * 1.25 + scaler.scale(13) * 1.4 + 20,
-              ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(c('Görevler & İlerleme', 'Missions & Progress'), maxLines: 2),
-            if (season.isNotEmpty)
-              Text(
-                c('$season · Kademe ödülleri', '$season · Tier rewards'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: pc.muted),
-              ),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton(
-              tooltip: c('Yenile', 'Refresh'),
-              style: IconButton.styleFrom(
-                backgroundColor: pc.surface,
-                side: BorderSide(color: pc.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          toolbarHeight: scaler.scale(16) > 24
+              ? 144
+              : math.max(
+                  64,
+                  scaler.scale(20) * 1.25 + scaler.scale(13) * 1.4 + 20,
                 ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(c('Görevler & İlerleme', 'Missions & Progress'), maxLines: 2),
+              if (season.isNotEmpty)
+                Text(
+                  c('$season · Kademe ödülleri', '$season · Tier rewards'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: pc.muted),
+                ),
+            ],
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: IconButton(
+                tooltip: c('Yenile', 'Refresh'),
+                style: IconButton.styleFrom(
+                  backgroundColor: dark
+                      ? const Color(0xFF131F26).withValues(alpha: 0.84)
+                      : pc.surface.withValues(alpha: 0.92),
+                  side: BorderSide(
+                    color: dark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : pc.border,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _loading || _claiming ? null : _load,
+                icon: const Icon(Icons.refresh_rounded),
               ),
-              onPressed: _loading || _claiming ? null : _load,
-              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: dark ? Colors.white.withValues(alpha: 0.10) : pc.border,
             ),
           ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: pc.border),
         ),
-      ),
-      body: GameContent(
-        child: !widget.gateway.connected
-            ? SocialAccountGate(
-                title: c(
-                  'İlerlemeni yanında taşı.',
-                  'Keep your progress with you.',
-                ),
-                message: c(
-                  'Görevlerin, rozetlerin ve ödüllerin Google hesabına bağlı Linkball profilinde korunur.',
-                  'Your missions, badges and rewards are saved to your Google-linked Linkball profile.',
-                ),
-                onReturn: () {
-                  setState(() {});
-                  _load();
-                },
-              )
-            : _progression == null || _missions == null
-            ? _error
-                  ? SocialNotice(
-                      title: c('İlerleme yüklenemedi', 'Progress unavailable'),
-                      message: c(
-                        'Bağlantını kontrol edip tekrar dene.',
-                        'Check your connection and retry.',
-                      ),
-                      onAction: _load,
-                    )
-                  : const Center(child: CircularProgressIndicator())
-            : RefreshIndicator(onRefresh: _load, child: _content()),
+        body: GameContent(
+          child: !widget.gateway.connected
+              ? SocialAccountGate(
+                  title: c(
+                    'İlerlemeni yanında taşı.',
+                    'Keep your progress with you.',
+                  ),
+                  message: c(
+                    'Görevlerin, rozetlerin ve ödüllerin Google hesabına bağlı Linkball profilinde korunur.',
+                    'Your missions, badges and rewards are saved to your Google-linked Linkball profile.',
+                  ),
+                  onReturn: () {
+                    setState(() {});
+                    _load();
+                  },
+                )
+              : _progression == null || _missions == null
+              ? _error
+                    ? SocialNotice(
+                        title: c('İlerleme yüklenemedi', 'Progress unavailable'),
+                        message: c(
+                          'Bağlantını kontrol edip tekrar dene.',
+                          'Check your connection and retry.',
+                        ),
+                        onAction: _load,
+                      )
+                    : const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(onRefresh: _load, child: _content()),
+        ),
       ),
     );
   }
@@ -631,22 +654,26 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
             ),
           ],
           const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: !_loading && !_claiming && s.enabled && s.canClaim
-                ? () => _claim()
-                : null,
-            icon: const Icon(Icons.redeem_rounded),
-            label: Text(
-              !s.enabled
-                  ? c('Şu anda kapalı', 'Currently unavailable')
-                  : s.canClaim
-                  ? c(
-                      '${s.nextDayIndex}. gün ödülünü al',
-                      'Claim day ${s.nextDayIndex} reward',
-                    )
-                  : c('Bugünün ödülü alındı', 'Today’s reward claimed'),
+          if (s.enabled && s.canClaim)
+            MatchdayActionButton(
+              leadingIcon: Icons.redeem_rounded,
+              busy: _claiming,
+              onPressed: !_loading && !_claiming ? () => _claim() : null,
+              label: c(
+                '${s.nextDayIndex}. gün ödülünü al',
+                'Claim day ${s.nextDayIndex} reward',
+              ),
+            )
+          else
+            FilledButton.icon(
+              onPressed: null,
+              icon: const Icon(Icons.redeem_rounded),
+              label: Text(
+                !s.enabled
+                    ? c('Şu anda kapalı', 'Currently unavailable')
+                    : c('Bugünün ödülü alındı', 'Today’s reward claimed'),
+              ),
             ),
-          ),
           const SizedBox(height: 8),
           Text(
             c(
@@ -664,8 +691,9 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
   /// ready (or next) on it and locked after it.
   Widget _day(DailyRewardStatus s, int i, {required bool last}) {
     final pc = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
-    final gold = hubAmber(context);
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
     final day = i + 1;
     final state = day < s.nextDayIndex
         ? 'claimed'
@@ -680,18 +708,53 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         color: current
-            ? pc.tint
+            ? (dark
+                  ? const Color(0xFF15292E).withValues(alpha: 0.92)
+                  : pc.tint)
             : big
-            ? gold.withValues(alpha: .08)
-            : pc.background.withValues(alpha: .4),
+            ? (dark
+                  ? const Color(0xFF1B231D).withValues(alpha: 0.92)
+                  : gold.withValues(alpha: .10))
+            : (dark
+                  ? const Color(0xFF0E1820).withValues(alpha: 0.84)
+                  : pc.surface.withValues(alpha: 0.92)),
+        gradient: last
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: dark
+                    ? [
+                        pc.gold.withValues(alpha: 0.24),
+                        const Color(0xFF131F26).withValues(alpha: 0.92),
+                      ]
+                    : [pc.goldSoft, pc.surface],
+              )
+            : null,
         border: Border.all(
           color: current
-              ? pc.accent
-              : big
-              ? gold.withValues(alpha: .5)
-              : pc.border,
-          width: current ? 1.5 : 1,
+              ? PitchColors.lime.withValues(alpha: dark ? 0.85 : 0.72)
+              : last
+              ? gold.withValues(alpha: dark ? 0.72 : 0.55)
+              : (dark ? Colors.white.withValues(alpha: 0.12) : pc.border),
+          width: current || last ? 1.5 : 1,
         ),
+        boxShadow: last
+            ? [
+                BoxShadow(
+                  color: pc.gold.withValues(alpha: dark ? 0.24 : 0.14),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : current
+            ? [
+                BoxShadow(
+                  color: PitchColors.lime.withValues(alpha: dark ? 0.18 : 0.10),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
       ),
       child: Column(
         children: [
@@ -829,12 +892,17 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
 
   Widget _kindTabs() {
     final pc = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: pc.surface,
+        color: dark
+            ? const Color(0xFF0E1920).withValues(alpha: 0.88)
+            : pc.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: pc.border),
+        border: Border.all(
+          color: dark ? Colors.white.withValues(alpha: 0.12) : pc.border,
+        ),
       ),
       child: Row(
         children: [
@@ -931,6 +999,7 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
         : (s.currentXp / s.nextLevelXp).clamp(0, 1).toDouble();
     Widget tier(int level, int state) {
       // state: 0 done, 1 active, 2 locked
+      final dark = Theme.of(context).brightness == Brightness.dark;
       final color = state == 0
           ? pc.success
           : state == 1
@@ -939,10 +1008,18 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: state == 1 ? pc.tint : pc.surface,
+          color: state == 1
+              ? (dark
+                    ? const Color(0xFF15292E).withValues(alpha: 0.90)
+                    : pc.tint)
+              : (dark
+                    ? const Color(0xFF131F26).withValues(alpha: 0.86)
+                    : pc.surface.withValues(alpha: 0.94)),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: state == 1 ? pc.accent : pc.border,
+            color: state == 1
+                ? pc.accent
+                : (dark ? Colors.white.withValues(alpha: 0.12) : pc.border),
             width: state == 1 ? 1.5 : 1,
           ),
         ),
@@ -1211,13 +1288,40 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
                 ),
               )
             else if (m.claimable)
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(64, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: _loading || _claiming
+                      ? pc.border
+                      : const Color(0xFF4C8E00),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: _loading || _claiming
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: PitchColors.lime.withValues(alpha: 0.28),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                 ),
-                onPressed: _loading || _claiming ? null : () => _claim(m),
-                child: Text(c('Ödülü al', 'Claim reward')),
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: _loading || _claiming ? 0 : 3,
+                  ),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PitchColors.lime,
+                      foregroundColor: PitchColors.onAction,
+                      minimumSize: const Size(64, 42),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _loading || _claiming ? null : () => _claim(m),
+                    child: Text(c('Ödülü al', 'Claim reward')),
+                  ),
+                ),
               )
             else if (_hasRoute(m))
               HubCompactAction(
@@ -1244,20 +1348,16 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
         ),
       ],
     );
-    return Material(
+    return MatchdayVipPanel(
       key: ValueKey('mission-${m.id}'),
-      color: ready || m.progress > 0 ? pc.raised : pc.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: ready
-              ? pc.limeInk.withValues(alpha: .6)
-              : m.progress > 0
-              ? pc.accent.withValues(alpha: .4)
-              : pc.border,
-        ),
-      ),
-      child: Padding(padding: const EdgeInsets.all(16), child: body),
+      accentColor: ready
+          ? PitchColors.lime
+          : m.progress > 0
+          ? pc.accent
+          : null,
+      borderRadius: 16,
+      padding: const EdgeInsets.all(16),
+      child: body,
     );
   }
 }

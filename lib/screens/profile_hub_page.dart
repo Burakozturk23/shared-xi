@@ -8,6 +8,7 @@ import '../models/solo_profile_summary.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'app_settings_page.dart';
 import 'arcade_page.dart';
 import 'community_center_page.dart';
@@ -86,84 +87,118 @@ class _ProfileHubPageState extends State<ProfileHubPage> {
       key: const PageStorageKey('profile'),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
-        Container(
-          key: const ValueKey('guest-progress-risk-card'),
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: amber.withValues(alpha: dark ? 0.55 : 0.45),
-              width: 1.25,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            key: const ValueKey('guest-progress-risk-card'),
+            decoration: BoxDecoration(
+              color: dark
+                  ? const Color(0xFF131F26).withValues(alpha: 0.84)
+                  : p.surface.withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: amber.withValues(alpha: dark ? 0.55 : 0.45),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? 0.34 : 0.08),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: amber.withValues(alpha: dark ? 0.16 : 0.12),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: amber.withValues(alpha: 0.42)),
-                    ),
-                    child: Icon(Icons.shield_outlined, color: amber, size: 22),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'KONUK PROFİL',
-                          style: text.labelSmall?.copyWith(
-                            color: amber,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.7,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'İlerlemen risk altında',
-                          style: text.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  height: 2,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        amber.withValues(alpha: dark ? 0.82 : 0.58),
+                        p.accent.withValues(alpha: dark ? 0.65 : 0.42),
                       ],
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Hesabını bağlamazsan uygulamayı sildiğinde veya cihaz değiştirdiğinde rütben, seviyen ve rekorların kaybolur.',
-                style: text.bodySmall?.copyWith(color: p.muted, height: 1.4),
-              ),
-              const SizedBox(height: 14),
-              _GuestRiskMetricsRow(snapshot: snap),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                key: const ValueKey('guest-protect-account-cta'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: PitchColors.lime,
-                  foregroundColor: PitchColors.onAction,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: amber.withValues(
+                                alpha: dark ? 0.16 : 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: amber.withValues(alpha: 0.42),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.shield_outlined,
+                              color: amber,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'KONUK PROFİL',
+                                  style: text.labelSmall?.copyWith(
+                                    color: amber,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'İlerlemen risk altında',
+                                  style: text.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Hesabını bağlamazsan uygulamayı sildiğinde veya cihaz değiştirdiğinde rütben, seviyen ve rekorların kaybolur.',
+                        style: text.bodySmall?.copyWith(
+                          color: p.muted,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _GuestRiskMetricsRow(snapshot: snap),
+                      const SizedBox(height: 16),
+                      MatchdayActionButton(
+                        key: const ValueKey('guest-protect-account-cta'),
+                        label: 'Google ile Hesabını Koru',
+                        leadingIcon: Icons.verified_user_outlined,
+                        topColor: const Color(0xFFD4FF52),
+                        bottomColor: const Color(0xFF7DD612),
+                        lipColor: const Color(0xFF4C9900),
+                        lipHeight: 4.5,
+                        onPressed: _protectAccount,
+                      ),
+                    ],
                   ),
                 ),
-                onPressed: _protectAccount,
-                icon: const Icon(Icons.verified_user_outlined, size: 19),
-                label: const Text(
-                  'Google ile Hesabını Koru',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const HubSectionHeader('Profilin ve ilerlemen'),
@@ -226,6 +261,7 @@ class _GuestRiskMetricsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final items = <(String, String, String, Widget?)>[
       (
@@ -251,9 +287,11 @@ class _GuestRiskMetricsRow extends StatelessWidget {
     Widget tile((String, String, String, Widget?) item) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: p.raised,
+        color: dark ? const Color(0xFF0E1820).withValues(alpha: 0.80) : p.raised,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: p.border),
+        border: Border.all(
+          color: dark ? Colors.white.withValues(alpha: 0.10) : p.border,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

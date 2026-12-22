@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../app/route_appearance.dart';
 import 'daily_words_page.dart';
 import '../services/warm_up.dart';
 import '../controllers/anagram_controller.dart';
@@ -135,12 +136,12 @@ class _AnagramPageState extends State<AnagramPage> with WidgetsBindingObserver {
           Card(child: ListTile(contentPadding: const EdgeInsets.all(16), leading: const Icon(Icons.today),
             title: const Text('Günün Anagramı'), subtitle: const Text('3 sabit futbolcu · 0 enerji · Günlük üçleme'),
             trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const DailyWordsPage(mode: 'daily_anagram'))))),
+              LinkballRoute(builder: (_) => const DailyWordsPage(mode: 'daily_anagram'))))),
           const SizedBox(height: 12),
           Card(child: ListTile(contentPadding: const EdgeInsets.all(16), leading: const Icon(Icons.shuffle),
             title: const Text('Sekizli Pratik'), subtitle: const Text('8 futbolcu · Kişisel puan · Doğrudan Coin / XP yok'),
             trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AnagramPage(practice: true))))),
+              LinkballRoute(builder: (_) => const AnagramPage(practice: true))))),
           const SizedBox(height: 12),
           const Text('Pratikte enerji sistemi etkinse oturum başına 1 enerji kullanılır. Günlük oyun her zaman ücretsizdir.'),
         ])));

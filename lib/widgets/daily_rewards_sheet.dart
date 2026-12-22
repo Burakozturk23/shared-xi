@@ -11,7 +11,9 @@ import '../models/store_models.dart';
 import '../services/auth_service.dart';
 import '../services/experience/progress_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
+import 'arena_je_assets.dart';
 import 'hub_ui.dart';
+import 'stadium_backdrop.dart';
 
 /// Label of a daily mission slot, or null for missions without one.
 String? missionSlotLabel(BuildContext context, String slot) => switch (slot) {
@@ -148,7 +150,8 @@ class DailyRewardsSheet extends StatefulWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
+      showDragHandle: false,
       builder: (_) => DailyRewardsSheet(
         progression: progression,
         missions: missions,
@@ -232,11 +235,19 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final daily = _progression.dailyReward;
     final missionsReady = _missions.daily.where(_ready).length;
-    return SafeArea(
+    final sheetHeight = (MediaQuery.sizeOf(context).height * 0.80).clamp(
+      360.0,
+      720.0,
+    );
+
+    return MatchdaySheetFrame(
+      accentColor: p.gold,
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .78,
+        height: sheetHeight,
         child: DefaultTabController(
           length: 2,
           initialIndex: daily.enabled && daily.canClaim ? 0 : 1,
@@ -244,21 +255,105 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  c('Günlük Ödüller', 'Daily Rewards'),
-                  style: Theme.of(context).textTheme.headlineSmall,
+                padding: const EdgeInsets.fromLTRB(20, 4, 14, 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        color: p.gold.withValues(alpha: dark ? 0.16 : 0.12),
+                        border: Border.all(
+                          color: p.gold.withValues(alpha: dark ? 0.42 : 0.30),
+                        ),
+                      ),
+                      child: Image.asset(
+                        kArenaJeHudGiftAsset,
+                        width: 26,
+                        height: 26,
+                        cacheWidth: 96,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => Icon(
+                          Icons.card_giftcard_rounded,
+                          size: 20,
+                          color: dark ? PitchColors.goldBright : p.gold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        c('Günlük Ödüller', 'Daily Rewards'),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: c('Kapat', 'Close'),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: Icon(Icons.close_rounded, color: p.muted),
+                    ),
+                  ],
                 ),
               ),
-              TabBar(
-                tabs: [
-                  _tab(
-                    c('Giriş Takvimi', 'Check-in'),
-                    daily.enabled && daily.canClaim,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? const Color(0xFF0C151B).withValues(alpha: 0.85)
+                        : p.raised,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : p.border,
+                    ),
                   ),
-                  _tab(c('Görevler', 'Missions'), missionsReady > 0),
-                ],
+                  child: TabBar(
+                    dividerColor: Colors.transparent,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    indicatorPadding: EdgeInsets.zero,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    labelColor: PitchColors.onAction,
+                    unselectedLabelColor: p.muted,
+                    labelStyle: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                    unselectedLabelStyle: Theme.of(context)
+                        .textTheme
+                        .labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                    indicator: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [PitchColors.lime, PitchColors.limeDeep],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: PitchColors.lime.withValues(
+                            alpha: dark ? 0.28 : 0.18,
+                          ),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    tabs: [
+                      _tab(
+                        c('Giriş Takvimi', 'Check-in'),
+                        daily.enabled && daily.canClaim,
+                      ),
+                      _tab(c('Görevler', 'Missions'), missionsReady > 0),
+                    ],
+                  ),
+                ),
               ),
+              const SizedBox(height: 6),
               Expanded(
                 child: TabBarView(children: [_calendar(daily), _missionList()]),
               ),
@@ -270,6 +365,7 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
   }
 
   Widget _tab(String label, bool dot) => Tab(
+    height: 38,
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -283,6 +379,10 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
             decoration: BoxDecoration(
               color: PitchColors.of(context).error,
               shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.75),
+                width: 1,
+              ),
             ),
           ),
         ],
@@ -292,136 +392,418 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
 
   Widget _calendar(DailyRewardStatus s) {
     final pc = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final days = s.scheduleCoins.length;
     final streak = s.activeStreak ?? 0;
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(
-          streak > 0
-              ? c(
-                  '$streak günlük seri · ${s.nextDayIndex}. günü kaçırma',
-                  '$streak-day streak · don’t miss day ${s.nextDayIndex}',
-                )
-              : c(
-                  'Her gün gir, ödül büyüsün.',
-                  'Check in daily to grow the reward.',
-                ),
-          style: text.titleMedium,
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < days; i++)
-              Container(
-                key: ValueKey('sheet-day-${i + 1}'),
-                width: 72,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  color: i + 1 == s.nextDayIndex
-                      ? pc.tint
-                      : pc.background.withValues(alpha: .4),
-                  border: Border.all(
-                    color: i + 1 == s.nextDayIndex ? pc.accent : pc.border,
-                    width: i + 1 == s.nextDayIndex ? 1.5 : 1,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      c('${i + 1}. gün', 'Day ${i + 1}'),
-                      style: text.labelSmall,
-                    ),
-                    Text(
-                      '+${s.scheduleCoins[i]}',
-                      style: text.titleSmall?.copyWith(
-                        color: i + 1 < s.nextDayIndex ? pc.muted : pc.text,
-                      ),
-                    ),
-                    Icon(
-                      i + 1 < s.nextDayIndex
-                          ? Icons.check_circle_rounded
-                          : i + 1 == s.nextDayIndex
-                          ? Icons.redeem_rounded
-                          : Icons.lock_outline_rounded,
-                      size: 16,
-                      color: i + 1 < s.nextDayIndex
-                          ? pc.success
-                          : i + 1 == s.nextDayIndex
-                          ? pc.accent
-                          : pc.muted,
-                    ),
-                    if (s.supportOn(i + 1) case final support?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Tooltip(
-                          message: supportLabel(context, support),
-                          child: Icon(
-                            storeBoostIcon(support),
-                            key: ValueKey('sheet-support-${i + 1}'),
-                            size: 15,
-                            color: hubAmber(context),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: !_busy && s.enabled && s.canClaim ? _claimDaily : null,
-          icon: const Icon(Icons.redeem_rounded),
-          label: Text(
-            s.canClaim
-                ? c(
-                    'Bugünkü Ödülü Al · +${s.rewardCoins} Link Coin',
-                    "Claim today's reward · +${s.rewardCoins} Link Coin",
-                  )
-                : c('Bugünün ödülü alındı', "Today's reward claimed"),
-          ),
-        ),
-        if (s.canClaim && s.rewardSupport.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Row(
-            key: const ValueKey('sheet-today-support'),
-            children: [
-              Icon(
-                storeBoostIcon(s.rewardSupport),
-                size: 18,
-                color: hubAmber(context),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  c(
-                    'Bugün ayrıca: 1 ${supportLabel(context, s.rewardSupport)} destek çantana.',
-                    'Also today: 1 ${supportLabel(context, s.rewardSupport)} for your bag.',
-                  ),
-                  style: text.bodyMedium,
-                ),
+    final goldInk = dark ? PitchColors.goldBright : pc.gold;
+
+    Widget buildDayCard(int index, {bool grand = false}) {
+      final dayNumber = index + 1;
+      final claimed = dayNumber < s.nextDayIndex;
+      final current = dayNumber == s.nextDayIndex;
+      final support = s.supportOn(dayNumber);
+
+      final cardBg = grand
+          ? (dark
+                ? const Color(0xFF1B231D).withValues(alpha: 0.90)
+                : pc.goldSoft.withValues(alpha: 0.75))
+          : current
+          ? (dark
+                ? const Color(0xFF15292E).withValues(alpha: 0.92)
+                : pc.tint)
+          : (dark
+                ? const Color(0xFF0E1820).withValues(alpha: 0.84)
+                : pc.surface);
+
+      final borderColor = grand
+          ? goldInk.withValues(alpha: dark ? 0.72 : 0.55)
+          : current
+          ? PitchColors.lime.withValues(alpha: dark ? 0.85 : 0.72)
+          : claimed
+          ? pc.success.withValues(alpha: dark ? 0.42 : 0.34)
+          : (dark ? Colors.white.withValues(alpha: 0.12) : pc.border);
+
+      final statusIcon = claimed
+          ? Icons.check_circle_rounded
+          : current
+          ? Icons.redeem_rounded
+          : Icons.lock_outline_rounded;
+
+      final statusColor = claimed
+          ? pc.success
+          : current
+          ? (grand ? goldInk : PitchColors.lime)
+          : pc.muted;
+
+      if (grand) {
+        return Container(
+          key: ValueKey('sheet-day-$dayNumber'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: cardBg,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: dark
+                  ? [
+                      pc.gold.withValues(alpha: 0.24),
+                      const Color(0xFF131F26).withValues(alpha: 0.92),
+                    ]
+                  : [pc.goldSoft, pc.surface],
+            ),
+            border: Border.all(color: borderColor, width: current ? 1.8 : 1.4),
+            boxShadow: [
+              BoxShadow(
+                color: pc.gold.withValues(alpha: dark ? 0.24 : 0.14),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-        ],
-        for (final note in dailyReturnNotes(context, s)) ...[
-          const SizedBox(height: 8),
-          Text(note, style: text.bodyMedium?.copyWith(color: pc.text)),
-        ],
-        const SizedBox(height: 8),
-        Text(
-          c(
-            'Ödül her gün +${s.xpReward} XP ve 10 Sezon Puanı da verir.',
-            'Each day also gives +${s.xpReward} XP and 10 Season Points.',
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pc.gold.withValues(alpha: dark ? 0.24 : 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: goldInk.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        c('BÜYÜK ÖDÜL', 'GRAND PRIZE'),
+                        maxLines: 1,
+                        style: text.labelSmall?.copyWith(
+                          color: goldInk,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(statusIcon, size: 17, color: statusColor),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          c('$dayNumber. gün', 'Day $dayNumber'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelSmall?.copyWith(
+                            color: pc.muted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '+${s.scheduleCoins[index]}',
+                            style: text.titleMedium?.copyWith(
+                              color: claimed ? pc.muted : goldInk,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (support != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: hubAmber(context).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: hubAmber(context).withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Tooltip(
+                        message: supportLabel(context, support),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              storeBoostIcon(support),
+                              key: ValueKey('sheet-support-$dayNumber'),
+                              size: 15,
+                              color: hubAmber(context),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '+1',
+                              style: text.labelSmall?.copyWith(
+                                color: hubAmber(context),
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ),
-          style: text.bodySmall?.copyWith(color: pc.muted),
+        );
+      }
+
+      return Container(
+        key: ValueKey('sheet-day-$dayNumber'),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: cardBg,
+          border: Border.all(color: borderColor, width: current ? 1.6 : 1.0),
+          boxShadow: current
+              ? [
+                  BoxShadow(
+                    color: PitchColors.lime.withValues(
+                      alpha: dark ? 0.18 : 0.12,
+                    ),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
         ),
-      ],
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                c('$dayNumber. gün', 'Day $dayNumber'),
+                maxLines: 1,
+                style: text.labelSmall?.copyWith(
+                  color: current ? pc.text : pc.muted,
+                  fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '+${s.scheduleCoins[index]}',
+                maxLines: 1,
+                style: text.titleSmall?.copyWith(
+                  color: claimed ? pc.muted : (current ? pc.limeInk : pc.text),
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            SizedBox(
+              height: 20,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(statusIcon, size: 15, color: statusColor),
+                  if (support != null) ...[
+                    const SizedBox(width: 4),
+                    Tooltip(
+                      message: supportLabel(context, support),
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: hubAmber(context).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(
+                          storeBoostIcon(support),
+                          key: ValueKey('sheet-support-$dayNumber'),
+                          size: 13,
+                          color: hubAmber(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MatchdayVipPanel(
+            accentColor: pc.gold,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 19,
+                  color: goldInk,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    streak > 0
+                        ? c(
+                            '$streak günlük seri · ${s.nextDayIndex}. günü kaçırma',
+                            '$streak-day streak · don’t miss day ${s.nextDayIndex}',
+                          )
+                        : c(
+                            'Her gün gir, ödül büyüsün.',
+                            'Check in daily to grow the reward.',
+                          ),
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: pc.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (days == 7) ...[
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < 4; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(child: buildDayCard(i)),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: buildDayCard(4)),
+                  const SizedBox(width: 8),
+                  Expanded(child: buildDayCard(5)),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 2, child: buildDayCard(6, grand: true)),
+                ],
+              ),
+            ),
+          ] else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < days; i++)
+                  SizedBox(width: 78, child: buildDayCard(i)),
+              ],
+            ),
+          const SizedBox(height: 12),
+          if (s.canClaim)
+            MatchdayActionButton(
+              label: c(
+                'Bugünkü Ödülü Al · +${s.rewardCoins} Link Coin',
+                "Claim today's reward · +${s.rewardCoins} Link Coin",
+              ),
+              leadingIcon: Icons.redeem_rounded,
+              busy: _busy,
+              onPressed: !_busy && s.enabled ? _claimDaily : null,
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: pc.success.withValues(alpha: dark ? 0.14 : 0.10),
+                border: Border.all(
+                  color: pc.success.withValues(alpha: dark ? 0.42 : 0.32),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.check_circle_rounded, size: 19, color: pc.success),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      c('Bugünün ödülü alındı', "Today's reward claimed"),
+                      style: text.titleSmall?.copyWith(
+                        color: pc.success,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (s.canClaim && s.rewardSupport.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            MatchdayVipPanel(
+              key: const ValueKey('sheet-today-support'),
+              accentColor: hubAmber(context),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    storeBoostIcon(s.rewardSupport),
+                    size: 18,
+                    color: hubAmber(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      c(
+                        'Bugün ayrıca: 1 ${supportLabel(context, s.rewardSupport)} destek çantana.',
+                        'Also today: 1 ${supportLabel(context, s.rewardSupport)} for your bag.',
+                      ),
+                      style: text.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          for (final note in dailyReturnNotes(context, s)) ...[
+            const SizedBox(height: 6),
+            Text(note, style: text.bodyMedium?.copyWith(color: pc.text)),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            c(
+              'Ödül her gün +${s.xpReward} XP ve 10 Sezon Puanı da verir.',
+              'Each day also gives +${s.xpReward} XP and 10 Season Points.',
+            ),
+            style: text.bodySmall?.copyWith(color: pc.muted),
+          ),
+        ],
+      ),
     );
   }
 
@@ -438,7 +820,7 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       children: [
         for (final m in missions)
           Padding(
@@ -451,70 +833,225 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
 
   Widget _mission(MissionItem m) {
     final pc = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final game = m.bonus ? null : GameCatalog.missionRoute(m.routeKey);
-    return Container(
+    final isReady = _ready(m);
+    final accent = m.bonus
+        ? hubAmber(context)
+        : isReady
+        ? PitchColors.lime
+        : pc.accent;
+
+    return MatchdayVipPanel(
       key: ValueKey('sheet-mission-${m.id}'),
+      accentColor: m.bonus || isReady ? accent : null,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: m.bonus ? hubAmber(context).withValues(alpha: .08) : pc.surface,
-        border: Border.all(
-          color: m.bonus ? hubAmber(context).withValues(alpha: .5) : pc.border,
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (missionSlotLabel(context, m.slot) case final slot?)
-            Text(slot, style: hubCaps(context)),
+          if (missionSlotLabel(context, m.slot) case final slot?) ...[
+            Text(slot, style: hubCaps(context, color: accent)),
+            const SizedBox(height: 2),
+          ],
           Row(
             children: [
               if (m.bonus) ...[
                 Icon(Icons.card_giftcard_rounded, color: hubAmber(context)),
                 const SizedBox(width: 8),
               ],
-              Expanded(child: Text(m.title, style: text.titleMedium)),
-              Text('${m.progress}/${m.target}', style: text.labelLarge),
+              Expanded(
+                child: Text(
+                  m.title,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (isReady ? PitchColors.lime : pc.raised).withValues(
+                    alpha: isReady ? (dark ? 0.18 : 0.22) : 1.0,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isReady
+                        ? PitchColors.lime.withValues(alpha: 0.55)
+                        : pc.border,
+                  ),
+                ),
+                child: Text(
+                  '${m.progress}/${m.target}',
+                  style: text.labelSmall?.copyWith(
+                    color: isReady ? pc.limeInk : pc.text,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: m.target <= 0 ? 0 : (m.progress / m.target).clamp(0, 1),
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(3),
-            color: _ready(m) ? pc.limeInk : pc.accent,
-            backgroundColor: pc.raised,
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: m.target <= 0 ? 0 : (m.progress / m.target).clamp(0, 1),
+              minHeight: 7,
+              color: m.bonus
+                  ? hubAmber(context)
+                  : isReady
+                  ? PitchColors.lime
+                  : pc.accent,
+              backgroundColor: dark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : pc.raised,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: Text(
-                  '+${m.rewardCoins} Link Coin'
-                  '${m.rewardXp > 0 ? ' · +${m.rewardXp} XP' : ''}'
-                  '${m.rewardSp > 0 ? ' · +${m.rewardSp} SP' : ''}',
-                  style: text.bodySmall?.copyWith(color: pc.limeInk),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pc.gold.withValues(alpha: dark ? 0.15 : 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: pc.gold.withValues(alpha: dark ? 0.36 : 0.26),
+                      ),
+                    ),
+                    child: Text(
+                      '+${m.rewardCoins} Link Coin'
+                      '${m.rewardXp > 0 ? ' · +${m.rewardXp} XP' : ''}'
+                      '${m.rewardSp > 0 ? ' · +${m.rewardSp} SP' : ''}',
+                      style: text.labelSmall?.copyWith(
+                        color: dark ? PitchColors.goldBright : pc.gold,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               if (m.claimed)
-                Text(
-                  c('Alındı', 'Claimed'),
-                  style: text.labelLarge?.copyWith(color: pc.success),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pc.success.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: pc.success.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    c('Alındı', 'Claimed'),
+                    style: text.labelMedium?.copyWith(
+                      color: pc.success,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 )
-              else if (_ready(m))
-                FilledButton(
+              else if (isReady)
+                _BevelClaimChip(
+                  label: c('Al', 'Claim'),
                   onPressed: _busy ? null : () => _claimMission(m),
-                  child: Text(c('Al', 'Claim')),
                 )
               else if (game != null)
                 OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(56, 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    side: BorderSide(color: pc.accent.withValues(alpha: 0.55)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                   onPressed: _busy ? null : () => _go(game),
                   child: Text(c('Git', 'Go')),
                 ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BevelClaimChip extends StatelessWidget {
+  const _BevelClaimChip({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: enabled ? const Color(0xFF4C8E00) : PitchColors.of(context).border,
+        boxShadow: enabled
+            ? [
+                BoxShadow(
+                  color: PitchColors.lime.withValues(alpha: 0.28),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 3),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onPressed,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: enabled
+                    ? const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [PitchColors.lime, PitchColors.limeDeep],
+                      )
+                    : null,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 68, minHeight: 35),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: enabled
+                            ? PitchColors.onAction
+                            : PitchColors.of(context).muted,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

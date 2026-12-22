@@ -10,6 +10,7 @@ import '../theme/ortak_saha_theme.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'story_collections_page.dart';
 import 'player_journey_chapter_list_page.dart';
 import 'derby_day_country_page.dart';
@@ -163,153 +164,169 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
           i,
     ];
     final featured = storySubModes[_featured];
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const Flexible(child: Text('Hikâye Modu', maxLines: 2)),
-            const SizedBox(width: 8),
-            Flexible(
-              child: HubPill(
-                '${storySubModes.length} HİKÂYE',
-                color: amber,
-                background: amber.withValues(alpha: .12),
-                dot: true,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (widget.resources case final resources?)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 150),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: HubEconomyPills.live(context, resources),
-                  ),
-                ),
-              ),
-            ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: p.border),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Row(
             children: [
-              Text('Futbolun hikâyelerine katıl.', style: text.headlineSmall),
-              const SizedBox(height: 6),
-              Text(
-                'Bir yolculuk seç. Sahadaki izleri takip et.',
-                style: text.bodyMedium?.copyWith(color: p.muted),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Hikâyelerde ara',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _search.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Aramayı temizle',
-                          onPressed: () => setState(_search.clear),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
+              const Flexible(child: Text('Hikâye Modu', maxLines: 2)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: HubPill(
+                  '${storySubModes.length} HİKÂYE',
+                  color: amber,
+                  background: amber.withValues(alpha: .12),
+                  dot: true,
                 ),
               ),
-              const SizedBox(height: 20),
-              if (query.isNotEmpty) ...[
-                if (matches.isEmpty)
-                  EmptyState(
-                    icon: Icons.search_off_rounded,
-                    title: 'Hikâye bulunamadı',
-                    message: 'Başka bir kelime deneyebilirsin.',
-                    actionLabel: 'Aramayı temizle',
-                    onAction: () => setState(_search.clear),
+            ],
+          ),
+          actions: [
+            if (widget.resources case final resources?)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 150),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: HubEconomyPills.live(context, resources),
+                    ),
                   ),
-                for (final i in matches) _row(i),
-              ] else ...[
-                HubHeroCard(
-                  onTap: () => _open(_featured),
-                  accent: amber,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: HubPill(
-                          'ÖNE ÇIKAN',
-                          color: amber,
-                          background: amber.withValues(alpha: .12),
-                          dot: true,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          HubIconBox(
-                            featured.icon,
-                            size: 52,
-                            color: amber,
-                            background: amber.withValues(alpha: .12),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              featured.title,
-                              style: text.headlineSmall,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _subtitle(_featured),
-                        style: text.bodyMedium?.copyWith(color: p.muted),
-                      ),
-                      const SizedBox(height: 16),
-                      PitchAction(
-                        key: const ValueKey('story-mode-$_featured'),
-                        label: 'Hikâyeye Başla',
-                        icon: Icons.play_arrow_rounded,
-                        onPressed: () => _open(_featured),
-                      ),
-                    ],
-                  ),
+                ),
+              ),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : p.border.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Futbolun hikâyelerine katıl.', style: text.headlineSmall),
+                const SizedBox(height: 6),
+                Text(
+                  'Bir yolculuk seç. Sahadaki izleri takip et.',
+                  style: text.bodyMedium?.copyWith(color: p.muted),
                 ),
                 const SizedBox(height: 16),
-                PitchRow(
-                  title: 'Hikâye Kupaları',
-                  subtitle:
-                      'Müze odası · 8 hikâyeden damgalar, kartlar ve hatıralar',
-                  icon: Icons.emoji_events_outlined,
-                  leading: HubIconBox(
-                    Icons.emoji_events_outlined,
-                    color: p.limeInk,
-                    background: p.limeTint,
-                  ),
-                  onTap: () => Navigator.of(context).push(
-                    LinkballRoute(builder: (_) => const StoryCollectionsPage()),
+                TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Hikâyelerde ara',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Aramayı temizle',
+                            onPressed: () => setState(_search.clear),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
                   ),
                 ),
-                HubSectionHeader(
-                  'Tüm Hikâye Bölümleri',
-                  trailing: HubNote('${storySubModes.length - 1} hikâye daha'),
-                ),
-                for (var i = 0; i < storySubModes.length; i++)
-                  if (i != _featured) _row(i),
+                const SizedBox(height: 20),
+                if (query.isNotEmpty) ...[
+                  if (matches.isEmpty)
+                    EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'Hikâye bulunamadı',
+                      message: 'Başka bir kelime deneyebilirsin.',
+                      actionLabel: 'Aramayı temizle',
+                      onAction: () => setState(_search.clear),
+                    ),
+                  for (final i in matches) _row(i),
+                ] else ...[
+                  HubHeroCard(
+                    onTap: () => _open(_featured),
+                    accent: amber,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: HubPill(
+                            'ÖNE ÇIKAN',
+                            color: amber,
+                            background: amber.withValues(alpha: .12),
+                            dot: true,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            HubIconBox(
+                              featured.icon,
+                              size: 52,
+                              color: amber,
+                              background: amber.withValues(alpha: .12),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                featured.title,
+                                style: text.headlineSmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          _subtitle(_featured),
+                          style: text.bodyMedium?.copyWith(color: p.muted),
+                        ),
+                        const SizedBox(height: 16),
+                        MatchdayActionButton(
+                          key: const ValueKey('story-mode-$_featured'),
+                          label: 'Hikâyeye Başla',
+                          leadingIcon: Icons.play_arrow_rounded,
+                          onPressed: () => _open(_featured),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  PitchRow(
+                    title: 'Hikâye Kupaları',
+                    subtitle:
+                        'Müze odası · 8 hikâyeden damgalar, kartlar ve hatıralar',
+                    icon: Icons.emoji_events_outlined,
+                    leading: HubIconBox(
+                      Icons.emoji_events_outlined,
+                      color: p.limeInk,
+                      background: p.limeTint,
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                      LinkballRoute(
+                        builder: (_) => const StoryCollectionsPage(),
+                      ),
+                    ),
+                  ),
+                  HubSectionHeader(
+                    'Tüm Hikâye Bölümleri',
+                    trailing: HubNote('${storySubModes.length - 1} hikâye daha'),
+                  ),
+                  for (var i = 0; i < storySubModes.length; i++)
+                    if (i != _featured) _row(i),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

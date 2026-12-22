@@ -618,7 +618,7 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
           final compactHeight =
               constraints.maxHeight.isFinite && constraints.maxHeight < 560;
           final heroHeight = (compactHeight ? 186.0 : 226.0) +
-              (textScale - 1.0).clamp(0.0, 1.5) * 96.0;
+              (textScale - 1.0).clamp(0.0, 1.5) * 116.0;
           final emblemSize = compactHeight ? 112.0 : 158.0;
 
           return ListView(
@@ -1496,6 +1496,8 @@ class _ModeHeroSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final singleLineTitle = textScale <= 1.25;
     final title = switch (pillar) {
       ArenaPillar.bot => spec.botTitle,
       ArenaPillar.online || ArenaPillar.friends => spec.onlineTitle,
@@ -1505,6 +1507,51 @@ class _ModeHeroSlide extends StatelessWidget {
       ArenaPillar.bot => spec.botSub,
       ArenaPillar.friends => spec.friendSub,
     };
+    final titleStyle = TextStyle(
+      fontFamily: 'Satoshi',
+      fontSize: 22,
+      fontWeight: FontWeight.w900,
+      letterSpacing: 0.6,
+      height: 1.12,
+      color: dark ? Colors.white : p.text,
+      shadows: dark
+          ? [
+              Shadow(
+                color: Colors.black.withValues(alpha: 0.72),
+                blurRadius: 12,
+                offset: const Offset(0, 2),
+              ),
+            ]
+          : null,
+    );
+    final titleWidget = singleLineTitle
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: titleStyle,
+            ),
+          )
+        : Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: titleStyle,
+          );
+    final styledTitle = dark
+        ? ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFFF9E6), Color(0xFFE6B84C)],
+            ).createShader(bounds),
+            child: titleWidget,
+          )
+        : titleWidget;
 
     final spotColor = switch (spec.id) {
       'cinko' || 'letter_duel' => PitchColors.lime,
@@ -1561,52 +1608,13 @@ class _ModeHeroSlide extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Flexible(
-            child: dark
-                ? ShaderMask(
-                    blendMode: BlendMode.srcIn,
-                    shaderCallback: (bounds) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFFFF9E6), Color(0xFFE6B84C)],
-                    ).createShader(bounds),
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Satoshi',
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.6,
-                        height: 1.10,
-                        color: Colors.white,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withValues(alpha: 0.72),
-                            blurRadius: 12,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Satoshi',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.6,
-                      height: 1.10,
-                      color: p.text,
-                    ),
-                  ),
-          ),
+          if (singleLineTitle)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: styledTitle,
+            )
+          else
+            Flexible(child: styledTitle),
           const SizedBox(height: 2),
           Flexible(
             child: Text(

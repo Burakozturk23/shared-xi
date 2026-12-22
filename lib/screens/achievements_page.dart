@@ -7,8 +7,9 @@ import '../models/achievement_models.dart';
 import '../services/experience/badges_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/achievement_badge_emblem.dart';
-import '../widgets/pitch_ui.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 
 enum _AchievementTrack { victories, streaks, ranked, mastery, daily, social }
 
@@ -172,13 +173,29 @@ class _AchievementsPageState extends State<AchievementsPage> {
       AchievementCatalog.all.where((x) => x.signal == d.signal).toList()
         ..sort((a, b) => a.target.compareTo(b.target));
 
+  Color _tierAccent(AchievementTier tier, BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (tier) {
+      AchievementTier.bronze =>
+        dark ? const Color(0xFFD08C60) : const Color(0xFF9C5B33),
+      AchievementTier.silver =>
+        dark ? const Color(0xFFB7C5D3) : const Color(0xFF64748B),
+      AchievementTier.gold => dark ? PitchColors.goldBright : p.gold,
+      AchievementTier.platinum => p.accent,
+    };
+  }
+
   void _details(AchievementDefinition d) {
     final p = _data!.progress[d.id];
+    final tierColor = _tierAccent(d.tier, context);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
+      backgroundColor: Colors.transparent,
+      showDragHandle: false,
+      builder: (sheet) => MatchdaySheetFrame(
+        accentColor: tierColor,
         child: SizedBox(
           height: MediaQuery.sizeOf(sheet).height * .72,
           child: SingleChildScrollView(
@@ -252,9 +269,9 @@ class _AchievementsPageState extends State<AchievementsPage> {
                 ],
                 const SizedBox(height: 20),
                 // Claim on the live page, where pending/error state stays visible.
-                FilledButton(
+                MatchdayActionButton(
                   onPressed: () => Navigator.pop(sheet),
-                  child: Text(c('Koleksiyona dön', 'Back to collection')),
+                  label: c('Koleksiyona dön', 'Back to collection'),
                 ),
               ],
             ),
@@ -274,48 +291,56 @@ class _AchievementsPageState extends State<AchievementsPage> {
             .clamp(0, 1)
             .toDouble();
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(c('Rozet Koleksiyonu', 'Badge Collection')),
-      actions: [
-        IconButton(
-          tooltip: c('Yenile', 'Refresh'),
-          onPressed: _loading || _claiming.isNotEmpty ? null : _load,
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-      ],
-    ),
-    body: SafeArea(
-      child: !widget.gateway.connected
-          ? SocialAccountGate(
-              title: c(
-                'İlerlemeni yanında taşı.',
-                'Keep your progress with you.',
-              ),
-              message: c(
-                'Görevlerin, rozetlerin ve ödüllerin Google hesabına bağlı Linkball profilinde korunur.',
-                'Your missions, badges and rewards are saved to your Google-linked Linkball profile.',
-              ),
-              onReturn: () {
-                setState(() {});
-                _load();
-              },
-            )
-          : _data == null
-          ? _error
-                ? SocialNotice(
-                    title: c(
-                      'Koleksiyon yüklenemedi',
-                      'Collection unavailable',
-                    ),
-                    message: c(
-                      'Bağlantını kontrol edip tekrar dene.',
-                      'Check your connection and retry.',
-                    ),
-                    onAction: _load,
-                  )
-                : const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(onRefresh: _load, child: _collection()),
+  Widget build(BuildContext context) => StadiumBackdrop(
+    variant: StadiumBackdropVariant.hub,
+    showPitchLines: false,
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(c('Rozet Koleksiyonu', 'Badge Collection')),
+        actions: [
+          IconButton(
+            tooltip: c('Yenile', 'Refresh'),
+            onPressed: _loading || _claiming.isNotEmpty ? null : _load,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: !widget.gateway.connected
+            ? SocialAccountGate(
+                title: c(
+                  'İlerlemeni yanında taşı.',
+                  'Keep your progress with you.',
+                ),
+                message: c(
+                  'Görevlerin, rozetlerin ve ödüllerin Google hesabına bağlı Linkball profilinde korunur.',
+                  'Your missions, badges and rewards are saved to your Google-linked Linkball profile.',
+                ),
+                onReturn: () {
+                  setState(() {});
+                  _load();
+                },
+              )
+            : _data == null
+            ? _error
+                  ? SocialNotice(
+                      title: c(
+                        'Koleksiyon yüklenemedi',
+                        'Collection unavailable',
+                      ),
+                      message: c(
+                        'Bağlantını kontrol edip tekrar dene.',
+                        'Check your connection and retry.',
+                      ),
+                      onAction: _load,
+                    )
+                  : const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(onRefresh: _load, child: _collection()),
+      ),
     ),
   );
   Widget _collection() {
@@ -378,18 +403,17 @@ class _AchievementsPageState extends State<AchievementsPage> {
                 ],
               ),
               if (_ready.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                FilledButton.icon(
+                const SizedBox(height: 12),
+                MatchdayActionButton(
+                  busy: _claimingAll,
                   onPressed: _claimingAll || _loading ? null : _claimAll,
-                  icon: const Icon(Icons.redeem_rounded),
-                  label: Text(
-                    _claimingAll
-                        ? c('Alınıyor…', 'Claiming…')
-                        : c(
-                            '${_ready.length} ödülü al · +${_ready.fold<int>(0, (n, d) => n + d.coinReward)} Link Coin',
-                            'Claim ${_ready.length} rewards · +${_ready.fold<int>(0, (n, d) => n + d.coinReward)} Link Coin',
-                          ),
-                  ),
+                  leadingIcon: Icons.redeem_rounded,
+                  label: _claimingAll
+                      ? c('Alınıyor…', 'Claiming…')
+                      : c(
+                          '${_ready.length} ödülü al · +${_ready.fold<int>(0, (n, d) => n + d.coinReward)} Link Coin',
+                          'Claim ${_ready.length} rewards · +${_ready.fold<int>(0, (n, d) => n + d.coinReward)} Link Coin',
+                        ),
                 ),
               ],
             ],
@@ -572,48 +596,62 @@ class _AchievementsPageState extends State<AchievementsPage> {
 
   Widget _compact(AchievementDefinition d) {
     final open = _data!.progress[d.id]?.unlocked == true;
-    return PitchPanel(
-      child: InkWell(
-        onTap: () => _details(d),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AchievementBadgeEmblem(definition: d, unlocked: open, size: 64),
-            const SizedBox(height: 12),
-            Text(
-              d.title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall,
+    final tierColor = _tierAccent(d.tier, context);
+    return MatchdayVipPanel(
+      accentColor: open ? tierColor : null,
+      topHighlightColors: [
+        Colors.transparent,
+        tierColor.withValues(alpha: open ? 0.90 : 0.45),
+        Colors.transparent,
+      ],
+      borderRadius: 18,
+      padding: const EdgeInsets.all(14),
+      onTap: () => _details(d),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AchievementBadgeEmblem(definition: d, unlocked: open, size: 64),
+          const SizedBox(height: 12),
+          Text(
+            d.title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: _ratio(d), minHeight: 5),
+          const SizedBox(height: 6),
+          Text(
+            '${_data!.progress[d.id]?.value ?? 0}/${_target(d)}',
+            textAlign: TextAlign.center,
+          ),
+          Text(
+            open ? c('Kazanıldı', 'Earned') : c('Sıradaki hedef', 'Next goal'),
+            textAlign: TextAlign.center,
+          ),
+          if (open && !_claimed(d.id) && d.coinReward > 0)
+            TextButton(
+              onPressed: _loading || _claiming.contains(d.id)
+                  ? null
+                  : () => _claim(d),
+              child: Text('+${d.coinReward} Link Coin'),
             ),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(value: _ratio(d), minHeight: 5),
-            const SizedBox(height: 6),
-            Text(
-              '${_data!.progress[d.id]?.value ?? 0}/${_target(d)}',
-              textAlign: TextAlign.center,
-            ),
-            Text(
-              open
-                  ? c('Kazanıldı', 'Earned')
-                  : c('Sıradaki hedef', 'Next goal'),
-              textAlign: TextAlign.center,
-            ),
-            if (open && !_claimed(d.id) && d.coinReward > 0)
-              TextButton(
-                onPressed: _loading || _claiming.contains(d.id)
-                    ? null
-                    : () => _claim(d),
-                child: Text('+${d.coinReward} Link Coin'),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
   Widget _tile(AchievementDefinition d) {
     final open = _data!.progress[d.id]?.unlocked == true;
-    return PitchPanel(
+    final tierColor = _tierAccent(d.tier, context);
+    return MatchdayVipPanel(
+      accentColor: open ? tierColor : null,
+      topHighlightColors: [
+        Colors.transparent,
+        tierColor.withValues(alpha: open ? 0.92 : 0.45),
+        Colors.transparent,
+      ],
+      borderRadius: 18,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -665,15 +703,14 @@ class _AchievementsPageState extends State<AchievementsPage> {
           ),
           if (open && !_claimed(d.id) && d.coinReward > 0) ...[
             const SizedBox(height: 12),
-            FilledButton(
+            MatchdayActionButton(
+              busy: _claiming.contains(d.id),
               onPressed: _loading || _claiming.contains(d.id)
                   ? null
                   : () => _claim(d),
-              child: Text(
-                _claiming.contains(d.id)
-                    ? c('Alınıyor…', 'Claiming…')
-                    : c('Ödülü al', 'Claim reward'),
-              ),
+              label: _claiming.contains(d.id)
+                  ? c('Alınıyor…', 'Claiming…')
+                  : c('Ödülü al', 'Claim reward'),
             ),
           ],
           if (_claimed(d.id))

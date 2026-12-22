@@ -9,7 +9,6 @@ import '../models/mission_models.dart';
 import '../screens/progression_center_page.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/hub_ui.dart';
-import '../widgets/pitch_ui.dart';
 import '../widgets/stadium_backdrop.dart';
 
 /// Server game ids of the shared streak, in display order.
@@ -38,7 +37,8 @@ Future<GameEntry?> showDailyStreakSheet(
 ) {
   return showModalBottomSheet<GameEntry>(
     context: context,
-    showDragHandle: true,
+    backgroundColor: Colors.transparent,
+    showDragHandle: false,
     isScrollControlled: true,
     builder: (context) => _DailyStreakSheet(streak: streak),
   );
@@ -52,90 +52,329 @@ class _DailyStreakSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final s = streak;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              s.streak > 0 ? '${s.streak} günlük seri' : 'Günlük seri',
-              style: text.headlineSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Günlük oyunlardan birini bitirmen o günü sayar; yardımlı '
-              'oyunlar da dahil. Gün 00:00’da (TSİ) yenilenir.',
-              style: text.bodyMedium?.copyWith(color: p.muted),
-            ),
-            if (s.best > s.streak) ...[
-              const SizedBox(height: 4),
+    final goldInk = dark ? PitchColors.goldBright : p.gold;
+    final ratio = s.total > 0 ? (s.played.length / s.total).clamp(0.0, 1.0) : 0.0;
+
+    return MatchdaySheetFrame(
+      accentColor: p.gold,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.84,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      color: p.gold.withValues(alpha: dark ? 0.18 : 0.12),
+                      border: Border.all(
+                        color: p.gold.withValues(alpha: dark ? 0.48 : 0.34),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 24,
+                      color: goldInk,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.streak > 0 ? '${s.streak} günlük seri' : 'Günlük seri',
+                          style: text.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (s.best > s.streak)
+                          Text(
+                            'En uzun serin: ${s.best} gün',
+                            style: text.labelMedium?.copyWith(
+                              color: goldInk,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Kapat',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(Icons.close_rounded, color: p.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               Text(
-                'En uzun serin: ${s.best} gün',
+                'Günlük oyunlardan birini bitirmen o günü sayar; yardımlı '
+                'oyunlar da dahil. Gün 00:00’da (TSİ) yenilenir.',
                 style: text.bodySmall?.copyWith(color: p.muted),
               ),
-            ],
-            if (s.repairStreak > 0) ...[
               const SizedBox(height: 12),
-              PitchPanel(
+              MatchdayVipPanel(
+                accentColor: ratio >= 1.0 ? PitchColors.lime : p.accent,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      '${s.repairStreak} günlük serin kurtarılabilir',
-                      style: text.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Bir günü kaçırdın. Haftada bir kez, Günün Maçları '
-                      'ekranında reklam izleyerek serini koruyabilirsin.',
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Bugün ${s.played.length}/${s.total}',
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (ratio >= 1.0 ? PitchColors.lime : p.accent)
+                                .withValues(alpha: dark ? 0.18 : 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            ratio >= 1.0 ? 'TAMAMLANDI' : '0 ENERJİ',
+                            style: text.labelSmall?.copyWith(
+                              color: ratio >= 1.0 ? p.limeInk : p.accent,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
-                    PitchAction(
-                      label: 'Serimi koru',
-                      icon: Icons.shield_outlined,
-                      onPressed: () =>
-                          Navigator.pop(context, GameCatalog.daily),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: ratio,
+                        minHeight: 7,
+                        backgroundColor: dark
+                            ? Colors.white.withValues(alpha: 0.10)
+                            : p.raised,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          ratio >= 1.0 ? PitchColors.lime : p.accent,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: 16),
-            Text(
-              'Bugün ${s.played.length}/${s.total}',
-              style: text.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            for (final MapEntry(key: id, value: game)
-                in _dailyStreakGames.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  s.played.contains(id)
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  color: s.played.contains(id) ? p.success : p.muted,
+              if (s.repairStreak > 0) ...[
+                const SizedBox(height: 12),
+                MatchdayVipPanel(
+                  accentColor: p.gold,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.shield_rounded, size: 18, color: goldInk),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${s.repairStreak} günlük serin kurtarılabilir',
+                              style: text.titleSmall?.copyWith(
+                                color: goldInk,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Bir günü kaçırdın. Haftada bir kez, Günün Maçları '
+                        'ekranında reklam izleyerek serini koruyabilirsin.',
+                        style: text.bodySmall?.copyWith(color: p.muted),
+                      ),
+                      const SizedBox(height: 12),
+                      MatchdayActionButton(
+                        label: 'Serimi koru',
+                        leadingIcon: Icons.shield_outlined,
+                        onPressed: () =>
+                            Navigator.pop(context, GameCatalog.daily),
+                      ),
+                    ],
+                  ),
                 ),
-                title: Text(game.title),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.pop(context, game),
+              ],
+              const SizedBox(height: 14),
+              for (final MapEntry(key: id, value: game)
+                  in _dailyStreakGames.entries) ...[
+                _DailyStreakGameRow(
+                  game: game,
+                  completed: s.played.contains(id),
+                  onTap: () => Navigator.pop(context, game),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (s.rewardsEnabled) ...[
+                const SizedBox(height: 4),
+                MatchdayVipPanel(
+                  accentColor: p.gold,
+                  padding: const EdgeInsets.all(13),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 20,
+                        color: goldInk,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Her 7. günde +20 coin · +30 XP; ilk haftada 1 Temel '
+                              'destek. Altısını bitirdiğin gün +5 coin · +10 XP.',
+                              style: text.bodySmall?.copyWith(color: p.muted),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Sıradaki ödül: ${s.nextMilestone}. gün',
+                              style: text.labelMedium?.copyWith(
+                                color: goldInk,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DailyStreakGameRow extends StatelessWidget {
+  const _DailyStreakGameRow({
+    required this.game,
+    required this.completed,
+    required this.onTap,
+  });
+
+  final GameEntry game;
+  final bool completed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    final bg = dark
+        ? const Color(0xFF0F1B22).withValues(alpha: 0.86)
+        : p.surface.withValues(alpha: 0.96);
+    final borderColor = completed
+        ? PitchColors.lime.withValues(alpha: dark ? 0.50 : 0.42)
+        : (dark ? Colors.white.withValues(alpha: 0.12) : p.border);
+
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(15),
+        side: BorderSide(color: borderColor, width: completed ? 1.3 : 1.0),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: completed
+                      ? PitchColors.lime.withValues(alpha: dark ? 0.22 : 0.24)
+                      : p.accent.withValues(alpha: dark ? 0.14 : 0.10),
+                  border: Border.all(
+                    color: completed
+                        ? PitchColors.lime.withValues(alpha: 0.70)
+                        : p.accent.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(
+                  completed ? Icons.check_rounded : game.icon,
+                  size: 18,
+                  color: completed ? p.limeInk : p.accent,
+                ),
               ),
-            if (s.rewardsEnabled) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Her 7. günde +20 coin · +30 XP; ilk haftada 1 Temel '
-                'destek. Altısını bitirdiğin gün +5 coin · +10 XP.',
-                style: text.bodySmall?.copyWith(color: p.muted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      game.title,
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: p.text,
+                      ),
+                    ),
+                    Text(
+                      completed ? 'Bugün tamamlandı' : 'Oynamak için dokun',
+                      style: text.labelSmall?.copyWith(
+                        color: completed ? p.limeInk : p.muted,
+                        fontWeight: completed ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              Text(
-                'Sıradaki ödül: ${s.nextMilestone}. gün',
-                style: text.bodySmall?.copyWith(color: hubAmber(context)),
+              const SizedBox(width: 8),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: completed
+                      ? PitchColors.lime.withValues(alpha: 0.16)
+                      : (dark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : p.raised),
+                ),
+                child: Icon(
+                  completed
+                      ? Icons.check_circle_rounded
+                      : Icons.chevron_right_rounded,
+                  size: 18,
+                  color: completed ? p.limeInk : p.accent,
+                ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -610,7 +849,7 @@ class _DailyMatchesHeroCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: p.accent.withValues(alpha: dark ? 0.65 : 0.45),
+            color: p.accent.withValues(alpha: dark ? 0.62 : 0.44),
             width: 1.4,
           ),
           gradient: LinearGradient(
@@ -618,12 +857,12 @@ class _DailyMatchesHeroCard extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: dark
                 ? [
-                    p.tint.withValues(alpha: 0.92),
-                    p.pitchTurf.withValues(alpha: 0.88),
+                    const Color(0xFF142830).withValues(alpha: 0.90),
+                    const Color(0xFF111D24).withValues(alpha: 0.88),
                   ]
                 : [
                     p.tint,
-                    p.glass,
+                    p.surface.withValues(alpha: 0.95),
                   ],
           ),
           boxShadow: [
@@ -651,6 +890,28 @@ class _DailyMatchesHeroCard extends StatelessWidget {
                             radius: 1.15,
                             colors: [
                               p.accent.withValues(alpha: dark ? 0.22 : 0.12),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: 1.6,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.transparent,
+                              p.accent.withValues(alpha: dark ? 0.72 : 0.45),
+                              PitchColors.goldBright.withValues(
+                                alpha: dark ? 0.55 : 0.35,
+                              ),
                               Colors.transparent,
                             ],
                           ),
@@ -804,14 +1065,16 @@ class _DailyPuzzleCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          color: p.glass,
+          color: dark
+              ? const Color(0xFF131F26).withValues(alpha: 0.86)
+              : p.surface.withValues(alpha: 0.94),
           border: Border.all(
-            color: accent.withValues(alpha: dark ? 0.45 : 0.30),
+            color: accent.withValues(alpha: dark ? 0.46 : 0.30),
             width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: dark ? 0.28 : 0.05),
+              color: Colors.black.withValues(alpha: dark ? 0.30 : 0.05),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
@@ -834,6 +1097,26 @@ class _DailyPuzzleCard extends StatelessWidget {
                             radius: 1.2,
                             colors: [
                               accent.withValues(alpha: dark ? 0.16 : 0.08),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: 1.4,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.transparent,
+                              accent.withValues(alpha: dark ? 0.62 : 0.36),
+                              Colors.white.withValues(alpha: dark ? 0.28 : 0.45),
                               Colors.transparent,
                             ],
                           ),
@@ -1078,7 +1361,7 @@ class _CompactPlayPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
-    return Container(
+    final inner = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 5),
       decoration: BoxDecoration(
         color: completed ? p.success.withValues(alpha: 0.16) : null,
@@ -1115,6 +1398,24 @@ class _CompactPlayPill extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (completed) return inner;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFF4C8E00),
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [
+          BoxShadow(
+            color: PitchColors.lime.withValues(alpha: 0.24),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: inner,
       ),
     );
   }

@@ -172,7 +172,7 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
   Future<void> _openRun(SquadRun run) async {
     if (!mounted) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      LinkballRoute<void>(
         builder: (_) => BuildXiPage(
           catalog: _catalog!,
           theme: _catalog!.themes[run.mission.themeId]!,
@@ -308,14 +308,14 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
     setState(() => _busy = true);
     try {
       final formation = await Navigator.of(context).push<Formation>(
-        MaterialPageRoute(
+        LinkballRoute(
           builder: (_) =>
               BuildXiFormationSelectionPage(theme: theme, catalog: _catalog!),
         ),
       );
       if (formation != null && mounted) {
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(
+          LinkballRoute<void>(
             builder: (_) => BuildXiPage(
               catalog: _catalog!,
               theme: theme,

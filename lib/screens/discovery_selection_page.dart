@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../data/popular_clubs.dart';
 import '../data/popular_matchups.dart';
 import '../models/club.dart';
@@ -131,7 +132,7 @@ class _DiscoverySelectionPageState extends State<DiscoverySelectionPage> {
 
   void _open(MatchEntity left, MatchEntity right) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      LinkballRoute<void>(
         builder: (_) => SharedPlayersResultPage(entity1: left, entity2: right),
       ),
     );

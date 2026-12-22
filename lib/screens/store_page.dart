@@ -15,7 +15,9 @@ import '../services/auth_service.dart';
 import '../services/game_error.dart';
 import '../services/store_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/free_rewards_hub_dialog.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/matchday_rarity.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
@@ -604,6 +606,7 @@ class _StorePageState extends State<StorePage> {
           backgroundColor: Colors.transparent,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
             title: Text(_mode == 'dolabim' ? 'Dolabım' : 'Mağaza'),
@@ -667,7 +670,12 @@ class _StorePageState extends State<StorePage> {
             children: [
               if (_loading || (_busy && !_confirming))
                 const LinearProgressIndicator(),
-              PitchPanel(
+              MatchdayVipPanel(
+                accentColor: p.gold,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Wrap(
                   spacing: 10,
                   runSpacing: 8,
@@ -677,14 +685,21 @@ class _StorePageState extends State<StorePage> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.toll_rounded, size: 20, color: p.gold),
+                        Image.asset(
+                          kArenaJeHudCoinAsset,
+                          width: 24,
+                          height: 24,
+                          cacheWidth: 64,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) =>
+                              Icon(Icons.toll_rounded, size: 20, color: p.gold),
+                        ),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
                             '${d.wallet.coins} Link Coin',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                         ),
                       ],
@@ -782,6 +797,9 @@ class _StorePageState extends State<StorePage> {
                 displayName: playerDisplayName,
                 identitySubtitle: 'Linkball Profili · ${d.wallet.coins} Coin',
                 busy: _busy,
+                initialCategory: (_tab == 'avatar' || _tab == 'kit')
+                    ? _tab
+                    : 'frame',
                 onEquip: _equip,
                 onSaveEmoteLoadout: _saveEmoteLoadout,
                 onBuyCosmetic: _buyCosmetic,
@@ -811,16 +829,27 @@ class _StorePageState extends State<StorePage> {
   }
 
   Widget _buildModeSwitcher(PitchColors p) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     Widget btn(String id, String label, ValueKey<String> key) {
       final active = _mode == id;
-      return Expanded(
-        child: Material(
-          color: active ? PitchColors.lime : Colors.transparent,
+      final face = Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: key,
           borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            key: key,
-            borderRadius: BorderRadius.circular(12),
-            onTap: _busy ? null : () => setState(() => _mode = id),
+          onTap: _busy ? null : () => setState(() => _mode = id),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: active
+                  ? const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [PitchColors.lime, PitchColors.limeDeep],
+                    )
+                  : null,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
               child: Text(
@@ -835,14 +864,48 @@ class _StorePageState extends State<StorePage> {
           ),
         ),
       );
+      return Expanded(
+        child: active
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4C8E00),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: PitchColors.lime.withValues(
+                        alpha: dark ? 0.28 : 0.16,
+                      ),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 2.5),
+                  child: face,
+                ),
+              )
+            : face,
+      );
     }
 
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: p.surface,
+        color: dark
+            ? const Color(0xFF0E1920).withValues(alpha: 0.88)
+            : p.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: p.border),
+        border: Border.all(
+          color: dark ? Colors.white.withValues(alpha: 0.12) : p.border,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -854,6 +917,8 @@ class _StorePageState extends State<StorePage> {
   }
 
   Widget _buildVitrinTabs() {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     const tabs = [
       ('featured', 'Öne Çıkanlar'),
       ('sets', 'Setler'),
@@ -870,6 +935,15 @@ class _StorePageState extends State<StorePage> {
               key: ValueKey('store-vtab-${tabs[i].$1}'),
               label: Text(tabs[i].$2),
               selected: _vitrinTab == tabs[i].$1,
+              shape: const StadiumBorder(),
+              backgroundColor: dark
+                  ? const Color(0xFF0F1D26).withValues(alpha: 0.86)
+                  : p.surface.withValues(alpha: 0.94),
+              side: BorderSide(
+                color: _vitrinTab == tabs[i].$1
+                    ? p.accent.withValues(alpha: dark ? 0.72 : 0.55)
+                    : (dark ? Colors.white.withValues(alpha: 0.14) : p.border),
+              ),
               onSelected: _busy
                   ? null
                   : (_) => setState(() => _vitrinTab = tabs[i].$1),
@@ -1425,14 +1499,31 @@ class _StorePageState extends State<StorePage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              width: 52,
-                              height: 52,
+                              width: 58,
+                              height: 58,
+                              padding: const EdgeInsets.all(5),
                               decoration: BoxDecoration(
                                 color: style.badgeBg,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: style.borderColor.withValues(alpha: 0.65)),
+                                borderRadius: BorderRadius.circular(15),
+                                border: Border.all(
+                                  color: style.borderColor.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                ),
                               ),
-                              child: Icon(Icons.inventory_2_outlined, size: 28, color: style.badgeFg),
+                              child: Center(
+                                child: ArenaJeCrateImage(
+                                  crateId: crate.crateId.startsWith('crate_')
+                                      ? 'match_${crate.crateId.substring(6)}'
+                                      : crate.crateId,
+                                  size: 46,
+                                  fallback: Icon(
+                                    Icons.inventory_2_outlined,
+                                    size: 28,
+                                    color: style.badgeFg,
+                                  ),
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -1471,14 +1562,50 @@ class _StorePageState extends State<StorePage> {
                               icon: const Icon(Icons.info_outline_rounded, size: 18),
                               label: const Text('Olasılıklar'),
                             ),
-                            FilledButton.icon(
-                              key: ValueKey('store-crate-open-${crate.crateId}'),
-                              onPressed: canOpen ? () => unawaited(_openCrate(crate)) : null,
-                              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                              label: Text(
-                                !crate.isTactics && crate.unownedCount == 0
-                                    ? 'Tamamlandı'
-                                    : 'Aç · ${crate.priceCoins} Coin',
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: canOpen
+                                    ? const Color(0xFF4A8500)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: canOpen
+                                    ? [
+                                        BoxShadow(
+                                          color: PitchColors.lime.withValues(
+                                            alpha: dark ? 0.28 : 0.16,
+                                          ),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: canOpen ? 2.5 : 0,
+                                ),
+                                child: FilledButton.icon(
+                                  key: ValueKey(
+                                    'store-crate-open-${crate.crateId}',
+                                  ),
+                                  style: FilledButton.styleFrom(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  onPressed: canOpen
+                                      ? () => unawaited(_openCrate(crate))
+                                      : null,
+                                  icon: const Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    !crate.isTactics && crate.unownedCount == 0
+                                        ? 'Tamamlandı'
+                                        : 'Aç · ${crate.priceCoins} Coin',
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -2189,24 +2316,62 @@ class _BundleShowcaseCard extends StatelessWidget {
                     : 'Tekli toplam: ${bundle.remainingPriceCoins} Coin',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: bundle.allOwned
-                      ? p.success.withValues(alpha: 0.16)
-                      : PitchColors.lime,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  bundle.allOwned
-                      ? 'İncele'
-                      : '${bundle.finalPriceCoins} Coin',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: bundle.allOwned ? p.success : PitchColors.onAction,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
+              bundle.allOwned
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.success.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'İncele',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: p.success,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    )
+                  : DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4C8E00),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: PitchColors.lime.withValues(alpha: 0.24),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 2.5),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [PitchColors.lime, PitchColors.limeDeep],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '${bundle.finalPriceCoins} Coin',
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: PitchColors.onAction,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        ),
+                      ),
+                    ),
             ],
           ),
         ],
@@ -2332,46 +2497,38 @@ class _ShortcutCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
-    return Material(
-      color: p.glass,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: p.border),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return MatchdayVipPanel(
+      accentColor: accent,
+      borderRadius: 16,
+      padding: const EdgeInsets.all(12),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w800,
                   ),
-                  Icon(Icons.chevron_right_rounded, size: 18, color: accent),
-                ],
+                ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
-              ),
+              Icon(Icons.chevron_right_rounded, size: 18, color: accent),
             ],
           ),
-        ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
+          ),
+        ],
       ),
     );
   }

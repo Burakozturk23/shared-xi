@@ -11,6 +11,7 @@ import '../widgets/matchday_rarity.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/season_rules_sheet.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../widgets/store_showcase_sheets.dart';
 import 'premium_page.dart';
 
@@ -242,48 +243,56 @@ class _SeasonPassPageState extends State<SeasonPassPage>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(c('Sezon Rotası', 'Season Route')),
-      actions: [
-        IconButton(
-          key: const ValueKey('season-pass-rules-btn'),
-          tooltip: c('Sezon nasıl işler?', 'How seasons work'),
-          onPressed: () => showSeasonRulesSheet(context, seasonPass: _data),
-          icon: const Icon(Icons.info_outline_rounded),
-        ),
-        IconButton(
-          tooltip: c('Yenile', 'Refresh'),
-          onPressed: _busy ? null : _load,
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-    ),
-    body: SafeArea(
-      child: !widget.gateway.connected
-          ? SocialAccountGate(
-              title: c('Sezonun seni bekliyor', 'Your season awaits'),
-              message: c(
-                'Ödüllerini korumak için Google hesabını bağla.',
-                'Link Google to save your rewards.',
-              ),
-              onReturn: () {
-                setState(() {});
-                _load();
-              },
-            )
-          : _data == null
-          ? _error
-                ? SocialNotice(
-                    title: c('Sezon yüklenemedi', 'Season unavailable'),
-                    message: c(
-                      'Bağlantını ve oturumunu kontrol edip tekrar dene.',
-                      'Check your connection and account, then retry.',
-                    ),
-                    onAction: _load,
-                  )
-                : const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(onRefresh: _load, child: _content()),
+  Widget build(BuildContext context) => StadiumBackdrop(
+    variant: StadiumBackdropVariant.hub,
+    showPitchLines: false,
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(c('Sezon Rotası', 'Season Route')),
+        actions: [
+          IconButton(
+            key: const ValueKey('season-pass-rules-btn'),
+            tooltip: c('Sezon nasıl işler?', 'How seasons work'),
+            onPressed: () => showSeasonRulesSheet(context, seasonPass: _data),
+            icon: const Icon(Icons.info_outline_rounded),
+          ),
+          IconButton(
+            tooltip: c('Yenile', 'Refresh'),
+            onPressed: _busy ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: !widget.gateway.connected
+            ? SocialAccountGate(
+                title: c('Sezonun seni bekliyor', 'Your season awaits'),
+                message: c(
+                  'Ödüllerini korumak için Google hesabını bağla.',
+                  'Link Google to save your rewards.',
+                ),
+                onReturn: () {
+                  setState(() {});
+                  _load();
+                },
+              )
+            : _data == null
+            ? _error
+                  ? SocialNotice(
+                      title: c('Sezon yüklenemedi', 'Season unavailable'),
+                      message: c(
+                        'Bağlantını ve oturumunu kontrol edip tekrar dene.',
+                        'Check your connection and account, then retry.',
+                      ),
+                      onAction: _load,
+                    )
+                  : const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(onRefresh: _load, child: _content()),
+      ),
     ),
   );
   Widget _content() {
@@ -396,12 +405,12 @@ class _SeasonPassPageState extends State<SeasonPassPage>
               _proBanner(s),
               if (ready > 0) ...[
                 const SizedBox(height: 14),
-                PitchAction(
+                MatchdayActionButton(
                   label: c(
                     'Tümünü al ($ready hazır)',
                     'Claim all ($ready ready)',
                   ),
-                  icon: Icons.redeem_rounded,
+                  leadingIcon: Icons.redeem_rounded,
                   busy: _busy,
                   onPressed: _busy ? null : _claimAll,
                 ),
@@ -502,12 +511,12 @@ class _SeasonPassPageState extends State<SeasonPassPage>
                   style: text.bodySmall?.copyWith(color: pc.muted),
                 ),
                 const SizedBox(height: 12),
-                PitchAction(
+                MatchdayActionButton(
                   label: c(
                     'Geçen ayın ödüllerini al',
                     "Claim last month's rewards",
                   ),
-                  icon: Icons.history_rounded,
+                  leadingIcon: Icons.history_rounded,
                   busy: _busy,
                   onPressed: _busy ? null : _claimPrevious,
                 ),
@@ -593,15 +602,20 @@ class _SeasonPassPageState extends State<SeasonPassPage>
   /// Pro state: open second lane, or what the free lane alone pays.
   Widget _proBanner(SeasonPass s) {
     final pc = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
-    final gold = hubAmber(context);
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: pc.background.withValues(alpha: .4),
+        color: dark
+            ? const Color(0xFF0E1920).withValues(alpha: 0.86)
+            : pc.background.withValues(alpha: .55),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: s.pro ? gold.withValues(alpha: .5) : pc.border,
+          color: s.pro
+              ? gold.withValues(alpha: .65)
+              : (dark ? Colors.white.withValues(alpha: 0.12) : pc.border),
         ),
       ),
       child: Column(
@@ -666,14 +680,17 @@ class _SeasonPassPageState extends State<SeasonPassPage>
 
   Widget _laneHeader() {
     final pc = PitchColors.of(context);
-    final gold = hubAmber(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
     Widget lane(String label, String hint, Color color) => Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: .08),
+          color: dark
+              ? const Color(0xFF131F26).withValues(alpha: 0.86)
+              : color.withValues(alpha: .10),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withValues(alpha: .4)),
+          border: Border.all(color: color.withValues(alpha: dark ? .52 : .40)),
         ),
         child: Column(
           children: [
@@ -740,11 +757,13 @@ class _SeasonPassPageState extends State<SeasonPassPage>
   /// One stop: free reward, the numbered node on the route line, Pro reward.
   Widget _stop(SeasonPass s, SeasonTier t) {
     final pc = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final current = !t.unlocked && t.step == s.level + 1;
     final reached = t.unlocked;
     final milestone = t.step % 5 == 0;
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
     final nodeColor = reached
-        ? pc.limeInk
+        ? PitchColors.lime
         : current
         ? pc.accent
         : pc.muted;
@@ -761,9 +780,16 @@ class _SeasonPassPageState extends State<SeasonPassPage>
                 Positioned.fill(
                   child: Center(
                     child: Container(
-                      width: 3,
-                      color: (reached ? pc.limeInk : pc.border).withValues(
-                        alpha: reached ? .6 : 1,
+                      width: 3.5,
+                      decoration: BoxDecoration(
+                        gradient: reached
+                            ? LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [PitchColors.lime, gold],
+                              )
+                            : null,
+                        color: reached ? null : pc.border,
                       ),
                     ),
                   ),
@@ -774,16 +800,32 @@ class _SeasonPassPageState extends State<SeasonPassPage>
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: reached || current ? pc.background : pc.surface,
+                    color: dark
+                        ? const Color(0xFF0E1820).withValues(alpha: 0.94)
+                        : pc.surface,
                     border: Border.all(
-                      color: milestone ? hubAmber(context) : nodeColor,
-                      width: reached || current ? 2 : 1,
+                      color: milestone ? gold : nodeColor,
+                      width: reached || current || milestone ? 2.2 : 1.2,
                     ),
+                    boxShadow: reached || milestone
+                        ? [
+                            BoxShadow(
+                              color: (milestone ? gold : PitchColors.lime)
+                                  .withValues(alpha: dark ? 0.34 : 0.20),
+                              blurRadius: 10,
+                            ),
+                          ]
+                        : null,
                   ),
                   child: Text(
                     '${t.step}',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: milestone ? hubAmber(context) : nodeColor,
+                      color: milestone
+                          ? gold
+                          : reached
+                          ? pc.limeInk
+                          : nodeColor,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
@@ -817,16 +859,10 @@ class _SeasonPassPageState extends State<SeasonPassPage>
         MediaQuery.textScalerOf(context).scale(12) >= 18;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Container(
+      child: MatchdayVipPanel(
+        accentColor: ready ? color : null,
+        borderRadius: 16,
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: ready ? color.withValues(alpha: .1) : pc.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: ready ? color : pc.border,
-            width: ready ? 1.5 : 1,
-          ),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

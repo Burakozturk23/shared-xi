@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/ranked_tier.dart';
 import '../services/profile_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'arena_je_assets.dart';
@@ -22,44 +23,57 @@ class MatchdayLeagueTier {
   final IconData icon;
 
   factory MatchdayLeagueTier.fromElo(int elo, PitchColors p) {
-    if (elo < 1050) {
-      return MatchdayLeagueTier(
+    final tier = RankedTier.fromElo(elo);
+    final progress = tier.maxElo == null
+        ? 1.0
+        : ((elo - tier.minElo) / (tier.maxElo! - tier.minElo + 1)).clamp(
+            0.08,
+            1.0,
+          );
+    return switch (tier) {
+      RankedTier.bronze => MatchdayLeagueTier(
         label: 'BRONZ',
         color: const Color(0xFFCD8B4F),
-        progress: ((elo - 800) / 250).clamp(0.08, 1.0),
+        progress: progress,
         icon: Icons.shield_rounded,
-      );
-    }
-    if (elo < 1200) {
-      return MatchdayLeagueTier(
+      ),
+      RankedTier.silver => MatchdayLeagueTier(
         label: 'GÜMÜŞ',
         color: const Color(0xFFC0D0D8),
-        progress: ((elo - 1050) / 150).clamp(0.08, 1.0),
+        progress: progress,
         icon: Icons.shield_rounded,
-      );
-    }
-    if (elo < 1400) {
-      return MatchdayLeagueTier(
+      ),
+      RankedTier.gold => MatchdayLeagueTier(
         label: 'ALTIN',
         color: p.gold,
-        progress: ((elo - 1200) / 200).clamp(0.08, 1.0),
+        progress: progress,
         icon: Icons.emoji_events_rounded,
-      );
-    }
-    if (elo < 1600) {
-      return MatchdayLeagueTier(
+      ),
+      RankedTier.platinum => MatchdayLeagueTier(
         label: 'PLATİN',
         color: p.accent,
-        progress: ((elo - 1400) / 200).clamp(0.08, 1.0),
+        progress: progress,
         icon: Icons.workspace_premium_rounded,
-      );
-    }
-    return const MatchdayLeagueTier(
-      label: 'ŞAMPİYON',
-      color: PitchColors.lime,
-      progress: 1.0,
-      icon: Icons.military_tech_rounded,
-    );
+      ),
+      RankedTier.diamond => MatchdayLeagueTier(
+        label: 'ELMAS',
+        color: const Color(0xFF63D2FF),
+        progress: progress,
+        icon: Icons.diamond_outlined,
+      ),
+      RankedTier.master => MatchdayLeagueTier(
+        label: 'USTA',
+        color: const Color(0xFFA78BFA),
+        progress: progress,
+        icon: Icons.military_tech_rounded,
+      ),
+      RankedTier.legend => const MatchdayLeagueTier(
+        label: 'EFSANE',
+        color: PitchColors.lime,
+        progress: 1.0,
+        icon: Icons.auto_awesome_rounded,
+      ),
+    };
   }
 }
 
@@ -330,11 +344,8 @@ class _LeagueMedallion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeText = tier.label.length > 5
-        ? tier.label.substring(0, 4)
-        : tier.label;
     return SizedBox(
-      width: 42,
+      width: 44,
       height: 44,
       child: Stack(
         alignment: Alignment.center,
@@ -388,26 +399,36 @@ class _LeagueMedallion extends StatelessWidget {
           ),
           Positioned(
             bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-              decoration: BoxDecoration(
-                color: dark
-                    ? const Color(0xFF0D171E).withValues(alpha: 0.92)
-                    : p.surface.withValues(alpha: 0.96),
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(
-                  color: tier.color.withValues(alpha: dark ? 0.75 : 0.65),
-                  width: 0.8,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 44),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 1.5,
                 ),
-              ),
-              child: Text(
-                badgeText,
-                style: TextStyle(
-                  fontFamily: 'Satoshi',
-                  fontSize: 7.5,
-                  fontWeight: FontWeight.w900,
-                  height: 1.0,
-                  color: dark ? tier.color : p.text,
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0xFF0D171E).withValues(alpha: 0.92)
+                      : p.surface.withValues(alpha: 0.96),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: tier.color.withValues(alpha: dark ? 0.75 : 0.65),
+                    width: 0.8,
+                  ),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    tier.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Satoshi',
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w900,
+                      height: 1.0,
+                      color: dark ? tier.color : p.text,
+                    ),
+                  ),
                 ),
               ),
             ),

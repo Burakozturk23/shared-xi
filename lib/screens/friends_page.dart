@@ -2,6 +2,7 @@ import 'dart:async';
 import '../services/replay_stream.dart';
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/friend_models.dart';
 import '../services/social/social_gateways.dart';
 import '../widgets/social_ui.dart';
@@ -11,6 +12,7 @@ import '../services/nickname_service.dart';
 import '../widgets/player_safety_actions.dart';
 import '../widgets/cosmetic_frame.dart';
 import '../widgets/matchday_vs_card.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'friend_match_invites_section.dart';
 import 'social_safety_center_page.dart';
 
@@ -293,169 +295,177 @@ class _FriendsPageState extends State<FriendsPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Arkadaşlar'),
-        actions: [
-          IconButton(
-            tooltip: 'Arkadaşları yenile',
-            onPressed: _retryReady,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: 'Güvenlik & Raporlar',
-            onPressed: () {
-              Navigator.push<void>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const SocialSafetyCenterPage(),
-                ),
-              );
-            },
-            icon: const Icon(Icons.verified_user_outlined),
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabs: const [
-            Tab(icon: Icon(Icons.people_alt_outlined), text: 'Arkadaşlarım'),
-            Tab(icon: Icon(Icons.mark_email_unread_outlined), text: 'İstekler'),
-            Tab(icon: Icon(Icons.person_search_outlined), text: 'Arkadaş Ara'),
-            Tab(icon: Icon(Icons.block_outlined), text: 'Engellenenler'),
-          ],
-        ),
-      ),
-      body: !widget.gateway.isGoogleAccount
-          ? SocialAccountGate(
-              onReturn: () {
-                setState(() {});
-                _retryReady();
-              },
-            )
-          : FutureBuilder<void>(
-              future: _readyFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                if (snapshot.hasError) {
-                  return _FriendsErrorState(
-                    message: _messageFor(snapshot.error!),
-                    onRetry: _retryReady,
-                  );
-                }
-
-                return SafeArea(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _FriendsList(
-                        stream: _friends,
-                        onRetry: _retryReady,
-                        onSearch: () => _tabController.animateTo(2),
-                        profileFor: _profile,
-                        busyUids: _busyUids,
-                        onRemove: _removeFriend,
-                        onReport: (uid) =>
-                            _reportPlayer(uid, sourceContext: 'friends'),
-                        onBlock: (uid) => _blockWithConfirmation(uid),
-                      ),
-                      _RequestsList(
-                        incoming: _incoming,
-                        outgoing: _outgoing,
-                        invites: _invites,
-                        onRetry: _retryReady,
-                        profileFor: _profile,
-                        busyUids: _busyUids,
-                        onAccept: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.respondRequest(
-                            senderUid: uid,
-                            accept: true,
-                          ),
-                          successMessage: 'Arkadaşlık isteği kabul edildi.',
-                        ),
-                        onReject: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.respondRequest(
-                            senderUid: uid,
-                            accept: false,
-                          ),
-                          successMessage: 'Arkadaşlık isteği reddedildi.',
-                        ),
-                        onCancel: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.cancelRequest(uid),
-                          successMessage: 'Arkadaşlık isteği iptal edildi.',
-                        ),
-                        onReport: (uid) =>
-                            _reportPlayer(uid, sourceContext: 'friends'),
-                        onBlock: (uid) => _blockWithConfirmation(uid),
-                      ),
-                      _SearchFriendView(
-                        controller: _searchController,
-                        searching: _searching,
-                        error: _searchError,
-                        result: _searchResult,
-                        busyUids: _busyUids,
-                        onSearch: _search,
-                        onSend: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.sendRequest(uid),
-                          successMessage: 'Arkadaşlık isteği gönderildi.',
-                        ),
-                        onAccept: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.respondRequest(
-                            senderUid: uid,
-                            accept: true,
-                          ),
-                          successMessage: 'Arkadaşlık isteği kabul edildi.',
-                        ),
-                        onReject: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.respondRequest(
-                            senderUid: uid,
-                            accept: false,
-                          ),
-                          successMessage: 'Arkadaşlık isteği reddedildi.',
-                        ),
-                        onCancel: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.cancelRequest(uid),
-                          successMessage: 'Arkadaşlık isteği iptal edildi.',
-                        ),
-                        onRemove: _removeFriend,
-                        onBlock: (uid) => _blockWithConfirmation(uid),
-                        onReport: (profile) => _reportPlayer(
-                          profile.uid,
-                          displayName: profile.displayName,
-                          sourceContext: 'profile',
-                        ),
-                        onUnblock: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.unblockUser(uid),
-                          successMessage: 'Engel kaldırıldı.',
-                        ),
-                      ),
-                      _BlockedList(
-                        stream: _blocks,
-                        onRetry: _retryReady,
-                        profileFor: _profile,
-                        busyUids: _busyUids,
-                        onUnblock: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.unblockUser(uid),
-                          successMessage: 'Engel kaldırıldı.',
-                        ),
-                      ),
-                    ],
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: const Text('Arkadaşlar'),
+          actions: [
+            IconButton(
+              tooltip: 'Arkadaşları yenile',
+              onPressed: _retryReady,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+            IconButton(
+              tooltip: 'Güvenlik & Raporlar',
+              onPressed: () {
+                Navigator.push<void>(
+                  context,
+                  LinkballRoute(
+                    builder: (_) => const SocialSafetyCenterPage(),
                   ),
                 );
               },
+              icon: const Icon(Icons.verified_user_outlined),
             ),
+          ],
+          bottom: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabs: const [
+              Tab(icon: Icon(Icons.people_alt_outlined), text: 'Arkadaşlarım'),
+              Tab(icon: Icon(Icons.mark_email_unread_outlined), text: 'İstekler'),
+              Tab(icon: Icon(Icons.person_search_outlined), text: 'Arkadaş Ara'),
+              Tab(icon: Icon(Icons.block_outlined), text: 'Engellenenler'),
+            ],
+          ),
+        ),
+        body: !widget.gateway.isGoogleAccount
+            ? SocialAccountGate(
+                onReturn: () {
+                  setState(() {});
+                  _retryReady();
+                },
+              )
+            : FutureBuilder<void>(
+                future: _readyFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  if (snapshot.hasError) {
+                    return _FriendsErrorState(
+                      message: _messageFor(snapshot.error!),
+                      onRetry: _retryReady,
+                    );
+                  }
+
+                  return SafeArea(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _FriendsList(
+                          stream: _friends,
+                          onRetry: _retryReady,
+                          onSearch: () => _tabController.animateTo(2),
+                          profileFor: _profile,
+                          busyUids: _busyUids,
+                          onRemove: _removeFriend,
+                          onReport: (uid) =>
+                              _reportPlayer(uid, sourceContext: 'friends'),
+                          onBlock: (uid) => _blockWithConfirmation(uid),
+                        ),
+                        _RequestsList(
+                          incoming: _incoming,
+                          outgoing: _outgoing,
+                          invites: _invites,
+                          onRetry: _retryReady,
+                          profileFor: _profile,
+                          busyUids: _busyUids,
+                          onAccept: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.respondRequest(
+                              senderUid: uid,
+                              accept: true,
+                            ),
+                            successMessage: 'Arkadaşlık isteği kabul edildi.',
+                          ),
+                          onReject: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.respondRequest(
+                              senderUid: uid,
+                              accept: false,
+                            ),
+                            successMessage: 'Arkadaşlık isteği reddedildi.',
+                          ),
+                          onCancel: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.cancelRequest(uid),
+                            successMessage: 'Arkadaşlık isteği iptal edildi.',
+                          ),
+                          onReport: (uid) =>
+                              _reportPlayer(uid, sourceContext: 'friends'),
+                          onBlock: (uid) => _blockWithConfirmation(uid),
+                        ),
+                        _SearchFriendView(
+                          controller: _searchController,
+                          searching: _searching,
+                          error: _searchError,
+                          result: _searchResult,
+                          busyUids: _busyUids,
+                          onSearch: _search,
+                          onSend: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.sendRequest(uid),
+                            successMessage: 'Arkadaşlık isteği gönderildi.',
+                          ),
+                          onAccept: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.respondRequest(
+                              senderUid: uid,
+                              accept: true,
+                            ),
+                            successMessage: 'Arkadaşlık isteği kabul edildi.',
+                          ),
+                          onReject: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.respondRequest(
+                              senderUid: uid,
+                              accept: false,
+                            ),
+                            successMessage: 'Arkadaşlık isteği reddedildi.',
+                          ),
+                          onCancel: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.cancelRequest(uid),
+                            successMessage: 'Arkadaşlık isteği iptal edildi.',
+                          ),
+                          onRemove: _removeFriend,
+                          onBlock: (uid) => _blockWithConfirmation(uid),
+                          onReport: (profile) => _reportPlayer(
+                            profile.uid,
+                            displayName: profile.displayName,
+                            sourceContext: 'profile',
+                          ),
+                          onUnblock: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.unblockUser(uid),
+                            successMessage: 'Engel kaldırıldı.',
+                          ),
+                        ),
+                        _BlockedList(
+                          stream: _blocks,
+                          onRetry: _retryReady,
+                          profileFor: _profile,
+                          busyUids: _busyUids,
+                          onUnblock: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.unblockUser(uid),
+                            successMessage: 'Engel kaldırıldı.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+      ),
     );
   }
 }

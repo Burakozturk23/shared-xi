@@ -56,6 +56,7 @@ class StoreDolabimView extends StatefulWidget {
   final Future<void> Function(StoreOffer offer) onBuyOffer;
   final void Function(String bundleId) onOpenBundle;
   final VoidCallback? onOpenSeasonPass;
+  final String initialCategory;
 
   const StoreDolabimView({
     super.key,
@@ -70,6 +71,7 @@ class StoreDolabimView extends StatefulWidget {
     required this.onBuyOffer,
     required this.onOpenBundle,
     this.onOpenSeasonPass,
+    this.initialCategory = 'frame',
   });
 
   @override
@@ -77,10 +79,16 @@ class StoreDolabimView extends StatefulWidget {
 }
 
 class _StoreDolabimViewState extends State<StoreDolabimView> {
-  String _category = 'frame';
+  late String _category;
   bool _ownedOnly = false;
   String? _rarityFilter;
   String _sortOrder = 'default';
+
+  @override
+  void initState() {
+    super.initState();
+    _category = widget.initialCategory;
+  }
 
   static int _rarityRank(String rarity) => switch (rarity) {
     'standard' => 0,
@@ -481,9 +489,13 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: p.glass,
+            color: dark
+                ? const Color(0xFF131F26).withValues(alpha: 0.86)
+                : p.surface.withValues(alpha: 0.94),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: p.border),
+            border: Border.all(
+              color: dark ? Colors.white.withValues(alpha: 0.12) : p.border,
+            ),
           ),
           child: Wrap(
             spacing: 10,
@@ -579,9 +591,13 @@ class _StoreDolabimViewState extends State<StoreDolabimView> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: p.glass,
+              color: dark
+                  ? const Color(0xFF131F26).withValues(alpha: 0.86)
+                  : p.surface.withValues(alpha: 0.94),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: p.border),
+              border: Border.all(
+                color: dark ? Colors.white.withValues(alpha: 0.12) : p.border,
+              ),
             ),
             child: Column(
               children: [
@@ -648,11 +664,21 @@ class _CategoryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: selected ? p.goldSoft : p.glass,
+      color: selected
+          ? p.goldSoft
+          : (dark
+                ? const Color(0xFF131F26).withValues(alpha: 0.86)
+                : p.surface.withValues(alpha: 0.94)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: selected ? p.gold : p.border, width: selected ? 1.5 : 1),
+        side: BorderSide(
+          color: selected
+              ? p.gold
+              : (dark ? Colors.white.withValues(alpha: 0.12) : p.border),
+          width: selected ? 1.5 : 1,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),

@@ -659,7 +659,7 @@ void main() {
   );
 
   testWidgets(
-    'StadiumBackdrop arena uses tunnel_hub_bg and match/hub use skybox_vip_bg (cacheWidth 900) in Dark and Light',
+    'StadiumBackdrop arena/hub use tunnel_hub_bg and match uses skybox_vip_bg (cacheWidth 900) in Dark and Light',
     (tester) async {
       for (final dark in const [true, false]) {
         for (final variant in StadiumBackdropVariant.values) {
@@ -682,7 +682,9 @@ void main() {
             ),
           );
           await tester.pump();
-          final expectedAsset = variant == StadiumBackdropVariant.arena
+          final expectedAsset =
+              variant == StadiumBackdropVariant.arena ||
+                  variant == StadiumBackdropVariant.hub
               ? 'assets/arena_je/tunnel_hub_bg.webp'
               : 'assets/arena_je/skybox_vip_bg.webp';
           final images = tester.widgetList<Image>(find.byType(Image));

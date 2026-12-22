@@ -1,6 +1,7 @@
 import 'supported_grid_page.dart';
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../controllers/vs_bot_random_grid_controller.dart';
 import '../models/club.dart';
 import '../theme/ortak_saha_theme.dart';
@@ -123,7 +124,6 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
   Widget build(BuildContext context) {
     if (_c.isLoading) {
       return Scaffold(
-        backgroundColor: PitchColors.of(context).background,
         body: Center(child: CircularProgressIndicator()),
       );
     }
@@ -135,7 +135,6 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
     final s = _c.puzzle;
 
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(
         title: Text('Bot · Rastgele Grid'),
         centerTitle: true,
@@ -593,7 +592,6 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
       title = 'Bot Kazandı';
     }
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(title: Text('Rastgele Grid Bitti')),
       body: Center(
         child: Padding(
@@ -617,7 +615,8 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
                 child: ElevatedButton(
                   onPressed: () => Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(
+                    LinkballRoute(
+                        modern: false,
                         builder: (_) => _LegacyVsBotRandomGridPage()),
                   ),
                   child: Text('YENİDEN OYNA',

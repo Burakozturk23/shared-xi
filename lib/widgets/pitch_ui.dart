@@ -9,39 +9,88 @@ class PitchPanel extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
+    this.accentColor,
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
+  final Color? accentColor;
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: dark ? p.glass : p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: p.border),
+    final radius = BorderRadius.circular(18);
+    final borderColor = accentColor != null
+        ? accentColor!.withValues(alpha: dark ? 0.42 : 0.32)
+        : (dark ? Colors.white.withValues(alpha: 0.12) : p.border);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+            : p.surface.withValues(alpha: 0.95),
+        border: Border.all(color: borderColor, width: 1.05),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06),
+            blurRadius: dark ? 14 : 12,
+            offset: Offset(0, dark ? 6 : 4),
+          ),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: dark
-            ? BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.30, 1.0],
-                  colors: [
-                    Colors.white.withValues(alpha: 0.05),
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.12),
-                  ],
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                if (dark)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.34, 1.0],
+                            colors: [
+                              Colors.white.withValues(alpha: 0.09),
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.18),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 1.2,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.transparent,
+                            (accentColor ?? Colors.white).withValues(
+                              alpha: dark ? 0.32 : 0.24,
+                            ),
+                            Colors.white.withValues(alpha: dark ? 0.26 : 0.45),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              )
-            : null,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
+                Padding(padding: padding, child: child),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -79,19 +128,48 @@ class PitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tone = highlight ? p.accent : p.gold;
     return PitchPanel(
       onTap: onTap,
+      accentColor: highlight ? p.accent : null,
       child: Row(
         children: [
-          leading ?? Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: highlight ? p.tint : p.raised,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: highlight ? p.accent : p.muted, size: 24),
-          ),
+          leading ??
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: dark
+                      ? const Color(0xFF13242F).withValues(alpha: 0.88)
+                      : (highlight ? p.tint : p.raised),
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.3),
+                    radius: 0.95,
+                    colors: [
+                      tone.withValues(
+                        alpha: highlight
+                            ? (dark ? 0.24 : 0.14)
+                            : (dark ? 0.14 : 0.08),
+                      ),
+                      Colors.transparent,
+                    ],
+                  ),
+                  border: Border.all(
+                    color: tone.withValues(
+                      alpha: highlight
+                          ? (dark ? 0.38 : 0.28)
+                          : (dark ? 0.22 : 0.18),
+                    ),
+                  ),
+                ),
+                child: Icon(
+                  icon,
+                  color: highlight ? p.accent : p.muted,
+                  size: 24,
+                ),
+              ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -106,14 +184,35 @@ class PitchRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          trailing ?? Icon(Icons.chevron_right_rounded, color: p.muted),
+          trailing ??
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: dark
+                      ? Colors.white.withValues(alpha: 0.07)
+                      : p.raised.withValues(alpha: 0.9),
+                  border: Border.all(
+                    color: dark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : p.border,
+                  ),
+                ),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: highlight ? p.accent : p.muted,
+                ),
+              ),
         ],
       ),
     );
   }
 }
 
-/// Feedback respects Reduce Motion; the actual button retains a 56 dp target.
+/// Option D 3D beveled primary action & metallic glass secondary action.
+/// Respects Reduce Motion and preserves the 56 dp touch target.
 class PitchAction extends StatefulWidget {
   const PitchAction({
     super.key,
@@ -134,49 +233,242 @@ class PitchAction extends StatefulWidget {
 
 class _PitchActionState extends State<PitchAction> {
   bool _pressed = false;
+
+  void _tap() {
+    if (widget.busy || widget.onPressed == null) return;
+    AppFeedback.selection();
+    widget.onPressed?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final child = Row(
-      children: [
-        Expanded(child: Text(widget.label)),
-        const SizedBox(width: 12),
-        widget.busy
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Icon(widget.icon, size: 24),
-      ],
-    );
-    void tap() {
-      AppFeedback.selection();
-      widget.onPressed?.call();
+    final enabled = !widget.busy && widget.onPressed != null;
+    final radius = BorderRadius.circular(16);
+
+    if (widget.secondary) {
+      final fg = !enabled
+          ? p.muted
+          : widget.neutral
+          ? p.text
+          : p.accent;
+      final border = !enabled
+          ? p.border
+          : widget.neutral
+          ? (dark ? Colors.white.withValues(alpha: 0.22) : p.border)
+          : p.accent.withValues(alpha: dark ? 0.56 : 0.45);
+      final bg = dark
+          ? const Color(0xFF101E27).withValues(alpha: enabled ? 0.86 : 0.55)
+          : p.surface.withValues(alpha: enabled ? 0.95 : 0.65);
+
+      return Semantics(
+        button: true,
+        enabled: enabled,
+        child: AnimatedScale(
+          scale: !reduced && _pressed && enabled ? 0.985 : 1.0,
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 95),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              color: bg,
+              border: Border.all(color: border, width: 1.15),
+              boxShadow: enabled
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: dark ? 0.24 : 0.05,
+                        ),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: enabled ? _tap : null,
+                  onHighlightChanged: enabled
+                      ? (v) {
+                          if (mounted && _pressed != v) {
+                            setState(() => _pressed = v);
+                          }
+                        }
+                      : null,
+                  child: Stack(
+                    children: [
+                      if (dark && enabled)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          height: 1.2,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.transparent,
+                                    Colors.white.withValues(alpha: 0.28),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  widget.label,
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(
+                                        color: fg,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              widget.busy
+                                  ? SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: fg,
+                                      ),
+                                    )
+                                  : Icon(widget.icon, size: 22, color: fg),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     }
 
-    return Listener(
-      onPointerDown: (_) => setState(() => _pressed = true),
-      onPointerCancel: (_) => setState(() => _pressed = false),
-      onPointerUp: (_) => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: !reduced && _pressed && widget.onPressed != null ? .98 : 1,
-        duration: reduced ? Duration.zero : const Duration(milliseconds: 110),
-        child: widget.secondary
-            ? OutlinedButton(
-                style: widget.neutral
-                    ? OutlinedButton.styleFrom(
-                        foregroundColor: PitchColors.of(context).text,
-                        side: BorderSide(color: PitchColors.of(context).border),
+    const baseLip = 3.5;
+    final pressOffset = (_pressed && enabled && !reduced) ? 1.8 : 0.0;
+    final bottomLip = (_pressed && enabled && !reduced) ? 1.7 : baseLip;
+    final fg = enabled ? PitchColors.onAction : p.muted;
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: AnimatedContainer(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 90),
+        curve: Curves.easeOut,
+        transform: Matrix4.translationValues(0, pressOffset, 0),
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: enabled
+              ? const Color(0xFF4A8500)
+              : (dark
+                    ? const Color(0xFF1A2830).withValues(alpha: 0.72)
+                    : p.border),
+          boxShadow: enabled
+              ? [
+                  BoxShadow(
+                    color: PitchColors.lime.withValues(
+                      alpha: dark ? 0.30 : 0.16,
+                    ),
+                    blurRadius: 15,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
+              : null,
+        ),
+        padding: EdgeInsets.only(bottom: enabled ? bottomLip : 0),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: enabled ? _tap : null,
+            onHighlightChanged: enabled
+                ? (v) {
+                    if (mounted && _pressed != v) {
+                      setState(() => _pressed = v);
+                    }
+                  }
+                : null,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                color: enabled
+                    ? null
+                    : (dark
+                          ? const Color(0xFF15222A).withValues(alpha: 0.80)
+                          : p.raised),
+                gradient: enabled
+                    ? const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [PitchColors.lime, PitchColors.limeDeep],
                       )
                     : null,
-                onPressed: widget.busy || widget.onPressed == null ? null : tap,
-                child: child,
-              )
-            : FilledButton(
-                onPressed: widget.busy || widget.onPressed == null ? null : tap,
-                child: child,
+                border: Border.all(
+                  color: enabled
+                      ? Colors.white.withValues(alpha: dark ? 0.34 : 0.45)
+                      : p.border,
+                  width: 1,
+                ),
               ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 53),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: fg,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      widget.busy
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: fg,
+                              ),
+                            )
+                          : Icon(widget.icon, size: 22, color: fg),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/manager_pool.dart';
 import '../models/manager_rating.dart';
 import '../models/manager_season.dart';
@@ -47,7 +48,7 @@ class _ClubManagerPrematchPageState extends State<ClubManagerPrematchPage> {
     if (_starting) return;
     setState(() => _starting = true);
     final played = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
+      LinkballRoute(
         builder: (_) => ClubManagerMatchPage(
           xi: widget.xi,
           difficulty: widget.difficulty,

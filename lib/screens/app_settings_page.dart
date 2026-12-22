@@ -6,8 +6,10 @@ import '../app/route_appearance.dart';
 import '../services/ads_consent_service.dart';
 import '../services/daily_reminders.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'privacy_account_page.dart';
 import 'social_safety_center_page.dart';
 import 'onboarding_page.dart';
@@ -63,12 +65,16 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     final value = await showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
+      backgroundColor: Colors.transparent,
+      showDragHandle: false,
+      builder: (sheet) => MatchdaySheetFrame(
+        accentColor: PitchColors.of(sheet).accent,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .8),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheet).height * .8,
+          ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -80,14 +86,22 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                 for (final option in options) ...[
                   Semantics(
                     selected: selected == option.$1,
-                    child: _SettingRow(
-                      icon: option.$4,
-                      title: option.$2,
-                      detail: option.$3,
-                      trailing: Icon(selected == option.$1
-                        ? Icons.check_circle_rounded : Icons.circle_outlined,
-                        color: selected == option.$1 ? PitchColors.of(sheet).accent : PitchColors.of(sheet).muted),
-                      onTap: () => Navigator.pop(sheet, option.$1),
+                    child: PitchPanel(
+                      padding: EdgeInsets.zero,
+                      child: _SettingRow(
+                        icon: option.$4,
+                        title: option.$2,
+                        detail: option.$3,
+                        trailing: Icon(
+                          selected == option.$1
+                              ? Icons.check_circle_rounded
+                              : Icons.circle_outlined,
+                          color: selected == option.$1
+                              ? PitchColors.of(sheet).accent
+                              : PitchColors.of(sheet).muted,
+                        ),
+                        onTap: () => Navigator.pop(sheet, option.$1),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -105,9 +119,18 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   Widget build(BuildContext context) {
     final p = PreferencesScope.of(context);
     final colors = PitchColors.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(c('Ayarlar', 'Settings'))),
-      body: SafeArea(
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(c('Ayarlar', 'Settings')),
+        ),
+        body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
@@ -300,6 +323,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -395,87 +419,112 @@ class NotificationPreferencesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PreferencesScope.of(context);
     String c(String tr, String en) => appCopy(context, tr, en);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(c('Bildirim tercihleri', 'Notification preferences')),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            SocialNotice(
-              title: c('Kontrol sende', 'You are in control'),
-              message: c(
-                'Günlük oyun hatırlatıcısı bu cihazda planlanır: günde en fazla bir bildirim, 22:00–09:00 arası hiç yok. Diğer bildirimler henüz etkin değil.',
-                'The daily games reminder is scheduled on this device: at most one a day, none between 22:00 and 09:00. Other notifications are not enabled yet.',
-              ),
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              title: Text(c('Günlük oyun hatırlatıcısı', 'Daily games reminder')),
-              subtitle: Text(
-                c(
-                  'Her akşam 20:00 · Haftalık Passa: Pzt 10:00, Paz 19:00',
-                  'Every evening 20:00 · Weekly Passa: Mon 10:00, Sun 19:00',
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(c('Bildirim tercihleri', 'Notification preferences')),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              SocialNotice(
+                title: c('Kontrol sende', 'You are in control'),
+                message: c(
+                  'Günlük oyun hatırlatıcısı bu cihazda planlanır: günde en fazla bir bildirim, 22:00–09:00 arası hiç yok. Diğer bildirimler henüz etkin değil.',
+                  'The daily games reminder is scheduled on this device: at most one a day, none between 22:00 and 09:00. Other notifications are not enabled yet.',
                 ),
               ),
-              value: p.notification('daily'),
-              onChanged: (v) async {
-                try {
-                  if (!v) {
-                    await DailyReminders.disable(p);
-                  } else if (!await DailyReminders.enable(p) &&
-                      context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          c(
-                            'Bildirim izni verilmedi. Telefon ayarlarından açabilirsin.',
-                            'Notification permission was not granted. You can allow it in system settings.',
-                          ),
+              const SizedBox(height: 16),
+              PitchPanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: Text(
+                        c('Günlük oyun hatırlatıcısı', 'Daily games reminder'),
+                      ),
+                      subtitle: Text(
+                        c(
+                          'Her akşam 20:00 · Haftalık Passa: Pzt 10:00, Paz 19:00',
+                          'Every evening 20:00 · Weekly Passa: Mon 10:00, Sun 19:00',
                         ),
                       ),
-                    );
-                  }
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          c('Tercih kaydedilemedi.', 'Could not save preference.'),
-                        ),
+                      value: p.notification('daily'),
+                      onChanged: (v) async {
+                        try {
+                          if (!v) {
+                            await DailyReminders.disable(p);
+                          } else if (!await DailyReminders.enable(p) &&
+                              context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  c(
+                                    'Bildirim izni verilmedi. Telefon ayarlarından açabilirsin.',
+                                    'Notification permission was not granted. You can allow it in system settings.',
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  c(
+                                    'Tercih kaydedilemedi.',
+                                    'Could not save preference.',
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                    for (final row in [
+                      (
+                        'social',
+                        c('Arkadaşlar ve davetler', 'Friends & invitations'),
                       ),
-                    );
-                  }
-                }
-              },
-            ),
-            for (final row in [
-              ('social', c('Arkadaşlar ve davetler', 'Friends & invitations')),
-              ('rewards', c('Görevler ve ödüller', 'Missions & rewards')),
-            ])
-              SwitchListTile(
-                title: Text(row.$2),
-                value: p.notification(row.$1),
-                onChanged: (v) async {
-                  try {
-                    await p.setNotification(row.$1, v);
-                  } catch (_) {
-                    if (context.mounted)
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            c(
-                              'Tercih kaydedilemedi.',
-                              'Could not save preference.',
-                            ),
-                          ),
-                        ),
-                      );
-                  }
-                },
+                      ('rewards', c('Görevler ve ödüller', 'Missions & rewards')),
+                    ]) ...[
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      SwitchListTile(
+                        title: Text(row.$2),
+                        value: p.notification(row.$1),
+                        onChanged: (v) async {
+                          try {
+                            await p.setNotification(row.$1, v);
+                          } catch (_) {
+                            if (context.mounted)
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    c(
+                                      'Tercih kaydedilemedi.',
+                                      'Could not save preference.',
+                                    ),
+                                  ),
+                                ),
+                              );
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

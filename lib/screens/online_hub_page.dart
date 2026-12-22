@@ -12,6 +12,7 @@ import '../theme/ortak_saha_theme.dart';
 import '../widgets/pitch_tile.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../app/route_appearance.dart';
 import '../models/friend_models.dart';
 import 'friend_match_invites_section.dart';
@@ -120,169 +121,174 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
     if (linked) _listen();
     final me = _me;
     final elo = me == null ? null : '${groupedNumber(me.elo)} ELO';
-    return ListView(
-      key: const PageStorageKey('online'),
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-      children: [
-        if (!linked) ...[
-          _AccountGateCard(
-            onSignIn: () async {
-              await Navigator.of(context).push(
-                LinkballRoute(
-                  builder: (_) => const LinkballSignInPage(allowSkip: false),
-                  modern: true,
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: ListView(
+        key: const PageStorageKey('online'),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        children: [
+          if (!linked) ...[
+            _AccountGateCard(
+              onSignIn: () async {
+                await Navigator.of(context).push(
+                  LinkballRoute(
+                    builder: (_) => const LinkballSignInPage(allowSkip: false),
+                    modern: true,
+                  ),
+                );
+                if (mounted) setState(() {});
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+          HubHeroCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: HubPill(
+                    'CANLI ARENA',
+                    color: p.accent,
+                    background: p.background.withValues(alpha: .4),
+                    dot: true,
+                  ),
                 ),
-              );
-              if (mounted) setState(() {});
-            },
-          ),
-          const SizedBox(height: 16),
-        ],
-        HubHeroCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: HubPill(
-                  'CANLI ARENA',
-                  color: p.accent,
-                  background: p.background.withValues(alpha: .4),
-                  dot: true,
+                const SizedBox(height: 14),
+                Text('Dereceli 1v1 Düello', style: text.headlineSmall),
+                const SizedBox(height: 8),
+                Text(
+                  'Modunu seç, denk bir rakiple eşleş ve futbol bilginle kazan.',
+                  style: text.bodyMedium?.copyWith(color: p.muted),
                 ),
-              ),
-              const SizedBox(height: 14),
-              Text('Dereceli 1v1 Düello', style: text.headlineSmall),
-              const SizedBox(height: 8),
-              Text(
-                'Modunu seç, denk bir rakiple eşleş ve futbol bilginle kazan.',
-                style: text.bodyMedium?.copyWith(color: p.muted),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: p.background.withValues(alpha: .35),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: p.border),
-                ),
-                child: Row(
-                  children: [
-                    _OpponentMarker(
-                      icon: Icons.shield_outlined,
-                      label: me?.displayName ?? 'Sen',
-                      caption: elo,
-                      description: me == null
-                          ? 'Sen'
-                          : 'Sen: ${me.displayName}, $elo',
-                    ),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: p.background,
-                              border: Border.all(color: p.border),
-                            ),
-                            child: Text(
-                              'VS',
-                              style: text.titleSmall?.copyWith(
-                                color: p.limeInk,
-                                fontWeight: FontWeight.w800,
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: p.background.withValues(alpha: .35),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Row(
+                    children: [
+                      _OpponentMarker(
+                        icon: Icons.shield_outlined,
+                        label: me?.displayName ?? 'Sen',
+                        caption: elo,
+                        description: me == null
+                            ? 'Sen'
+                            : 'Sen: ${me.displayName}, $elo',
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: p.background,
+                                border: Border.all(color: p.border),
+                              ),
+                              child: Text(
+                                'VS',
+                                style: text.titleSmall?.copyWith(
+                                  color: p.limeInk,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text('DERECELİ', style: hubCaps(context)),
-                        ],
+                            const SizedBox(height: 4),
+                            Text('DERECELİ', style: hubCaps(context)),
+                          ],
+                        ),
                       ),
-                    ),
-                    const _OpponentMarker(
-                      icon: Icons.person_search_outlined,
-                      label: 'Rakip',
-                      description: 'Rakibin',
-                      waiting: true,
-                    ),
-                  ],
+                      const _OpponentMarker(
+                        icon: Icons.person_search_outlined,
+                        label: 'Rakip',
+                        description: 'Rakibin',
+                        waiting: true,
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(height: 16),
+                MatchdayActionButton(
+                  label: 'Hemen Eşleş',
+                  leadingIcon: Icons.sports_soccer_rounded,
+                  onPressed: () => _open(GameCatalog.onlineRanked),
+                ),
+              ],
+            ),
+          ),
+          HubSectionHeader(
+            'Arkadaşınla Sahaya Çık',
+            icon: Icons.groups_outlined,
+            trailing: Text('ÖZEL MAÇ', style: hubCaps(context)),
+          ),
+          PitchTileGrid(
+            children: [
+              _RoomCard(
+                icon: Icons.add_circle_outline_rounded,
+                title: 'Oda Kur',
+                message: 'Modu seç, özel oda aç ve kodunu arkadaşınla paylaş.',
+                action: 'Oda Aç',
+                onTap: () => _open(GameCatalog.onlineFriends),
               ),
-              const SizedBox(height: 16),
-              PitchAction(
-                label: 'Hemen Eşleş',
-                onPressed: () => _open(GameCatalog.onlineRanked),
+              _RoomCard(
+                icon: Icons.pin_outlined,
+                iconColor: p.limeInk,
+                title: 'Koda Katıl',
+                message: 'Arkadaşının modunu seç, oda kodunu girerek katıl.',
+                action: 'Kodu Gir',
+                onTap: () => _open(GameCatalog.onlineFriends),
               ),
             ],
           ),
-        ),
-        HubSectionHeader(
-          'Arkadaşınla Sahaya Çık',
-          icon: Icons.groups_outlined,
-          trailing: Text('ÖZEL MAÇ', style: hubCaps(context)),
-        ),
-        PitchTileGrid(
-          children: [
-            _RoomCard(
-              icon: Icons.add_circle_outline_rounded,
-              title: 'Oda Kur',
-              message: 'Modu seç, özel oda aç ve kodunu arkadaşınla paylaş.',
-              action: 'Oda Aç',
-              onTap: () => _open(GameCatalog.onlineFriends),
+          if (linked)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: FriendMatchInvitesSection(stream: _invites?.stream),
             ),
-            _RoomCard(
-              icon: Icons.pin_outlined,
-              iconColor: p.limeInk,
-              title: 'Koda Katıl',
-              message: 'Arkadaşının modunu seç, oda kodunu girerek katıl.',
-              action: 'Kodu Gir',
-              onTap: () => _open(GameCatalog.onlineFriends),
-            ),
-          ],
-        ),
-        if (linked)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: FriendMatchInvitesSection(stream: _invites?.stream),
-          ),
-        const SizedBox(height: 16),
-        PitchTileGrid(
-          children: [
-            PitchTile(
-              title: 'Liderlik Tablosu',
-              description: 'Dereceli sıralamada yerini gör.',
-              caption: 'Sıralama',
-              countLabel: 'ELO',
-              icon: Icons.emoji_events_outlined,
-              onTap: () => _open(_leaderboard),
-            ),
-            PitchTile(
-              title: 'Arkadaşlar',
-              description: switch (_friendList) {
-                final list? =>
-                  '${list.length} arkadaşın var. İsteklerini yönet.',
-                null => 'Arkadaş ekle, isteklerini yönet.',
-              },
-              caption: _requests > 0 ? '$_requests yeni istek' : 'Listeyi aç',
-              countLabel: 'SOSYAL',
-              icon: Icons.people_outline_rounded,
-              footerColor: p.limeInk,
-              onTap: () => _open(_friends),
-            ),
-          ],
-        ),
-        if (!linked) ...[
           const SizedBox(height: 16),
-          PitchRow(
-            title: 'Şimdilik botla oyna',
-            subtitle: 'Hesap gerekmez · ${GameCatalog.vsBot.subtitle}',
-            icon: GameCatalog.vsBot.icon,
-            onTap: () => _open(GameCatalog.vsBot),
+          PitchTileGrid(
+            children: [
+              PitchTile(
+                title: 'Liderlik Tablosu',
+                description: 'Dereceli sıralamada yerini gör.',
+                caption: 'Sıralama',
+                countLabel: 'ELO',
+                icon: Icons.emoji_events_outlined,
+                onTap: () => _open(_leaderboard),
+              ),
+              PitchTile(
+                title: 'Arkadaşlar',
+                description: switch (_friendList) {
+                  final list? =>
+                    '${list.length} arkadaşın var. İsteklerini yönet.',
+                  null => 'Arkadaş ekle, isteklerini yönet.',
+                },
+                caption: _requests > 0 ? '$_requests yeni istek' : 'Listeyi aç',
+                countLabel: 'SOSYAL',
+                icon: Icons.people_outline_rounded,
+                footerColor: p.limeInk,
+                onTap: () => _open(_friends),
+              ),
+            ],
           ),
+          if (!linked) ...[
+            const SizedBox(height: 16),
+            PitchRow(
+              title: 'Şimdilik botla oyna',
+              subtitle: 'Hesap gerekmez · ${GameCatalog.vsBot.subtitle}',
+              icon: GameCatalog.vsBot.icon,
+              onTap: () => _open(GameCatalog.vsBot),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -360,7 +366,9 @@ class _RoomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return PitchPanel(
+      accentColor: iconColor ?? p.accent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -382,8 +390,17 @@ class _RoomCard extends StatelessWidget {
           OutlinedButton(
             style: OutlinedButton.styleFrom(
               foregroundColor: p.text,
-              backgroundColor: p.raised,
-              side: BorderSide(color: p.border),
+              backgroundColor: dark
+                  ? const Color(0xFF0F1D26).withValues(alpha: 0.86)
+                  : p.surface.withValues(alpha: 0.94),
+              side: BorderSide(
+                color: (iconColor ?? p.accent).withValues(
+                  alpha: dark ? 0.42 : 0.34,
+                ),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
@@ -419,6 +436,7 @@ class _OpponentMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       label: description,
       child: ExcludeSemantics(
@@ -429,9 +447,13 @@ class _OpponentMarker extends StatelessWidget {
               height: 52,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                color: waiting ? p.raised : p.tint,
+                color: dark
+                    ? const Color(0xFF10202A).withValues(alpha: 0.88)
+                    : (waiting ? p.raised : p.tint),
                 border: Border.all(
-                  color: waiting ? p.border : p.accent.withValues(alpha: .6),
+                  color: waiting
+                      ? (dark ? Colors.white.withValues(alpha: 0.14) : p.border)
+                      : p.accent.withValues(alpha: .65),
                   width: waiting ? 1 : 1.5,
                 ),
               ),

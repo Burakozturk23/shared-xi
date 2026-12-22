@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/manager_formation.dart';
 import '../models/manager_rating.dart';
 import '../models/manager_season.dart';
@@ -80,7 +81,7 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
     }
     if (chooseFormation || formation == null) {
       formation = await Navigator.of(context).push<ManagerFormation>(
-        MaterialPageRoute(
+        LinkballRoute(
           builder: (_) => ClubManagerFormationPage(
             difficulty: widget.difficulty,
             careerBudget: c.budgetLink,
@@ -91,7 +92,7 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
     }
     if (!mounted || formation == null) return;
     await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
+      LinkballRoute(
         builder: (_) => ClubManagerSquadPage(
           difficulty: widget.difficulty,
           formation: formation!,
@@ -105,7 +106,7 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
 
   Future<void> _transfer() => _act(() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      LinkballRoute<void>(
         builder: (_) => ClubManagerTransferPage(
           difficulty: widget.difficulty,
           store: _store,
@@ -322,7 +323,7 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
           icon: Icons.history_rounded,
           subtitle: '${c.archivedSeasons.length} kayıt',
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
+            LinkballRoute<void>(
               builder: (_) => _ManagerArchivePage(seasons: c.archivedSeasons),
             ),
           ),

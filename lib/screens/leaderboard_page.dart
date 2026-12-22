@@ -11,6 +11,7 @@ import '../widgets/cosmetic_frame.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/season_rules_sheet.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'sign_in_page.dart';
 
 class LeaderboardPage extends StatefulWidget {
@@ -125,69 +126,77 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Liderlik Tablosu'),
-      actions: [
-        IconButton(
-          key: const ValueKey('leaderboard-season-rules-btn'),
-          tooltip: 'Sezon nasıl işler?',
-          onPressed: () => showSeasonRulesSheet(
-            context,
-            currentElo: _knownElo,
-            currentTier: _knownTier,
-            now: _now,
+  Widget build(BuildContext context) => StadiumBackdrop(
+    variant: StadiumBackdropVariant.hub,
+    showPitchLines: false,
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Liderlik Tablosu'),
+        actions: [
+          IconButton(
+            key: const ValueKey('leaderboard-season-rules-btn'),
+            tooltip: 'Sezon nasıl işler?',
+            onPressed: () => showSeasonRulesSheet(
+              context,
+              currentElo: _knownElo,
+              currentTier: _knownTier,
+              now: _now,
+            ),
+            icon: const Icon(Icons.info_outline_rounded),
           ),
-          icon: const Icon(Icons.info_outline_rounded),
-        ),
-      ],
-      bottom: TabBar(
-        isScrollable: MediaQuery.textScalerOf(context).scale(14) > 18,
-        controller: _tabs,
-        tabs: const [
-          Tab(text: 'Günlük'),
-          Tab(text: 'Haftalık'),
-          Tab(text: 'Genel · Elo'),
         ],
+        bottom: TabBar(
+          isScrollable: MediaQuery.textScalerOf(context).scale(14) > 18,
+          controller: _tabs,
+          tabs: const [
+            Tab(text: 'Günlük'),
+            Tab(text: 'Haftalık'),
+            Tab(text: 'Genel · Elo'),
+          ],
+        ),
       ),
-    ),
-    body: SafeArea(
-      child: FutureBuilder<void>(
-        future: _ready,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return ListView(
-              padding: const EdgeInsets.all(24),
+      body: SafeArea(
+        child: FutureBuilder<void>(
+          future: _ready,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  SocialNotice(
+                    title: 'Sıralamaya bağlanılamadı',
+                    message: 'Bağlantını kontrol edip yeniden dene.',
+                    icon: Icons.cloud_off_outlined,
+                    onAction: _retry,
+                  ),
+                ],
+              );
+            }
+            return TabBarView(
+              controller: _tabs,
               children: [
-                SocialNotice(
-                  title: 'Sıralamaya bağlanılamadı',
-                  message: 'Bağlantını kontrol edip yeniden dene.',
-                  icon: Icons.cloud_off_outlined,
-                  onAction: _retry,
-                ),
+                for (final scope in LeaderboardScope.values)
+                  _Board(
+                    key: ValueKey(scope),
+                    scope: scope,
+                    day: _day,
+                    stream: _streams[scope]!,
+                    gateway: widget.gateway,
+                    onRetry: () => _refresh(scope),
+                    onOpenSignIn: _openSignIn,
+                    onMyEntrySeen: (e) => _reportMyEntry(scope, e),
+                  ),
               ],
             );
-          }
-          return TabBarView(
-            controller: _tabs,
-            children: [
-              for (final scope in LeaderboardScope.values)
-                _Board(
-                  key: ValueKey(scope),
-                  scope: scope,
-                  day: _day,
-                  stream: _streams[scope]!,
-                  gateway: widget.gateway,
-                  onRetry: () => _refresh(scope),
-                  onOpenSignIn: _openSignIn,
-                  onMyEntrySeen: (e) => _reportMyEntry(scope, e),
-                ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     ),
   );
@@ -522,10 +531,12 @@ class _TierFilterStrip extends StatelessWidget {
           : RankedTierPalette.of(tier, p, dark: dark);
       final bg = active
           ? (palette?.surface ?? p.tint)
-          : p.surface;
+          : (dark
+                ? const Color(0xFF131F26).withValues(alpha: 0.84)
+                : p.surface.withValues(alpha: 0.92));
       final border = active
           ? (palette?.primary ?? p.accent)
-          : p.border;
+          : (dark ? Colors.white.withValues(alpha: 0.14) : p.border);
       final fg = active ? (palette?.foreground ?? p.accent) : p.muted;
 
       return Material(
@@ -571,8 +582,14 @@ class _TierFilterStrip extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       decoration: BoxDecoration(
-        color: p.background,
-        border: Border(bottom: BorderSide(color: p.border)),
+        color: dark
+            ? const Color(0xFF0C151B).withValues(alpha: 0.72)
+            : p.surface.withValues(alpha: 0.82),
+        border: Border(
+          bottom: BorderSide(
+            color: dark ? Colors.white.withValues(alpha: 0.10) : p.border,
+          ),
+        ),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -624,15 +641,25 @@ class _PinnedMyRankBar extends StatelessWidget {
         MediaQuery.sizeOf(context).width < 360 ||
         MediaQuery.textScalerOf(context).scale(10) > 13;
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       key: const ValueKey('leaderboard-pinned-my-rank'),
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(tight ? 12 : 16, 10, tight ? 12 : 16, 12),
       decoration: BoxDecoration(
-        color: p.surface,
+        color: dark
+            ? const Color(0xFF0F1B22).withValues(alpha: 0.94)
+            : p.surface.withValues(alpha: 0.96),
         border: Border(
-          top: BorderSide(color: p.accent.withValues(alpha: 0.45), width: 1.2),
+          top: BorderSide(color: p.accent.withValues(alpha: 0.55), width: 1.3),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.42 : 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: isGuest
           ? Row(
@@ -810,78 +837,124 @@ class _PodiumCard extends StatelessWidget {
     };
     final tier = RankedTier.forLeaderboardValue(entry.value, scope);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        decoration: BoxDecoration(
-          color: champion ? medalColor.withValues(alpha: dark ? 0.10 : 0.07) : p.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: champion ? medalColor.withValues(alpha: 0.7) : p.border,
-            width: champion ? 1.4 : 1,
-          ),
+    return Container(
+      decoration: BoxDecoration(
+        color: dark
+            ? const Color(0xFF131F26).withValues(alpha: 0.88)
+            : p.surface.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: medalColor.withValues(alpha: champion ? 0.78 : (dark ? 0.50 : 0.36)),
+          width: champion ? 1.5 : 1.15,
         ),
-        child: Column(
+        boxShadow: [
+          BoxShadow(
+            color: (champion ? medalColor : Colors.black).withValues(
+              alpha: champion ? (dark ? 0.24 : 0.14) : (dark ? 0.30 : 0.06),
+            ),
+            blurRadius: champion ? 18 : 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
           children: [
-            // Thin Ortak Saha metallic top ribbon for top 3 (gold / silver / bronze).
-            Container(height: 3, color: medalColor),
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: champion ? 16 : 12,
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    '#${entry.rank}',
-                    style: text.labelLarge?.copyWith(
-                      color: medalColor,
-                      fontWeight: FontWeight.w900,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0.0, -1.0),
+                      radius: 1.2,
+                      colors: [
+                        medalColor.withValues(
+                          alpha: champion
+                              ? (dark ? 0.22 : 0.12)
+                              : (dark ? 0.14 : 0.07),
+                        ),
+                        Colors.transparent,
+                      ],
                     ),
                   ),
-                  if (champion)
-                    Text('ZİRVE', style: hubCaps(context, color: medalColor)),
-                  const SizedBox(height: 8),
-                  CosmeticAvatarFrame(
-                    avatarId: entry.avatarId ?? 'starter_ball',
-                    frameId: entry.frameId ?? '',
-                    radius: champion ? 24 : 21,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    entry.displayName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: text.titleSmall,
-                  ),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: RankedTierBadge(tier: tier, compact: true),
-                  ),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      groupedNumber(entry.value),
-                      style: (champion ? text.titleLarge : text.titleMedium)
-                          ?.copyWith(
-                            color: champion ? p.limeInk : p.accent,
-                            fontWeight: FontWeight.w900,
-                          ),
+                ),
+              ),
+            ),
+            Column(
+              children: [
+                // Thin Ortak Saha metallic top ribbon for top 3 (gold / silver / bronze).
+                Container(
+                  height: 3.5,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        medalColor.withValues(alpha: 0.65),
+                        medalColor,
+                        medalColor.withValues(alpha: 0.65),
+                      ],
                     ),
                   ),
-                  Text(
-                    _unit(scope),
-                    style: text.labelSmall?.copyWith(color: p.muted),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: champion ? 16 : 12,
                   ),
-                  if (isMe) ...[
-                    const SizedBox(height: 6),
-                    const SocialStatus('Sen'),
-                  ],
-                ],
-              ),
+                  child: Column(
+                    children: [
+                      Text(
+                        '#${entry.rank}',
+                        style: text.labelLarge?.copyWith(
+                          color: medalColor,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      if (champion)
+                        Text('ZİRVE', style: hubCaps(context, color: medalColor)),
+                      const SizedBox(height: 8),
+                      CosmeticAvatarFrame(
+                        avatarId: entry.avatarId ?? 'starter_ball',
+                        frameId: entry.frameId ?? '',
+                        radius: champion ? 24 : 21,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        entry.displayName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: text.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: RankedTierBadge(tier: tier, compact: true),
+                      ),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          groupedNumber(entry.value),
+                          style: (champion ? text.titleLarge : text.titleMedium)
+                              ?.copyWith(
+                                color: champion ? p.limeInk : p.accent,
+                                fontWeight: FontWeight.w900,
+                              ),
+                        ),
+                      ),
+                      Text(
+                        _unit(scope),
+                        style: text.labelSmall?.copyWith(color: p.muted),
+                      ),
+                      if (isMe) ...[
+                        const SizedBox(height: 6),
+                        const SocialStatus('Sen'),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -922,15 +995,28 @@ class _RankRow extends StatelessWidget {
           ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
           : const EdgeInsets.fromLTRB(12, 11, 14, 11),
       decoration: BoxDecoration(
-        color: isMe ? p.tint : p.surface,
+        color: isMe
+            ? (dark
+                  ? const Color(0xFF15292E).withValues(alpha: 0.90)
+                  : p.tint)
+            : (dark
+                  ? const Color(0xFF131F26).withValues(alpha: 0.85)
+                  : p.surface.withValues(alpha: 0.95)),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isMe
-              ? p.accent.withValues(alpha: .6)
+              ? p.accent.withValues(alpha: .65)
               : entry.rank <= 3
-              ? rankAccent.withValues(alpha: .45)
-              : p.border,
+              ? rankAccent.withValues(alpha: .55)
+              : (dark ? Colors.white.withValues(alpha: 0.12) : p.border),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.24 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [

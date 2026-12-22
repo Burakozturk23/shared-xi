@@ -4,6 +4,7 @@ import '../app/app_feedback.dart';
 import '../app/bot_game_catalog.dart';
 import '../app/route_appearance.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_mode_card.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/pitch_tile.dart';
@@ -22,6 +23,7 @@ class VsBotModeSelectionPage extends StatelessWidget {
     BuildContext context,
     BotGameDefinition game, {
     String? badge,
+    String? assetPath,
     bool featured = false,
     bool accentFooter = true,
   }) => BotModeCard(
@@ -30,6 +32,7 @@ class VsBotModeSelectionPage extends StatelessWidget {
     icon: game.entry.icon,
     tags: game.tags,
     badge: badge,
+    assetPath: assetPath,
     featured: featured,
     fillHeight: !featured,
     accentFooter: accentFooter,
@@ -39,13 +42,23 @@ class VsBotModeSelectionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: const Text('Botla oyna'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: p.border),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: dark
+                ? Colors.white.withValues(alpha: 0.08)
+                : p.border.withValues(alpha: 0.6),
+          ),
         ),
       ),
       body: SafeArea(
@@ -123,27 +136,40 @@ class VsBotModeSelectionPage extends StatelessWidget {
               BotGameCatalog.loto,
               featured: true,
               badge: 'SÜRELİ',
+              assetPath: kArenaJeModeLotoAsset,
             ),
             const SizedBox(height: 16),
             PitchTileGrid(
               children: [
-                _card(context, BotGameCatalog.teamRace, badge: 'DÜELLO'),
+                _card(
+                  context,
+                  BotGameCatalog.teamRace,
+                  badge: 'DÜELLO',
+                  assetPath: kArenaJeModeDuelAsset,
+                ),
                 BotModeCard(
                   title: 'Grid',
                   subtitle: 'Klasik, Tersten veya Rastgele Grid ile yarış.',
                   icon: Icons.grid_view_rounded,
                   tags: const ['3 oyun türü', 'Sıra tabanlı'],
                   badge: 'KLASİK',
+                  assetPath: kArenaJeModeGridAsset,
                   fillHeight: true,
                   accentFooter: false,
                   onTap: () =>
                       _open(context, const VsBotGridModeSelectionPage()),
                 ),
-                _card(context, BotGameCatalog.cinko, badge: 'STRATEJİ'),
+                _card(
+                  context,
+                  BotGameCatalog.cinko,
+                  badge: 'STRATEJİ',
+                  assetPath: kArenaJeModeCinkoAsset,
+                ),
                 _card(
                   context,
                   BotGameCatalog.five,
                   badge: 'KULÜP',
+                  assetPath: kArenaJeHudCrestAsset,
                   accentFooter: false,
                 ),
               ],

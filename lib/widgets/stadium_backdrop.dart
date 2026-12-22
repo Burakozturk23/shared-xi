@@ -62,7 +62,8 @@ class StadiumBackdrop extends StatelessWidget {
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => fallbackBrand,
     );
-    if (activeVariant == StadiumBackdropVariant.arena) {
+    if (activeVariant == StadiumBackdropVariant.arena ||
+        activeVariant == StadiumBackdropVariant.hub) {
       return Image.asset(
         kArenaJeTunnelBgAsset,
         fit: BoxFit.cover,
@@ -126,9 +127,9 @@ class StadiumBackdrop extends StatelessWidget {
             ],
       StadiumBackdropVariant.hub => dark
           ? [
-              p.stadiumTop.withValues(alpha: 0.76),
-              p.background.withValues(alpha: 0.64),
-              p.pitchTurf.withValues(alpha: 0.80),
+              p.stadiumTop.withValues(alpha: 0.72),
+              p.background.withValues(alpha: 0.58),
+              p.pitchTurf.withValues(alpha: 0.76),
             ]
           : [
               p.stadiumTop.withValues(alpha: 0.88),
@@ -575,8 +576,13 @@ class MatchdayGlassCard extends StatelessWidget {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(borderRadius);
-    final effectiveBorder = borderColor ?? p.border;
-    final effectiveBg = backgroundColor ?? p.glass;
+    final effectiveBorder = borderColor ??
+        (dark ? Colors.white.withValues(alpha: 0.14) : p.border);
+    final effectiveBg =
+        backgroundColor ??
+        (dark
+            ? const Color(0xFF131F26).withValues(alpha: 0.86)
+            : p.surface.withValues(alpha: 0.94));
 
     final shadows = <BoxShadow>[
       if (glowColor != null)
@@ -602,20 +608,50 @@ class MatchdayGlassCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0.0, 0.28, 1.0],
-              colors: [
-                Colors.white.withValues(alpha: dark ? 0.06 : 0.35),
-                Colors.transparent,
-                Colors.black.withValues(alpha: dark ? 0.12 : 0.02),
-              ],
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.28, 1.0],
+                      colors: [
+                        Colors.white.withValues(alpha: dark ? 0.06 : 0.35),
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: dark ? 0.14 : 0.02),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          child: Padding(padding: padding, child: child),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 1.3,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        (glowColor ?? Colors.white).withValues(
+                          alpha: dark ? 0.42 : 0.26,
+                        ),
+                        Colors.white.withValues(alpha: dark ? 0.26 : 0.45),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(padding: padding, child: child),
+          ],
         ),
       ),
     );

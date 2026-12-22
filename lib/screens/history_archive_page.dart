@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/history_record.dart';
 import '../services/history/history_repository.dart';
 
@@ -12,7 +13,7 @@ class HistoryArchiveButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Maç ve kadro arşivi',
     icon: const Icon(Icons.history),
-    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+    onPressed: () => Navigator.of(context).push(LinkballRoute<void>(
       builder: (_) => HistoryArchivePage(initialScope: scope),
     )),
   );
@@ -70,7 +71,7 @@ class _HistoryArchivePageState extends State<HistoryArchivePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Futbol arşivi'), actions: [IconButton(tooltip: 'Seçili 37 maç', icon: const Icon(Icons.bookmarks_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HistorySelectionPage(repository: _repository))))]),
+    appBar: AppBar(title: const Text('Futbol arşivi'), actions: [IconButton(tooltip: 'Seçili 37 maç', icon: const Icon(Icons.bookmarks_outlined), onPressed: () => Navigator.of(context).push(LinkballRoute<void>(builder: (_) => HistorySelectionPage(repository: _repository))))]),
     body: SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: TextField(
         controller: _search, onChanged: (_) => _changed(),
@@ -113,7 +114,7 @@ class _HistoryArchivePageState extends State<HistoryArchivePage> {
             title: Text(record.title),
             subtitle: Text(_squads ? record.text('context') : '${record.text('date')} · ${record.text('competition')}\n${record.score}${record.conflicted ? ' · Kaynaklar çelişiyor' : ''}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HistoryDetailPage(id: record.id, squads: _squads, repository: _repository))),
+            onTap: () => Navigator.of(context).push(LinkballRoute<void>(builder: (_) => HistoryDetailPage(id: record.id, squads: _squads, repository: _repository))),
           ));
         },
       )),
@@ -235,7 +236,7 @@ class _HistorySelectionPageState extends State<HistorySelectionPage> {
           title: Text(record.text('title')),
           subtitle: Text('${record.text('date')} · ${record.has('match_id') ? 'Arşiv sonucu mevcut' : 'Yalnızca katalog kaydı'} · ${record.number('lineup_entries') > 0 ? '${record.number('lineup_entries')} kadro kaydı' : 'İlk 11 yok'}'),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HistoryDetailPage(id: record.id, squads: false, selection: true, repository: widget.repository))),
+          onTap: () => Navigator.of(context).push(LinkballRoute<void>(builder: (_) => HistoryDetailPage(id: record.id, squads: false, selection: true, repository: widget.repository))),
         )),
       ]);
     }),

@@ -1,10 +1,14 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/community_models.dart';
 import '../services/social/social_gateways.dart';
+import '../theme/ortak_saha_theme.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'friends_page.dart';
 import 'leaderboard_page.dart';
 import 'social_safety_center_page.dart';
@@ -142,23 +146,31 @@ class _CommunityCenterPageState extends State<CommunityCenterPage>
   }
 
   void _open(Widget page) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+      Navigator.of(context).push(LinkballRoute<void>(builder: (_) => page));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Topluluk Merkezi'),
-      bottom: TabBar(
-        isScrollable: MediaQuery.textScalerOf(context).scale(14) > 18,
-        controller: _tabs,
-        tabs: const [
-          Tab(text: 'Merkez'),
-          Tab(text: 'Taleplerim'),
-        ],
+  Widget build(BuildContext context) => StadiumBackdrop(
+    variant: StadiumBackdropVariant.hub,
+    showPitchLines: false,
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Topluluk Merkezi'),
+        bottom: TabBar(
+          isScrollable: MediaQuery.textScalerOf(context).scale(14) > 18,
+          controller: _tabs,
+          tabs: const [
+            Tab(text: 'Merkez'),
+            Tab(text: 'Taleplerim'),
+          ],
+        ),
       ),
-    ),
-    body: SafeArea(
-      child: TabBarView(controller: _tabs, children: [_compose(), _history()]),
+      body: SafeArea(
+        child: TabBarView(controller: _tabs, children: [_compose(), _history()]),
+      ),
     ),
   );
 
@@ -214,69 +226,68 @@ class _CommunityCenterPageState extends State<CommunityCenterPage>
             ),
         ],
       ),
-      const SizedBox(height: 20),
-      Form(
-        key: _form,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              key: const ValueKey('community-subject'),
-              controller: _subject,
-              enabled: !_sending,
-              maxLength: 80,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Konu',
-                hintText: 'Kısaca ne hakkında yazıyorsun?',
+      const SizedBox(height: 16),
+      MatchdayVipPanel(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                key: const ValueKey('community-subject'),
+                controller: _subject,
+                enabled: !_sending,
+                maxLength: 80,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Konu',
+                  hintText: 'Kısaca ne hakkında yazıyorsun?',
+                ),
+                validator: (v) =>
+                    (v?.trim().length ?? 0) < 4 ? 'En az 4 karakter yaz.' : null,
               ),
-              validator: (v) =>
-                  (v?.trim().length ?? 0) < 4 ? 'En az 4 karakter yaz.' : null,
-            ),
-            if (_contextField) ...[
+              if (_contextField) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _mode,
+                  enabled: !_sending,
+                  maxLength: 64,
+                  decoration: const InputDecoration(
+                    labelText: 'Oyun modu veya ekran (isteğe bağlı)',
+                    hintText: 'Örn. Ortak oyuncu keşfi',
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               TextFormField(
-                controller: _mode,
+                key: const ValueKey('community-message'),
+                controller: _message,
                 enabled: !_sending,
-                maxLength: 64,
-                decoration: const InputDecoration(
-                  labelText: 'Oyun modu veya ekran (isteğe bağlı)',
-                  hintText: 'Örn. Ortak oyuncu keşfi',
+                minLines: 4,
+                maxLines: 8,
+                maxLength: 2000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: 'Mesaj',
+                  alignLabelWithHint: true,
+                  hintText: _category == CommunityRequestCategory.bugReport
+                      ? 'Ne yaptın, ne olmasını bekledin ve ne oldu?'
+                      : 'Fikrini veya ihtiyacını bize anlat.',
                 ),
+                validator: (v) => (v?.trim().length ?? 0) < 10
+                    ? 'En az 10 karakter yaz.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              MatchdayActionButton(
+                busy: _sending,
+                onPressed: _sending ? null : _submit,
+                leadingIcon: Icons.send_rounded,
+                label: _sending ? 'Gönderiliyor…' : 'Talebi gönder',
               ),
             ],
-            const SizedBox(height: 8),
-            TextFormField(
-              key: const ValueKey('community-message'),
-              controller: _message,
-              enabled: !_sending,
-              minLines: 4,
-              maxLines: 8,
-              maxLength: 2000,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: 'Mesaj',
-                alignLabelWithHint: true,
-                hintText: _category == CommunityRequestCategory.bugReport
-                    ? 'Ne yaptın, ne olmasını bekledin ve ne oldu?'
-                    : 'Fikrini veya ihtiyacını bize anlat.',
-              ),
-              validator: (v) => (v?.trim().length ?? 0) < 10
-                  ? 'En az 10 karakter yaz.'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _sending ? null : _submit,
-              icon: _sending
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.send_rounded),
-              label: Text(_sending ? 'Gönderiliyor…' : 'Talebi gönder'),
-            ),
-          ],
+          ),
         ),
       ),
       const SizedBox(height: 16),
@@ -422,39 +433,42 @@ class _CommunityCenterPageState extends State<CommunityCenterPage>
   void _detail(CommunityRequest r) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (context) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .8,
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SocialStatus(r.status.label, complete: !_active(r)),
-            const SizedBox(height: 16),
-            Text(r.subject, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text('${r.category.label} · ${socialDate(r.createdAt)}'),
-            if (r.modeId.isNotEmpty) ...[
+    backgroundColor: Colors.transparent,
+    showDragHandle: false,
+    builder: (context) => MatchdaySheetFrame(
+      accentColor: PitchColors.of(context).accent,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .8,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 6, 24, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SocialStatus(r.status.label, complete: !_active(r)),
+              const SizedBox(height: 16),
+              Text(r.subject, style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 8),
-              Text(r.modeId),
+              Text('${r.category.label} · ${socialDate(r.createdAt)}'),
+              if (r.modeId.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(r.modeId),
+              ],
+              const SizedBox(height: 20),
+              SelectableText(r.message),
+              const SizedBox(height: 20),
+              Text(
+                'Son güncelleme: ${socialDate(r.updatedAt)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              SelectableText(
+                'Talep no: ${r.submissionId}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
-            const SizedBox(height: 20),
-            SelectableText(r.message),
-            const SizedBox(height: 20),
-            Text(
-              'Son güncelleme: ${socialDate(r.updatedAt)}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            SelectableText(
-              'Talep no: ${r.submissionId}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+          ),
         ),
       ),
     ),

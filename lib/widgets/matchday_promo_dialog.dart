@@ -12,6 +12,7 @@ class MatchdayPromoDialog extends StatelessWidget {
     this.subtitle,
     this.ribbonLabel,
     this.heroIcon,
+    this.heroAsset,
     this.accentColor,
     this.topTrailing,
     this.showCloseButton = true,
@@ -24,6 +25,7 @@ class MatchdayPromoDialog extends StatelessWidget {
   final String? subtitle;
   final String? ribbonLabel;
   final IconData? heroIcon;
+  final String? heroAsset;
   final Color? accentColor;
   final Widget? topTrailing;
   final bool showCloseButton;
@@ -38,9 +40,11 @@ class MatchdayPromoDialog extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final accent = accentColor ?? p.gold;
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final hasBadge = heroIcon != null || ribbonLabel != null;
-    final badgeTopOffset = hasBadge ? 22.0 : 0.0;
-    final modalBackground = dark ? const Color(0xF2101C18) : p.surface;
+    final hasBadge = heroAsset != null || heroIcon != null || ribbonLabel != null;
+    final badgeTopOffset = hasBadge ? 24.0 : 0.0;
+    final modalBackground = dark
+        ? const Color(0xFF131F26).withValues(alpha: 0.94)
+        : p.surface.withValues(alpha: 0.98);
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -68,12 +72,28 @@ class MatchdayPromoDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
+                      height: 2.5,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            PitchColors.goldBright.withValues(
+                              alpha: dark ? 0.92 : 0.72,
+                            ),
+                            PitchColors.lime.withValues(
+                              alpha: dark ? 0.82 : 0.65,
+                            ),
+                            p.accent.withValues(alpha: dark ? 0.92 : 0.72),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            accent.withValues(alpha: dark ? 0.22 : 0.12),
+                            accent.withValues(alpha: dark ? 0.20 : 0.11),
                             Colors.transparent,
                           ],
                         ),
@@ -162,6 +182,7 @@ class MatchdayPromoDialog extends StatelessWidget {
                 child: IgnorePointer(
                   child: _TopCrestBadge(
                     icon: heroIcon,
+                    assetPath: heroAsset,
                     ribbonLabel: ribbonLabel,
                     accent: accent,
                     dark: dark,
@@ -217,12 +238,14 @@ class _CloseCircleButton extends StatelessWidget {
 class _TopCrestBadge extends StatelessWidget {
   const _TopCrestBadge({
     required this.icon,
+    required this.assetPath,
     required this.ribbonLabel,
     required this.accent,
     required this.dark,
   });
 
   final IconData? icon;
+  final String? assetPath;
   final String? ribbonLabel;
   final Color accent;
   final bool dark;
@@ -230,33 +253,51 @@ class _TopCrestBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
-    if (icon != null && ribbonLabel == null) {
+    if ((assetPath != null || icon != null) && ribbonLabel == null) {
       return Container(
-        width: 48,
-        height: 48,
+        width: 52,
+        height: 52,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              PitchColors.goldBright,
-              dark ? p.gold : const Color(0xFFD99A1E),
-            ],
+            colors: dark
+                ? [const Color(0xFF1E323C), const Color(0xFF0E1A21)]
+                : [PitchColors.goldBright, const Color(0xFFD99A1E)],
           ),
           border: Border.all(
-            color: dark ? p.stadiumTop : Colors.white,
-            width: 2.5,
+            color: dark ? PitchColors.goldBright.withValues(alpha: 0.85) : Colors.white,
+            width: 2.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: accent.withValues(alpha: 0.36),
-              blurRadius: 12,
+              color: accent.withValues(alpha: 0.40),
+              blurRadius: 14,
               offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Icon(icon, size: 24, color: PitchColors.onAction),
+        child: Center(
+          child: assetPath != null
+              ? Image.asset(
+                  assetPath!,
+                  width: 32,
+                  height: 32,
+                  cacheWidth: 128,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => Icon(
+                    icon ?? Icons.card_giftcard_rounded,
+                    size: 24,
+                    color: dark ? PitchColors.goldBright : PitchColors.onAction,
+                  ),
+                )
+              : Icon(
+                  icon,
+                  size: 24,
+                  color: dark ? PitchColors.goldBright : PitchColors.onAction,
+                ),
+        ),
       );
     }
 

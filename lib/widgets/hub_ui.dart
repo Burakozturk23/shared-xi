@@ -67,38 +67,62 @@ class HubPill extends StatelessWidget {
   final bool dot;
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 26),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (dot) ...[
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-        ],
-        if (icon != null) ...[
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-        ],
-        Flexible(
-          child: Text(
-            label,
-            style: hubCaps(context, color: color),
-            overflow: TextOverflow.ellipsis,
-          ),
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = dark
+        ? Color.alphaBlend(
+            background.withValues(alpha: 0.42),
+            const Color(0xFF152530).withValues(alpha: 0.82),
+          )
+        : background;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 26),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: color.withValues(alpha: dark ? 0.36 : 0.24),
+          width: 1,
         ),
-      ],
-    ),
-  );
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dot) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                boxShadow: dark
+                    ? [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.65),
+                          blurRadius: 6,
+                        ),
+                      ]
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: hubCaps(context, color: color),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class HubIconBox extends StatelessWidget {
@@ -116,15 +140,70 @@ class HubIconBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tone = color ?? p.accent;
+    final radius = BorderRadius.circular(size * .29);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: background ?? p.raised,
-        borderRadius: BorderRadius.circular(size * .29),
-        border: Border.all(color: p.border),
+        color: dark
+            ? Color.alphaBlend(
+                (background ?? tone.withValues(alpha: 0.10)).withValues(
+                  alpha: 0.45,
+                ),
+                const Color(0xFF12212B).withValues(alpha: 0.88),
+              )
+            : (background ?? p.raised),
+        borderRadius: radius,
+        gradient: RadialGradient(
+          center: const Alignment(0, -0.35),
+          radius: 0.95,
+          colors: [
+            tone.withValues(alpha: dark ? 0.24 : 0.14),
+            Colors.transparent,
+          ],
+        ),
+        border: Border.all(
+          color: tone.withValues(alpha: dark ? 0.36 : 0.26),
+          width: 1.05,
+        ),
+        boxShadow: dark
+            ? [
+                BoxShadow(
+                  color: tone.withValues(alpha: 0.14),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
       ),
-      child: Icon(icon, size: size / 2, color: color ?? p.accent),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (dark)
+            Positioned(
+              left: 4,
+              right: 4,
+              top: 0,
+              height: 1.2,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        Colors.white.withValues(alpha: 0.34),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Icon(icon, size: size / 2, color: tone),
+        ],
+      ),
     );
   }
 }
@@ -177,8 +256,8 @@ class HubNote extends StatelessWidget {
   );
 }
 
-/// Hero atmosphere: cyan tint to pitch surface with a 40% cyan hairline.
-/// An [accent] (e.g. [hubAmber] for stories) recolours the glow and edge.
+/// Hero atmosphere: Option D VIP smoky glass surface with thin top sheen
+/// and an optional [accent] (e.g. [hubAmber] for stories) glow.
 class HubHeroCard extends StatelessWidget {
   const HubHeroCard({
     super.key,
@@ -196,37 +275,321 @@ class HubHeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final tone = accent;
-    return Material(
-      color: dark ? p.glass : Colors.transparent,
-      shape: RoundedRectangleBorder(
+    final tone = accent ?? p.accent;
+    final baseGlass = dark
+        ? const Color(0xFF0E1B24).withValues(alpha: 0.88)
+        : p.surface.withValues(alpha: 0.95);
+
+    return Container(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: (tone ?? p.accent).withValues(alpha: .4)),
+        color: baseGlass,
+        border: Border.all(
+          color: tone.withValues(alpha: dark ? 0.48 : 0.34),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (dark ? Colors.black : tone).withValues(
+              alpha: dark ? 0.36 : 0.08,
+            ),
+            blurRadius: dark ? 22 : 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: tone == null
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    dark ? p.tint.withValues(alpha: 0.85) : p.tint,
-                    dark ? p.glass : p.surface,
-                  ],
-                )
-              : LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [
-                    tone.withValues(alpha: dark ? .14 : .09),
-                    dark ? p.glass : p.raised,
-                  ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.85, -0.95),
+                          radius: 1.25,
+                          colors: [
+                            tone.withValues(alpha: dark ? 0.22 : 0.11),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.0, 0.35, 1.0],
+                          colors: [
+                            Colors.white.withValues(alpha: dark ? 0.08 : 0.35),
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: dark ? 0.18 : 0.02),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 1.6,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.transparent,
+                            tone.withValues(alpha: dark ? 0.85 : 0.50),
+                            Colors.white.withValues(alpha: dark ? 0.55 : 0.60),
+                            tone.withValues(alpha: dark ? 0.85 : 0.50),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(padding: padding, child: child),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lightweight Option D VIP smoky glass panel without BackdropFilter (60 FPS).
+class MatchdayVipPanel extends StatelessWidget {
+  const MatchdayVipPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    this.borderRadius = 18,
+    this.accentColor,
+    this.topHighlightColors,
+    this.onTap,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+  final Color? accentColor;
+  final List<Color>? topHighlightColors;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = accentColor ?? p.border;
+    final radius = BorderRadius.circular(borderRadius);
+    final bg = dark
+        ? const Color(0xFF131F26).withValues(alpha: 0.86)
+        : p.surface.withValues(alpha: 0.95);
+    final border = accentColor != null
+        ? accent.withValues(alpha: dark ? 0.48 : 0.34)
+        : (dark ? Colors.white.withValues(alpha: 0.13) : p.border);
+    final highlight =
+        topHighlightColors ??
+        [
+          Colors.transparent,
+          (accentColor ?? Colors.white).withValues(alpha: dark ? 0.45 : 0.28),
+          Colors.white.withValues(alpha: dark ? 0.28 : 0.45),
+          Colors.transparent,
+        ];
+
+    final inner = Stack(
+      children: [
+        if (accentColor != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.0, -1.1),
+                    radius: 1.2,
+                    colors: [
+                      accent.withValues(alpha: dark ? 0.14 : 0.08),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 1.5,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: highlight),
+              ),
+            ),
+          ),
+        ),
+        Padding(padding: padding, child: child),
+      ],
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: bg,
+        border: Border.all(color: border, width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+            blurRadius: dark ? 16 : 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: onTap == null
+              ? inner
+              : InkWell(
+                  borderRadius: radius,
+                  onTap: onTap,
+                  child: inner,
                 ),
         ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// Option D VIP smoky glass bottom sheet shell with top neon/gold sheen bar
+/// and integrated drag handle (no BackdropFilter for 60 FPS).
+class MatchdaySheetFrame extends StatelessWidget {
+  const MatchdaySheetFrame({
+    super.key,
+    required this.child,
+    this.accentColor,
+    this.showDragHandle = true,
+  });
+
+  final Widget child;
+  final Color? accentColor;
+  final bool showDragHandle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = accentColor ?? p.gold;
+    final bg = dark
+        ? const Color(0xFF131F26).withValues(alpha: 0.94)
+        : p.surface.withValues(alpha: 0.98);
+    const radius = BorderRadius.vertical(top: Radius.circular(26));
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: bg,
+        border: Border.all(
+          color: accent.withValues(alpha: dark ? 0.38 : 0.28),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.55 : 0.14),
+            blurRadius: 28,
+            offset: const Offset(0, -8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.22, 1.0],
+                        colors: [
+                          accent.withValues(alpha: dark ? 0.12 : 0.06),
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: dark ? 0.18 : 0.02),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 2.5,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          PitchColors.goldBright.withValues(
+                            alpha: dark ? 0.90 : 0.72,
+                          ),
+                          PitchColors.lime.withValues(alpha: dark ? 0.82 : 0.65),
+                          p.accent.withValues(alpha: dark ? 0.90 : 0.72),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (showDragHandle)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 6),
+                        child: Center(
+                          child: Container(
+                            width: 42,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: dark
+                                  ? Colors.white.withValues(alpha: 0.24)
+                                  : p.border,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Flexible(child: child),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -321,6 +684,7 @@ class HubSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -330,9 +694,20 @@ class HubSegmented<T> extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: p.surface,
+            color: dark
+                ? const Color(0xFF0D1820).withValues(alpha: 0.88)
+                : p.surface.withValues(alpha: 0.94),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: p.border),
+            border: Border.all(
+              color: dark ? Colors.white.withValues(alpha: 0.12) : p.border,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.24 : 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: IntrinsicHeight(
             child: Row(
@@ -429,26 +804,70 @@ class HubStatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: p.background.withValues(alpha: .4),
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+            : p.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(upperTr(label), style: hubCaps(context)),
-          const SizedBox(height: 4),
-          Text(value, style: hubMetric(context)?.copyWith(fontSize: 22)),
-          Text(
-            note,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: p.muted),
+        border: Border.all(
+          color: dark ? Colors.white.withValues(alpha: 0.12) : p.border,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.24 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(
+          children: [
+            if (dark)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 1.2,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          Colors.white.withValues(alpha: 0.24),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(upperTr(label), style: hubCaps(context)),
+                  const SizedBox(height: 4),
+                  Text(
+                    value,
+                    style: hubMetric(context)?.copyWith(fontSize: 22),
+                  ),
+                  Text(
+                    note,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -501,99 +920,173 @@ class HubResultCard extends StatelessWidget {
         (Icons.monetization_on_rounded, '+$coins Link Coin', hubAmber(context)),
       if ((xp ?? 0) > 0) (Icons.bolt_rounded, '+$xp XP', p.accent),
     ];
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       liveRegion: true,
       container: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: color.withValues(alpha: .5)),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [color.withValues(alpha: .16), p.surface],
+          color: dark
+              ? const Color(0xFF0E1B24).withValues(alpha: 0.90)
+              : p.surface.withValues(alpha: 0.96),
+          border: Border.all(
+            color: color.withValues(alpha: dark ? 0.56 : 0.40),
+            width: 1.3,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: (dark ? color : Colors.black).withValues(
+                alpha: dark ? 0.22 : 0.08,
+              ),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: p.background.withValues(alpha: .5),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: color.withValues(alpha: .6),
-                    width: 2,
-                  ),
-                ),
-                child: Icon(icon, size: 38, color: color),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              upperTr(kicker),
-              textAlign: TextAlign.center,
-              style: hubCaps(context, color: color),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              key: titleKey,
-              textAlign: TextAlign.center,
-              style: text.headlineSmall,
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                subtitle!,
-                textAlign: TextAlign.center,
-                style: text.bodyMedium?.copyWith(color: p.muted),
-              ),
-            ],
-            if (chips.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (glyph, label, tint) in chips)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tint.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(glyph, size: 18, color: tint),
-                          const SizedBox(width: 6),
-                          Text(
-                            label,
-                            style: text.labelLarge?.copyWith(
-                              color: tint,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0, -0.95),
+                        radius: 1.15,
+                        colors: [
+                          color.withValues(alpha: dark ? 0.24 : 0.12),
+                          Colors.transparent,
                         ],
                       ),
                     ),
-                ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 2,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          color.withValues(alpha: dark ? 0.90 : 0.60),
+                          Colors.white.withValues(alpha: dark ? 0.55 : 0.65),
+                          color.withValues(alpha: dark ? 0.90 : 0.60),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? const Color(0xFF11202B).withValues(alpha: 0.92)
+                              : p.background.withValues(alpha: .6),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: color.withValues(alpha: .65),
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: color.withValues(
+                                alpha: dark ? 0.28 : 0.14,
+                              ),
+                              blurRadius: 16,
+                            ),
+                          ],
+                        ),
+                        child: Icon(icon, size: 38, color: color),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      upperTr(kicker),
+                      textAlign: TextAlign.center,
+                      style: hubCaps(context, color: color),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      title,
+                      key: titleKey,
+                      textAlign: TextAlign.center,
+                      style: text.headlineSmall,
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        subtitle!,
+                        textAlign: TextAlign.center,
+                        style: text.bodyMedium?.copyWith(color: p.muted),
+                      ),
+                    ],
+                    if (chips.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final (glyph, label, tint) in chips)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tint.withValues(
+                                  alpha: dark ? 0.16 : 0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: tint.withValues(
+                                    alpha: dark ? 0.38 : 0.26,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(glyph, size: 18, color: tint),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    label,
+                                    style: text.labelLarge?.copyWith(
+                                      color: tint,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    for (final note in notes) ...[
+                      const SizedBox(height: 10),
+                      HubSpecNote(note),
+                    ],
+                  ],
+                ),
               ),
             ],
-            for (final note in notes) ...[
-              const SizedBox(height: 10),
-              HubSpecNote(note),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -646,41 +1139,129 @@ class HubCompactAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size(64, 40)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      ),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      textStyle: WidgetStatePropertyAll(
-        Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null;
+    final radius = BorderRadius.circular(14);
+    final textStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
+      fontSize: 14,
+      fontWeight: FontWeight.w800,
+    );
+
+    if (outlined) {
+      final fg = enabled ? p.limeInk : p.muted;
+      return OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          foregroundColor: fg,
+          backgroundColor: dark
+              ? const Color(0xFF11202A).withValues(alpha: 0.86)
+              : p.limeTint,
+          side: BorderSide(
+            color: (enabled ? p.limeInk : p.border).withValues(
+              alpha: enabled ? 0.55 : 0.7,
+            ),
+            width: 1.1,
+          ),
+          textStyle: textStyle,
+        ),
+        onPressed: onPressed,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+            if (icon != null) ...[
+              const SizedBox(width: 6),
+              Icon(icon, size: 18),
+            ],
+          ],
+        ),
+      );
+    }
+
+    final fg = enabled ? PitchColors.onAction : p.muted;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: enabled ? const Color(0xFF4A8500) : p.border,
+          boxShadow: enabled
+              ? [
+                  BoxShadow(
+                    color: PitchColors.lime.withValues(
+                      alpha: dark ? 0.30 : 0.16,
+                    ),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: enabled ? 2.5 : 0),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: radius,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: onPressed,
+              child: Ink(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  color: enabled ? null : p.raised,
+                  gradient: enabled
+                      ? const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [PitchColors.lime, PitchColors.limeDeep],
+                        )
+                      : null,
+                  border: Border.all(
+                    color: enabled
+                        ? Colors.white.withValues(alpha: dark ? 0.32 : 0.42)
+                        : p.border,
+                    width: 1,
+                  ),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 64,
+                    minHeight: 38,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: textStyle?.copyWith(color: fg),
+                          ),
+                        ),
+                        if (icon != null) ...[
+                          const SizedBox(width: 6),
+                          Icon(icon, size: 18, color: fg),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
-    final text = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
-        if (icon != null) ...[const SizedBox(width: 6), Icon(icon, size: 18)],
-      ],
-    );
-    return outlined
-        ? OutlinedButton(
-            style: style.merge(
-              OutlinedButton.styleFrom(
-                foregroundColor: p.limeInk,
-                side: BorderSide(color: p.limeInk.withValues(alpha: .5)),
-                backgroundColor: p.limeTint,
-              ),
-            ),
-            onPressed: onPressed,
-            child: text,
-          )
-        : FilledButton(style: style, onPressed: onPressed, child: text);
   }
 }
 

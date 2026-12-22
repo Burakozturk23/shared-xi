@@ -8,6 +8,7 @@ import '../models/mission_models.dart';
 import '../services/search_service.dart';
 import '../services/warm_up.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/hub_ui.dart';
@@ -73,27 +74,75 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
 
     switch (group.title) {
       case 'Kadro & Yönetim':
-        return (gold, _TacticalSquadEmblem(color: gold));
+        return (
+          gold,
+          ArenaJeEmblemBadge(
+            assetPath: kArenaJeModeManagerAsset,
+            size: 50,
+            accent: gold,
+            fallback: _TacticalSquadEmblem(color: gold),
+          ),
+        );
       case 'Kariyer & Oyuncu':
-        return (p.accent, _CareerRadarEmblem(color: p.accent));
+        return (
+          p.accent,
+          ArenaJeEmblemBadge(
+            assetPath: kArenaJeModePlayerAuctionAsset,
+            size: 50,
+            accent: p.accent,
+            fallback: _CareerRadarEmblem(color: p.accent),
+          ),
+        );
       case 'Harf & Kelime':
-        return (p.limeInk, _WordTilesEmblem(color: p.limeInk));
+        return (
+          p.limeInk,
+          ArenaJeEmblemBadge(
+            assetPath: kArenaJeModeLetterDuelAsset,
+            size: 50,
+            accent: p.limeInk,
+            fallback: _WordTilesEmblem(color: p.limeInk),
+          ),
+        );
       case 'Hız & Eşleştirme':
         final amber = hubAmber(context);
-        return (amber, _PosterBadgeEmblem(icon: Icons.bolt_rounded, color: amber));
+        return (
+          amber,
+          ArenaJeEmblemBadge(
+            assetPath: kArenaJeModeDuelAsset,
+            size: 50,
+            accent: amber,
+            fallback: _PosterBadgeEmblem(
+              icon: Icons.bolt_rounded,
+              color: amber,
+            ),
+          ),
+        );
       case 'Seçim & Sıralama':
         return (
           p.success,
-          _PosterBadgeEmblem(icon: Icons.compare_arrows_rounded, color: p.success),
+          ArenaJeEmblemBadge(
+            assetPath: kArenaJeModeLotoAsset,
+            size: 50,
+            accent: p.success,
+            fallback: _PosterBadgeEmblem(
+              icon: Icons.compare_arrows_rounded,
+              color: p.success,
+            ),
+          ),
         );
       case 'Hikâye':
       default:
         return (
           gold,
-          _PosterBadgeEmblem(
-            icon: Icons.emoji_events_rounded,
-            color: gold,
-            size: 52,
+          ArenaJeEmblemBadge(
+            assetPath: kArenaJeHudCrestAsset,
+            size: 54,
+            accent: gold,
+            fallback: _PosterBadgeEmblem(
+              icon: Icons.emoji_events_rounded,
+              color: gold,
+              size: 52,
+            ),
           ),
         );
     }
@@ -187,8 +236,10 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
             selected: true,
             showCheckmark: false,
             selectedColor: PitchColors.lime,
+            shape: const StadiumBorder(),
             side: BorderSide(
-              color: PitchColors.lime.withValues(alpha: dark ? 0.8 : 0.9),
+              color: PitchColors.lime.withValues(alpha: dark ? 0.85 : 0.9),
+              width: 1.2,
             ),
             onSelected: (_) {},
           ),
@@ -196,10 +247,24 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
             const SizedBox(width: 8),
             ChoiceChip(
               key: ValueKey('games-chip-${group.title}'),
-              label: Text(group.title),
+              label: Text(
+                group.title,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: p.text,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               selected: false,
-              backgroundColor: p.glass,
-              side: BorderSide(color: p.border),
+              showCheckmark: false,
+              shape: const StadiumBorder(),
+              backgroundColor: dark
+                  ? const Color(0xFF0F1D26).withValues(alpha: 0.86)
+                  : p.surface.withValues(alpha: 0.94),
+              side: BorderSide(
+                color: dark
+                    ? p.accent.withValues(alpha: 0.24)
+                    : p.border,
+              ),
               onSelected: (_) => _openGroup(group),
             ),
           ],
@@ -208,20 +273,45 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
     );
   }
 
-  InputDecoration _searchDecoration(String hint, PitchColors p) =>
-      InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: p.glass,
-        prefixIcon: Icon(Icons.search_rounded, color: p.accent),
-        suffixIcon: _search.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Aramayı temizle',
-                onPressed: () => setState(_search.clear),
-                icon: const Icon(Icons.close_rounded),
-              ),
-      );
+  InputDecoration _searchDecoration(String hint, PitchColors p) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(16);
+    return InputDecoration(
+      hintText: hint,
+      filled: true,
+      fillColor: dark
+          ? const Color(0xFF0F1D26).withValues(alpha: 0.86)
+          : p.surface.withValues(alpha: 0.95),
+      prefixIcon: Icon(Icons.search_rounded, color: p.accent),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(
+          color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
+          width: 1.05,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(
+          color: p.accent.withValues(alpha: dark ? 0.85 : 0.72),
+          width: 1.5,
+        ),
+      ),
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(
+          color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
+        ),
+      ),
+      suffixIcon: _search.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: 'Aramayı temizle',
+              onPressed: () => setState(_search.clear),
+              icon: const Icon(Icons.close_rounded),
+            ),
+    );
+  }
 
   /// Category page: intro, search, one featured game and the remaining list.
   Widget _groupPage(GameGroup group) {
@@ -269,7 +359,13 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
           actions: _economyActions(),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
-            child: Divider(height: 1, thickness: 1, color: p.border),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : p.border.withValues(alpha: 0.6),
+            ),
           ),
         ),
         body: GameContent(
@@ -588,12 +684,15 @@ class _BotQuickMatch extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: dark
-              ? [p.tint.withValues(alpha: 0.90), p.glass]
-              : [p.tint, p.glass],
+              ? [
+                  const Color(0xFF142830).withValues(alpha: 0.90),
+                  const Color(0xFF111D24).withValues(alpha: 0.88),
+                ]
+              : [p.tint, p.surface.withValues(alpha: 0.95)],
         ),
         boxShadow: [
           BoxShadow(
-            color: p.accent.withValues(alpha: dark ? 0.16 : 0.08),
+            color: p.accent.withValues(alpha: dark ? 0.18 : 0.08),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -623,6 +722,28 @@ class _BotQuickMatch extends StatelessWidget {
                     ),
                   ),
                 ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 1.6,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.transparent,
+                            p.accent.withValues(alpha: dark ? 0.72 : 0.44),
+                            PitchColors.goldBright.withValues(
+                              alpha: dark ? 0.50 : 0.32,
+                            ),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -630,10 +751,15 @@ class _BotQuickMatch extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          _PosterBadgeEmblem(
-                            icon: GameCatalog.vsBot.icon,
-                            color: p.accent,
-                            size: 52,
+                          ArenaJeEmblemBadge(
+                            assetPath: kArenaJeModeDuelAsset,
+                            size: 56,
+                            accent: p.accent,
+                            fallback: _PosterBadgeEmblem(
+                              icon: GameCatalog.vsBot.icon,
+                              color: p.accent,
+                              size: 52,
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -681,17 +807,28 @@ class _BotQuickMatch extends StatelessWidget {
                             for (final mode in modes)
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
+                                  horizontal: 11,
+                                  vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: p.surface.withValues(
-                                    alpha: dark ? 0.65 : 0.85,
-                                  ),
+                                  color: dark
+                                      ? const Color(
+                                          0xFF0F1D26,
+                                        ).withValues(alpha: 0.84)
+                                      : p.surface.withValues(alpha: 0.90),
                                   borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: p.border),
+                                  border: Border.all(
+                                    color: dark
+                                        ? p.accent.withValues(alpha: 0.30)
+                                        : p.border,
+                                  ),
                                 ),
-                                child: Text(mode, style: text.labelMedium),
+                                child: Text(
+                                  mode,
+                                  style: text.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
