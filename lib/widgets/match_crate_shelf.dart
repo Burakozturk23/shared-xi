@@ -72,150 +72,261 @@ class _MatchCrateShelfState extends State<MatchCrateShelf> {
     final nowMs = widget.snapshot.estimatedNowMs(_now);
     final occupied = widget.snapshot.occupiedCount;
 
-    return Container(
+    return Column(
       key: const ValueKey('match-crate-shelf'),
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: p.surface.withValues(alpha: dark ? 0.90 : 0.96),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: p.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.inventory_2_outlined, size: 17, color: p.accent),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  'MAÇ KASALARI',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.0,
-                    color: p.text,
-                  ),
-                ),
-              ),
-              if (widget.loading)
-                const Padding(
-                  padding: EdgeInsets.only(right: 8),
-                  child: SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(strokeWidth: 1.8),
-                  ),
-                ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Centered hairline header with separate MAÇ KASALARI & occupied/4 Texts.
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 1,
                 decoration: BoxDecoration(
-                  color: occupied >= 4 ? p.goldSoft : p.raised,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: occupied >= 4
-                        ? p.gold.withValues(alpha: 0.55)
-                        : p.border,
-                  ),
-                ),
-                child: Text(
-                  '$occupied/4',
-                  style: text.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: occupied >= 4
-                        ? (dark ? PitchColors.goldBright : p.gold)
-                        : p.muted,
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      (dark ? Colors.white : p.border).withValues(
+                        alpha: dark ? 0.24 : 0.85,
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final textScale = MediaQuery.textScalerOf(context).scale(1);
-              final useTwoByTwo =
-                  constraints.maxWidth < 300 || textScale > 1.35;
-              if (useTwoByTwo) {
-                return Column(
-                  children: [
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: _CrateSlotTile(
-                              slot: widget.snapshot.slots[0],
-                              nowMs: nowMs,
-                              onTap: () =>
-                                  widget.onSlotTap(widget.snapshot.slots[0]),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _CrateSlotTile(
-                              slot: widget.snapshot.slots[1],
-                              nowMs: nowMs,
-                              onTap: () =>
-                                  widget.onSlotTap(widget.snapshot.slots[1]),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: _CrateSlotTile(
-                              slot: widget.snapshot.slots[2],
-                              nowMs: nowMs,
-                              onTap: () =>
-                                  widget.onSlotTap(widget.snapshot.slots[2]),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _CrateSlotTile(
-                              slot: widget.snapshot.slots[3],
-                              nowMs: nowMs,
-                              onTap: () =>
-                                  widget.onSlotTap(widget.snapshot.slots[3]),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              }
-
-              return IntrinsicHeight(
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              flex: 6,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (var i = 0; i < 4; i++) ...[
-                      if (i > 0) const SizedBox(width: 6),
-                      Expanded(
-                        child: _CrateSlotTile(
-                          slot: widget.snapshot.slots[i],
-                          nowMs: nowMs,
-                          compactRow: true,
-                          onTap: () =>
-                              widget.onSlotTap(widget.snapshot.slots[i]),
+                    Text(
+                      'MAÇ KASALARI',
+                      maxLines: 1,
+                      style: text.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                        color: dark
+                            ? Colors.white.withValues(alpha: 0.88)
+                            : p.text,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: occupied >= 4
+                            ? p.goldSoft
+                            : (dark
+                                  ? const Color(
+                                      0xFF0E1A22,
+                                    ).withValues(alpha: 0.82)
+                                  : p.raised),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: occupied >= 4
+                              ? p.gold.withValues(alpha: 0.60)
+                              : (dark
+                                    ? Colors.white.withValues(alpha: 0.14)
+                                    : p.border),
+                          width: 0.9,
                         ),
+                      ),
+                      child: Text(
+                        '$occupied/4',
+                        style: text.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: occupied >= 4
+                              ? (dark ? PitchColors.goldBright : p.gold)
+                              : (dark
+                                    ? Colors.white.withValues(alpha: 0.72)
+                                    : p.muted),
+                        ),
+                      ),
+                    ),
+                    if (widget.loading) ...[
+                      const SizedBox(width: 6),
+                      const SizedBox(
+                        width: 11,
+                        height: 11,
+                        child: CircularProgressIndicator(strokeWidth: 1.7),
                       ),
                     ],
                   ],
                 ),
-              );
-            },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      (dark ? Colors.white : p.border).withValues(
+                        alpha: dark ? 0.24 : 0.85,
+                      ),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        // Single-piece floating smoky glass shelf platform.
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? [
+                        const Color(0xFF22323D).withValues(alpha: 0.60),
+                        const Color(0xFF0C151C).withValues(alpha: 0.86),
+                      ]
+                    : [
+                        p.surface.withValues(alpha: 0.92),
+                        p.raised.withValues(alpha: 0.96),
+                      ],
+              ),
+              border: Border.all(
+                color: dark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : p.border.withValues(alpha: 0.90),
+                width: 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? 0.44 : 0.10),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Crisp 1.2px top glass specular rim.
+                Container(
+                  height: 1.2,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        Colors.white.withValues(alpha: dark ? 0.28 : 0.70),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final textScale = MediaQuery.textScalerOf(
+                        context,
+                      ).scale(1);
+                      final useTwoByTwo =
+                          constraints.maxWidth < 300 || textScale > 1.35;
+                      if (useTwoByTwo) {
+                        return Column(
+                          children: [
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: _CrateSlotTile(
+                                      slot: widget.snapshot.slots[0],
+                                      nowMs: nowMs,
+                                      onTap: () => widget.onSlotTap(
+                                        widget.snapshot.slots[0],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _CrateSlotTile(
+                                      slot: widget.snapshot.slots[1],
+                                      nowMs: nowMs,
+                                      onTap: () => widget.onSlotTap(
+                                        widget.snapshot.slots[1],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: _CrateSlotTile(
+                                      slot: widget.snapshot.slots[2],
+                                      nowMs: nowMs,
+                                      onTap: () => widget.onSlotTap(
+                                        widget.snapshot.slots[2],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _CrateSlotTile(
+                                      slot: widget.snapshot.slots[3],
+                                      nowMs: nowMs,
+                                      onTap: () => widget.onSlotTap(
+                                        widget.snapshot.slots[3],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < 4; i++) ...[
+                              if (i > 0) const SizedBox(width: 4),
+                              Expanded(
+                                child: _CrateSlotTile(
+                                  slot: widget.snapshot.slots[i],
+                                  nowMs: nowMs,
+                                  compactRow: true,
+                                  onTap: () => widget.onSlotTap(
+                                    widget.snapshot.slots[i],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -243,54 +354,54 @@ class _CrateSlotTile extends StatelessWidget {
     if (status == MatchCrateStatus.empty) {
       return Semantics(
         label: 'Boş kasa slotu ${slot.slotIndex + 1}',
-        child: Container(
-          key: ValueKey('match-crate-slot-${slot.slotIndex}'),
-          padding: EdgeInsets.symmetric(
-            horizontal: compactRow ? 4 : 6,
-            vertical: compactRow ? 8 : 12,
-          ),
-          decoration: BoxDecoration(
-            color: p.raised.withValues(alpha: dark ? 0.50 : 0.65),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: p.border.withValues(alpha: 0.75),
-              width: 1,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            key: ValueKey('match-crate-slot-${slot.slotIndex}'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: CustomPaint(
+              painter: _DashedRectPainter(
+                color: dark
+                    ? Colors.white.withValues(alpha: 0.22)
+                    : p.border.withValues(alpha: 0.90),
+                radius: 12,
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compactRow ? 4 : 6,
+                  vertical: compactRow ? 10 : 14,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.add_rounded,
+                      size: 20,
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.45)
+                          : p.muted.withValues(alpha: 0.78),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Maç kazan',
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        style: text.labelSmall?.copyWith(
+                          color: dark
+                              ? Colors.white.withValues(alpha: 0.54)
+                              : p.muted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.add_box_outlined,
-                size: 18,
-                color: p.muted.withValues(alpha: 0.75),
-              ),
-              const SizedBox(height: 5),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Maç kazan',
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: text.labelSmall?.copyWith(
-                    color: p.muted,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Kasa düşür',
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: text.labelSmall?.copyWith(
-                    color: p.muted.withValues(alpha: 0.72),
-                    fontSize: 10,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       );
@@ -309,264 +420,264 @@ class _CrateSlotTile extends StatelessWidget {
       'match_stadium' => Icons.stadium_rounded,
       _ => Icons.sports_soccer_rounded,
     };
+    final crateSize = compactRow ? 52.0 : 56.0;
 
     return Material(
       color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
         key: ValueKey('match-crate-slot-${slot.slotIndex}'),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isReady
-                  ? PitchColors.lime.withValues(alpha: dark ? 0.14 : 0.16)
-                  : p.raised,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isReady
-                    ? PitchColors.lime
-                    : isUnlocking
-                    ? rStyle.borderColor
-                    : rStyle.borderColor.withValues(alpha: 0.55),
-                width: isReady || isUnlocking ? 1.5 : 1.0,
+        child: Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                compactRow ? 2 : 4,
+                showAdBadge ? 14 : 4,
+                compactRow ? 2 : 4,
+                4,
               ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Thin Ortak Saha rarity top ribbon.
-                Container(
-                  height: 3.5,
-                  color: isReady ? PitchColors.lime : rStyle.borderColor,
-                ),
-                Stack(
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        compactRow ? 4 : 6,
-                        showAdBadge ? (compactRow ? 13 : 14) : 8,
-                        compactRow ? 4 : 6,
-                        8,
+                    SizedBox(
+                      width: crateSize + 4,
+                      height: crateSize + 4,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // Soft ground aura beneath the 3D crate.
+                          Container(
+                            key: isReady
+                                ? ValueKey(
+                                    'match-crate-ready-glow-${slot.slotIndex}',
+                                  )
+                                : null,
+                            width: crateSize + 4,
+                            height: crateSize + 4,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: isReady
+                                    ? [
+                                        PitchColors.lime.withValues(
+                                          alpha: dark ? 0.50 : 0.36,
+                                        ),
+                                        PitchColors.goldBright.withValues(
+                                          alpha: dark ? 0.24 : 0.16,
+                                        ),
+                                        Colors.transparent,
+                                      ]
+                                    : [
+                                        rStyle.borderColor.withValues(
+                                          alpha: dark ? 0.24 : 0.14,
+                                        ),
+                                        Colors.transparent,
+                                      ],
+                              ),
+                            ),
+                          ),
+                          ArenaJeCrateImage(
+                            crateId: slot.crateId,
+                            size: crateSize,
+                            fallback: Center(
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: isReady
+                                      ? PitchColors.lime.withValues(alpha: 0.22)
+                                      : rStyle.badgeBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: (isReady
+                                            ? PitchColors.lime
+                                            : rStyle.borderColor)
+                                        .withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                child: Icon(
+                                  iconData,
+                                  size: 18,
+                                  color: isReady ? p.limeInk : rStyle.badgeFg,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: compactRow ? 46 : 42,
-                              height: compactRow ? 46 : 42,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  if (isReady)
-                                    Container(
-                                      key: ValueKey(
-                                        'match-crate-ready-glow-${slot.slotIndex}',
-                                      ),
-                                      width: compactRow ? 46 : 42,
-                                      height: compactRow ? 46 : 42,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: RadialGradient(
-                                          colors: [
-                                            PitchColors.lime.withValues(
-                                              alpha: dark ? 0.44 : 0.34,
-                                            ),
-                                            PitchColors.goldBright.withValues(
-                                              alpha: dark ? 0.24 : 0.18,
-                                            ),
-                                            Colors.transparent,
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ArenaJeCrateImage(
-                                    crateId: slot.crateId,
-                                    size: compactRow ? 44 : 40,
-                                    fallback: Center(
-                                      child: Container(
-                                        width: 30,
-                                        height: 30,
-                                        decoration: BoxDecoration(
-                                          color: isReady
-                                              ? PitchColors.lime.withValues(
-                                                  alpha: 0.22,
-                                                )
-                                              : rStyle.badgeBg,
-                                          borderRadius:
-                                              BorderRadius.circular(9),
-                                          border: Border.all(
-                                            color: (isReady
-                                                    ? PitchColors.lime
-                                                    : rStyle.borderColor)
-                                                .withValues(alpha: 0.55),
-                                          ),
-                                        ),
-                                        child: Icon(
-                                          iconData,
-                                          size: 16,
-                                          color: isReady
-                                              ? p.limeInk
-                                              : rStyle.badgeFg,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                slot.shortTitle.isNotEmpty
-                                    ? slot.shortTitle
-                                    : slot.title,
-                                maxLines: 1,
-                                textAlign: TextAlign.center,
-                                style: text.labelSmall?.copyWith(
-                                  color: p.text,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            if (isReady)
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Container(
-                                  key: ValueKey(
-                                    'match-crate-ready-${slot.slotIndex}',
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: PitchColors.lime,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    'AÇ!',
-                                    maxLines: 1,
-                                    style: text.labelSmall?.copyWith(
-                                      color: PitchColors.onAction,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            else if (isUnlocking) ...[
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  formatCrateCountdown(remaining),
-                                  key: ValueKey(
-                                    'match-crate-timer-${slot.slotIndex}',
-                                  ),
-                                  maxLines: 1,
-                                  style: text.labelSmall?.copyWith(
-                                    color: rStyle.badgeFg,
-                                    fontWeight: FontWeight.w900,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(99),
-                                child: LinearProgressIndicator(
-                                  value: progress,
-                                  minHeight: 3,
-                                  backgroundColor: p.border.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    rStyle.borderColor,
-                                  ),
-                                ),
-                              ),
-                            ] else
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: p.surface,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(color: p.border),
-                                  ),
-                                  child: Text(
-                                    formatCrateDurationShort(slot.durationMs),
-                                    maxLines: 1,
-                                    style: text.labelSmall?.copyWith(
-                                      color: p.muted,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        slot.shortTitle.isNotEmpty
+                            ? slot.shortTitle
+                            : slot.title,
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        style: text.labelSmall?.copyWith(
+                          color: dark ? Colors.white : p.text,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                    if (showAdBadge)
-                      Positioned(
-                        top: 3,
-                        right: 3,
+                    const SizedBox(height: 3),
+                    if (isReady)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
                         child: Container(
-                          key: ValueKey(
-                            'match-crate-ad-badge-${slot.slotIndex}',
-                          ),
+                          key: ValueKey('match-crate-ready-${slot.slotIndex}'),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 1.5,
+                            horizontal: 10,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: dark
-                                ? p.success.withValues(alpha: 0.24)
-                                : PitchColors.lime.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: dark
-                                  ? PitchColors.lime.withValues(alpha: 0.75)
-                                  : p.limeInk.withValues(alpha: 0.35),
-                              width: 0.8,
-                            ),
+                            color: PitchColors.lime,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: PitchColors.lime.withValues(
+                                  alpha: dark ? 0.45 : 0.22,
+                                ),
+                                blurRadius: 8,
+                              ),
+                            ],
                           ),
                           child: Text(
-                            '-60dk',
+                            'AÇ!',
                             maxLines: 1,
                             style: text.labelSmall?.copyWith(
-                              fontSize: 8.5,
-                              height: 1.0,
+                              color: PitchColors.onAction,
                               fontWeight: FontWeight.w900,
-                              color: dark
-                                  ? PitchColors.lime
-                                  : PitchColors.onAction,
+                              letterSpacing: 0.5,
                             ),
+                          ),
+                        ),
+                      )
+                    else if (isUnlocking) ...[
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          formatCrateCountdown(remaining),
+                          key: ValueKey('match-crate-timer-${slot.slotIndex}'),
+                          maxLines: 1,
+                          style: text.labelSmall?.copyWith(
+                            color: p.accent,
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 3,
+                          backgroundColor: dark
+                              ? Colors.white.withValues(alpha: 0.14)
+                              : p.border.withValues(alpha: 0.55),
+                          valueColor: AlwaysStoppedAnimation<Color>(p.accent),
+                        ),
+                      ),
+                    ] else
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          formatCrateDurationShort(slot.durationMs),
+                          maxLines: 1,
+                          style: text.labelSmall?.copyWith(
+                            color: dark
+                                ? Colors.white.withValues(alpha: 0.68)
+                                : p.muted,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
+            if (showAdBadge)
+              Positioned(
+                top: 0,
+                child: Container(
+                  key: ValueKey('match-crate-ad-badge-${slot.slotIndex}'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? p.success.withValues(alpha: 0.26)
+                        : PitchColors.lime.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: dark
+                          ? PitchColors.lime.withValues(alpha: 0.78)
+                          : p.limeInk.withValues(alpha: 0.35),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Text(
+                    '-60dk',
+                    maxLines: 1,
+                    style: text.labelSmall?.copyWith(
+                      fontSize: 8.5,
+                      height: 1.0,
+                      fontWeight: FontWeight.w900,
+                      color: dark ? PitchColors.lime : PitchColors.onAction,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _DashedRectPainter extends CustomPainter {
+  const _DashedRectPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0.6, 0.6, size.width - 1.2, size.height - 1.2),
+          Radius.circular(radius),
+        ),
+      );
+    const dashLength = 5.0;
+    const gapLength = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final next = (distance + dashLength).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashLength + gapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRectPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }
 
 /// Compact home-screen strip showing active timed Meta Boosts (e.g. `2x Coin · 18s`).

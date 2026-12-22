@@ -360,26 +360,22 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
     }
     if (!_assetsPrecached) {
       _assetsPrecached = true;
-      unawaited(
-        precacheImage(
-          ResizeImage(
-            const AssetImage(kArenaJeSkyboxBgAsset),
-            width: 900,
+      for (final (asset, width) in <(String, int)>[
+        (kArenaJeTunnelBgAsset, 900),
+        (arenaJeModeAsset(_arenaModes[_modeIndex].id), 512),
+        (kArenaJeHudCrestAsset, 128),
+        (kArenaJeHudCoinAsset, 64),
+        (kArenaJeHudEnergyAsset, 64),
+        (kArenaJeHudGiftAsset, 128),
+      ]) {
+        unawaited(
+          precacheImage(
+            ResizeImage(AssetImage(asset), width: width),
+            context,
+            onError: (_, _) {},
           ),
-          context,
-          onError: (_, _) {},
-        ),
-      );
-      unawaited(
-        precacheImage(
-          ResizeImage(
-            AssetImage(arenaJeModeAsset(_arenaModes[_modeIndex].id)),
-            width: 512,
-          ),
-          context,
-          onError: (_, _) {},
-        ),
-      );
+        );
+      }
     }
     _syncFloatAnimation(context);
   }
@@ -621,14 +617,14 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
         builder: (context, constraints) {
           final compactHeight =
               constraints.maxHeight.isFinite && constraints.maxHeight < 560;
-          final heroHeight = (compactHeight ? 176.0 : 206.0) +
+          final heroHeight = (compactHeight ? 186.0 : 226.0) +
               (textScale - 1.0).clamp(0.0, 1.5) * 96.0;
-          final emblemSize = compactHeight ? 94.0 : 128.0;
+          final emblemSize = compactHeight ? 112.0 : 158.0;
 
           return ListView(
             key: const PageStorageKey('arena'),
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
             children: [
               // 1. Single-line VIP Canopy Telemetry Strip.
               ListenableBuilder(
@@ -658,9 +654,9 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                       unawaited(_page(const ProgressionCenterPage())),
                 ),
               ),
-              SizedBox(height: compactHeight ? 6 : 8),
+              SizedBox(height: compactHeight ? 4 : 6),
 
-              // 2. Frameless Panoramic Hero Stage floating over VIP skybox glass.
+              // 2. Frameless Tunnel Hero Stage.
               _PanoramicHeroStage(
                 activeMode: activeMode,
                 activeIndex: _modeIndex,
@@ -679,46 +675,116 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                 onPrev: () => _stepMode(-1),
                 onNext: () => _stepMode(1),
               ),
-              SizedBox(height: compactHeight ? 6 : 8),
+              SizedBox(height: compactHeight ? 4 : 6),
 
-              // 3. Flat Single-Column Control Stack.
-              SingleChildScrollView(
-                key: const ValueKey('arena-mode-rail'),
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < _arenaModes.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 6),
-                      _ModeChip(
-                        label: _arenaModes[i].chip,
-                        selected: i == _modeIndex,
-                        onTap: () => _selectMode(i),
+              // 3. Floating Metallic Control Console.
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: dark
+                        ? const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF111C24), Color(0xFF1B2934)],
+                          )
+                        : null,
+                    color: dark ? null : p.glass.withValues(alpha: 0.92),
+                    border: Border.all(
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : p.border,
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: dark ? 0.36 : 0.08,
+                        ),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
                       ),
                     ],
-                  ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        height: 1,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.transparent,
+                              Colors.white.withValues(
+                                alpha: dark ? 0.22 : 0.55,
+                              ),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: SingleChildScrollView(
+                          key: const ValueKey('arena-mode-rail'),
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < _arenaModes.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 6),
+                                _ModeChip(
+                                  label: _arenaModes[i].chip,
+                                  selected: i == _modeIndex,
+                                  onTap: () => _selectMode(i),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              _PillarSwitcher(
-                key: const ValueKey('arena-pillar-switcher'),
-                value: _pillar,
-                onChanged: (next) => setState(() => _pillar = next),
+              const SizedBox(height: 6),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 328),
+                  child: _PillarSwitcher(
+                    key: const ValueKey('arena-pillar-switcher'),
+                    value: _pillar,
+                    onChanged: (next) => setState(() => _pillar = next),
+                  ),
+                ),
               ),
               if (_pillar == ArenaPillar.friends) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 _FriendRoomQuickRow(
                   onOpenRoom: () => unawaited(_open(GameCatalog.onlineFriends)),
                   onJoinRoom: () => unawaited(_open(GameCatalog.onlineFriends)),
                 ),
               ],
               const SizedBox(height: 8),
-              MatchdayActionButton(
-                key: const ValueKey('arena-play-cta'),
-                label: 'SAHAYA ÇIK',
-                trailingIcon: Icons.sports_rounded,
-                onPressed: _launchSelectedMode,
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 256),
+                  child: MatchdayActionButton(
+                    key: const ValueKey('arena-play-cta'),
+                    label: 'SAHAYA ÇIK',
+                    trailingIcon: Icons.sports_rounded,
+                    topColor: const Color(0xFFD4FF52),
+                    bottomColor: const Color(0xFF7DD612),
+                    lipColor: const Color(0xFF4C9900),
+                    lipHeight: 5.0,
+                    onPressed: _launchSelectedMode,
+                  ),
+                ),
               ),
-              SizedBox(height: compactHeight ? 8 : 10),
+              SizedBox(height: compactHeight ? 6 : 8),
 
               // 4. 4-Slot Match Crate Shelf anchored above bottom navigation.
               MatchCrateShelf(
@@ -902,60 +968,90 @@ class _ArenaCanopyBar extends StatelessWidget {
       label: readyCount > 0 ? '$readyCount' : 'Görev',
     );
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: p.glass.withValues(alpha: dark ? 0.72 : 0.88),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: p.border.withValues(alpha: dark ? 0.85 : 0.9),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        decoration: BoxDecoration(
+          color: dark
+              ? const Color(0xFF0C161C).withValues(alpha: 0.78)
+              : p.glass.withValues(alpha: 0.90),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: dark
+                ? Colors.white.withValues(alpha: 0.10)
+                : p.border.withValues(alpha: 0.9),
+            width: 0.9,
+          ),
         ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final wrapLayout = constraints.maxWidth < 280 || textScale > 1.35;
-          if (wrapLayout) {
-            return Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                seasonPill,
-                boostsPill,
-                streakPill,
-                wheelPill,
-                missionsPill,
-              ],
-            );
-          }
-
-          return Row(
-            children: [
-              seasonPill,
-              const SizedBox(width: 6),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wrapLayout =
+                      constraints.maxWidth < 280 || textScale > 1.35;
+                  if (wrapLayout) {
+                    return Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        seasonPill,
                         boostsPill,
-                        const SizedBox(width: 5),
                         streakPill,
-                        const SizedBox(width: 5),
                         wheelPill,
-                        const SizedBox(width: 5),
                         missionsPill,
                       ],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      seasonPill,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                boostsPill,
+                                const SizedBox(width: 5),
+                                streakPill,
+                                const SizedBox(width: 5),
+                                wheelPill,
+                                const SizedBox(width: 5),
+                                missionsPill,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    PitchColors.goldBright.withValues(
+                      alpha: dark ? 0.35 : 0.22,
                     ),
-                  ),
+                    Colors.white.withValues(alpha: dark ? 0.14 : 0.28),
+                    p.accent.withValues(alpha: dark ? 0.35 : 0.22),
+                  ],
                 ),
               ),
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1074,38 +1170,9 @@ class _PanoramicHeroStage extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Warm gold floating ribbon above the active hologram.
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            gradient: LinearGradient(
-              colors: [p.gold, PitchColors.goldBright, p.gold],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: dark ? 0.30 : 0.14),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              activeMode.ribbon,
-              maxLines: 1,
-              style: const TextStyle(
-                fontFamily: 'Satoshi',
-                fontSize: 10.5,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.4,
-                color: PitchColors.onAction,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
+        // 3D folded metallic gold swallowtail ribbon above the active hologram.
+        _GoldRibbonBanner(label: activeMode.ribbon, dark: dark),
+        const SizedBox(height: 4),
         SizedBox(
           height: heroHeight,
           child: Stack(
@@ -1118,13 +1185,13 @@ class _PanoramicHeroStage extends StatelessWidget {
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        p.accent.withValues(alpha: dark ? 0.18 : 0.08),
+                        p.accent.withValues(alpha: dark ? 0.16 : 0.08),
                         PitchColors.lime.withValues(alpha: dark ? 0.08 : 0.03),
                         Colors.transparent,
                       ],
                     ),
                   ),
-                  child: const SizedBox(width: 220, height: 220),
+                  child: const SizedBox(width: 240, height: 240),
                 ),
               ),
               Row(
@@ -1167,6 +1234,142 @@ class _PanoramicHeroStage extends StatelessWidget {
   }
 }
 
+/// 3D folded metallic gold swallowtail ribbon painted via [CustomPainter].
+class _GoldRibbonBanner extends StatelessWidget {
+  const _GoldRibbonBanner({required this.label, required this.dark});
+
+  final String label;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _GoldRibbonPainter(dark: dark),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: const TextStyle(
+              fontFamily: 'Satoshi',
+              fontSize: 10.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.4,
+              color: Color(0xFF1A1204),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoldRibbonPainter extends CustomPainter {
+  const _GoldRibbonPainter({required this.dark});
+
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final w = size.width;
+    final h = size.height;
+    final tail = (h * 0.62).clamp(12.0, 18.0);
+    final notch = tail * 0.42;
+
+    // Subtle ground drop shadow.
+    final bodyPath = Path()
+      ..moveTo(tail * 0.45, 0)
+      ..lineTo(w - tail * 0.45, 0)
+      ..lineTo(w - tail * 0.45, h)
+      ..lineTo(tail * 0.45, h)
+      ..close();
+
+    // Left swallowtail wing (darker folded gold).
+    final leftTail = Path()
+      ..moveTo(0, 3)
+      ..lineTo(tail * 0.65, 3)
+      ..lineTo(tail * 0.65, h + 1)
+      ..lineTo(0, h + 1)
+      ..lineTo(notch, h * 0.5 + 2)
+      ..close();
+
+    // Right swallowtail wing.
+    final rightTail = Path()
+      ..moveTo(w, 3)
+      ..lineTo(w - tail * 0.65, 3)
+      ..lineTo(w - tail * 0.65, h + 1)
+      ..lineTo(w, h + 1)
+      ..lineTo(w - notch, h * 0.5 + 2)
+      ..close();
+
+    final tailPaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFD6A134), Color(0xFF9E6E16)],
+      ).createShader(Rect.fromLTWH(0, 0, w, h + 2));
+
+    canvas.drawShadow(
+      bodyPath,
+      Colors.black.withValues(alpha: dark ? 0.55 : 0.25),
+      6,
+      true,
+    );
+    canvas.drawPath(leftTail, tailPaint);
+    canvas.drawPath(rightTail, tailPaint);
+
+    // Small dark fold triangles under main ribbon corners.
+    final foldPaint = Paint()..color = const Color(0xFF6B470A);
+    canvas.drawPath(
+      Path()
+        ..moveTo(tail * 0.45, h)
+        ..lineTo(tail * 0.65, h)
+        ..lineTo(tail * 0.65, h + 2.5)
+        ..close(),
+      foldPaint,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(w - tail * 0.45, h)
+        ..lineTo(w - tail * 0.65, h)
+        ..lineTo(w - tail * 0.65, h + 2.5)
+        ..close(),
+      foldPaint,
+    );
+
+    // Main center metallic ribbon bar.
+    final mainRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(tail * 0.45, 0, w - tail * 0.9, h),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(
+      mainRect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFE28A), Color(0xFFF3C34D), Color(0xFFC9932B)],
+        ).createShader(mainRect.outerRect),
+    );
+
+    // Crisp metallic top highlight line.
+    canvas.drawLine(
+      Offset(tail * 0.65, 1),
+      Offset(w - tail * 0.65, 1),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.55)
+        ..strokeWidth = 1.0,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoldRibbonPainter oldDelegate) =>
+      oldDelegate.dark != dark;
+}
+
 class _HeroNavArrow extends StatelessWidget {
   const _HeroNavArrow({
     super.key,
@@ -1190,11 +1393,18 @@ class _HeroNavArrow extends StatelessWidget {
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       style: IconButton.styleFrom(
-        backgroundColor: p.glass.withValues(alpha: dark ? 0.52 : 0.72),
-        side: BorderSide(color: p.border.withValues(alpha: 0.7)),
+        backgroundColor: dark
+            ? Colors.black.withValues(alpha: 0.24)
+            : p.glass.withValues(alpha: 0.55),
         shape: const CircleBorder(),
       ),
-      icon: Icon(icon, size: 22, color: p.text.withValues(alpha: 0.88)),
+      icon: Icon(
+        icon,
+        size: 24,
+        color: dark
+            ? Colors.white.withValues(alpha: 0.72)
+            : p.text.withValues(alpha: 0.78),
+      ),
     );
   }
 }
@@ -1350,33 +1560,54 @@ class _ModeHeroSlide extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           Flexible(
-            child: Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Satoshi',
-                fontSize: 21,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
-                height: 1.12,
-                color: p.text,
-                shadows: dark
-                    ? [
-                        Shadow(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
-              ),
-            ),
+            child: dark
+                ? ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: (bounds) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFFFFF9E6), Color(0xFFE6B84C)],
+                    ).createShader(bounds),
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Satoshi',
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                        height: 1.10,
+                        color: Colors.white,
+                        shadows: [
+                          Shadow(
+                            color: Colors.black.withValues(alpha: 0.72),
+                            blurRadius: 12,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Satoshi',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                      height: 1.10,
+                      color: p.text,
+                    ),
+                  ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Flexible(
             child: Text(
               subtitle,
@@ -1385,15 +1616,15 @@ class _ModeHeroSlide extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 12.5,
-                height: 1.28,
+                fontSize: 12,
+                height: 1.24,
                 color: dark
-                    ? p.text.withValues(alpha: 0.80)
-                    : p.text.withValues(alpha: 0.74),
+                    ? Colors.white.withValues(alpha: 0.82)
+                    : p.text.withValues(alpha: 0.76),
                 shadows: dark
                     ? [
                         Shadow(
-                          color: Colors.black.withValues(alpha: 0.55),
+                          color: Colors.black.withValues(alpha: 0.70),
                           blurRadius: 8,
                           offset: const Offset(0, 1),
                         ),
@@ -1422,23 +1653,52 @@ class _ModeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? PitchColors.lime : p.glass,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 34),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
+              gradient: selected
+                  ? const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFFD4FF52), Color(0xFF8BE21B)],
+                    )
+                  : null,
+              color: selected
+                  ? null
+                  : (dark
+                        ? const Color(0xFF0D171E).withValues(alpha: 0.82)
+                        : p.surface.withValues(alpha: 0.90)),
               border: Border.all(
-                color: selected ? PitchColors.lime : p.border,
+                color: selected
+                    ? const Color(0xFFE6FF8A)
+                    : (dark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : p.border),
+                width: selected ? 1.1 : 0.9,
               ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: PitchColors.lime.withValues(
+                          alpha: dark ? 0.34 : 0.20,
+                        ),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
             ),
             child: Text(
               label,
@@ -1446,8 +1706,10 @@ class _ModeChip extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'Satoshi',
                 fontSize: 12,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? PitchColors.onAction : p.muted,
+                fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                color: selected
+                    ? PitchColors.onAction
+                    : (dark ? Colors.white.withValues(alpha: 0.72) : p.muted),
               ),
             ),
           ),
@@ -1471,12 +1733,30 @@ class _PillarSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final divider = Container(
+      width: 1,
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      color: dark
+          ? Colors.white.withValues(alpha: 0.12)
+          : p.border.withValues(alpha: 0.85),
+    );
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: p.glass,
+        color: dark
+            ? const Color(0xFF0E1820).withValues(alpha: 0.82)
+            : p.glass.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: p.border),
+        border: Border.all(
+          color: dark ? Colors.white.withValues(alpha: 0.12) : p.border,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -1485,18 +1765,17 @@ class _PillarSwitcher extends StatelessWidget {
             _PillarSegment(
               label: '1v1 Online',
               selected: value == ArenaPillar.online,
-              liveDot: true,
               dark: dark,
               onTap: () => onChanged(ArenaPillar.online),
             ),
-            const SizedBox(width: 4),
+            divider,
             _PillarSegment(
               label: 'Botla Kapış',
               selected: value == ArenaPillar.bot,
               dark: dark,
               onTap: () => onChanged(ArenaPillar.bot),
             ),
-            const SizedBox(width: 4),
+            divider,
             _PillarSegment(
               label: 'Arkadaşla',
               selected: value == ArenaPillar.friends,
@@ -1516,13 +1795,11 @@ class _PillarSegment extends StatelessWidget {
     required this.selected,
     required this.dark,
     required this.onTap,
-    this.liveDot = false,
   });
 
   final String label;
   final bool selected;
   final bool dark;
-  final bool liveDot;
   final VoidCallback onTap;
 
   @override
@@ -1541,26 +1818,22 @@ class _PillarSegment extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             onTap: onTap,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 40),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              constraints: const BoxConstraints(minHeight: 34),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(999),
-                gradient: selected
-                    ? const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [PitchColors.lime, PitchColors.limeDeep],
-                      )
-                    : null,
-                boxShadow: selected
-                    ? [
-                        BoxShadow(
-                          color: PitchColors.lime.withValues(
-                            alpha: dark ? 0.28 : 0.16,
-                          ),
-                          blurRadius: 12,
+                color: selected
+                    ? (dark
+                          ? Colors.white.withValues(alpha: 0.11)
+                          : PitchColors.lime.withValues(alpha: 0.22))
+                    : Colors.transparent,
+                border: selected
+                    ? Border.all(
+                        color: PitchColors.lime.withValues(
+                          alpha: dark ? 0.55 : 0.65,
                         ),
-                      ]
+                        width: 0.9,
+                      )
                     : null,
               ),
               alignment: Alignment.center,
@@ -1569,29 +1842,41 @@ class _PillarSegment extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontFamily: 'Satoshi',
-                        fontSize: 13.5,
-                        fontWeight: selected
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                        color: selected ? PitchColors.onAction : p.muted,
-                      ),
-                    ),
-                    if (liveDot) ...[
-                      const SizedBox(width: 5),
+                    if (selected) ...[
                       Container(
                         width: 6,
                         height: 6,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: selected ? PitchColors.onAction : p.success,
+                          color: dark ? PitchColors.lime : p.limeInk,
+                          boxShadow: [
+                            BoxShadow(
+                              color: PitchColors.lime.withValues(
+                                alpha: dark ? 0.85 : 0.45,
+                              ),
+                              blurRadius: 6,
+                            ),
+                          ],
                         ),
                       ),
+                      const SizedBox(width: 5),
                     ],
+                    Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: 'Satoshi',
+                        fontSize: 12.5,
+                        fontWeight: selected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: selected
+                            ? (dark ? Colors.white : p.text)
+                            : (dark
+                                  ? Colors.white.withValues(alpha: 0.64)
+                                  : p.muted),
+                      ),
+                    ),
                   ],
                 ),
               ),

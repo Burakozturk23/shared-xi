@@ -52,8 +52,9 @@ class StadiumBackdrop extends StatelessWidget {
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => _FallbackStadiumGlow(p: p, dark: dark),
     );
-    if (_effectiveVariant == null) return fallbackBrand;
-    return Image.asset(
+    final activeVariant = _effectiveVariant;
+    if (activeVariant == null) return fallbackBrand;
+    final skyboxImage = Image.asset(
       kArenaJeSkyboxBgAsset,
       fit: BoxFit.cover,
       cacheWidth: 900,
@@ -61,6 +62,17 @@ class StadiumBackdrop extends StatelessWidget {
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => fallbackBrand,
     );
+    if (activeVariant == StadiumBackdropVariant.arena) {
+      return Image.asset(
+        kArenaJeTunnelBgAsset,
+        fit: BoxFit.cover,
+        cacheWidth: 900,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => skyboxImage,
+      );
+    }
+    return skyboxImage;
   }
 
   @override
@@ -68,10 +80,10 @@ class StadiumBackdrop extends StatelessWidget {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final activeVariant = _effectiveVariant;
+    final isArena = activeVariant == StadiumBackdropVariant.arena;
+    final isDarkArena = isArena && dark;
     final effectiveImageOpacity = switch (activeVariant) {
-      StadiumBackdropVariant.arena => dark
-          ? (imageOpacity * 1.28).clamp(0.0, 0.74)
-          : (imageOpacity * 0.24).clamp(0.08, 0.18),
+      StadiumBackdropVariant.arena => dark ? 0.95 : 0.20,
       StadiumBackdropVariant.match => dark
           ? imageOpacity.clamp(0.18, 0.28)
           : (imageOpacity * 0.28).clamp(0.05, 0.10),
@@ -82,16 +94,23 @@ class StadiumBackdrop extends StatelessWidget {
           ? imageOpacity.clamp(0.0, 1.0)
           : (imageOpacity * 0.14).clamp(0.04, 0.12),
     };
+    final scrimStops = isArena
+        ? const [0.0, 0.16, 0.54, 0.84, 1.0]
+        : const [0.0, 0.48, 1.0];
     final scrimColors = switch (activeVariant) {
       StadiumBackdropVariant.arena => dark
           ? [
-              p.stadiumTop.withValues(alpha: 0.68),
-              p.background.withValues(alpha: 0.40),
-              p.pitchTurf.withValues(alpha: 0.78),
+              p.stadiumTop.withValues(alpha: 0.50),
+              p.stadiumTop.withValues(alpha: 0.08),
+              Colors.black.withValues(alpha: 0.04),
+              p.background.withValues(alpha: 0.22),
+              p.background.withValues(alpha: 0.60),
             ]
           : [
-              p.stadiumTop.withValues(alpha: 0.84),
-              p.background.withValues(alpha: 0.76),
+              p.stadiumTop.withValues(alpha: 0.82),
+              p.background.withValues(alpha: 0.72),
+              p.background.withValues(alpha: 0.68),
+              p.background.withValues(alpha: 0.78),
               p.pitchTurf.withValues(alpha: 0.88),
             ],
       StadiumBackdropVariant.match => dark
@@ -150,50 +169,48 @@ class StadiumBackdrop extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        stops: const [0.0, 0.48, 1.0],
+                        stops: scrimStops,
                         colors: scrimColors,
                       ),
                     ),
                   ),
-                  // Upper-left warm championship gold floodlight accent.
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(-0.9, -0.95),
-                        radius: 1.25,
-                        colors: [
-                          p.gold.withValues(
-                            alpha: dark
-                                ? 0.18
-                                : (activeVariant == StadiumBackdropVariant.arena
-                                      ? 0.12
-                                      : 0.07),
-                          ),
-                          Colors.transparent,
-                        ],
+                  if (!isDarkArena) ...[
+                    // Upper-left warm championship gold floodlight accent.
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.9, -0.95),
+                          radius: 1.25,
+                          colors: [
+                            p.gold.withValues(
+                              alpha: dark
+                                  ? 0.18
+                                  : (isArena ? 0.12 : 0.07),
+                            ),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  // Upper-right electric cyan floodlight accent.
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(0.95, -0.9),
-                        radius: 1.25,
-                        colors: [
-                          p.accent.withValues(
-                            alpha: dark
-                                ? 0.16
-                                : (activeVariant == StadiumBackdropVariant.arena
-                                      ? 0.10
-                                      : 0.06),
-                          ),
-                          Colors.transparent,
-                        ],
+                    // Upper-right electric cyan floodlight accent.
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0.95, -0.9),
+                          radius: 1.25,
+                          colors: [
+                            p.accent.withValues(
+                              alpha: dark
+                                  ? 0.16
+                                  : (isArena ? 0.10 : 0.06),
+                            ),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  if (tunnelVignette)
+                  ],
+                  if (tunnelVignette && !isDarkArena)
                     DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: RadialGradient(
@@ -209,22 +226,22 @@ class StadiumBackdrop extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (showPitchLines)
+                  if (showPitchLines && !isDarkArena)
                     CustomPaint(
                       painter: _PitchLinesPainter(
                         lineColor: p.accent.withValues(
-                          alpha: activeVariant == StadiumBackdropVariant.arena
+                          alpha: isArena
                               ? (dark ? 0.05 : 0.04)
                               : (dark ? 0.11 : 0.08),
                         ),
                         accentColor: p.gold.withValues(
-                          alpha: activeVariant == StadiumBackdropVariant.arena
+                          alpha: isArena
                               ? (dark ? 0.04 : 0.03)
                               : (dark ? 0.09 : 0.06),
                         ),
                       ),
                     ),
-                  if (activeVariant != null)
+                  if (activeVariant != null && !isDarkArena)
                     _SkyboxFrameOverlay(
                       p: p,
                       dark: dark,
@@ -618,6 +635,8 @@ class MatchdayActionButton extends StatefulWidget {
     this.topColor,
     this.bottomColor,
     this.foregroundColor,
+    this.lipColor,
+    this.lipHeight = 3.0,
   });
 
   final String label;
@@ -629,6 +648,8 @@ class MatchdayActionButton extends StatefulWidget {
   final Color? topColor;
   final Color? bottomColor;
   final Color? foregroundColor;
+  final Color? lipColor;
+  final double lipHeight;
 
   @override
   State<MatchdayActionButton> createState() => _MatchdayActionButtonState();
@@ -653,13 +674,18 @@ class _MatchdayActionButtonState extends State<MatchdayActionButton> {
     final bottom = widget.bottomColor ?? PitchColors.limeDeep;
     final fg = widget.foregroundColor ?? PitchColors.onAction;
     final lipColor =
-        Color.lerp(bottom, Colors.black, 0.38) ?? const Color(0xFF4A8500);
+        widget.lipColor ??
+        Color.lerp(bottom, Colors.black, 0.38) ??
+        const Color(0xFF4A8500);
 
     final radius = BorderRadius.circular(18);
-    final pressOffset = (_pressed && enabled && !disableAnimations) ? 1.5 : 0.0;
+    final baseLip = widget.lipHeight.clamp(1.5, 8.0);
+    final pressOffset = (_pressed && enabled && !disableAnimations)
+        ? (baseLip * 0.5)
+        : 0.0;
     final bottomLipPadding = (_pressed && enabled && !disableAnimations)
-        ? 1.5
-        : 3.0;
+        ? (baseLip * 0.5)
+        : baseLip;
 
     final buttonFace = AnimatedContainer(
       duration: disableAnimations
@@ -673,9 +699,9 @@ class _MatchdayActionButtonState extends State<MatchdayActionButton> {
         boxShadow: enabled
             ? [
                 BoxShadow(
-                  color: top.withValues(alpha: dark ? 0.28 : 0.16),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
+                  color: top.withValues(alpha: dark ? 0.34 : 0.18),
+                  blurRadius: baseLip >= 4.5 ? 22 : 16,
+                  offset: Offset(0, baseLip >= 4.5 ? 8 : 6),
                 ),
               ]
             : null,

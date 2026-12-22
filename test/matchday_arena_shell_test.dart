@@ -405,7 +405,7 @@ void main() {
       final res = _resources();
       addTearDown(res.dispose);
 
-      // Verify skybox_vip_bg.webp uses cacheWidth 900 inside StadiumBackdrop(skyboxFrame: true).
+      // Verify tunnel_hub_bg.webp uses cacheWidth 900 inside StadiumBackdrop(skyboxFrame: true).
       await tester.pumpWidget(
         MaterialApp(
           theme: OrtakSahaTheme.dark,
@@ -439,7 +439,7 @@ void main() {
       }
 
       expect(
-        hasResizedAsset('assets/arena_je/skybox_vip_bg.webp', 900),
+        hasResizedAsset('assets/arena_je/tunnel_hub_bg.webp', 900),
         isTrue,
       );
       expect(hasResizedAsset('assets/arena_je/mode_grid.webp', 512), isTrue);
@@ -659,7 +659,7 @@ void main() {
   );
 
   testWidgets(
-    'StadiumBackdrop arena/match/hub variants render skybox_vip_bg (cacheWidth 900) cleanly in Dark and Light',
+    'StadiumBackdrop arena uses tunnel_hub_bg and match/hub use skybox_vip_bg (cacheWidth 900) in Dark and Light',
     (tester) async {
       for (final dark in const [true, false]) {
         for (final variant in StadiumBackdropVariant.values) {
@@ -682,19 +682,21 @@ void main() {
             ),
           );
           await tester.pump();
+          final expectedAsset = variant == StadiumBackdropVariant.arena
+              ? 'assets/arena_je/tunnel_hub_bg.webp'
+              : 'assets/arena_je/skybox_vip_bg.webp';
           final images = tester.widgetList<Image>(find.byType(Image));
-          final hasSkybox900 = images.any((img) {
+          final hasExpected900 = images.any((img) {
             final p = img.image;
             return p is ResizeImage &&
                 p.width == 900 &&
                 p.imageProvider is AssetImage &&
-                (p.imageProvider as AssetImage).assetName ==
-                    'assets/arena_je/skybox_vip_bg.webp';
+                (p.imageProvider as AssetImage).assetName == expectedAsset;
           });
           expect(
-            hasSkybox900,
+            hasExpected900,
             isTrue,
-            reason: 'dark=$dark variant=$variant',
+            reason: 'dark=$dark variant=$variant expected=$expectedAsset',
           );
           expect(tester.takeException(), isNull);
         }

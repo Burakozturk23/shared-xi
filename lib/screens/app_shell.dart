@@ -234,7 +234,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               economy: HubEconomyPills.live(
                 context,
                 _resources,
-                stacked: true,
+                stacked: false,
                 onStore: () => _select(AppShell.storeTabIndex),
               ),
             ),

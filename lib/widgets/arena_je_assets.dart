@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Shared asset paths and widgets for Hibrit J/E (VIP Stadyum Loca) 3D WebP art.
+/// Shared asset paths and widgets for Hibrit J/E & Seçenek D (VIP Stadyum
+/// Tüneli & Loca) 3D WebP art.
 const String kArenaJeSkyboxBgAsset = 'assets/arena_je/skybox_vip_bg.webp';
+const String kArenaJeTunnelBgAsset = 'assets/arena_je/tunnel_hub_bg.webp';
+const String kArenaJeHudCrestAsset = 'assets/arena_je/hud_crest_gold.webp';
+const String kArenaJeHudCoinAsset = 'assets/arena_je/hud_coin.webp';
+const String kArenaJeHudEnergyAsset = 'assets/arena_je/hud_energy.webp';
+const String kArenaJeHudGiftAsset = 'assets/arena_je/hud_gift.webp';
 
 String arenaJeModeAsset(String modeId) => 'assets/arena_je/mode_$modeId.webp';
 

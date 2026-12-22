@@ -7,6 +7,7 @@ import '../controllers/home_resources_controller.dart';
 import '../screens/sign_in_page.dart';
 import '../screens/store_page.dart';
 import '../theme/ortak_saha_theme.dart';
+import 'arena_je_assets.dart';
 import 'energy_sheet.dart';
 import 'pitch_ui.dart';
 
@@ -732,8 +733,15 @@ class HubEconomyPills extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final data = resources.energy;
     final linked = resources.account?.linked == true;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final effectiveStacked = stacked || screenWidth < 360 || textScale > 1.25;
+    final pillBg = dark
+        ? const Color(0xFF131F26).withValues(alpha: 0.84)
+        : p.surface;
     final coins = resources.walletFailed || resources.wallet == null
         ? '—'
         : groupedNumber(resources.wallet!.coins);
@@ -758,6 +766,7 @@ class HubEconomyPills extends StatelessWidget {
         : refill != null
         ? '+1 enerji ${_clock(refill)}'
         : 'Dolum ve bonuslar';
+    final iconSize = effectiveStacked ? 15.0 : 17.0;
     final coinPill = _Pill(
       label:
           'Link Coin: $coins. ${resources.walletFailed
@@ -766,28 +775,60 @@ class HubEconomyPills extends StatelessWidget {
               ? 'Mağazaya git'
               : 'Hesabını bağla'}',
       icon: Icons.monetization_on_rounded,
-      iconColor: stacked ? p.gold : hubAmber(context),
+      iconColor: dark ? p.gold : hubAmber(context),
+      leading: Image.asset(
+        kArenaJeHudCoinAsset,
+        width: iconSize,
+        height: iconSize,
+        cacheWidth: 64,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => Icon(
+          Icons.monetization_on_rounded,
+          size: effectiveStacked ? 14 : 15,
+          color: dark ? p.gold : hubAmber(context),
+        ),
+      ),
       value: coins,
-      trailing: Icon(Icons.add_rounded, size: stacked ? 13 : 14, color: p.limeInk),
+      trailing: Icon(
+        Icons.add_rounded,
+        size: effectiveStacked ? 13 : 14,
+        color: p.limeInk,
+      ),
       onTap: onCoins,
-      background: stacked ? p.glass : p.surface,
-      borderColor: stacked ? p.gold.withValues(alpha: 0.38) : p.border,
-      minHeight: stacked ? 26 : 32,
-      compact: stacked,
+      background: pillBg,
+      borderColor: p.gold.withValues(alpha: dark ? 0.40 : 0.34),
+      minHeight: effectiveStacked ? 26 : 30,
+      compact: effectiveStacked,
     );
     final energyPill = _Pill(
       label:
           'Taktik Enerji: ${energyKnown ? '$available / $capacity' : '—'}. $energyNote',
       icon: Icons.bolt_rounded,
-      iconColor: stacked ? p.accent : p.limeInk,
+      iconColor: dark ? p.accent : p.limeInk,
+      leading: Image.asset(
+        kArenaJeHudEnergyAsset,
+        width: iconSize,
+        height: iconSize,
+        cacheWidth: 64,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => Icon(
+          Icons.bolt_rounded,
+          size: effectiveStacked ? 14 : 15,
+          color: dark ? p.accent : p.limeInk,
+        ),
+      ),
       value: energyKnown ? '$available/$capacity' : '—',
       onTap: onEnergy,
-      background: stacked ? p.glass : p.surface,
-      borderColor: stacked ? p.accent.withValues(alpha: 0.38) : p.border,
-      minHeight: stacked ? 26 : 32,
-      compact: stacked,
+      background: pillBg,
+      borderColor: p.accent.withValues(alpha: dark ? 0.40 : 0.34),
+      minHeight: effectiveStacked ? 26 : 30,
+      compact: effectiveStacked,
     );
-    if (stacked) {
+    if (effectiveStacked) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -796,7 +837,7 @@ class HubEconomyPills extends StatelessWidget {
     }
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [coinPill, const SizedBox(width: 4), energyPill],
+      children: [coinPill, const SizedBox(width: 5), energyPill],
     );
   }
 }
@@ -815,6 +856,7 @@ class _Pill extends StatelessWidget {
     required this.borderColor,
     required this.minHeight,
     required this.compact,
+    this.leading,
     this.trailing,
   });
   final String label, value;
@@ -822,6 +864,7 @@ class _Pill extends StatelessWidget {
   final Color iconColor, background, borderColor;
   final double minHeight;
   final bool compact;
+  final Widget? leading;
   final Widget? trailing;
   final VoidCallback onTap;
 
@@ -840,20 +883,21 @@ class _Pill extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: ConstrainedBox(
-            // Visual height 32 (or 26 stacked); the app bar row keeps the 48 dp touch band.
+            // Visual height 30 (or 26 stacked); the app bar row keeps the 48 dp touch band.
             constraints: BoxConstraints(minHeight: minHeight),
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 8),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: compact ? 14 : 15, color: iconColor),
+                  leading ??
+                      Icon(icon, size: compact ? 14 : 15, color: iconColor),
                   const SizedBox(width: 4),
                   Text(
                     value,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontSize: compact ? 12 : 13,
-                      fontWeight: FontWeight.w700,
+                      fontSize: compact ? 12 : 12.5,
+                      fontWeight: FontWeight.w800,
                       fontFeatures: const [FontFeature.tabularFigures()],
                       color: p.text,
                     ),

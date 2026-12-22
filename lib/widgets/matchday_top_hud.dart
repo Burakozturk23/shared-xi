@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/profile_service.dart';
 import '../theme/ortak_saha_theme.dart';
+import 'arena_je_assets.dart';
 import 'brand_mark.dart';
 import 'hub_ui.dart';
 
@@ -83,6 +84,9 @@ class MatchdayTopHud extends StatelessWidget {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final activeProfile = profile;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final wideEconomyRow = screenWidth >= 360 && textScale <= 1.25;
 
     return Row(
       children: [
@@ -99,24 +103,34 @@ class MatchdayTopHud extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
-                  color: p.glass,
+                  color: dark
+                      ? const Color(0xFF131F26).withValues(alpha: 0.84)
+                      : p.glass,
                   gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    stops: const [0.0, 0.5, 1.0],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.35, 1.0],
                     colors: [
-                      PitchColors.goldBright.withValues(
-                        alpha: dark ? 0.08 : 0.05,
-                      ),
+                      Colors.white.withValues(alpha: dark ? 0.09 : 0.38),
                       Colors.transparent,
-                      p.accent.withValues(alpha: dark ? 0.07 : 0.04),
+                      Colors.black.withValues(alpha: dark ? 0.16 : 0.03),
                     ],
                   ),
                   border: Border.all(
                     color: activeProfile != null
-                        ? p.gold.withValues(alpha: dark ? 0.36 : 0.28)
-                        : p.border,
+                        ? p.gold.withValues(alpha: dark ? 0.42 : 0.30)
+                        : Colors.white.withValues(alpha: dark ? 0.14 : 0.0) ==
+                                Colors.transparent
+                            ? p.border
+                            : p.border.withValues(alpha: 0.90),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: dark ? 0.34 : 0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: activeProfile != null
                     ? _LinkedHudIdentity(
@@ -135,7 +149,7 @@ class MatchdayTopHud extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 132),
+          constraints: BoxConstraints(maxWidth: wideEconomyRow ? 168 : 124),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerRight,
@@ -226,7 +240,7 @@ class _LinkedHudIdentity extends StatelessWidget {
                     child: Container(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [PitchColors.lime, PitchColors.limeDeep],
+                          colors: [PitchColors.lime, PitchColors.goldBright],
                         ),
                       ),
                     ),
@@ -316,49 +330,85 @@ class _LeagueMedallion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 42,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            tier.color.withValues(alpha: dark ? 0.30 : 0.18),
-            p.raised,
-          ],
-        ),
-        border: Border.all(
-          color: tier.color.withValues(alpha: 0.75),
-          width: 1.4,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: tier.color.withValues(alpha: dark ? 0.22 : 0.10),
-            blurRadius: 10,
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    final badgeText = tier.label.length > 5
+        ? tier.label.substring(0, 4)
+        : tier.label;
+    return SizedBox(
+      width: 42,
+      height: 44,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
-          Icon(tier.icon, size: 20, color: tier.color),
           Container(
-            margin: const EdgeInsets.only(top: 1),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: tier.color.withValues(alpha: 0.20),
-              borderRadius: BorderRadius.circular(4),
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  tier.color.withValues(alpha: dark ? 0.36 : 0.22),
+                  Colors.transparent,
+                ],
+              ),
             ),
-            child: Text(
-              tier.label.length > 5 ? tier.label.substring(0, 4) : tier.label,
-              style: TextStyle(
-                fontFamily: 'Satoshi',
-                fontSize: 7.5,
-                fontWeight: FontWeight.w900,
-                height: 1.0,
-                color: p.text,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Image.asset(
+              kArenaJeHudCrestAsset,
+              width: 34,
+              height: 34,
+              cacheWidth: 128,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, _, _) => Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      tier.color.withValues(alpha: dark ? 0.30 : 0.18),
+                      p.raised,
+                    ],
+                  ),
+                  border: Border.all(
+                    color: tier.color.withValues(alpha: 0.75),
+                    width: 1.3,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Icon(tier.icon, size: 19, color: tier.color),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              decoration: BoxDecoration(
+                color: dark
+                    ? const Color(0xFF0D171E).withValues(alpha: 0.92)
+                    : p.surface.withValues(alpha: 0.96),
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(
+                  color: tier.color.withValues(alpha: dark ? 0.75 : 0.65),
+                  width: 0.8,
+                ),
+              ),
+              child: Text(
+                badgeText,
+                style: TextStyle(
+                  fontFamily: 'Satoshi',
+                  fontSize: 7.5,
+                  fontWeight: FontWeight.w900,
+                  height: 1.0,
+                  color: dark ? tier.color : p.text,
+                ),
               ),
             ),
           ),
@@ -394,24 +444,51 @@ class MatchdayGiftAction extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Material(
-              color: dark ? p.goldSoft : p.glass,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(
-                  color: p.gold.withValues(alpha: 0.55),
-                  width: 1.2,
-                ),
-              ),
+              color: Colors.transparent,
+              shape: const CircleBorder(),
               child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+                customBorder: const CircleBorder(),
                 onTap: onPressed,
-                child: SizedBox(
+                child: Container(
                   width: 42,
                   height: 42,
-                  child: Icon(
-                    Icons.card_giftcard_rounded,
-                    size: 21,
-                    color: p.gold,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: p.gold.withValues(alpha: dark ? 0.28 : 0.16),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: Image.asset(
+                    kArenaJeHudGiftAsset,
+                    width: 38,
+                    height: 38,
+                    cacheWidth: 128,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, _, _) => Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: dark ? p.goldSoft : p.glass,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: p.gold.withValues(alpha: 0.55),
+                          width: 1.2,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.card_giftcard_rounded,
+                        size: 21,
+                        color: p.gold,
+                      ),
+                    ),
                   ),
                 ),
               ),
