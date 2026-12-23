@@ -35,15 +35,10 @@ class _LetterDuelWaitingTipsState extends State<LetterDuelWaitingTips> {
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
+    return ArenaCard(
       key: const ValueKey('letter-duel-waiting-tips'),
+      glow: p.accent,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: dark ? p.stadiumTop.withValues(alpha: 0.88) : p.surface,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: p.accent.withValues(alpha: dark ? 0.36 : 0.30)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -147,6 +142,7 @@ class LetterDuelScoreboard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final disableMotion = MediaQuery.disableAnimationsOf(context);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
 
     final shownSeconds = countdown ?? secondsLeft;
     final maxSec = (countdown != null ? 5 : totalSeconds).clamp(1, 999);
@@ -245,129 +241,266 @@ class LetterDuelScoreboard extends StatelessWidget {
       );
     }
 
-    return Container(
-      key: const ValueKey('letter-duel-scoreboard'),
+    final fullBoard = Container(
+      key: const ValueKey('letter-duel-scoreboard-full'),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.lg + 2),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: dark
-              ? [p.stadiumTop, p.surface]
-              : [p.surface, p.raised.withValues(alpha: 0.72)],
-        ),
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            : p.surface.withValues(alpha: 0.96),
         border: Border.all(
-          color: urgent ? p.error.withValues(alpha: 0.75) : p.border,
+          color: urgent
+              ? p.error.withValues(alpha: 0.78)
+              : (dark ? Colors.white.withValues(alpha: 0.14) : p.border),
           width: urgent ? 1.4 : 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                playerColumn(
-                  mine: true,
-                  name: meName,
-                  score: myScore,
-                  avatarId: myAvatarId,
-                  frameId: myFrameId,
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 74, maxWidth: 102),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            countdown != null ? 'HAZIR OL' : '${round + 1}. EL',
-                            style: text.labelSmall?.copyWith(
-                              color: p.muted,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${shownSeconds}s',
-                            style: text.headlineSmall?.copyWith(
-                              fontFamily: 'Satoshi',
-                              fontWeight: FontWeight.w900,
-                              color: barColor,
-                              height: 1.05,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: barColor.withValues(alpha: dark ? 0.16 : 0.12),
-                              borderRadius: BorderRadius.circular(AppRadii.pill),
-                              border: Border.all(color: barColor.withValues(alpha: 0.45)),
-                            ),
-                            child: Text(
-                              phaseLabel,
-                              style: text.labelSmall?.copyWith(
-                                color: barColor,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 10,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ),
-                        ],
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 1.5,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      PitchColors.goldBright.withValues(
+                        alpha: dark ? 0.65 : 0.38,
                       ),
-                    ),
-                  ),
-                ),
-                playerColumn(
-                  mine: false,
-                  name: rivalName,
-                  score: rivalScore,
-                  avatarId: rivalAvatarId,
-                  frameId: rivalFrameId,
-                ),
-              ],
-            ),
-          ),
-          // Thin animated stadium timer rail
-          Semantics(
-            label: 'Kalan süre $shownSeconds saniye',
-            excludeSemantics: true,
-            child: Container(
-              height: 4,
-              width: double.infinity,
-              color: p.border.withValues(alpha: 0.7),
-              alignment: Alignment.centerLeft,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(end: ratio),
-                duration: disableMotion ? Duration.zero : const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                builder: (_, value, _) => FractionallySizedBox(
-                  widthFactor: value.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: barColor,
-                      boxShadow: [
-                        BoxShadow(
-                          color: barColor.withValues(alpha: 0.45),
-                          blurRadius: 6,
-                        ),
-                      ],
-                    ),
+                      barColor.withValues(alpha: dark ? 0.85 : 0.55),
+                      Colors.transparent,
+                    ],
                   ),
                 ),
               ),
             ),
           ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    playerColumn(
+                      mine: true,
+                      name: meName,
+                      score: myScore,
+                      avatarId: myAvatarId,
+                      frameId: myFrameId,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 74,
+                          maxWidth: 102,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                countdown != null ? 'HAZIR OL' : '${round + 1}. EL',
+                                style: text.labelSmall?.copyWith(
+                                  color: p.muted,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.1,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${shownSeconds}s',
+                                style: text.headlineSmall?.copyWith(
+                                  fontFamily: 'Satoshi',
+                                  fontWeight: FontWeight.w900,
+                                  color: barColor,
+                                  height: 1.05,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: barColor.withValues(
+                                    alpha: dark ? 0.16 : 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadii.pill,
+                                  ),
+                                  border: Border.all(
+                                    color: barColor.withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: Text(
+                                  phaseLabel,
+                                  style: text.labelSmall?.copyWith(
+                                    color: barColor,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 10,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    playerColumn(
+                      mine: false,
+                      name: rivalName,
+                      score: rivalScore,
+                      avatarId: rivalAvatarId,
+                      frameId: rivalFrameId,
+                    ),
+                  ],
+                ),
+              ),
+              // Thin animated stadium timer rail
+              Semantics(
+                label: 'Kalan süre $shownSeconds saniye',
+                excludeSemantics: true,
+                child: Container(
+                  height: 4,
+                  width: double.infinity,
+                  color: dark
+                      ? Colors.white.withValues(alpha: 0.10)
+                      : p.border.withValues(alpha: 0.7),
+                  alignment: Alignment.centerLeft,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: ratio),
+                    duration: disableMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, value, _) => FractionallySizedBox(
+                      widthFactor: value.clamp(0.0, 1.0),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: barColor,
+                          boxShadow: [
+                            BoxShadow(
+                              color: barColor.withValues(alpha: 0.45),
+                              blurRadius: 6,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+
+    final myTone = dark ? PitchColors.lime : p.limeInk;
+    final oppTone = hubAmber(context);
+    final miniBoard = ArenaCard(
+      key: const ValueKey('letter-duel-scoreboard-mini'),
+      glow: barColor,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      child: Row(
+        children: [
+          CosmeticAvatarFrame(
+            avatarId: myAvatarId.isEmpty ? 'starter_ball' : myAvatarId,
+            frameId: myFrameId,
+            radius: 11,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              meName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          Text(
+            '$myScore',
+            style: text.titleSmall?.copyWith(
+              color: myTone,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: barColor.withValues(alpha: dark ? 0.18 : 0.12),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: barColor.withValues(alpha: 0.50)),
+              ),
+              child: Text(
+                '${shownSeconds}s',
+                style: text.labelSmall?.copyWith(
+                  color: barColor,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+          Text(
+            '$rivalScore',
+            style: text.titleSmall?.copyWith(
+              color: oppTone,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              rivalName,
+              maxLines: 1,
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(width: 6),
+          CosmeticAvatarFrame(
+            avatarId: rivalAvatarId.isEmpty ? 'starter_ball' : rivalAvatarId,
+            frameId: rivalFrameId,
+            radius: 11,
+          ),
+        ],
+      ),
+    );
+
+    return KeyedSubtree(
+      key: const ValueKey('letter-duel-scoreboard'),
+      child: AnimatedSize(
+        duration: disableMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: AnimatedSwitcher(
+          duration: disableMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 160),
+          child: keyboardOpen ? miniBoard : fullBoard,
+        ),
       ),
     );
   }
@@ -537,14 +670,10 @@ class _PickPhaseBoard extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
 
-    return Container(
+    return ArenaCard(
       key: const ValueKey('letter-duel-pick-board'),
+      glow: myPicked ? PitchColors.lime : p.accent,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: dark ? p.surface : p.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg + 2),
-        border: Border.all(color: myPicked ? PitchColors.lime.withValues(alpha: 0.55) : p.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -689,64 +818,113 @@ class _TacticalLetterTile extends StatelessWidget {
       label: '$letter harfi${selected ? ', kilitlendi' : ''}',
       child: Opacity(
         opacity: dimmed ? 0.42 : 1.0,
-        child: Material(
-          color: selected ? p.limeTint : p.raised,
-          borderRadius: BorderRadius.circular(AppRadii.sm + 2),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: enabled ? onTap : null,
-            child: CustomPaint(
-              painter: _PitchCornerPainter(
-                color: selected
-                    ? accentTone.withValues(alpha: 0.72)
-                    : p.accent.withValues(alpha: dark ? 0.28 : 0.22),
-              ),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadii.sm + 2),
-                  border: Border.all(
-                    color: selected ? accentTone : p.border,
-                    width: selected ? 2.0 : 1.1,
-                  ),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.sm + 4),
+            color: selected
+                ? (dark
+                      ? Color.lerp(
+                          const Color(0xFF10202A),
+                          PitchColors.lime,
+                          0.22,
+                        )!.withValues(alpha: 0.94)
+                      : p.limeTint)
+                : (dark
+                      ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                      : p.raised.withValues(alpha: 0.96)),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0.0, 0.34, 1.0],
+              colors: [
+                (selected ? accentTone : Colors.white).withValues(
+                  alpha: dark ? (selected ? 0.20 : 0.08) : 0.45,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: 0,
-                      left: 2,
-                      child: Text(
-                        indexTag,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: selected ? accentTone : p.muted.withValues(alpha: 0.7),
-                        ),
-                      ),
+                Colors.transparent,
+                Colors.black.withValues(alpha: dark ? 0.16 : 0.02),
+              ],
+            ),
+            border: Border.all(
+              color: selected
+                  ? accentTone
+                  : (dark ? Colors.white.withValues(alpha: 0.14) : p.border),
+              width: selected ? 2.0 : 1.1,
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: accentTone.withValues(alpha: dark ? 0.34 : 0.18),
+                      blurRadius: 14,
                     ),
-                    if (selected)
+                  ]
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: dark ? 0.24 : 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: enabled ? onTap : null,
+              child: CustomPaint(
+                painter: _PitchCornerPainter(
+                  color: selected
+                      ? accentTone.withValues(alpha: 0.72)
+                      : p.accent.withValues(alpha: dark ? 0.28 : 0.22),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Stack(
+                    children: [
                       Positioned(
                         top: 0,
-                        right: 2,
-                        child: Icon(Icons.lock_rounded, size: 14, color: accentTone),
-                      ),
-                    Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
+                        left: 2,
                         child: Text(
-                          letter,
+                          indexTag,
                           style: TextStyle(
-                            fontFamily: 'Satoshi',
-                            fontSize: 30,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.4,
-                            color: selected ? accentTone : p.text,
+                            fontFamily: 'Inter',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: selected
+                                ? accentTone
+                                : p.muted.withValues(alpha: 0.7),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                      if (selected)
+                        Positioned(
+                          top: 0,
+                          right: 2,
+                          child: Icon(
+                            Icons.lock_rounded,
+                            size: 14,
+                            color: accentTone,
+                          ),
+                        ),
+                      Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            letter,
+                            style: TextStyle(
+                              fontFamily: 'Satoshi',
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.4,
+                              color: selected ? accentTone : p.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -879,20 +1057,10 @@ class _GuessIntersectionCard extends StatelessWidget {
       );
     }
 
-    final body = Container(
+    final body = ArenaCard(
       key: const ValueKey('letter-duel-intersection-card'),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.lg + 4),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: dark
-              ? [p.stadiumTop, p.pitchTurf.withValues(alpha: 0.78), p.surface]
-              : [p.surface, p.pitchTurf.withValues(alpha: 0.52), p.surface],
-        ),
-        border: Border.all(color: p.accent.withValues(alpha: dark ? 0.55 : 0.42), width: 1.4),
-      ),
-      clipBehavior: Clip.antiAlias,
+      glow: p.accent,
+      padding: EdgeInsets.zero,
       child: CustomPaint(
         painter: _CenterCircleWatermarkPainter(
           color: p.accent.withValues(alpha: dark ? 0.09 : 0.08),
@@ -1021,14 +1189,10 @@ class _RevealPhaseCard extends StatelessWidget {
         ? (dark ? PitchColors.lime : p.limeInk)
         : hubAmber(context);
 
-    return Container(
+    return ArenaCard(
       key: const ValueKey('letter-duel-reveal-card'),
+      glow: draw ? p.accent : tone,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg + 2),
-        border: Border.all(color: tone.withValues(alpha: draw ? 0.5 : 0.72), width: 1.4),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

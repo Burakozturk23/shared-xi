@@ -21,6 +21,7 @@ import '../services/pvp_service.dart';
 import '../services/telemetry_service.dart';
 import '../services/warm_up.dart';
 import '../widgets/player_portrait.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
 import '../widgets/data_issue_report.dart';
@@ -114,6 +115,22 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   ({String uid, String emoteId, String senderName, int seq})? _activeEmote;
   DateTime? _emoteCooldownUntil;
   Timer? _emoteHideTimer;
+  String? _liveNotice;
+  Color? _liveNoticeTone;
+  Timer? _liveNoticeTimer;
+
+  void _showLiveNotice(String text, {Color? tone}) {
+    _liveNoticeTimer?.cancel();
+    _liveNotice = text;
+    _liveNoticeTone = tone;
+    _liveNoticeTimer = Timer(const Duration(milliseconds: 2500), () {
+      if (!mounted) return;
+      setState(() {
+        _liveNotice = null;
+        _liveNoticeTone = null;
+      });
+    });
+  }
 
   bool get _canUseEmotes =>
       room.isNotEmpty &&
@@ -479,6 +496,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     typing?.cancel();
     retryTimer?.cancel();
     _emoteHideTimer?.cancel();
+    _liveNoticeTimer?.cancel();
     unawaited(_signalSub?.cancel());
     _signalSub = null;
     _signalRoomId = null;
@@ -722,16 +740,23 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           : rivalPlaced.isNotEmpty
           ? 'Rakip yerleştirdi: ${rivalPlaced.join(', ')}'
           : null;
-      if (notice != null && !done)
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              duration: const Duration(seconds: 2),
-              behavior: SnackBarBehavior.floating,
-              content: Text(notice),
-            ),
+      if (notice != null && !done) {
+        if (_arena) {
+          setState(
+            () => _showLiveNotice(notice, tone: hubAmber(context)),
           );
+        } else {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                duration: const Duration(seconds: 2),
+                behavior: SnackBarBehavior.floating,
+                content: Text(notice),
+              ),
+            );
+        }
+      }
     } catch (e) {
       if (mounted)
         setState(() {
@@ -1177,29 +1202,51 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     List<Map<String, dynamic>> options,
     void Function(String) change, {
     bool enabled = true,
-  }) => DropdownButtonFormField<String>(
-    key: ValueKey('$label:$value'),
-    initialValue: options.any((p) => p['id'] == value) ? value : null,
-    isExpanded: true,
-    decoration: InputDecoration(labelText: label),
-    items: options
-        .map(
-          (p) => DropdownMenuItem(
-            value: '${p['id']}',
-            child: Text(
-              '${p['label'] ?? p['name']}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+  }) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DropdownButtonFormField<String>(
+      key: ValueKey('$label:$value'),
+      initialValue: options.any((p) => p['id'] == value) ? value : null,
+      isExpanded: true,
+      dropdownColor: dark ? const Color(0xFF10202A) : palette.surface,
+      decoration: InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: dark
+            ? const Color(0xFF101E28).withValues(alpha: 0.92)
+            : palette.surface.withValues(alpha: 0.96),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: palette.accent.withValues(alpha: dark ? 0.42 : 0.34),
+            width: 1.1,
           ),
-        )
-        .toList(),
-    onChanged: busy || !connected || !enabled
-        ? null
-        : (v) {
-            if (v != null) change(v);
-          },
-  );
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: palette.accent, width: 1.7),
+        ),
+      ),
+      items: options
+          .map(
+            (p) => DropdownMenuItem(
+              value: '${p['id']}',
+              child: Text(
+                '${p['label'] ?? p['name']}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: busy || !connected || !enabled
+          ? null
+          : (v) {
+              if (v != null) change(v);
+            },
+    );
+  }
 
   /// Friend pair modes: the server lists only the options that make a playable
   /// pair with the other side's choice.
@@ -1219,6 +1266,216 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     return text.isEmpty ? '—' : text;
   }
 
+  List<ArenaQuickRule> _preMatchBullets() => switch (mode) {
+    'club_club' => const [
+      ArenaQuickRule(
+        Icons.bolt_rounded,
+        'İki kulüpte de oynamış ortak futbolcuyu ilk yazan +1 puan alır.',
+      ),
+      ArenaQuickRule(
+        Icons.timer_outlined,
+        'Yanlış tahmin 2 sn kilitler · maçta en fazla 10 yanlış hakkın var.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Süre bitince veya tüm isimler bulununca yüksek puan kazanır.',
+      ),
+    ],
+    'club_country' => const [
+      ArenaQuickRule(
+        Icons.bolt_rounded,
+        'Kulüpte oynamış ve o ülkenin vatandaşı oyuncuyu ilk yazan +1 alır.',
+      ),
+      ArenaQuickRule(
+        Icons.timer_outlined,
+        'Yanlış tahmin 2 sn kilitler · en fazla 10 yanlış hakkın var.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Tüm ortak isimler bulununca veya süre bitince yüksek puan kazanır.',
+      ),
+    ],
+    'grid_classic' => const [
+      ArenaQuickRule(
+        Icons.grid_3x3_rounded,
+        'Sıran gelince boş hücre seç ve satır × sütuna uyan futbolcuyu yaz.',
+      ),
+      ArenaQuickRule(
+        Icons.swap_horiz_rounded,
+        'Her hamleden sonra sıra rakibe geçer; 3×3 tahtada taktik kur.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Aynı çizgide 3 hücre alan kazanır; tahta dolarsa çok hücre alan.',
+      ),
+    ],
+    'grid_random' => const [
+      ArenaQuickRule(
+        Icons.casino_outlined,
+        'Sıran gelince rastgele ikili çekip boş çapaya ortak futbolcu yaz.',
+      ),
+      ArenaQuickRule(
+        Icons.grid_3x3_rounded,
+        'İstersen başlıkları açılmış boş bir hücreyi doğrudan doldur.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Aynı çizgide 3 hücre alan kazanır; üç çapa da bir çizgidir.',
+      ),
+    ],
+    'grid_reverse' => const [
+      ArenaQuickRule(
+        Icons.sync_alt_rounded,
+        'Bir satır veya sütun seç, 3 futbolcunun ortak kulübünü/ülkesini yaz.',
+      ),
+      ArenaQuickRule(
+        Icons.swap_horiz_rounded,
+        'Hamleler sırayla oynanır; doğru tahmin ekseni sana kazandırır.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Toplam 4 ekseni ilk tamamlayan maçı kazanır.',
+      ),
+    ],
+    'cinko' => const [
+      ArenaQuickRule(
+        Icons.grid_on_rounded,
+        'Yan yana veya üst üste bağlı açık kutuları seçip futbolcuyu yaz.',
+      ),
+      ArenaQuickRule(
+        Icons.calculate_outlined,
+        'Doğru kutu +1, yanlış kutu −1 puan; her futbolcu tek kez kullanılır.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        '4 pas üst üste gelirse veya kutular biterse yüksek puan kazanır.',
+      ),
+    ],
+    'loto' => const [
+      ArenaQuickRule(
+        Icons.grid_4x4_rounded,
+        'Gelen futbolcuyu 4×4 kartında uyduğu boş kulüp/ülke/lig kutusuna koy.',
+      ),
+      ArenaQuickRule(
+        Icons.auto_awesome_outlined,
+        'Doğru kutu +1 puan; tamamen doğru satır/sütun ekstra bingo bonusu verir.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Kartlar tamamlandığında yüksek puan, eşitlikte hız/az yanlış kazanır.',
+      ),
+    ],
+    'random_five' => const [
+      ArenaQuickRule(
+        Icons.stars_rounded,
+        'Beş kulüpten en çoğunda oynamış futbolcuyu bul ve gönder.',
+      ),
+      ArenaQuickRule(
+        Icons.trending_up_rounded,
+        'Ne kadar çok kulübe uyarsa o kadar yüksek puan (+1’den +8’e kadar).',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Her futbolcu tek kez kullanılır; sonunda yüksek puan kazanır.',
+      ),
+    ],
+    'club_manager' => const [
+      ArenaQuickRule(
+        Icons.groups_rounded,
+        'Aynı havuzdan 11 kişilik kadronu seçip uyumlu dizilişini kur.',
+      ),
+      ArenaQuickRule(
+        Icons.sports_soccer_rounded,
+        'Gizli oyun planını ve kaptanını belirle; kulüp/ülke uyumu güç katar.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Maç dakika dakika simüle edilir; eşitlikte penaltılar belirler.',
+      ),
+    ],
+    'letter_duel' => const [
+      ArenaQuickRule(
+        Icons.lock_outline_rounded,
+        '8 sn içinde 6 harflik tahtandan gizli bir harf kilitle.',
+      ),
+      ArenaQuickRule(
+        Icons.flash_on_rounded,
+        'İki harf açılınca 15 sn içinde baş harfleri uyan ilk futbolcuyu gönder.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'İlk 3 eli alan kazanır; kullanılan futbolcu maçta tekrar edilemez.',
+      ),
+    ],
+    'player_auction' => const [
+      ArenaQuickRule(
+        Icons.gavel_rounded,
+        '20 birim bütçeyle 14 futbolcu arasından en değerli 5’li kadroyu kur.',
+      ),
+      ArenaQuickRule(
+        Icons.visibility_off_outlined,
+        'Gerçek değer puanları maç sonuna kadar gizli; her boş slot için 1 birim ayrılır.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Maç sonunda 5’li kadro toplam değeri yüksek olan kazanır.',
+      ),
+    ],
+    _ => const [
+      ArenaQuickRule(
+        Icons.bolt_rounded,
+        'İkiniz aynı koşullarda yarışır, tüm hamleler sunucuda doğrulanır.',
+      ),
+      ArenaQuickRule(
+        Icons.timer_outlined,
+        'Süre dolmadan en doğru ve hızlı hamleyi yapmaya odaklan.',
+      ),
+      ArenaQuickRule(
+        Icons.emoji_events_outlined,
+        'Maç sonunda yüksek puanı toplayan galibiyeti alır.',
+      ),
+    ],
+  };
+
+  List<String> _waitingTips() => switch (mode) {
+    'club_club' || 'club_country' => const [
+      'Aynı anda yarışırsınız: akla ilk gelen yıldızlardan çok sürpriz isimler fark yaratır.',
+      'Yanlış tahmin 2 sn kilitler; emin olmadığın isimde hızlıca alternatif düşün.',
+      'Hem güncel hem efsane kadrolardan geçiş yapan oyuncuları aklında tut.',
+    ],
+    'grid_classic' || 'grid_random' => const [
+      'Merkez hücre 4 farklı 3’lü çizginin parçasıdır; erken kontrol büyük avantaj verir.',
+      'Rakibin iki hücresini yan yana gördüğünde savunma hamlesini ihmal etme.',
+      'Çift uyruklu veya çok kulüplü oyuncular zor kesişimleri kurtarır.',
+    ],
+    'grid_reverse' => const [
+      'Üç futbolcunun ortak dönemini düşün: aynı lig devleri veya milli takımlar ipucudur.',
+      'İlk 4 ekseni alan kazanır; rakibin kolay eksenlerini erkenden kapat.',
+    ],
+    'cinko' => const [
+      'Tek futbolcuyla 2–3 bitişik kutuyu birden almak puanı katlar, ama yanlış kutu −1 götürür.',
+      'Çapraz kutular bağlı sayılmaz; sadece yatay ve dikey komşuları seçebilirsin.',
+      'Aynı futbolcu maçta yalnızca bir kez kullanılabilir.',
+    ],
+    'loto' => const [
+      'Bir satır veya sütunu tamamlamak ekstra bingo bonusu kazandırır.',
+      'Dar kriterli (tek kulüp) kutuları önce doldurmak genel lig/ülke kutularını rahatlatır.',
+    ],
+    'random_five' => const [
+      '3 veya daha fazla kulüpte oynamış gezgin yıldızlar tek hamlede büyük puan getirir.',
+      'Aynı futbolcu maç boyunca sadece bir kez yazılabilir.',
+    ],
+    'club_manager' => const [
+      'Aynı kulüp veya milli takımdan oyuncuları yan yana koymak kadro uyumunu yükseltir.',
+      'Hücum Topa Sahip Olmayı, Topa Sahip Olma Kontrayı, Kontra Hücumu yener.',
+      'Kaptan seçtiğin oyuncunun reytingi %10 artar.',
+    ],
+    _ => const [
+      'Eşleşme tamamlandığında 5 saniyelik geri sayımla maç başlar.',
+      'Tüm hamleler ve süreler sunucu tarafından eşit koşullarda doğrulanır.',
+    ],
+  };
+
   Widget setup() {
     final text = Theme.of(context).textTheme;
     final available =
@@ -1237,17 +1494,12 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           glow: palette.accent,
           child: Column(
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: palette.tint,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: palette.accent.withValues(alpha: .5),
-                  ),
-                ),
-                child: Icon(widget.mode.icon, color: palette.accent, size: 34),
+              ArenaJeModeIcon(
+                assetPath: arenaJeAssetForOnlineWire(mode),
+                fallbackIcon: widget.mode.icon,
+                accent: palette.accent,
+                size: 68,
+                cacheWidth: 180,
               ),
               const SizedBox(height: 12),
               Text(
@@ -1277,10 +1529,11 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             ],
           ),
         ),
-        if (modeRules() != null) ...[
-          const SizedBox(height: 12),
-          ArenaNote(icon: Icons.rule_rounded, text: modeRules()!),
-        ],
+        const SizedBox(height: 12),
+        ArenaPreMatchSummaryCard(
+          bullets: _preMatchBullets(),
+          detailedRules: modeRules(),
+        ),
         if (letterDuel) ...[
           const SizedBox(height: 12),
           const LetterDuelWaitingTips(),
@@ -1343,12 +1596,13 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           const ArenaSection('Oda kur', icon: Icons.add_home_outlined),
           Wrap(
             spacing: 8,
+            runSpacing: 6,
             children: [
               for (final (id, label) in [
                 ('standard', 'Tek maç'),
                 ('series3', 'Üç maçlık seri'),
               ])
-                ChoiceChip(
+                _vipChoiceChip(
                   label: Text(label),
                   selected: profile == id,
                   onSelected: (_) => setState(() => profile = id),
@@ -1524,7 +1778,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                     : 'Hazırlanıyor',
               ),
             ),
-            if (pairRoom && here) ...[
+            if (pairRoom && !ranked && !waiting && here) ...[
               const SizedBox(height: 6),
               Builder(
                 builder: (context) {
@@ -1549,6 +1803,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     }
 
     final rivalId = host ? '${room['guest']}' : '${room['host']}';
+    final botAt = room['botAt'] is num ? room['botAt'] as num : null;
+    final waitUntil =
+        botAt ?? (room['expiresAt'] is num ? room['expiresAt'] as num : null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1556,15 +1813,35 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           glow: waiting ? palette.accent : Arena.lime,
           child: Column(
             children: [
-              Text(
-                waiting
-                    ? ranked
-                          ? 'Rakip aranıyor'
-                          : 'Arkadaşını bekliyorsun'
-                    : series.active && series.game > 1
-                    ? '${series.game}. maça hazırlan'
-                    : 'Maça hazırlan',
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ArenaJeModeIcon(
+                    assetPath: arenaJeAssetForOnlineWire(mode),
+                    fallbackIcon: widget.mode.icon,
+                    accent: waiting ? palette.accent : Arena.lime,
+                    size: 28,
+                    cacheWidth: 96,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      waiting
+                          ? ranked
+                                ? 'Rakip aranıyor'
+                                : 'Arkadaşını bekliyorsun'
+                          : series.active && series.game > 1
+                          ? '${series.game}. maça hazırlan'
+                          : 'Maça hazırlan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 4),
               Text(
@@ -1585,17 +1862,26 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 children: [
                   seat(uid, 'Sen', mine: true),
                   Padding(
-                    padding: const EdgeInsets.only(top: 14),
+                    padding: const EdgeInsets.only(top: 8),
                     child: waiting
-                        ? const SizedBox.square(
-                            dimension: 28,
-                            child: CircularProgressIndicator(strokeWidth: 3),
-                          )
-                        : Text(
-                            'VS',
-                            style: text.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              color: palette.accent,
+                        ? const ArenaMatchmakingRadar(size: 42)
+                        : Container(
+                            width: 42,
+                            height: 42,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: palette.accent.withValues(alpha: 0.14),
+                              border: Border.all(
+                                color: palette.accent.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Text(
+                              'VS',
+                              style: text.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                color: palette.accent,
+                              ),
                             ),
                           ),
                   ),
@@ -1606,6 +1892,23 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                   ),
                 ],
               ),
+              if (waiting && waitUntil != null) ...[
+                const SizedBox(height: 12),
+                ValueListenableBuilder<int>(
+                  valueListenable: _clockTick,
+                  builder: (_, _, _) {
+                    final left = seconds(waitUntil).clamp(0, 300);
+                    return ArenaPill(
+                      dot: botAt != null ? Arena.lime : palette.accent,
+                      child: Text(
+                        botAt != null
+                            ? 'Bot rakibe: $left sn'
+                            : 'Kalan süre: $left sn',
+                      ),
+                    );
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -1696,17 +1999,15 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 : () => action('ready'),
           ),
         ],
-        if (modeRules() != null) ...[
-          const ArenaSection('Nasıl oynanır', icon: Icons.rule_rounded),
-          ArenaNote(icon: Icons.info_outline_rounded, text: modeRules()!),
-        ],
         if (letterDuel) ...[
           const SizedBox(height: 12),
           const LetterDuelWaitingTips(),
-        ],
-        if (playerAuction) ...[
+        ] else if (playerAuction) ...[
           const SizedBox(height: 12),
           const PlayerAuctionWaitingTips(),
+        ] else ...[
+          const SizedBox(height: 12),
+          ArenaTacticalTipsCard(tips: _waitingTips()),
         ],
         const SizedBox(height: 12),
         ArenaSecondaryButton(
@@ -2227,9 +2528,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 '${set.active ? '${set.game}. maç: ' : ''}${names[uid] ?? 'Sen'} ${scores[uid] ?? 0} – ${scores[rival] ?? 0} ${names[rival] ?? 'Rakip'}',
             coins: verified ? (reward['coins'] as num?)?.toInt() : null,
             xp: verified ? (reward['xp'] as num?)?.toInt() : null,
+            eloDelta: verified ? elo : null,
             notes: [
               if ('${room['reason'] ?? ''}'.isNotEmpty) '${room['reason']}',
-              if (verified) 'Elo ${elo > 0 ? '+' : ''}$elo',
               if (awardedCrate != null && awardedCrate.full)
                 'Kasa rafın dolu (4/4)',
               if (ranked && !verified) 'Sonuç ve ödül doğrulaması bekleniyor.',
@@ -2249,33 +2550,30 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                   p,
                   dark: dark,
                 );
-                return Container(
+                return ArenaCard(
                   key: const ValueKey('pvp-awarded-crate-badge'),
+                  glow: rStyle.borderColor,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: rStyle.borderColor.withValues(alpha: 0.7),
-                      width: 1.3,
-                    ),
-                  ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: rStyle.badgeBg,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: rStyle.borderColor.withValues(alpha: 0.5),
+                      ArenaJeCrateImage(
+                        crateId: awardedCrate.crateId,
+                        size: 46,
+                        fallback: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: rStyle.badgeBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: rStyle.borderColor.withValues(alpha: 0.5),
+                            ),
                           ),
-                        ),
-                        child: Icon(
-                          Icons.inventory_2_rounded,
-                          size: 22,
-                          color: rStyle.badgeFg,
+                          child: Icon(
+                            Icons.inventory_2_rounded,
+                            size: 22,
+                            color: rStyle.badgeFg,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -2365,20 +2663,45 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 10),
         ],
-        ArenaSecondaryButton(
-          label: 'Yeniden oyna',
-          icon: Icons.sports_esports_outlined,
-          onPressed: () {
-            setState(() {
-              room = {};
-              xi.clear();
-              target = null;
-              selected = null;
-              cinkoCells.clear();
-            });
-            load();
-          },
-        ),
+        if (ranked) ...[
+          ArenaPrimaryButton(
+            label: 'Tekrar eşleş',
+            icon: Icons.replay_rounded,
+            onPressed: busy
+                ? null
+                : () {
+                    setState(() {
+                      room = {};
+                      xi.clear();
+                      target = null;
+                      selected = null;
+                      cinkoCells.clear();
+                    });
+                    load();
+                  },
+          ),
+          const SizedBox(height: 10),
+          ArenaSecondaryButton(
+            label: 'Çıkış',
+            icon: Icons.arrow_back_rounded,
+            onPressed: () => Navigator.maybePop(context),
+          ),
+        ] else ...[
+          ArenaSecondaryButton(
+            label: 'Yeniden oyna',
+            icon: Icons.sports_esports_outlined,
+            onPressed: () {
+              setState(() {
+                room = {};
+                xi.clear();
+                target = null;
+                selected = null;
+                cinkoCells.clear();
+              });
+              load();
+            },
+          ),
+        ],
         const SizedBox(height: 4),
         Wrap(
           alignment: WrapAlignment.center,
@@ -2966,7 +3289,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
               runSpacing: 6,
               children: [
                 for (final f in managerSlots.keys)
-                  ChoiceChip(
+                  _vipChoiceChip(
                     label: Text(f.split('').join('-')),
                     selected: formation == f,
                     onSelected: _editable
@@ -2988,35 +3311,55 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 12),
       // The XI on a pitch, forwards at the top.
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-        decoration: BoxDecoration(
-          color: palette.success.withValues(alpha: .07),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: palette.success.withValues(alpha: .3)),
-        ),
-        child: Column(
-          children: [
-            for (final pos in ['ATT', 'MID', 'DEF', 'GK'])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 2,
-                  runSpacing: 4,
-                  children: [
-                    for (var n = 0; n < (slots[pos] ?? 0); n++)
-                      slot(
-                        chosen
-                            .where((p) => p['position'] == pos)
-                            .elementAtOrNull(n),
-                        pos,
-                      ),
-                  ],
-                ),
+      Builder(
+        builder: (context) {
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          return Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? [
+                        const Color(0xFF0D241C).withValues(alpha: 0.90),
+                        const Color(0xFF0A1815).withValues(alpha: 0.92),
+                      ]
+                    : [
+                        palette.pitchTurf.withValues(alpha: 0.78),
+                        palette.surface.withValues(alpha: 0.96),
+                      ],
               ),
-          ],
-        ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Arena.lime.withValues(alpha: dark ? 0.32 : 0.28),
+                width: 1.2,
+              ),
+            ),
+            child: Column(
+              children: [
+                for (final pos in ['ATT', 'MID', 'DEF', 'GK'])
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 2,
+                      runSpacing: 4,
+                      children: [
+                        for (var n = 0; n < (slots[pos] ?? 0); n++)
+                          slot(
+                            chosen
+                                .where((p) => p['position'] == pos)
+                                .elementAtOrNull(n),
+                            pos,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
       const ArenaSection('Oyuncu havuzu', icon: Icons.groups_rounded),
       Wrap(
@@ -3024,7 +3367,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         runSpacing: 6,
         children: [
           for (final pos in positionNames.keys)
-            ChoiceChip(
+            _vipChoiceChip(
               label: Text(
                 '${positionNames[pos]} ${_picked(pos)}/${slots[pos]}',
               ),
@@ -3050,68 +3393,121 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           padding: const EdgeInsets.only(bottom: 6),
           child: Builder(
             builder: (context) {
+              final dark = Theme.of(context).brightness == Brightness.dark;
               final on = xi.contains(p['id']);
               final full = _picked(managerPos) >= (slots[managerPos] ?? 0);
               final star = (p['cost'] as num) >= 14;
-              return Material(
-                color: on ? palette.limeTint : palette.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: on ? Arena.lime : palette.border,
-                    width: on ? 2 : 1,
+              final radius = BorderRadius.circular(15);
+              return Container(
+                decoration: BoxDecoration(
+                  color: on
+                      ? (dark
+                            ? Color.lerp(
+                                const Color(0xFF0F1D26),
+                                Arena.lime,
+                                0.18,
+                              )!.withValues(alpha: 0.92)
+                            : palette.limeTint)
+                      : (dark
+                            ? const Color(0xFF0F1D26).withValues(alpha: 0.88)
+                            : palette.surface.withValues(alpha: 0.96)),
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: on
+                        ? (dark ? Arena.lime : palette.limeInk)
+                        : star
+                        ? PitchColors.goldBright.withValues(
+                            alpha: dark ? 0.45 : 0.35,
+                          )
+                        : (dark
+                              ? Colors.white.withValues(alpha: 0.12)
+                              : palette.border),
+                    width: on ? 1.8 : 1.0,
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _editable && (on || !full)
-                      ? () => togglePlayer(p)
-                      : null,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Row(
-                      children: [
-                        ArenaPlayerAvatar(
-                          id: p['id'],
-                          name: '${p['name']}',
-                          size: 38,
-                          ring: star ? hubAmber(context) : null,
+                child: Stack(
+                  children: [
+                    if (star)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 1.5,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.transparent,
+                                  PitchColors.goldBright.withValues(
+                                    alpha: dark ? 0.78 : 0.48,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                      ),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: _editable && (on || !full)
+                            ? () => togglePlayer(p)
+                            : null,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Row(
                             children: [
-                              Text(
-                                '${star ? '★ ' : ''}${p['name']}',
-                                style: text.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
+                              ArenaPlayerAvatar(
+                                id: p['id'],
+                                name: '${p['name']}',
+                                size: 38,
+                                ring: star
+                                    ? PitchColors.goldBright
+                                    : on
+                                    ? Arena.lime
+                                    : null,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${star ? '★ ' : ''}${p['name']}',
+                                      style: text.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${p['rating']} reyting · ${p['cost']} bütçe',
+                                      style: text.bodySmall?.copyWith(
+                                        color: palette.muted,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              Text(
-                                '${p['rating']} reyting · ${p['cost']} bütçe',
-                                style: text.bodySmall?.copyWith(
-                                  color: palette.muted,
-                                ),
+                              Icon(
+                                on
+                                    ? Icons.check_circle_rounded
+                                    : full
+                                    ? Icons.block_rounded
+                                    : Icons.add_circle_outline_rounded,
+                                color: on
+                                    ? Arena.lime
+                                    : full
+                                    ? palette.muted
+                                    : palette.accent,
                               ),
                             ],
                           ),
                         ),
-                        Icon(
-                          on
-                              ? Icons.check_circle_rounded
-                              : full
-                              ? Icons.block_rounded
-                              : Icons.add_circle_outline_rounded,
-                          color: on
-                              ? Arena.lime
-                              : full
-                              ? palette.muted
-                              : palette.accent,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               );
             },
@@ -3354,7 +3750,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           runSpacing: 6,
           children: [
             for (final f in ['ALL', 'GK', 'DEF', 'MID', 'ATT'])
-              ChoiceChip(
+              _vipChoiceChip(
                 key: ValueKey('draft-filter-$f'),
                 label: Text(f == 'ALL' ? 'Tümü' : managerPositionNames[f]!),
                 selected: draftFilter == f,
@@ -3396,7 +3792,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           runSpacing: 6,
           children: [
             for (final p in me.players)
-              ChoiceChip(
+              _vipChoiceChip(
                 key: ValueKey('captain-${p['id']}'),
                 label: Text(
                   '${managerShortName(p['name'])} ${(p['rating'] as num).round()}',
@@ -3467,21 +3863,15 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 ? null
                 : () => action('pick', {'playerId': draftPick}),
           );
-    return Material(
-      color: palette.surface,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: palette.border)),
-        ),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        child: ArenaPrimaryButton(
-          key: const ValueKey('draft-action'),
-          label: label,
-          icon: plan
-              ? Icons.lock_outline_rounded
-              : Icons.person_add_alt_1_rounded,
-          onPressed: onPressed,
-        ),
+    return _vipDock(
+      active: onPressed != null,
+      child: ArenaPrimaryButton(
+        key: const ValueKey('draft-action'),
+        label: label,
+        icon: plan
+            ? Icons.lock_outline_rounded
+            : Icons.person_add_alt_1_rounded,
+        onPressed: onPressed,
       ),
     );
   }
@@ -3547,24 +3937,18 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         ? '${formation.split('').join('-')} dizilişine uymuyor'
         : 'XI ve taktiği kilitle';
     final ready = !locked && xi.length == 11 && !over && _fits && _editable;
-    return Material(
-      color: palette.surface,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: palette.border)),
-        ),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        child: ArenaPrimaryButton(
-          label: label,
-          icon: locked ? Icons.lock_rounded : Icons.lock_outline_rounded,
-          onPressed: ready
-              ? () => action('squad', {
-                  'playerIds': xi.toList(),
-                  'formation': formation,
-                  'tactics': {'press': press, 'tempo': tempo, 'width': width},
-                })
-              : null,
-        ),
+    return _vipDock(
+      active: ready,
+      child: ArenaPrimaryButton(
+        label: label,
+        icon: locked ? Icons.lock_rounded : Icons.lock_outline_rounded,
+        onPressed: ready
+            ? () => action('squad', {
+                'playerIds': xi.toList(),
+                'formation': formation,
+                'tactics': {'press': press, 'tempo': tempo, 'width': width},
+              })
+            : null,
       ),
     );
   }
@@ -3661,22 +4045,50 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     Widget step(int n) {
       final done = past.any((r) => r['round'] == n);
       final now = n == round && !closed;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final limeColor = dark ? Arena.lime : palette.limeInk;
       return Expanded(
         child: Container(
           margin: EdgeInsets.only(left: n == 0 ? 0 : 6),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
           decoration: BoxDecoration(
-            color: now ? palette.limeTint : palette.surface,
-            borderRadius: BorderRadius.circular(12),
+            color: now
+                ? (dark
+                      ? Color.lerp(
+                          const Color(0xFF0F1D26),
+                          Arena.lime,
+                          0.18,
+                        )!.withValues(alpha: 0.92)
+                      : palette.limeTint)
+                : (dark
+                      ? const Color(0xFF0F1D26).withValues(alpha: 0.88)
+                      : palette.surface.withValues(alpha: 0.96)),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
-              color: now ? Arena.lime.withValues(alpha: .6) : palette.border,
+              color: now
+                  ? limeColor.withValues(alpha: 0.78)
+                  : (dark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : palette.border),
+              width: now ? 1.5 : 1.0,
             ),
+            boxShadow: now
+                ? [
+                    BoxShadow(
+                      color: Arena.lime.withValues(alpha: dark ? 0.22 : 0.10),
+                      blurRadius: 10,
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             children: [
               Text(
                 '${n + 1}',
-                style: text.labelSmall?.copyWith(color: palette.muted),
+                style: text.labelSmall?.copyWith(
+                  color: now ? limeColor : palette.muted,
+                  fontWeight: now ? FontWeight.w900 : FontWeight.w700,
+                ),
               ),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -3727,45 +4139,96 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         ],
         marks: marks,
       ),
-      const SizedBox(height: 4),
-      Text(
-        'Puan: 1 kulüp +1 · 2 kulüp +2 · 3 kulüp +4 · 4 kulüp +6 · 5 kulüp +8',
-        textAlign: TextAlign.center,
-        style: text.labelSmall?.copyWith(color: palette.muted),
+      const SizedBox(height: 8),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final (k, v) in const [
+            (1, 1),
+            (2, 2),
+            (3, 4),
+            (4, 6),
+            (5, 8),
+          ])
+            ArenaPill(
+              filled: k >= 3,
+              color: k >= 3 ? Arena.lime : palette.accent,
+              child: Text('$k→+$v'),
+            ),
+        ],
       ),
       const SizedBox(height: 8),
       if (closed && current != null)
         ...fiveRecap(current, rival).skip(1)
       else ...[
-        if (mine.isEmpty)
-          const ArenaNote(
-            icon: Icons.bolt_rounded,
-            text:
-                'Bu beşli için tek tahmin hakkın var: en çok kulübünde oynamış futbolcuyu yaz.',
-          )
-        else
+        if (mine.isNotEmpty) ...[
           fiveAnswer(mine, clubs, mine: true),
-        ArenaNote(
-          icon: room['rivalAnswered'] == true
-              ? Icons.lock_rounded
-              : Icons.hourglass_top_rounded,
-          text: room['rivalAnswered'] == true
-              ? 'Rakip tahminini yaptı; beşli kapanınca açılır.'
-              : 'Rakip düşünüyor…',
+          const SizedBox(height: 6),
+        ],
+        ArenaCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            children: [
+              Icon(
+                room['rivalAnswered'] == true
+                    ? Icons.lock_rounded
+                    : mine.isEmpty
+                    ? Icons.bolt_rounded
+                    : Icons.hourglass_top_rounded,
+                size: 17,
+                color: room['rivalAnswered'] == true
+                    ? hubAmber(context)
+                    : palette.accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (mine.isEmpty)
+                      Text(
+                        'Tek tahmin hakkın var · en çok kulübe uyan oyuncuyu yaz.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(color: palette.muted),
+                      ),
+                    Text(
+                      room['rivalAnswered'] == true
+                          ? 'Rakip tahminini yaptı; beşli kapanınca açılır.'
+                          : 'Rakip düşünüyor…',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ],
       if (past.any((r) => r['round'] != round)) ...[
-        const SizedBox(height: 4),
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: Text(
-            'Önceki beşliler',
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        const SizedBox(height: 8),
+        ArenaCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            title: Text(
+              'Önceki beşliler',
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            children: [
+              for (final r in past.reversed)
+                if (r['round'] != round) ...fiveRecap(r, rival),
+            ],
           ),
-          children: [
-            for (final r in past.reversed)
-              if (r['round'] != round) ...fiveRecap(r, rival),
-          ],
         ),
       ],
     ];
@@ -3781,6 +4244,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       for (final k in clubs) '${k['id']}': GridCriterionLabel.text(k),
     };
     final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     int countFor(String id) => found
         .where((f) => (f['clubIds'] as List? ?? const []).contains(id))
         .length;
@@ -3794,12 +4258,24 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                   margin: EdgeInsets.only(left: n == 1 ? 0 : 6),
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: n >= 3 ? palette.limeTint : palette.surface,
+                    color: n >= 3
+                        ? (dark
+                              ? Color.lerp(
+                                  const Color(0xFF0F1D26),
+                                  Arena.lime,
+                                  0.18,
+                                )!.withValues(alpha: 0.90)
+                              : palette.limeTint)
+                        : (dark
+                              ? const Color(0xFF0F1D26).withValues(alpha: 0.88)
+                              : palette.surface),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: n >= 3
-                          ? Arena.lime.withValues(alpha: .5)
-                          : palette.border,
+                          ? Arena.lime.withValues(alpha: 0.55)
+                          : (dark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : palette.border),
                     ),
                   ),
                   child: Column(
@@ -3817,7 +4293,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                         '+${points[n]}',
                         style: text.titleSmall?.copyWith(
                           fontWeight: FontWeight.w900,
-                          color: n >= 3 ? Arena.lime : palette.text,
+                          color: n >= 3
+                              ? (dark ? Arena.lime : palette.limeInk)
+                              : palette.text,
                         ),
                       ),
                     ],
@@ -3921,11 +4399,14 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       );
     }
 
-    return SharedMatrixBoard(
-      size: 5,
-      minCellWidth: 62,
-      scrollCellWidth: 66,
-      cell: cell,
+    return ArenaCard(
+      padding: const EdgeInsets.all(6),
+      child: SharedMatrixBoard(
+        size: 5,
+        minCellWidth: 62,
+        scrollCellWidth: 66,
+        cell: cell,
+      ),
     );
   }
 
@@ -3933,31 +4414,71 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   List<Widget> cinkoMoves() {
     final moves = rows(room['moves']);
     if (moves.isEmpty) return const [];
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return [
       const ArenaSection('Son hamleler', icon: Icons.history_rounded),
       for (final m in moves)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            children: [
-              Icon(
-                m['pass'] == true
-                    ? Icons.redo_rounded
-                    : (m['points'] as num? ?? 0) > 0
-                    ? Icons.add_circle_outline_rounded
-                    : Icons.remove_circle_outline_rounded,
-                size: 18,
-                color: m['uid'] == uid ? palette.accent : hubAmber(context),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${m['uid'] == uid ? 'Sen' : 'Rakip'} · '
-                  '${m['pass'] == true ? (m['timeout'] == true ? 'süre doldu · pas' : 'pas') : '${rewardMap(m['player'])['name']} · ${(m['correct'] as List? ?? []).length} doğru, ${(m['wrong'] as List? ?? []).length} yanlış · ${(m['points'] as num? ?? 0) > 0 ? '+' : ''}${m['points'] ?? 0}'}',
+        Builder(
+          builder: (context) {
+            final mine = m['uid'] == uid;
+            final tone = mine
+                ? (dark ? Arena.lime : palette.limeInk)
+                : hubAmber(context);
+            final radius = BorderRadius.circular(14);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? const Color(0xFF0F1D26).withValues(alpha: 0.84)
+                        : palette.surface.withValues(alpha: 0.96),
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: tone.withValues(alpha: dark ? 0.30 : 0.26),
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: 3,
+                        child: ColoredBox(color: tone),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+                        child: Row(
+                          children: [
+                            Icon(
+                              m['pass'] == true
+                                  ? Icons.redo_rounded
+                                  : (m['points'] as num? ?? 0) > 0
+                                  ? Icons.add_circle_outline_rounded
+                                  : Icons.remove_circle_outline_rounded,
+                              size: 17,
+                              color: tone,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${mine ? 'Sen' : 'Rakip'} · '
+                                '${m['pass'] == true ? (m['timeout'] == true ? 'süre doldu · pas' : 'pas') : '${rewardMap(m['player'])['name']} · ${(m['correct'] as List? ?? []).length} doğru, ${(m['wrong'] as List? ?? []).length} yanlış · ${(m['points'] as num? ?? 0) > 0 ? '+' : ''}${m['points'] ?? 0}'}',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
-          ),
+            );
+          },
         ),
     ];
   }
@@ -3965,6 +4486,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   /// Loto calls: the called player, what to do, and how the last call went.
   Widget lotoCallCard() {
     final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final p = rewardMap(room['callPlayer']);
     final call = (room['call'] as num? ?? 0).toInt();
     final closed = room['callClosed'] == true;
@@ -3981,7 +4503,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
 
     return ArenaCard(
       glow: Arena.lime,
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3990,9 +4512,12 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             runSpacing: 6,
             children: [
               ArenaPill(
+                filled: true,
+                color: Arena.lime,
                 child: Text('${call + 1} / ${room['totalCalls'] ?? 16} OYUNCU'),
               ),
               ArenaPill(
+                color: hubAmber(context),
                 child: Text('Rakip ${room['rivalPlaced'] ?? 0}/16 kutu'),
               ),
             ],
@@ -4001,7 +4526,12 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           if (p.isNotEmpty)
             Row(
               children: [
-                ArenaPlayerAvatar(id: p['id'], name: '${p['name']}', size: 52),
+                ArenaPlayerAvatar(
+                  id: p['id'],
+                  name: '${p['name']}',
+                  size: 54,
+                  ring: Arena.lime,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -4010,11 +4540,13 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                       Text(
                         '${p['name']}',
                         key: const ValueKey('online-loto-call'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: text.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w900,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         closed
                             ? 'Çekiliş kapandı · sıradaki futbolcu geliyor'
@@ -4023,7 +4555,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                             : move.isNotEmpty
                             ? 'Kartına koydun · rakip bekleniyor'
                             : 'Kartında uyduğu boş kutuya dokun ya da pas geç.',
-                        style: text.bodyMedium?.copyWith(color: palette.muted),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: palette.muted),
                       ),
                     ],
                   ),
@@ -4031,12 +4565,39 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
               ],
             ),
           if (last.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ArenaNote(
-              icon: Icons.history_rounded,
-              text:
-                  'Son çekiliş · ${rewardMap(last['player'])['name'] ?? ''}: '
-                  'Sen ${result(last['mine'])} · Rakip ${result(last['rival'])}',
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: dark
+                    ? const Color(0xFF0A141B).withValues(alpha: 0.76)
+                    : palette.raised,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: dark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : palette.border,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.history_rounded, size: 15, color: palette.accent),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'Son çekiliş · ${rewardMap(last['player'])['name'] ?? ''}: '
+                      'Sen ${result(last['mine'])} · Rakip ${result(last['rival'])}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelSmall?.copyWith(
+                        color: palette.text,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ],
@@ -4086,19 +4647,93 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       );
     }
 
-    return Column(
-      children: [
-        for (var row = 0; row < 4; row++)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var col = 0; col < 4; col++)
-                  Expanded(child: cell(row * 4 + col)),
-              ],
+    return ArenaCard(
+      padding: const EdgeInsets.all(6),
+      child: Column(
+        children: [
+          for (var row = 0; row < 4; row++)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var col = 0; col < 4; col++)
+                    Expanded(child: cell(row * 4 + col)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Seçenek D smoky glass ChoiceChip used in Club Manager draft & squad pickers.
+  Widget _vipChoiceChip({
+    Key? key,
+    required Widget label,
+    Widget? avatar,
+    required bool selected,
+    required ValueChanged<bool>? onSelected,
+  }) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final activeTone = dark ? Arena.lime : palette.limeInk;
+    return ChoiceChip(
+      key: key,
+      label: label,
+      avatar: avatar,
+      selected: selected,
+      onSelected: onSelected,
+      backgroundColor: dark
+          ? const Color(0xFF10202A).withValues(alpha: 0.90)
+          : palette.surface.withValues(alpha: 0.96),
+      selectedColor: dark
+          ? Color.lerp(
+              const Color(0xFF10202A),
+              Arena.lime,
+              0.22,
+            )!.withValues(alpha: 0.94)
+          : palette.limeTint,
+      side: BorderSide(
+        color: selected
+            ? activeTone.withValues(alpha: 0.85)
+            : (dark ? Colors.white.withValues(alpha: 0.14) : palette.border),
+        width: selected ? 1.4 : 1.0,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+    );
+  }
+
+  /// Seçenek D bottom dock wrapper matching [ClubRaceInputBar].
+  Widget _vipDock({required Widget child, bool active = true}) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: dark
+          ? const Color(0xFF0B161E).withValues(alpha: 0.94)
+          : palette.surface.withValues(alpha: 0.96),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            height: 1.5,
+            decoration: BoxDecoration(
+              gradient: active
+                  ? LinearGradient(
+                      colors: [
+                        PitchColors.goldBright.withValues(
+                          alpha: dark ? 0.65 : 0.38,
+                        ),
+                        palette.accent.withValues(alpha: dark ? 0.72 : 0.46),
+                      ],
+                    )
+                  : null,
+              color: active ? null : palette.border,
             ),
           ),
-      ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            child: child,
+          ),
+        ],
+      ),
     );
   }
 
@@ -4125,6 +4760,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   /// Loto calls: what to do with the called player, pinned above the system bar.
   Widget lotoCallBar() {
     final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final closed = room['callClosed'] == true;
     final moved = room['myMove'] != null;
     final name = rewardMap(room['callPlayer'])['name'];
@@ -4132,41 +4768,67 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         ? ('Çekiliş kapandı · sıradaki futbolcu geliyor', palette.muted)
         : moved
         ? ('Hamlen kaydedildi · rakip bekleniyor', palette.muted)
-        : ('${name ?? 'Futbolcu'} · kartında uyduğu kutuya dokun', Arena.lime);
-    return Material(
-      color: palette.surface,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: palette.border)),
-        ),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                label,
-                style: text.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: tone,
-                ),
+        : (
+            '${name ?? 'Futbolcu'} · kartında uyduğu kutuya dokun',
+            dark ? Arena.lime : palette.limeInk,
+          );
+    final passBtn = OutlinedButton.icon(
+      key: const ValueKey('online-loto-pass'),
+      onPressed: busy || !connected
+          ? null
+          : () => action('pass', {'round': room['call']}),
+      icon: const Icon(Icons.redo_rounded, size: 17),
+      label: const Text('Pas geç'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: palette.accent,
+        backgroundColor: dark
+            ? const Color(0xFF122029).withValues(alpha: 0.88)
+            : palette.surface,
+        side: BorderSide(color: palette.accent.withValues(alpha: 0.48)),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+      ),
+    );
+    return _vipDock(
+      active: !closed && !moved,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stack =
+              constraints.maxWidth < 310 ||
+              MediaQuery.textScalerOf(context).scale(14) > 20;
+          final statusText = Semantics(
+            liveRegion: true,
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: tone,
               ),
             ),
-            if (!closed && !moved) ...[
-              const SizedBox(height: 8),
-              ArenaSecondaryButton(
-                key: const ValueKey('online-loto-pass'),
-                label: 'Pas geç',
-                icon: Icons.redo_rounded,
-                onPressed: busy || !connected
-                    ? null
-                    : () => action('pass', {'round': room['call']}),
-              ),
+          );
+          if (closed || moved) return statusText;
+          if (stack) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                statusText,
+                const SizedBox(height: 8),
+                passBtn,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: statusText),
+              const SizedBox(width: 10),
+              passBtn,
             ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -4182,6 +4844,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   /// Loto: the players still to place, as a sideways strip in the bar.
   Widget lotoPlayers() {
     final used = rewardMap(room['used']);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final left = [
       for (final p in rows(room['players']))
@@ -4192,47 +4855,74 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: left.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, n) {
           final p = left[n];
           final picked = selected?['id'] == p['id'];
-          return Material(
+          final pickedColor = dark ? Arena.lime : palette.limeInk;
+          return Container(
             key: ValueKey('online-loto-player-${p['id']}'),
-            color: picked ? palette.limeTint : palette.background,
-            shape: StadiumBorder(
-              side: BorderSide(
-                color: picked ? Arena.lime : palette.border,
-                width: picked ? 2 : 1,
+            decoration: BoxDecoration(
+              color: picked
+                  ? (dark
+                        ? Color.lerp(
+                            const Color(0xFF10202A),
+                            Arena.lime,
+                            0.20,
+                          )!.withValues(alpha: 0.94)
+                        : palette.limeTint)
+                  : (dark
+                        ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                        : palette.surface.withValues(alpha: 0.96)),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: picked
+                    ? pickedColor
+                    : (dark
+                          ? Colors.white.withValues(alpha: 0.14)
+                          : palette.border),
+                width: picked ? 1.8 : 1.0,
               ),
+              boxShadow: picked
+                  ? [
+                      BoxShadow(
+                        color: Arena.lime.withValues(alpha: dark ? 0.28 : 0.14),
+                        blurRadius: 10,
+                      ),
+                    ]
+                  : null,
             ),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: busy
-                  ? null
-                  : () => setState(() {
-                      selected = picked ? null : p;
-                      feedback = null;
-                    }),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ArenaPlayerAvatar(
-                      id: p['id'],
-                      name: '${p['name']}',
-                      size: 28,
-                      ring: picked ? Arena.lime : null,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${p['name']}',
-                      style: text.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: picked ? Arena.lime : palette.text,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: busy
+                    ? null
+                    : () => setState(() {
+                        selected = picked ? null : p;
+                        feedback = null;
+                      }),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(5, 4, 12, 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ArenaPlayerAvatar(
+                        id: p['id'],
+                        name: '${p['name']}',
+                        size: 28,
+                        ring: picked ? pickedColor : null,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        '${p['name']}',
+                        style: text.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: picked ? pickedColor : palette.text,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -4277,12 +4967,16 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       );
     }
 
-    return SharedMatrixBoard(size: 4, cell: cell);
+    return ArenaCard(
+      padding: const EdgeInsets.all(6),
+      child: SharedMatrixBoard(size: 4, cell: cell),
+    );
   }
 
   /// Loto: what to do next, pinned above the system bar.
   Widget lotoBar() {
     final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final p = selected;
     final (String label, IconData icon, Color tone) = raceOut
         ? (
@@ -4297,49 +4991,45 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         : (
             '${p['name']} · uyduğu boş hücreye dokun',
             Icons.grid_view_rounded,
-            Arena.lime,
+            dark ? Arena.lime : palette.limeInk,
           );
-    return Material(
-      color: palette.surface,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: palette.border)),
-        ),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!raceOut) ...[lotoPlayers(), const SizedBox(height: 10)],
-            Semantics(
-              liveRegion: true,
-              child: Row(
-                children: [
-                  if (p != null && raceLock == 0 && !raceOut) ...[
-                    ArenaPlayerAvatar(
-                      id: p['id'],
-                      name: '${p['name']}',
-                      size: 30,
-                    ),
-                    const SizedBox(width: 10),
-                  ] else ...[
-                    Icon(icon, color: tone),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: tone,
-                      ),
+    return _vipDock(
+      active: !raceOut && raceLock == 0,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!raceOut) ...[lotoPlayers(), const SizedBox(height: 10)],
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              children: [
+                if (p != null && raceLock == 0 && !raceOut) ...[
+                  ArenaPlayerAvatar(
+                    id: p['id'],
+                    name: '${p['name']}',
+                    size: 30,
+                  ),
+                  const SizedBox(width: 10),
+                ] else ...[
+                  Icon(icon, color: tone, size: 20),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: tone,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -4546,7 +5236,6 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             : '…',
       );
     }
-    final rules = modeRules();
     return Column(
       children: [
         ArenaHeader(
@@ -4573,7 +5262,6 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
             ),
           ],
         ),
-        Divider(height: 1, color: palette.border),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -4589,14 +5277,47 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Semantics(
                     liveRegion: true,
-                    child: ArenaNote(
-                      text: feedback!,
-                      icon: feedback!.startsWith('Doğru')
-                          ? Icons.check_circle_rounded
-                          : Icons.info_outline_rounded,
-                      color: feedback!.startsWith('Doğru')
-                          ? palette.success
-                          : null,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF0E1B24).withValues(alpha: 0.88)
+                            : palette.surface.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: (feedback!.startsWith('Doğru')
+                                  ? palette.success
+                                  : palette.accent)
+                              .withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            feedback!.startsWith('Doğru')
+                                ? Icons.check_circle_rounded
+                                : Icons.info_outline_rounded,
+                            size: 16,
+                            color: feedback!.startsWith('Doğru')
+                                ? palette.success
+                                : palette.accent,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              feedback!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -4714,6 +5435,11 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                   );
                 },
               ),
+              ArenaLiveTicker(
+                message: _liveNotice,
+                tone: _liveNoticeTone,
+                icon: Icons.bolt_rounded,
+              ),
               if (!connected)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
@@ -4799,23 +5525,80 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 ...fiveBoard(),
               ] else if (cinkoV2) ...[
                 cinkoBoard(),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 if (myTurn) ...[
-                  Text(
-                    cinkoCells.isEmpty
-                        ? 'Bağlı kutulara dokun, sonra futbolcuyu yaz.'
-                        : '${cinkoCells.length} kutu seçili · doğrular +1, yanlışlar −1',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: cinkoCells.isEmpty ? palette.muted : Arena.lime,
-                      fontWeight: FontWeight.w800,
+                  ArenaCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  ArenaSecondaryButton(
-                    label: 'Pas geç',
-                    icon: Icons.redo_rounded,
-                    onPressed: busy || !connected ? null : () => action('pass'),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final dark =
+                            Theme.of(context).brightness == Brightness.dark;
+                        final stack =
+                            constraints.maxWidth < 280 ||
+                            MediaQuery.textScalerOf(context).scale(14) > 20;
+                        final status = Text(
+                          cinkoCells.isEmpty
+                              ? 'Bağlı kutulara dokun, sonra futbolcuyu yaz.'
+                              : '${cinkoCells.length} kutu seçili · doğrular +1, yanlışlar −1',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: cinkoCells.isEmpty
+                                    ? palette.muted
+                                    : (dark ? Arena.lime : palette.limeInk),
+                                fontWeight: FontWeight.w800,
+                              ),
+                        );
+                        final passButton = OutlinedButton.icon(
+                          onPressed: busy || !connected
+                              ? null
+                              : () => action('pass'),
+                          icon: const Icon(Icons.redo_rounded, size: 16),
+                          label: const Text('Pas geç'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.accent,
+                            backgroundColor: dark
+                                ? const Color(
+                                    0xFF122029,
+                                  ).withValues(alpha: 0.88)
+                                : palette.surface,
+                            side: BorderSide(
+                              color: palette.accent.withValues(alpha: 0.45),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            minimumSize: const Size(0, 36),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            textStyle: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        );
+                        if (stack) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              status,
+                              const SizedBox(height: 8),
+                              passButton,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: status),
+                            const SizedBox(width: 10),
+                            passButton,
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ],
                 ...cinkoMoves(),
@@ -4882,13 +5665,9 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 for (final f in found)
                   ClubRaceFoundTile(player: f, mine: f['uid'] == uid),
               ],
-              if (rules != null && !countdown) ...[
-                const SizedBox(height: 12),
-                ArenaNote(icon: Icons.rule_rounded, text: rules),
-              ],
               if (series.active)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: 10),
                   child: Center(
                     child: ArenaPill(
                       key: const ValueKey('series-pill'),
@@ -4898,11 +5677,31 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                   ),
                 ),
               const SizedBox(height: 16),
-              ArenaSecondaryButton(
-                label: 'Maçtan ayrıl (hükmen yenilgi)',
-                icon: Icons.logout_rounded,
-                color: palette.error,
-                onPressed: busy ? null : leave,
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : leave,
+                  icon: const Icon(Icons.logout_rounded, size: 16),
+                  label: const Text('Maçtan ayrıl (hükmen yenilgi)'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: palette.error.withValues(alpha: 0.90),
+                    backgroundColor:
+                        Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF1A1217).withValues(alpha: 0.80)
+                        : palette.error.withValues(alpha: 0.06),
+                    side: BorderSide(
+                      color: palette.error.withValues(alpha: 0.36),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
               ),
             ],
           ),
@@ -5078,7 +5877,6 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                                     ),
                                   ],
                                 ),
-                                Divider(height: 1, color: palette.border),
                                 Expanded(
                                   child: ListView(
                                     padding: const EdgeInsets.all(16),

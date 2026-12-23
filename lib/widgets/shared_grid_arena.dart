@@ -197,14 +197,20 @@ class SharedGridRandomPairPanel extends StatelessWidget {
                       : '$a satır, $b sütun başlığı olur.')
                 : rivalFootnote,
           ),
-          if (myTurn)
-            SwitchListTile(
-              key: swapKey,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Satır ↔ sütun yönünü çevir'),
-              value: swapAxes,
-              onChanged: onSwapChanged,
+          if (myTurn) ...[
+            const SizedBox(height: 8),
+            ArenaCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: SwitchListTile(
+                key: swapKey,
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Satır ↔ sütun yönünü çevir'),
+                value: swapAxes,
+                onChanged: onSwapChanged,
+              ),
             ),
+          ],
           const SizedBox(height: 12),
         ],
       );

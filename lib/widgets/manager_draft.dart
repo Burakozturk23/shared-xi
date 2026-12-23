@@ -96,8 +96,9 @@ class ManagerPitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
-    final ring = tone ?? Arena.lime;
+    final ring = tone ?? (dark ? Arena.lime : p.limeInk);
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth;
@@ -115,6 +116,7 @@ class ManagerPitch extends StatelessWidget {
             if (i < here.length) {
               final x = here[i];
               final id = '${x['id']}';
+              final nodeRing = id == highlight ? hubAmber(context) : ring;
               at[id] = c;
               children.add(
                 Positioned(
@@ -127,11 +129,24 @@ class ManagerPitch extends StatelessWidget {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          ArenaPlayerAvatar(
-                            id: x['id'],
-                            name: '${x['name']}',
-                            size: 34,
-                            ring: id == highlight ? hubAmber(context) : ring,
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: nodeRing.withValues(
+                                    alpha: dark ? 0.36 : 0.18,
+                                  ),
+                                  blurRadius: 10,
+                                ),
+                              ],
+                            ),
+                            child: ArenaPlayerAvatar(
+                              id: x['id'],
+                              name: '${x['name']}',
+                              size: 34,
+                              ring: nodeRing,
+                            ),
                           ),
                           if (id == captain)
                             Positioned(
@@ -142,8 +157,16 @@ class ManagerPitch extends StatelessWidget {
                                 height: 16,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: hubAmber(context),
+                                  color: PitchColors.goldBright,
                                   shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: PitchColors.goldBright.withValues(
+                                        alpha: 0.45,
+                                      ),
+                                      blurRadius: 6,
+                                    ),
+                                  ],
                                 ),
                                 child: Text(
                                   'C',
@@ -190,7 +213,15 @@ class ManagerPitch extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: p.border, width: 1.5),
+                      color: dark
+                          ? const Color(0xFF0A1614).withValues(alpha: 0.72)
+                          : p.surface.withValues(alpha: 0.85),
+                      border: Border.all(
+                        color: dark
+                            ? Colors.white.withValues(alpha: 0.22)
+                            : p.border,
+                        width: 1.4,
+                      ),
                     ),
                     child: Text(
                       const {
@@ -207,19 +238,64 @@ class ManagerPitch extends StatelessWidget {
             }
           }
         }
+        final radius = BorderRadius.circular(20);
         return Container(
           height: height + 16,
           decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: p.border),
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: dark
+                  ? [
+                      const Color(0xFF0D241C).withValues(alpha: 0.90),
+                      const Color(0xFF0A1815).withValues(alpha: 0.92),
+                    ]
+                  : [
+                      p.pitchTurf.withValues(alpha: 0.78),
+                      p.surface.withValues(alpha: 0.95),
+                    ],
+            ),
+            border: Border.all(
+              color: ring.withValues(alpha: dark ? 0.34 : 0.30),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
+          clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 1.5,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          ring.withValues(alpha: dark ? 0.72 : 0.45),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               Positioned.fill(
                 child: CustomPaint(
                   painter: _PitchPainter(
-                    lines: p.border,
+                    lines: dark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : p.border,
                     links: [
                       for (final l in links)
                         if (l is List &&
@@ -364,101 +440,158 @@ class ManagerPoolTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final gone = owner != null;
+    final rating = (player['rating'] as num? ?? 0).round();
+    final star = rating >= 85 || ((player['cost'] as num?) ?? 0) >= 14;
     final tone = owner == 'me'
-        ? Arena.lime
+        ? (dark ? Arena.lime : p.limeInk)
         : owner == 'rival'
         ? hubAmber(context)
         : selected
-        ? Arena.lime
-        : p.border;
+        ? (dark ? Arena.lime : p.limeInk)
+        : star
+        ? PitchColors.goldBright.withValues(alpha: dark ? 0.45 : 0.35)
+        : (dark ? Colors.white.withValues(alpha: 0.12) : p.border);
+    final radius = BorderRadius.circular(15);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Opacity(
         opacity: gone || !legal ? .5 : 1,
-        child: Material(
-          color: selected ? p.limeTint : p.surface,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            key: ValueKey('draft-player-${player['id']}'),
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTap,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: tone, width: selected ? 2 : 1),
-              ),
-              child: Row(
-                children: [
-                  ArenaPlayerAvatar(
-                    id: player['id'],
-                    name: '${player['name']}',
-                    size: 38,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${player['name']}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          [
-                            managerPositionNames['${player['position']}'] ?? '',
-                            if (player['country'] != null)
-                              '${player['country']}',
-                          ].where((x) => x.isNotEmpty).join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall?.copyWith(color: p.muted),
-                        ),
-                        if (links.isNotEmpty && !gone)
-                          Text(
-                            '+${links.length} bağ · ${links.toSet().join(', ')}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.labelSmall?.copyWith(
-                              color: Arena.lime,
-                              fontWeight: FontWeight.w800,
+        child: Container(
+          decoration: BoxDecoration(
+            color: selected
+                ? (dark
+                      ? Color.lerp(
+                          const Color(0xFF0F1D26),
+                          Arena.lime,
+                          0.18,
+                        )!.withValues(alpha: 0.92)
+                      : p.limeTint)
+                : (dark
+                      ? const Color(0xFF0F1D26).withValues(alpha: 0.88)
+                      : p.surface.withValues(alpha: 0.96)),
+            borderRadius: radius,
+            border: Border.all(color: tone, width: selected ? 1.8 : 1.0),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: Arena.lime.withValues(alpha: dark ? 0.22 : 0.10),
+                      blurRadius: 12,
+                    ),
+                  ]
+                : null,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              if (star && !gone)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 1.5,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.transparent,
+                            PitchColors.goldBright.withValues(
+                              alpha: dark ? 0.78 : 0.50,
                             ),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: ValueKey('draft-player-${player['id']}'),
+                  borderRadius: radius,
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+                    child: Row(
+                      children: [
+                        ArenaPlayerAvatar(
+                          id: player['id'],
+                          name: '${player['name']}',
+                          size: 38,
+                          ring: selected
+                              ? (dark ? Arena.lime : p.limeInk)
+                              : star
+                              ? PitchColors.goldBright
+                              : null,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${player['name']}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                [
+                                  managerPositionNames['${player['position']}'] ??
+                                      '',
+                                  if (player['country'] != null)
+                                    '${player['country']}',
+                                ].where((x) => x.isNotEmpty).join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodySmall?.copyWith(color: p.muted),
+                              ),
+                              if (links.isNotEmpty && !gone)
+                                Text(
+                                  '+${links.length} bağ · ${links.toSet().join(', ')}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelSmall?.copyWith(
+                                    color: dark ? Arena.lime : p.limeInk,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                            ],
                           ),
+                        ),
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              '$rating',
+                              style: text.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                color: star ? hubAmber(context) : p.text,
+                              ),
+                            ),
+                            if (gone)
+                              Text(
+                                owner == 'me' ? 'SENDE' : 'RAKİPTE',
+                                style: text.labelSmall?.copyWith(
+                                  color: tone,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${(player['rating'] as num? ?? 0).round()}',
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: (player['rating'] as num? ?? 0) >= 85
-                              ? hubAmber(context)
-                              : p.text,
-                        ),
-                      ),
-                      if (gone)
-                        Text(
-                          owner == 'me' ? 'SENDE' : 'RAKİPTE',
-                          style: text.labelSmall?.copyWith(
-                            color: tone,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -484,27 +617,22 @@ class ManagerPlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final info = managerPlans[plan]!;
     final fit = unitRating - teamRating;
+    final accent = dark ? Arena.lime : p.limeInk;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: selected ? p.limeTint : p.surface,
-        borderRadius: BorderRadius.circular(16),
+      child: ArenaCard(
+        glow: selected ? Arena.lime : null,
+        padding: EdgeInsets.zero,
         child: InkWell(
           key: ValueKey('plan-$plan'),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           onTap: onTap,
-          child: Container(
+          child: Padding(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: selected ? Arena.lime : p.border,
-                width: selected ? 2 : 1,
-              ),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -514,7 +642,7 @@ class ManagerPlanCard extends StatelessWidget {
                       selected
                           ? Icons.radio_button_checked_rounded
                           : Icons.radio_button_off_rounded,
-                      color: selected ? Arena.lime : p.muted,
+                      color: selected ? accent : p.muted,
                       size: 20,
                     ),
                     const SizedBox(width: 8),
@@ -545,7 +673,7 @@ class ManagerPlanCard extends StatelessWidget {
                       : 'nötr'}',
                   style: text.labelSmall?.copyWith(
                     color: fit >= 1
-                        ? Arena.lime
+                        ? accent
                         : fit <= -1
                         ? p.error
                         : p.muted,
@@ -692,52 +820,83 @@ class _ManagerMatchPlaybackState extends State<ManagerMatchPlayback>
         ),
       };
       final goal = e['type'] == 'goal';
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final radius = BorderRadius.circular(14);
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: goal ? tone.withValues(alpha: .12) : p.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: goal ? tone : p.border,
-              width: goal ? 1.5 : 1,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Container(
+            decoration: BoxDecoration(
+              color: dark
+                  ? (goal
+                        ? Color.lerp(
+                            const Color(0xFF0F1D26),
+                            tone,
+                            0.18,
+                          )!.withValues(alpha: 0.90)
+                        : const Color(0xFF0F1D26).withValues(alpha: 0.84))
+                  : (goal ? tone.withValues(alpha: .12) : p.surface),
+              borderRadius: radius,
+              border: Border.all(
+                color: goal
+                    ? tone.withValues(alpha: 0.65)
+                    : (dark ? Colors.white.withValues(alpha: 0.10) : p.border),
+                width: goal ? 1.4 : 1.0,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 34,
-                child: Text(
-                  "${e['minute']}'",
-                  style: text.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: p.muted,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 3,
+                  child: ColoredBox(color: tone),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 34,
+                        child: Text(
+                          "${e['minute']}'",
+                          style: text.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            color: p.muted,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        icon,
+                        size: 18,
+                        color: e['type'] == 'yellow' ? Colors.amber : tone,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          line,
+                          style: (goal ? text.titleSmall : text.bodyMedium)
+                              ?.copyWith(
+                                fontWeight: goal
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                      Text(
+                        mine ? 'SEN' : 'RAKİP',
+                        style: text.labelSmall?.copyWith(
+                          color: tone,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              Icon(
-                icon,
-                size: 18,
-                color: e['type'] == 'yellow' ? Colors.amber : tone,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  line,
-                  style: (goal ? text.titleSmall : text.bodyMedium)?.copyWith(
-                    fontWeight: goal ? FontWeight.w900 : FontWeight.w600,
-                  ),
-                ),
-              ),
-              Text(
-                mine ? 'SEN' : 'RAKİP',
-                style: text.labelSmall?.copyWith(
-                  color: tone,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -785,7 +944,7 @@ class _ManagerMatchPlaybackState extends State<ManagerMatchPlayback>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ArenaCard(
-          glow: done ? Arena.lime : null,
+          glow: done ? Arena.lime : p.accent,
           child: Column(
             children: [
               Text(
@@ -857,10 +1016,29 @@ class _ManagerMatchPlaybackState extends State<ManagerMatchPlayback>
                 style: text.labelMedium?.copyWith(fontWeight: FontWeight.w900),
               ),
               if (!done)
-                TextButton(
-                  key: const ValueKey('manager-skip'),
-                  onPressed: () => clock.value = 1,
-                  child: const Text('Sonuca geç'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: TextButton.icon(
+                    key: const ValueKey('manager-skip'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: p.accent,
+                      backgroundColor:
+                          Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF13222C).withValues(alpha: 0.86)
+                          : p.tint,
+                      side: BorderSide(color: p.accent.withValues(alpha: 0.42)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    onPressed: () => clock.value = 1,
+                    icon: const Icon(Icons.fast_forward_rounded, size: 17),
+                    label: const Text('Sonuca geç'),
+                  ),
                 ),
             ],
           ),

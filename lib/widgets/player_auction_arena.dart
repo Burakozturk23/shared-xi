@@ -36,17 +36,10 @@ class _PlayerAuctionWaitingTipsState extends State<PlayerAuctionWaitingTips> {
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
+    return ArenaCard(
       key: const ValueKey('player-auction-waiting-tips'),
+      glow: p.accent,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: dark ? p.stadiumTop.withValues(alpha: 0.88) : p.surface,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(
-          color: p.accent.withValues(alpha: dark ? 0.36 : 0.30),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -452,96 +445,129 @@ class PlayerAuctionScoreboard extends StatelessWidget {
       key: const ValueKey('player-auction-scoreboard'),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.lg + 2),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: dark
-              ? [p.stadiumTop, p.surface]
-              : [p.surface, p.raised.withValues(alpha: 0.72)],
-        ),
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            : p.surface.withValues(alpha: 0.96),
         border: Border.all(
-          color: urgent ? p.error.withValues(alpha: 0.75) : p.border,
+          color: urgent
+              ? p.error.withValues(alpha: 0.78)
+              : (dark ? Colors.white.withValues(alpha: 0.14) : p.border),
           width: urgent ? 1.4 : 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ArenaPill(
-                          color: p.accent,
-                          child: Text(
-                            countdown != null
-                                ? 'TRANSFER MASASI HAZIR'
-                                : 'Futbolcu ${lotIndex + 1}/$totalLots',
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        ArenaPill(
-                          color: barColor,
-                          child: Text('$phaseLabel · ${shownSeconds}s'),
-                        ),
-                      ],
-                    ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 1.5,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      PitchColors.goldBright.withValues(
+                        alpha: dark ? 0.72 : 0.42,
+                      ),
+                      barColor.withValues(alpha: dark ? 0.85 : 0.55),
+                      Colors.transparent,
+                    ],
                   ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    sideColumn(
-                      mine: true,
-                      name: meName,
-                      budget: myBudget,
-                      squad: mySquad,
-                      avatarId: myAvatarId,
-                      frameId: myFrameId,
-                    ),
-                    const SizedBox(width: 10),
-                    sideColumn(
-                      mine: false,
-                      name: rivalName,
-                      budget: rivalBudget,
-                      squad: rivalSquad,
-                      avatarId: rivalAvatarId,
-                      frameId: rivalFrameId,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Semantics(
-            label: 'Kalan süre $shownSeconds saniye',
-            excludeSemantics: true,
-            child: Container(
-              height: 4,
-              width: double.infinity,
-              color: p.border.withValues(alpha: 0.7),
-              alignment: Alignment.centerLeft,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(end: ratio),
-                duration: disableMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                builder: (_, value, _) => FractionallySizedBox(
-                  widthFactor: value.clamp(0.0, 1.0),
-                  child: Container(color: barColor),
                 ),
               ),
             ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ArenaPill(
+                              color: p.accent,
+                              child: Text(
+                                countdown != null
+                                    ? 'TRANSFER MASASI HAZIR'
+                                    : 'Futbolcu ${lotIndex + 1}/$totalLots',
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            ArenaPill(
+                              color: barColor,
+                              child: Text('$phaseLabel · ${shownSeconds}s'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        sideColumn(
+                          mine: true,
+                          name: meName,
+                          budget: myBudget,
+                          squad: mySquad,
+                          avatarId: myAvatarId,
+                          frameId: myFrameId,
+                        ),
+                        const SizedBox(width: 10),
+                        sideColumn(
+                          mine: false,
+                          name: rivalName,
+                          budget: rivalBudget,
+                          squad: rivalSquad,
+                          avatarId: rivalAvatarId,
+                          frameId: rivalFrameId,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Semantics(
+                label: 'Kalan süre $shownSeconds saniye',
+                excludeSemantics: true,
+                child: Container(
+                  height: 4,
+                  width: double.infinity,
+                  color: dark
+                      ? Colors.white.withValues(alpha: 0.10)
+                      : p.border.withValues(alpha: 0.7),
+                  alignment: Alignment.centerLeft,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: ratio),
+                    duration: disableMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, value, _) => FractionallySizedBox(
+                      widthFactor: value.clamp(0.0, 1.0),
+                      child: Container(color: barColor),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -749,7 +775,6 @@ class _TransferDeskPlayerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final name = '${player['name'] ?? 'Futbolcu'}';
     final posCode = '${player['position'] ?? ''}'.toUpperCase();
     final posLabel = positionTr(posCode);
@@ -769,22 +794,9 @@ class _TransferDeskPlayerCard extends StatelessWidget {
             p.gold,
           );
 
-    return Container(
+    return ArenaCard(
       key: const ValueKey('auction-player-card'),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.lg + 4),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: dark
-              ? [p.stadiumTop, p.pitchTurf.withValues(alpha: 0.72), p.surface]
-              : [p.surface, p.pitchTurf.withValues(alpha: 0.45), p.surface],
-        ),
-        border: Border.all(
-          color: p.accent.withValues(alpha: dark ? 0.50 : 0.36),
-          width: 1.3,
-        ),
-      ),
+      glow: PitchColors.goldBright,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1156,14 +1168,9 @@ class _LiveBidStrip extends StatelessWidget {
       );
     }
 
-    return Container(
+    return ArenaCard(
       key: const ValueKey('auction-live-bid-strip'),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: dark ? p.stadiumTop.withValues(alpha: 0.72) : p.raised,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: p.border),
-      ),
       child: Row(
         children: [
           bidTile(
@@ -1326,18 +1333,10 @@ class _BidControlDockState extends State<_BidControlDock> {
         ? 'En fazla ${widget.maxBid} · Kadroyu tamamlamak için pas kapalı'
         : 'En fazla ${widget.maxBid} · Kalan boş slotlar için 1’er birim ayrılır';
 
-    return Container(
+    return ArenaCard(
       key: const ValueKey('auction-bid-dock'),
+      glow: widget.leadingByMe ? limeTone : null,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(
-          color: widget.leadingByMe
-              ? limeTone.withValues(alpha: 0.55)
-              : p.border,
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1351,11 +1350,17 @@ class _BidControlDockState extends State<_BidControlDock> {
                 key: const ValueKey('auction-quick-plus-one'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: p.accent,
+                  backgroundColor: dark
+                      ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                      : p.tint,
                   side: BorderSide(
-                    color: p.accent.withValues(alpha: widget.canBid ? 0.7 : 0.25),
+                    color: p.accent.withValues(alpha: widget.canBid ? 0.72 : 0.25),
                   ),
                   minimumSize: const Size(74, 42),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 onPressed: widget.canBid
                     ? () {
@@ -1372,9 +1377,15 @@ class _BidControlDockState extends State<_BidControlDock> {
               ),
               Container(
                 decoration: BoxDecoration(
-                  color: p.raised,
-                  borderRadius: BorderRadius.circular(AppRadii.sm + 2),
-                  border: Border.all(color: p.border),
+                  color: dark
+                      ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                      : p.raised,
+                  borderRadius: BorderRadius.circular(AppRadii.sm + 4),
+                  border: Border.all(
+                    color: dark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : p.border,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1435,34 +1446,95 @@ class _BidControlDockState extends State<_BidControlDock> {
             children: [
               Expanded(
                 flex: 3,
-                child: FilledButton(
-                  key: const ValueKey('auction-submit-bid'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PitchColors.lime,
-                    foregroundColor: PitchColors.onAction,
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadii.sm + 4),
-                    ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadii.sm + 4),
+                    color: validBid
+                        ? const Color(0xFF4C9900)
+                        : (dark
+                              ? const Color(0xFF17252E).withValues(alpha: 0.72)
+                              : p.border),
+                    boxShadow: validBid
+                        ? [
+                            BoxShadow(
+                              color: PitchColors.lime.withValues(
+                                alpha: dark ? 0.28 : 0.16,
+                              ),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ]
+                        : null,
                   ),
-                  onPressed: validBid
-                      ? () {
-                          AppFeedback.selection();
-                          AppFeedback.sfx(Sfx.softConfirm);
-                          widget.onBid(_selectedBid);
-                        }
-                      : null,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      widget.leadingByMe
-                          ? 'Öndesin · ${widget.highBid}'
-                          : validBid
-                          ? 'Teklif Ver · $_selectedBid'
-                          : 'Teklif Kapalı',
-                      style: const TextStyle(
-                        fontFamily: 'Satoshi',
-                        fontWeight: FontWeight.w900,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: validBid ? 3.5 : 0),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadii.sm + 4),
+                        gradient: validBid
+                            ? const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFFD4FF52), Color(0xFF7DD612)],
+                              )
+                            : LinearGradient(
+                                colors: [
+                                  PitchColors.lime.withValues(
+                                    alpha: dark ? 0.14 : 0.20,
+                                  ),
+                                  PitchColors.lime.withValues(
+                                    alpha: dark ? 0.10 : 0.16,
+                                  ),
+                                ],
+                              ),
+                        border: Border.all(
+                          color: validBid
+                              ? Colors.white.withValues(alpha: 0.36)
+                              : (dark
+                                    ? Colors.white.withValues(alpha: 0.10)
+                                    : p.border),
+                        ),
+                      ),
+                      child: FilledButton(
+                        key: const ValueKey('auction-submit-bid'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          disabledBackgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          surfaceTintColor: Colors.transparent,
+                          elevation: 0,
+                          foregroundColor: PitchColors.onAction,
+                          disabledForegroundColor: dark
+                              ? p.muted
+                              : PitchColors.onAction.withValues(alpha: 0.45),
+                          minimumSize: const Size(0, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppRadii.sm + 4,
+                            ),
+                          ),
+                        ),
+                        onPressed: validBid
+                            ? () {
+                                AppFeedback.selection();
+                                AppFeedback.sfx(Sfx.softConfirm);
+                                widget.onBid(_selectedBid);
+                              }
+                            : null,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.leadingByMe
+                                ? 'Öndesin · ${widget.highBid}'
+                                : validBid
+                                ? 'Teklif Ver · $_selectedBid'
+                                : 'Teklif Kapalı',
+                            style: const TextStyle(
+                              fontFamily: 'Satoshi',
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1475,7 +1547,15 @@ class _BidControlDockState extends State<_BidControlDock> {
                   key: const ValueKey('auction-pass'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: p.text,
-                    side: BorderSide(color: p.border, width: 1.2),
+                    backgroundColor: dark
+                        ? const Color(0xFF122029).withValues(alpha: 0.86)
+                        : p.surface.withValues(alpha: 0.94),
+                    side: BorderSide(
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.20)
+                          : p.border,
+                      width: 1.2,
+                    ),
                     minimumSize: const Size(0, 48),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadii.sm + 4),
@@ -1551,17 +1631,10 @@ class _SoldTransitionCard extends StatelessWidget {
         ? 'Senin kadrona katıldı · $price'
         : '$rivalName kaptı · $price';
 
-    return Container(
+    return ArenaCard(
       key: const ValueKey('auction-sold-banner'),
+      glow: unsold ? p.accent : tone,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg + 2),
-        border: Border.all(
-          color: tone.withValues(alpha: unsold ? 0.5 : 0.78),
-          width: 1.5,
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1686,13 +1759,9 @@ class PlayerAuctionRecap extends StatelessWidget {
       required List<Map<String, dynamic>> squad,
       required Color tone,
     }) {
-      return Container(
+      return ArenaCard(
+        glow: tone,
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          border: Border.all(color: tone.withValues(alpha: 0.45)),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

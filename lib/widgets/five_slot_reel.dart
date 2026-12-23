@@ -82,21 +82,29 @@ class _FiveSlotReelState extends State<FiveSlotReel>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: reels,
-    builder: (context, _) => Column(
-      children: [
-        for (var i = 0; i < widget.clubs.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: _reel(context, i),
-          ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    return ArenaCard(
+      glow: p.accent,
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+      child: AnimatedBuilder(
+        animation: reels,
+        builder: (context, _) => Column(
+          children: [
+            for (var i = 0; i < widget.clubs.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _reel(context, i),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _reel(BuildContext context, int i) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     // Reels start together and land one after another.
     final end = (.55 + i * .1125).clamp(0.0, 1.0);
     final t = Curves.easeOutCubic.transform(
@@ -114,15 +122,28 @@ class _FiveSlotReelState extends State<FiveSlotReel>
       key: ValueKey('five-reel-$i'),
       height: h,
       decoration: BoxDecoration(
-        color: landed ? p.surface : p.raised,
+        color: dark
+            ? (landed
+                  ? const Color(0xFF0F1D26).withValues(alpha: 0.92)
+                  : const Color(0xFF132430).withValues(alpha: 0.90))
+            : (landed ? p.surface : p.raised),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: dots.isNotEmpty
-              ? dots.first.withValues(alpha: .7)
+              ? dots.first.withValues(alpha: 0.72)
               : landed
-              ? p.border
-              : Arena.lime.withValues(alpha: .35),
+              ? (dark ? Colors.white.withValues(alpha: 0.12) : p.border)
+              : Arena.lime.withValues(alpha: 0.45),
+          width: dots.isNotEmpty ? 1.4 : 1.0,
         ),
+        boxShadow: dots.isNotEmpty
+            ? [
+                BoxShadow(
+                  color: dots.first.withValues(alpha: dark ? 0.18 : 0.08),
+                  blurRadius: 10,
+                ),
+              ]
+            : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(

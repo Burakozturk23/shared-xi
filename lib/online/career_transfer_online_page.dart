@@ -14,8 +14,10 @@ import '../widgets/online_ui.dart';
 import '../services/game_error.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/fake_club_options.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../models/cosmetics_models.dart';
 import '../widgets/cosmetic_frame.dart';
 import '../widgets/matchday_emote.dart';
@@ -113,7 +115,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
   Timer? _emoteHideTimer;
 
   bool get _canUseEmotes =>
-      _room.isNotEmpty && !_accountChanged && (_playing || _waiting);
+      _room.isNotEmpty && !_accountChanged && _playing;
 
   int get _emoteCooldownRemainingMs {
     final until = _emoteCooldownUntil;
@@ -631,67 +633,70 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     child: MusicScene(
       track: _waiting ? MusicTrack.menu : MusicTrack.competitive,
       quiet: _waiting,
-      child: _transferArena
-          ? Scaffold(
-              body: Stack(
-                children: [
-                  SafeArea(child: GameContent(child: _transfer())),
-                  ..._emoteOverlayChildren(
-                    _room['myUid']?.toString() ?? _observedUid ?? '',
-                  ),
-                ],
-              ),
-            )
-          : Builder(
-              builder: (context) {
-                final winMeta = _winnerPostMatch();
-                final myUid = _room['myUid']?.toString() ?? _observedUid ?? '';
-                final roomKey =
-                    '${_room['id'] ?? _room['code'] ?? 'duel'}';
-                final showOverlay =
-                    winMeta != null &&
-                    winMeta.victoryId.isNotEmpty &&
-                    !_victoryOverlayDismissed.contains(roomKey);
+      child: StadiumBackdrop(
+        imageOpacity: 0.26,
+        showPitchLines: false,
+        variant: StadiumBackdropVariant.match,
+        child: _transferArena
+            ? Scaffold(
+                backgroundColor: Colors.transparent,
+                body: Stack(
+                  children: [
+                    SafeArea(child: GameContent(child: _transfer())),
+                    ..._emoteOverlayChildren(
+                      _room['myUid']?.toString() ?? _observedUid ?? '',
+                    ),
+                  ],
+                ),
+              )
+            : Builder(
+                builder: (context) {
+                  final winMeta = _winnerPostMatch();
+                  final myUid =
+                      _room['myUid']?.toString() ?? _observedUid ?? '';
+                  final roomKey =
+                      '${_room['id'] ?? _room['code'] ?? 'duel'}';
+                  final showOverlay =
+                      winMeta != null &&
+                      winMeta.victoryId.isNotEmpty &&
+                      !_victoryOverlayDismissed.contains(roomKey);
 
-                return Scaffold(
-                  body: Stack(
-                    children: [
-                      SafeArea(
-                        child: GameContent(
-                          child: Column(
-                            children: [
-                              ArenaHeader(
-                                title: _title,
-                                subtitle: _finished
-                                    ? 'Maç sonucu · ${_ranked ? 'Dereceli' : 'Arkadaş maçı'}'
-                                    : _waiting
-                                    ? (_ranked
-                                          ? 'Rastgele eşleşme'
-                                          : 'Arkadaş maçı · Oda ${_room['code'] ?? ''}')
-                                    : (_ranked
-                                          ? 'Dereceli eşleşme'
-                                          : 'Arkadaş maçı'),
-                                tag: _finished
-                                    ? 'SONUÇ'
-                                    : _waiting
-                                    ? 'LOBİ'
-                                    : 'ONLINE',
-                                actions: [
-                                  if (_canUseEmotes) _emoteButton(),
-                                  ArenaIconButton(
-                                    tooltip: 'Yeniden bağlan',
-                                    icon: Icons.refresh_rounded,
-                                    onPressed: _busy || _accountChanged
-                                        ? null
-                                        : _load,
-                                  ),
-                                ],
-                              ),
-                              Divider(
-                                height: 1,
-                                color: PitchColors.of(context).border,
-                              ),
-                              Expanded(
+                  return Scaffold(
+                    backgroundColor: Colors.transparent,
+                    body: Stack(
+                      children: [
+                        SafeArea(
+                          child: GameContent(
+                            child: Column(
+                              children: [
+                                ArenaHeader(
+                                  title: _title,
+                                  subtitle: _finished
+                                      ? 'Maç sonucu · ${_ranked ? 'Dereceli' : 'Arkadaş maçı'}'
+                                      : _waiting
+                                      ? (_ranked
+                                            ? 'Rastgele eşleşme'
+                                            : 'Arkadaş maçı · Oda ${_room['code'] ?? ''}')
+                                      : (_ranked
+                                            ? 'Dereceli eşleşme'
+                                            : 'Arkadaş maçı'),
+                                  tag: _finished
+                                      ? 'SONUÇ'
+                                      : _waiting
+                                      ? 'LOBİ'
+                                      : 'ONLINE',
+                                  actions: [
+                                    if (_canUseEmotes) _emoteButton(),
+                                    ArenaIconButton(
+                                      tooltip: 'Yeniden bağlan',
+                                      icon: Icons.refresh_rounded,
+                                      onPressed: _busy || _accountChanged
+                                          ? null
+                                          : _load,
+                                    ),
+                                  ],
+                                ),
+                                Expanded(
                                 child: ListView(
                                   padding: const EdgeInsets.all(16),
                                   children: [
@@ -767,6 +772,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                 );
               },
             ),
+      ),
     ),
   );
   String get _title => _fakeClub
@@ -800,6 +806,86 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
       : '6 transfer, kolaydan zora; tur 45 sn, son tur ×2 puan. Transferi yapan futbolcuyu yaz; '
             'dört ipucu sırayla açılır (milliyet, mevki, bir kulübü, baş harfler), her biri −12 puan.';
 
+  List<ArenaQuickRule> _preMatchBullets() => _fakeClub
+      ? const [
+          ArenaQuickRule(
+            Icons.search_off_rounded,
+            '10 futbolcu, 10 sn/tur: hiç oynamadığı sahte kulübü bul.',
+          ),
+          ArenaQuickRule(
+            Icons.bolt_rounded,
+            'Doğru cevap 100 puan + hız bonusu (+50’ye kadar); son tur ×2.',
+          ),
+          ArenaQuickRule(
+            Icons.trending_up_rounded,
+            'Kolaydan efsaneye zorlaşır; yüksek toplam puan kazanır.',
+          ),
+        ]
+      : _mystery
+      ? const [
+          ArenaQuickRule(
+            Icons.help_outline_rounded,
+            '5 gizemli futbolcu, 30 sn/tur: ülke ve mevki ile başla.',
+          ),
+          ArenaQuickRule(
+            Icons.lightbulb_outline_rounded,
+            '8., 16. ve 24. saniyelerde ikinize aynı yeni ipucu açılır.',
+          ),
+          ArenaQuickRule(
+            Icons.emoji_events_outlined,
+            'Doğru cevap 100 puan + erken hız bonusu; yüksek puan kazanır.',
+          ),
+        ]
+      : _career
+      ? const [
+          ArenaQuickRule(
+            Icons.route_rounded,
+            '6 tur: 3 eksik kulüp, 2 kronoloji sıralaması ve 1 gizemli kariyer.',
+          ),
+          ArenaQuickRule(
+            Icons.bolt_rounded,
+            'Doğru cevap 100 puan ve kalan süreye göre +50’ye kadar hız bonusu.',
+          ),
+          ArenaQuickRule(
+            Icons.emoji_events_outlined,
+            'Turda tek kesin cevap hakkın var; en yüksek toplam puan kazanır.',
+          ),
+        ]
+      : const [
+          ArenaQuickRule(
+            Icons.swap_horiz_rounded,
+            '6 transfer, 45 sn/tur: iki kulüp arasındaki transferi yapan oyuncuyu bul.',
+          ),
+          ArenaQuickRule(
+            Icons.lightbulb_outline_rounded,
+            'İpuçları sırayla açılır; her açık ipucu taban puanı düşürür.',
+          ),
+          ArenaQuickRule(
+            Icons.emoji_events_outlined,
+            'Son tur ×2 puan değerindedir; en yüksek toplam puan kazanır.',
+          ),
+        ];
+
+  List<String> _waitingTips() => _fakeClub
+      ? const [
+          'Kiralık veya genç takım dönemlerini hatırla; A takımda hiç oynamadığı kulüp sahtedir.',
+          'Son tur ×2 puan verir; hızlı ve soğukkanlı kalmak maçı çevirebilir.',
+        ]
+      : _mystery
+      ? const [
+          'İlk bilgi açıldığında hız bonusu +50 ile başlar; şıkları eleyerek erken yakala.',
+          'İki oyuncu da aynı saniyede aynı ipucunu görür.',
+        ]
+      : _career
+      ? const [
+          'Kronoloji turlarında kulüpleri eskiden yeniye sürükleyip gönder.',
+          'Eksik kulüp turlarında yıl aralıkları doğru takımı daraltır.',
+        ]
+      : const [
+          'İlk 10 saniyede ipucu açılmadan bilirsen tam puan + maksimum hız bonusu alırsın.',
+          'Son tur puanları ×2 ile çarpılır; son ana kadar yarış bitmez.',
+        ];
+
   /// Setup (no room) and, after a match, its result above a new start.
   List<Widget> _lobby() {
     final p = PitchColors.of(context);
@@ -813,15 +899,12 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           glow: p.accent,
           child: Column(
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: p.tint,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: p.accent.withValues(alpha: .5)),
-                ),
-                child: Icon(_playMode.icon, color: p.accent, size: 34),
+              ArenaJeModeIcon(
+                assetPath: arenaJeAssetForOnlineWire(widget.mode),
+                fallbackIcon: _playMode.icon,
+                accent: p.accent,
+                size: 68,
+                cacheWidth: 180,
               ),
               const SizedBox(height: 12),
               Text(
@@ -859,7 +942,10 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         ),
       if (!_finished) ...[
         const SizedBox(height: 12),
-        ArenaNote(icon: Icons.rule_rounded, text: _modeRules),
+        ArenaPreMatchSummaryCard(
+          bullets: _preMatchBullets(),
+          detailedRules: _modeRules,
+        ),
       ],
       if (!_enabled) ...[
         const SizedBox(height: 12),
@@ -896,6 +982,14 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           onPressed: can && validRoomCode(_code.text)
               ? () => _enter('join', code: _code.text)
               : null,
+        ),
+      ],
+      if (_finished) ...[
+        const SizedBox(height: 10),
+        ArenaSecondaryButton(
+          label: 'Çıkış',
+          icon: Icons.arrow_back_rounded,
+          onPressed: () => Navigator.maybePop(context),
         ),
       ],
     ];
@@ -1153,9 +1247,29 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         glow: p.accent,
         child: Column(
           children: [
-            Text(
-              _ranked ? 'Rakip aranıyor…' : 'Arkadaşını bekliyorsun',
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ArenaJeModeIcon(
+                  assetPath: arenaJeAssetForOnlineWire(widget.mode),
+                  fallbackIcon: _playMode.icon,
+                  accent: p.accent,
+                  size: 28,
+                  cacheWidth: 96,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    _ranked ? 'Rakip aranıyor…' : 'Arkadaşını bekliyorsun',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
@@ -1174,11 +1288,8 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
               children: [
                 seat('Sen', Arena.lime, true),
                 const Padding(
-                  padding: EdgeInsets.only(top: 14),
-                  child: SizedBox.square(
-                    dimension: 28,
-                    child: CircularProgressIndicator(strokeWidth: 3),
-                  ),
+                  padding: EdgeInsets.only(top: 8),
+                  child: ArenaMatchmakingRadar(size: 42),
                 ),
                 seat(_ranked ? 'Rakip' : 'Arkadaşın', hubAmber(context), false),
               ],
@@ -1186,6 +1297,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
             if (left != null) ...[
               const SizedBox(height: 12),
               ArenaPill(
+                dot: botAt != null ? Arena.lime : p.accent,
                 child: Text(
                   botAt != null ? 'Bot rakibe: $left sn' : 'Kalan süre: $left sn',
                 ),
@@ -1207,8 +1319,8 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           ),
         ],
       ],
-      const ArenaSection('Nasıl oynanır', icon: Icons.rule_rounded),
-      ArenaNote(icon: Icons.info_outline_rounded, text: _modeRules),
+      const SizedBox(height: 12),
+      ArenaTacticalTipsCard(tips: _waitingTips()),
       const SizedBox(height: 12),
       ArenaSecondaryButton(
         label: _ranked ? 'Aramayı iptal et' : 'Odayı kapat',
@@ -1842,22 +1954,80 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
   /// Career Race order rounds: one period with its up / down moves.
   Widget _orderRow(int i, String? blocked) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final o = _order[i];
     final locked = blocked != null || _busy || !_connected;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ArenaCard(
-        padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-        child: Row(
-          children: [
-            Text(
-              '${i + 1}',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w900,
-                color: Arena.lime,
+    final limeTone = dark ? Arena.lime : p.limeInk;
+    Widget moveBtn({
+      required Key key,
+      required String tooltip,
+      required IconData icon,
+      required VoidCallback? onPressed,
+    }) => Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: dark
+              ? const Color(0xFF132430).withValues(alpha: 0.90)
+              : p.raised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: onPressed == null
+                  ? (dark ? Colors.white.withValues(alpha: 0.08) : p.border)
+                  : p.accent.withValues(alpha: dark ? 0.44 : 0.36),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: key,
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: 44,
+              child: Icon(
+                icon,
+                size: 20,
+                color: onPressed == null ? p.muted : p.accent,
               ),
             ),
-            const SizedBox(width: 12),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: dark
+              ? const Color(0xFF10202A).withValues(alpha: 0.90)
+              : p.surface.withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: limeTone.withValues(alpha: dark ? 0.18 : 0.12),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: limeTone.withValues(alpha: 0.55)),
+              ),
+              child: Text(
+                '${i + 1}',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: limeTone,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
             CriterionMark(
               ArenaCriterion({
                 'label': '${o['name']}'.split(' (').first,
@@ -1866,30 +2036,35 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
               size: 24,
             ),
             const SizedBox(width: 8),
-            Expanded(child: Text('${o['name']}')),
-            IconButton(
+            Expanded(
+              child: Text(
+                '${o['name']}',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            moveBtn(
               key: ValueKey('order-up-${o['id']}'),
               tooltip: 'Yukarı taşı',
-              color: p.accent,
+              icon: Icons.arrow_upward_rounded,
               onPressed: locked || i == 0
                   ? null
                   : () => setState(() {
                       final x = _order.removeAt(i);
                       _order.insert(i - 1, x);
                     }),
-              icon: const Icon(Icons.arrow_upward_rounded),
             ),
-            IconButton(
+            moveBtn(
               key: ValueKey('order-down-${o['id']}'),
               tooltip: 'Aşağı taşı',
-              color: p.accent,
+              icon: Icons.arrow_downward_rounded,
               onPressed: locked || i == _order.length - 1
                   ? null
                   : () => setState(() {
                       final x = _order.removeAt(i);
                       _order.insert(i + 1, x);
                     }),
-              icon: const Icon(Icons.arrow_downward_rounded),
             ),
           ],
         ),
@@ -2022,6 +2197,8 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     bool club = false,
   }) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
     final text = Theme.of(context).textTheme;
     final revealed = _room.containsKey('reveal');
     final right = revealed && _room['reveal'] == o['id'];
@@ -2032,83 +2209,125 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         : revealed && mine
         ? p.error
         : mine
-        ? Arena.lime
-        : p.border;
+        ? p.accent
+        : (dark ? Colors.white.withValues(alpha: 0.14) : p.border);
+    final bg = dark
+        ? (right
+              ? Color.lerp(
+                  const Color(0xFF0F1D26),
+                  p.success,
+                  0.22,
+                )!.withValues(alpha: 0.92)
+              : revealed && mine
+              ? Color.lerp(
+                  const Color(0xFF0F1D26),
+                  p.error,
+                  0.22,
+                )!.withValues(alpha: 0.92)
+              : mine
+              ? Color.lerp(
+                  const Color(0xFF0F1D26),
+                  p.accent,
+                  0.20,
+                )!.withValues(alpha: 0.92)
+              : const Color(0xFF0F1D26).withValues(alpha: 0.88))
+        : (right
+              ? p.success.withValues(alpha: 0.12)
+              : revealed && mine
+              ? p.error.withValues(alpha: 0.10)
+              : mine
+              ? p.tint
+              : p.surface.withValues(alpha: 0.96));
     final tags = [
       if (right) 'Doğru cevap',
       if (mine) 'Senin cevabın',
       if (theirs) 'Rakibin seçimi',
     ];
+    final radius = BorderRadius.circular(16);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: right
-            ? p.success.withValues(alpha: .1)
-            : mine
-            ? p.limeTint
-            : p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: tone, width: mine || right ? 2 : 1),
+      child: AnimatedContainer(
+        duration: disableAnim
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: radius,
+          border: Border.all(
+            color: tone,
+            width: mine || right ? 1.8 : 1.0,
+          ),
+          boxShadow: mine || right
+              ? [
+                  BoxShadow(
+                    color: tone.withValues(alpha: dark ? 0.22 : 0.10),
+                    blurRadius: 12,
+                  ),
+                ]
+              : null,
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: blocked != null || _busy || !_connected
-              ? null
-              : () {
-                  setState(() => _selected = o['id']);
-                  _answer();
-                },
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                if (club)
-                  CriterionMark(
-                    ArenaCriterion({'label': '${o['name']}', 'type': 'club'}),
-                    size: 36,
-                  )
-                else
-                  ArenaPlayerAvatar(
-                    id: o['id'],
-                    name: '${o['name']}',
-                    size: 40,
-                    ring: right || mine ? tone : null,
-                  ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${o['name']}',
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (tags.isNotEmpty)
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: blocked != null || _busy || !_connected
+                ? null
+                : () {
+                    setState(() => _selected = o['id']);
+                    _answer();
+                  },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Row(
+                children: [
+                  if (club)
+                    CriterionMark(
+                      ArenaCriterion({'label': '${o['name']}', 'type': 'club'}),
+                      size: 36,
+                    )
+                  else
+                    ArenaPlayerAvatar(
+                      id: o['id'],
+                      name: '${o['name']}',
+                      size: 40,
+                      ring: right || mine ? tone : null,
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          tags.join(' · '),
-                          style: text.labelSmall?.copyWith(
-                            color: tone,
+                          '${o['name']}',
+                          style: text.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                    ],
+                        if (tags.isNotEmpty)
+                          Text(
+                            tags.join(' · '),
+                            style: text.labelSmall?.copyWith(
+                              color: tone,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                Icon(
-                  right
-                      ? Icons.check_circle_rounded
-                      : revealed && mine
-                      ? Icons.cancel_rounded
-                      : mine
-                      ? Icons.radio_button_checked
-                      : Icons.send_rounded,
-                  color: tone == p.border ? p.accent : tone,
-                  size: 20,
-                ),
-              ],
+                  Icon(
+                    right
+                        ? Icons.check_circle_rounded
+                        : revealed && mine
+                        ? Icons.cancel_rounded
+                        : mine
+                        ? Icons.radio_button_checked
+                        : Icons.send_rounded,
+                    color: (mine || right) ? tone : p.accent,
+                    size: 20,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -2198,17 +2417,38 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
       wrong: 0,
       caption: 'Doğru ${t['correct'] ?? 0}',
     );
-    Widget club(Map<String, dynamic> c) => Expanded(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget club(Map<String, dynamic> c, {required Color ringColor}) => Expanded(
       child: Column(
         children: [
           Container(
-            width: 64,
-            height: 64,
+            width: 66,
+            height: 66,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: p.raised,
+              color: dark
+                  ? const Color(0xFF12222C).withValues(alpha: 0.92)
+                  : p.raised.withValues(alpha: 0.96),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: p.border),
+              gradient: RadialGradient(
+                center: const Alignment(0, -0.25),
+                radius: 0.95,
+                colors: [
+                  ringColor.withValues(alpha: dark ? 0.22 : 0.12),
+                  Colors.transparent,
+                ],
+              ),
+              border: Border.all(
+                color: ringColor.withValues(alpha: dark ? 0.36 : 0.30),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? 0.26 : 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
             child: CriterionMark(
               ArenaCriterion({'label': '${c['name'] ?? ''}', 'type': 'club'}),
@@ -2256,7 +2496,6 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
             ),
           ],
         ),
-        Divider(height: 1, color: p.border),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -2267,14 +2506,6 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                   accountChanged: _accountChanged,
                   onRetry: _busy || _accountChanged ? null : _load,
                 ),
-              if (_feedback != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: ArenaNote(text: _feedback!),
-                  ),
-                ),
               ClubRaceScoreCard(
                 me: side('Sen', mine),
                 rival: side('${_room['opponentBot'] ?? 'Rakip'}', theirs),
@@ -2283,6 +2514,11 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                 totalSeconds: roundMs ~/ 1000,
                 countdown: before ? ((start - _now) / 1000).ceil() : null,
                 status: 'TUR ${round + 1}/$total',
+              ),
+              ArenaLiveTicker(
+                message: _feedback,
+                tone: p.accent,
+                icon: Icons.info_outline_rounded,
               ),
               const SizedBox(height: 12),
               Semantics(
@@ -2294,8 +2530,8 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                   children: [
                     for (var i = 0; i < total; i++)
                       Container(
-                        width: total > 6 ? 24 : 30,
-                        height: total > 6 ? 24 : 30,
+                        width: total > 6 ? 26 : 30,
+                        height: total > 6 ? 26 : 30,
                         margin: EdgeInsets.symmetric(
                           horizontal: total > 6 ? 3 : 4,
                         ),
@@ -2304,18 +2540,40 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                           shape: BoxShape.circle,
                           color: _roundResults.containsKey(i)
                               ? (_roundResults[i]! ? p.success : p.error)
-                                    .withValues(alpha: .2)
+                                    .withValues(alpha: dark ? 0.24 : 0.18)
                               : i == round
-                              ? p.limeTint
-                              : p.raised,
+                              ? (dark
+                                    ? Color.lerp(
+                                        const Color(0xFF0F1D26),
+                                        Arena.lime,
+                                        0.24,
+                                      )!.withValues(alpha: 0.94)
+                                    : p.limeTint)
+                              : (dark
+                                    ? const Color(
+                                        0xFF0F1D26,
+                                      ).withValues(alpha: 0.88)
+                                    : p.raised),
                           border: Border.all(
-                            width: i == round ? 2 : 1,
+                            width: i == round ? 1.8 : 1.0,
                             color: _roundResults.containsKey(i)
                                 ? (_roundResults[i]! ? p.success : p.error)
                                 : i == round
-                                ? Arena.lime
-                                : p.border,
+                                ? (dark ? Arena.lime : p.limeInk)
+                                : (dark
+                                      ? Colors.white.withValues(alpha: 0.14)
+                                      : p.border),
                           ),
+                          boxShadow: i == round
+                              ? [
+                                  BoxShadow(
+                                    color: Arena.lime.withValues(
+                                      alpha: dark ? 0.28 : 0.14,
+                                    ),
+                                    blurRadius: 8,
+                                  ),
+                                ]
+                              : null,
                         ),
                         child: _roundResults.containsKey(i)
                             ? Icon(
@@ -2385,16 +2643,49 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              club(rewardMap(q['from'])),
+                              club(
+                                rewardMap(q['from']),
+                                ringColor: PitchColors.goldBright,
+                              ),
                               Padding(
-                                padding: const EdgeInsets.only(top: 20),
-                                child: Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: p.accent,
-                                  size: 28,
+                                padding: const EdgeInsets.only(top: 14),
+                                child: Container(
+                                  width: 38,
+                                  height: 38,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: dark
+                                        ? const Color(
+                                            0xFF10202A,
+                                          ).withValues(alpha: 0.94)
+                                        : p.tint,
+                                    border: Border.all(
+                                      color: p.accent.withValues(
+                                        alpha: dark ? 0.60 : 0.45,
+                                      ),
+                                      width: 1.2,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: p.accent.withValues(
+                                          alpha: dark ? 0.22 : 0.10,
+                                        ),
+                                        blurRadius: 10,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: p.accent,
+                                    size: 20,
+                                  ),
                                 ),
                               ),
-                              club(rewardMap(q['to'])),
+                              club(
+                                rewardMap(q['to']),
+                                ringColor: p.accent,
+                              ),
                             ],
                           ),
                         ),

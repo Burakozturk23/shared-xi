@@ -77,10 +77,12 @@ class ClubRaceScoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final disableAnim = MediaQuery.disableAnimationsOf(context);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
     final timed = countdown != null || secondsLeft != null;
     final left = secondsLeft ?? 0;
+    final shown = countdown ?? left;
     final clock = countdown != null
         ? p.accent
         : !timed
@@ -90,12 +92,31 @@ class ClubRaceScoreCard extends StatelessWidget {
         : left <= 15
         ? hubAmber(context)
         : Arena.lime;
+    final turnGlow = myTurn == true
+        ? Arena.lime
+        : myTurn == false
+        ? hubAmber(context)
+        : p.accent;
+    final statusBg = myTurn == true
+        ? PitchColors.lime
+        : myTurn == false
+        ? hubAmber(context).withValues(alpha: dark ? 0.22 : 0.15)
+        : p.tint;
+    final statusFg = myTurn == true
+        ? PitchColors.onAction
+        : myTurn == false
+        ? hubAmber(context)
+        : p.accent;
+
     Widget side(ClubRaceSide s, {required bool mine}) {
       final tone = mine ? (dark ? Arena.lime : p.limeInk) : hubAmber(context);
       final scoreValue = s.display ?? '${s.score}';
       final avatar = s.avatarId?.trim() ?? '';
       final frame = s.frameId?.trim() ?? '';
       final hasCosmetic = avatar.isNotEmpty || frame.isNotEmpty;
+      final wrongRatio = maxWrong == null || maxWrong! <= 0
+          ? 0.0
+          : (s.wrong / maxWrong!).clamp(0.0, 1.0);
       final identityLabels = Column(
         crossAxisAlignment: mine
             ? CrossAxisAlignment.start
@@ -136,21 +157,22 @@ class ClubRaceScoreCard extends StatelessWidget {
                     CosmeticAvatarFrame(
                       avatarId: avatar.isEmpty ? 'starter_ball' : avatar,
                       frameId: frame,
-                      radius: 11,
+                      radius: 14,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 7),
                     Expanded(child: identityLabels),
                   ] else ...[
                     Expanded(child: identityLabels),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 7),
                     CosmeticAvatarFrame(
                       avatarId: avatar.isEmpty ? 'starter_ball' : avatar,
                       frameId: frame,
-                      radius: 11,
+                      radius: 14,
                     ),
                   ],
                 ],
               ),
+            const SizedBox(height: 2),
             // Large type: the score shrinks to its side instead of wrapping.
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -176,37 +198,55 @@ class ClubRaceScoreCard extends StatelessWidget {
                   style: text.displaySmall?.copyWith(
                     color: tone,
                     fontWeight: FontWeight.w900,
-                    height: 1.1,
+                    height: 1.08,
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 4),
-            if (maxWrong != null)
+            if (maxWrong != null) ...[
               Semantics(
                 label: '${s.wrong} / $maxWrong yanlış',
                 excludeSemantics: true,
-                child: Wrap(
-                  spacing: 3,
-                  runSpacing: 3,
-                  children: [
-                    for (var i = 0; i < maxWrong!; i++)
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i < s.wrong ? p.error : p.border,
+                child: Align(
+                  alignment: mine
+                      ? Alignment.centerLeft
+                      : Alignment.centerRight,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 88),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        height: 4,
+                        color: dark
+                            ? Colors.white.withValues(alpha: 0.12)
+                            : p.border,
+                        alignment: mine
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
+                        child: FractionallySizedBox(
+                          widthFactor: wrongRatio,
+                          child: Container(
+                            height: 4,
+                            color: wrongRatio >= 0.7
+                                ? p.error
+                                : hubAmber(context),
+                          ),
                         ),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
+              const SizedBox(height: 3),
+            ],
             Text(
               s.caption ??
                   (maxWrong == null
                       ? 'Yanlış ${s.wrong}'
                       : 'Yanlış ${s.wrong}/$maxWrong'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: text.labelSmall?.copyWith(color: p.muted),
             ),
           ],
@@ -214,24 +254,99 @@ class ClubRaceScoreCard extends StatelessWidget {
       );
     }
 
-    final shown = countdown ?? left;
-    final turnGlow = myTurn == true
-        ? Arena.lime
-        : myTurn == false
-        ? hubAmber(context)
-        : p.accent;
-    final statusBg = myTurn == true
-        ? PitchColors.lime
-        : myTurn == false
-        ? hubAmber(context).withValues(alpha: dark ? 0.22 : 0.15)
-        : p.tint;
-    final statusFg = myTurn == true
-        ? PitchColors.onAction
-        : myTurn == false
-        ? hubAmber(context)
-        : p.accent;
+    Widget miniSide(ClubRaceSide s, {required bool mine}) {
+      final tone = mine ? (dark ? Arena.lime : p.limeInk) : hubAmber(context);
+      final scoreValue = s.display ?? '${s.score}';
+      final avatar = s.avatarId?.trim() ?? '';
+      final frame = s.frameId?.trim() ?? '';
+      final hasCosmetic = avatar.isNotEmpty || frame.isNotEmpty;
+      final scoreChip = Text(
+        scoreValue,
+        maxLines: 1,
+        style: text.titleMedium?.copyWith(
+          color: tone,
+          fontWeight: FontWeight.w900,
+        ),
+      );
+      final nameLabel = Flexible(
+        child: Text(
+          s.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+        ),
+      );
+      return Expanded(
+        child: Row(
+          mainAxisAlignment: mine
+              ? MainAxisAlignment.start
+              : MainAxisAlignment.end,
+          children: [
+            if (mine) ...[
+              if (hasCosmetic) ...[
+                CosmeticAvatarFrame(
+                  avatarId: avatar.isEmpty ? 'starter_ball' : avatar,
+                  frameId: frame,
+                  radius: 11,
+                ),
+                const SizedBox(width: 6),
+              ],
+              nameLabel,
+              const SizedBox(width: 6),
+              scoreChip,
+            ] else ...[
+              scoreChip,
+              const SizedBox(width: 6),
+              nameLabel,
+              if (hasCosmetic) ...[
+                const SizedBox(width: 6),
+                CosmeticAvatarFrame(
+                  avatarId: avatar.isEmpty ? 'starter_ball' : avatar,
+                  frameId: frame,
+                  radius: 11,
+                ),
+              ],
+            ],
+          ],
+        ),
+      );
+    }
 
-    return ClipRRect(
+    final miniBar = ArenaCard(
+      key: const ValueKey('club-race-score-mini'),
+      glow: turnGlow,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        children: [
+          miniSide(me, mine: true),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: clock.withValues(alpha: dark ? 0.18 : 0.12),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: clock.withValues(alpha: dark ? 0.50 : 0.40),
+                ),
+              ),
+              child: Text(
+                timed ? '$shown sn' : (status ?? 'VS'),
+                maxLines: 1,
+                style: text.labelSmall?.copyWith(
+                  color: clock,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+          miniSide(rival, mine: false),
+        ],
+      ),
+    );
+
+    final fullCard = ClipRRect(
+      key: const ValueKey('club-race-score-full'),
       borderRadius: BorderRadius.circular(20),
       child: Stack(
         children: [
@@ -245,7 +360,7 @@ class ClubRaceScoreCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 6,
+                    vertical: 4,
                   ),
                   child: Column(
                     children: [
@@ -263,9 +378,14 @@ class ClubRaceScoreCard extends StatelessWidget {
                               height: 68,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
+                                color: dark
+                                    ? const Color(
+                                        0xFF0A141C,
+                                      ).withValues(alpha: 0.86)
+                                    : p.surface.withValues(alpha: 0.94),
                                 gradient: RadialGradient(
                                   colors: [
-                                    clock.withValues(alpha: dark ? 0.20 : 0.10),
+                                    clock.withValues(alpha: dark ? 0.22 : 0.10),
                                     Colors.transparent,
                                   ],
                                 ),
@@ -284,7 +404,9 @@ class ClubRaceScoreCard extends StatelessWidget {
                                               .clamp(0.0, 1.0),
                                     strokeWidth: 5,
                                     strokeCap: StrokeCap.round,
-                                    backgroundColor: p.border,
+                                    backgroundColor: dark
+                                        ? Colors.white.withValues(alpha: 0.10)
+                                        : p.border,
                                     color: clock,
                                   ),
                                   Padding(
@@ -319,7 +441,7 @@ class ClubRaceScoreCard extends StatelessWidget {
                         ),
                       if (status != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.only(top: 5),
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 96),
                             child: FittedBox(
@@ -383,6 +505,22 @@ class ClubRaceScoreCard extends StatelessWidget {
         ],
       ),
     );
+
+    return AnimatedSize(
+      duration: disableAnim
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: disableAnim
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: keyboardOpen ? miniBar : fullCard,
+      ),
+    );
   }
 }
 
@@ -405,23 +543,50 @@ class ClubRaceVersus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
     final text = Theme.of(context).textTheme;
     final a = ArenaCriterion(left), b = ArenaCriterion(right);
     final country = b.type == 'country';
-    Widget side(ArenaCriterion k) => Expanded(
+
+    Widget emblemBox(ArenaCriterion k, {required Color ringColor, double box = 66, double iconSize = 44}) =>
+        Container(
+          width: box,
+          height: box,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: dark
+                ? const Color(0xFF12222C).withValues(alpha: 0.92)
+                : p.raised.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(box * 0.27),
+            gradient: RadialGradient(
+              center: const Alignment(0, -0.25),
+              radius: 0.95,
+              colors: [
+                ringColor.withValues(alpha: dark ? 0.20 : 0.12),
+                Colors.transparent,
+              ],
+            ),
+            border: Border.all(
+              color: ringColor.withValues(alpha: dark ? 0.34 : 0.28),
+              width: 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.28 : 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: CriterionMark(k, size: iconSize),
+        );
+
+    Widget side(ArenaCriterion k, {required Color ringColor}) => Expanded(
       child: Column(
         children: [
-          Container(
-            width: 68,
-            height: 68,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: p.raised,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: p.border),
-            ),
-            child: CriterionMark(k, size: 46),
-          ),
+          emblemBox(k, ringColor: ringColor),
           const SizedBox(height: 8),
           Text(
             k.label,
@@ -450,9 +615,11 @@ class ClubRaceVersus extends StatelessWidget {
         ],
       ),
     );
-    return ArenaCard(
+
+    final fullCard = ArenaCard(
+      key: const ValueKey('club-race-versus-full'),
       glow: p.accent,
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -461,26 +628,41 @@ class ClubRaceVersus extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                side(a),
+                side(a, ringColor: PitchColors.goldBright),
                 Padding(
-                  padding: const EdgeInsets.only(top: 14),
+                  padding: const EdgeInsets.only(top: 13),
                   child: Container(
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: p.tint,
-                      border: Border.all(color: p.accent.withValues(alpha: .6)),
+                      color: dark
+                          ? const Color(0xFF10202A).withValues(alpha: 0.94)
+                          : p.tint,
+                      border: Border.all(
+                        color: p.accent.withValues(alpha: dark ? 0.62 : 0.48),
+                        width: 1.3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: p.accent.withValues(alpha: dark ? 0.24 : 0.12),
+                          blurRadius: 12,
+                        ),
+                      ],
                     ),
-                    child: Icon(Icons.link_rounded, color: p.accent, size: 22),
+                    child: Icon(
+                      Icons.compare_arrows_rounded,
+                      color: p.accent,
+                      size: 21,
+                    ),
                   ),
                 ),
-                side(b),
+                side(b, ringColor: p.accent),
               ],
             ),
           ),
           if (answerCount != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Center(
               child: ArenaPill(
                 filled: true,
@@ -489,22 +671,111 @@ class ClubRaceVersus extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             task ??
                 (country
-                    ? '${a.label} forması giymiş ${b.label} uyruklu futbolcuları yaz.'
-                    : 'İki kulüpte de oynamış futbolcuları yaz.'),
+                    ? '${a.label} forması giymiş ${b.label} uyruklu oyuncuyu yaz.'
+                    : 'İki kulüpte de oynamış ortak futbolcuyu yaz.'),
             textAlign: TextAlign.center,
-            style: text.bodyMedium,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.bodySmall?.copyWith(
+              color: p.muted,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            footnote ?? 'Her ismi ilk yazan +1 alır · yanlışta 2 sn bekleme',
-            textAlign: TextAlign.center,
-            style: text.bodySmall?.copyWith(color: p.muted),
-          ),
+          if (footnote != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              footnote!,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelSmall?.copyWith(color: p.muted),
+            ),
+          ],
         ],
+      ),
+    );
+
+    final compactCard = ArenaCard(
+      key: const ValueKey('club-race-versus-compact'),
+      glow: p.accent,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            label: '${a.label} × ${b.label}',
+            child: Row(
+              children: [
+                emblemBox(
+                  a,
+                  ringColor: PitchColors.goldBright,
+                  box: 34,
+                  iconSize: 22,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    a.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(
+                    Icons.compare_arrows_rounded,
+                    size: 18,
+                    color: p.accent,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    b.label,
+                    maxLines: 1,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                emblemBox(b, ringColor: p.accent, box: 34, iconSize: 22),
+              ],
+            ),
+          ),
+          if (answerCount != null) ...[
+            const SizedBox(height: 6),
+            ArenaPill(
+              filled: true,
+              color: Arena.lime,
+              child: Text('$answerCount ortak oyuncu'),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return AnimatedSize(
+      duration: disableAnim
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: disableAnim
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: keyboardOpen ? compactCard : fullCard,
       ),
     );
   }
@@ -533,8 +804,9 @@ class ClubRaceFoundTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
-    final tone = mine ? Arena.lime : hubAmber(context);
+    final tone = mine ? (dark ? Arena.lime : p.limeInk) : hubAmber(context);
     final second = player['second'];
     final info =
         detail ??
@@ -542,65 +814,97 @@ class ClubRaceFoundTile extends StatelessWidget {
           if (player['country'] != null) '${player['country']}',
           positionTr(player['position']),
         ].where((x) => x.isNotEmpty).join(' · ');
+    final radius = BorderRadius.circular(16);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: tone.withValues(alpha: .07),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: tone.withValues(alpha: .45)),
-        ),
-        child: Row(
-          children: [
-            ArenaPlayerAvatar(
-              id: player['id'],
-              name: '${player['name']}',
-              size: 44,
-              ring: tone,
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Container(
+          decoration: BoxDecoration(
+            color: dark
+                ? const Color(0xFF0F1D26).withValues(alpha: 0.86)
+                : p.surface.withValues(alpha: 0.96),
+            borderRadius: radius,
+            border: Border.all(
+              color: tone.withValues(alpha: dark ? 0.34 : 0.30),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${player['name']}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (info.isNotEmpty)
-                    Text(
-                      info,
-                      maxLines: detail == null ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(color: p.muted),
-                    ),
-                ],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.24 : 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                ArenaPill(
-                  color: tone,
-                  child: Text('${mine ? 'Sen' : rivalLabel} +$points'),
-                ),
-                if (second is num)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '${second ~/ 60}:${'${second % 60}'.padLeft(2, '0')}',
-                      style: text.labelSmall?.copyWith(color: p.muted),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 3,
+                child: ColoredBox(color: tone),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(13, 10, 10, 10),
+                child: Row(
+                  children: [
+                    ArenaPlayerAvatar(
+                      id: player['id'],
+                      name: '${player['name']}',
+                      size: 42,
+                      ring: tone,
                     ),
-                  ),
-              ],
-            ),
-          ],
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${player['name']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (info.isNotEmpty)
+                            Text(
+                              info,
+                              maxLines: detail == null ? 1 : 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(color: p.muted),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        ArenaPill(
+                          filled: true,
+                          color: tone,
+                          child: Text('${mine ? 'Sen' : rivalLabel} +$points'),
+                        ),
+                        if (second is num)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '${second ~/ 60}:${'${second % 60}'.padLeft(2, '0')}',
+                              style: text.labelSmall?.copyWith(
+                                color: p.muted,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -656,34 +960,71 @@ class ClubRaceInputBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
+    final lockBanner = lockSeconds > 0 ? '$lockSeconds sn bekle' : null;
+    final blockedBanner = lockSeconds == 0 ? blocked : null;
     final status = outOfWrong
         ? 'Yanlış hakkın doldu; bu maçta yeni hamle yapamazsın.'
         : noMatch && results.isEmpty
         ? 'Bu isimle futbolcu bulunamadı. Soyadını ya da kısa adını dene.'
-        : !showSend && lockSeconds > 0
-        ? '$lockSeconds sn bekle'
-        : !showSend && blocked != null
-        ? blocked
         : null;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    Widget statusStrip(String message, {required Color color, required IconData icon}) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 7),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(
+              color: dark
+                  ? Color.lerp(
+                      const Color(0xFF101D26),
+                      color,
+                      0.18,
+                    )!.withValues(alpha: 0.92)
+                  : color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: color.withValues(alpha: dark ? 0.52 : 0.42),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    message,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelMedium?.copyWith(
+                      color: dark ? p.text : color,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
     return Material(
       color: dark
-          ? p.glass.withValues(alpha: 0.90)
+          ? const Color(0xFF0B161E).withValues(alpha: 0.94)
           : p.surface.withValues(alpha: 0.96),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            height: 1.2,
+            height: 1.5,
             decoration: BoxDecoration(
               gradient: _open
                   ? LinearGradient(
                       colors: [
                         PitchColors.goldBright.withValues(
-                          alpha: dark ? 0.56 : 0.36,
+                          alpha: dark ? 0.65 : 0.38,
                         ),
-                        p.accent.withValues(alpha: dark ? 0.62 : 0.42),
+                        p.accent.withValues(alpha: dark ? 0.72 : 0.46),
                       ],
                     )
                   : null,
@@ -696,140 +1037,216 @@ class ClubRaceInputBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-            if (results.isNotEmpty)
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .3,
-                ),
-                child: ListView(
-                  shrinkWrap: true,
-                  reverse: true,
-                  padding: EdgeInsets.zero,
-                  children: [
-                    for (final r in results)
-                      Opacity(
-                        opacity: _open ? 1 : .45,
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                          ),
-                          leading: _criterion(r)
-                              ? CriterionMark(ArenaCriterion(r), size: 30)
-                              : ArenaPlayerAvatar(
-                                  id: r['id'],
-                                  name: '${r['name']}',
-                                  size: 34,
+                if (results.isNotEmpty)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .3,
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      reverse: true,
+                      padding: const EdgeInsets.only(bottom: 8),
+                      itemCount: results.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      itemBuilder: (context, index) {
+                        final r = results[index];
+                        final subtitle = _criterion(r)
+                            ? (const {
+                                    'country': 'Milli takım',
+                                    'coach': 'Teknik direktör',
+                                    'position': 'Mevki',
+                                  }[ArenaCriterion(r).type] ??
+                                  'Kulüp')
+                            : [
+                                '${r['country'] ?? ''}',
+                                positionTr(r['position']),
+                              ].where((x) => x.isNotEmpty).join(' · ');
+                        return Opacity(
+                          opacity: _open ? 1 : .45,
+                          child: Material(
+                            color: dark
+                                ? const Color(
+                                    0xFF10202A,
+                                  ).withValues(alpha: 0.94)
+                                : p.surface.withValues(alpha: 0.98),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: _open
+                                    ? p.accent.withValues(
+                                        alpha: dark ? 0.32 : 0.26,
+                                      )
+                                    : p.border,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: _open ? () => onPick(r) : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
                                 ),
-                          title: Text(
-                            '${r['name']}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                                child: Row(
+                                  children: [
+                                    _criterion(r)
+                                        ? CriterionMark(
+                                            ArenaCriterion(r),
+                                            size: 32,
+                                          )
+                                        : ArenaPlayerAvatar(
+                                            id: r['id'],
+                                            name: '${r['name']}',
+                                            size: 36,
+                                          ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${r['name']}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: text.titleSmall?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          if (subtitle.isNotEmpty)
+                                            Text(
+                                              subtitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: text.bodySmall?.copyWith(
+                                                color: p.muted,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      width: 30,
+                                      height: 30,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: Arena.lime.withValues(
+                                          alpha: dark ? 0.18 : 0.14,
+                                        ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Arena.lime.withValues(
+                                            alpha: dark ? 0.55 : 0.45,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.send_rounded,
+                                        size: 15,
+                                        color: dark ? Arena.lime : p.limeInk,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
-                          subtitle: Text(
-                            _criterion(r)
-                                ? (const {
-                                        'country': 'Milli takım',
-                                        'coach': 'Teknik direktör',
-                                        'position': 'Mevki',
-                                      }[ArenaCriterion(r).type] ??
-                                      'Kulüp')
-                                : [
-                                    '${r['country'] ?? ''}',
-                                    positionTr(r['position']),
-                                  ].where((x) => x.isNotEmpty).join(' · '),
-                          ),
-                          trailing: Icon(
+                        );
+                      },
+                    ),
+                  ),
+                if (lockBanner != null)
+                  statusStrip(
+                    lockBanner,
+                    color: Color.lerp(hubAmber(context), p.error, 0.45)!,
+                    icon: Icons.hourglass_top_rounded,
+                  )
+                else if (blockedBanner != null)
+                  statusStrip(
+                    blockedBanner,
+                    color: p.accent,
+                    icon: Icons.info_outline_rounded,
+                  ),
+                if (status != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      status,
+                      style: text.bodySmall?.copyWith(color: p.muted),
+                    ),
+                  ),
+                TextField(
+                  controller: controller,
+                  onChanged: onChanged,
+                  onSubmitted: onSubmitted,
+                  enabled: !outOfWrong,
+                  maxLength: 80,
+                  textInputAction: TextInputAction.send,
+                  decoration: InputDecoration(
+                    labelText: label,
+                    hintText: hint,
+                    counterText: '',
+                    isDense: true,
+                    filled: true,
+                    fillColor: dark
+                        ? const Color(0xFF101E28).withValues(alpha: 0.92)
+                        : p.background,
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: _open ? p.accent : p.muted,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(
+                        color: _open
+                            ? p.accent.withValues(alpha: dark ? 0.48 : 0.38)
+                            : p.border,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: p.accent, width: 1.6),
+                    ),
+                    suffixIcon: searching
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : controller.text.isEmpty
+                        ? Icon(
                             Icons.send_rounded,
                             size: 18,
-                            color: p.accent,
+                            color: p.muted.withValues(alpha: 0.55),
+                          )
+                        : IconButton(
+                            tooltip: 'Temizle',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              controller.clear();
+                              onChanged('');
+                            },
                           ),
-                          onTap: _open ? () => onPick(r) : null,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            if (status != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  status,
-                  style: text.bodySmall?.copyWith(color: p.muted),
-                ),
-              ),
-            TextField(
-              controller: controller,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              enabled: !outOfWrong,
-              maxLength: 80,
-              textInputAction: TextInputAction.send,
-              decoration: InputDecoration(
-                labelText: label,
-                hintText: hint,
-                counterText: '',
-                isDense: true,
-                filled: true,
-                fillColor: p.background,
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  color: _open ? p.accent : p.muted,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(
-                    color: _open
-                        ? p.accent.withValues(alpha: dark ? 0.55 : 0.42)
-                        : p.border,
                   ),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: p.accent, width: 1.6),
-                ),
-                suffixIcon: searching
-                    ? const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      )
-                    : controller.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Temizle',
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          controller.clear();
-                          onChanged('');
-                        },
-                      ),
-              ),
+                if (showSend && selected != null && _open) ...[
+                  const SizedBox(height: 8),
+                  ArenaPrimaryButton(
+                    label: 'Gönder · ${selected!['name']}',
+                    icon: Icons.send_rounded,
+                    onPressed: onSend,
+                  ),
+                ],
+              ],
             ),
-            if (showSend) ...[
-              const SizedBox(height: 8),
-              ArenaPrimaryButton(
-                label: lockSeconds > 0
-                    ? '$lockSeconds sn bekle'
-                    : blocked != null
-                    ? blocked!
-                    : selected != null
-                    ? 'Gönder · ${selected!['name']}'
-                    : 'Öneriye dokun ve gönder',
-                icon: lockSeconds > 0 || blocked != null
-                    ? Icons.hourglass_top_rounded
-                    : Icons.send_rounded,
-                onPressed: selected != null && _open ? onSend : null,
-              ),
-            ],
-          ],
-        ),
-      ),
-      ],
+          ),
+        ],
       ),
     );
   }
@@ -854,14 +1271,18 @@ class ArenaGrid extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: p.glass,
+        color: dark
+            ? const Color(0xFF0C1820).withValues(alpha: 0.88)
+            : p.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: p.border.withValues(alpha: dark ? 0.85 : 0.70),
+          color: dark
+              ? Colors.white.withValues(alpha: 0.12)
+              : p.border.withValues(alpha: 0.78),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.28 : 0.06),
+            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),

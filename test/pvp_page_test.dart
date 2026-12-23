@@ -1062,11 +1062,11 @@ void main() {
     await t.pump();
     expect(f.lastExtra, {'playerId': '200000', 'targetId': '3'});
     expect(find.text('Doğru! +3 puan · Satır 1 tamamlandı'), findsOneWidget);
-    // Completed lines and the bingo rule are on the board.
+    // Completed lines stay on the board without repeating the pre-match rules block.
     expect(find.text('Sütun 2 · Rakip +2'), findsOneWidget);
     expect(
       find.textContaining('son boş hücresini dolduran +2'),
-      findsOneWidget,
+      findsNothing,
     );
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
@@ -1464,16 +1464,8 @@ void main() {
     );
     expect(moves, findsOneWidget);
     expect(find.text('Sen · süre doldu · pas'), findsOneWidget);
-    final rules = find.textContaining('Doğru kutu +1, yanlış kutu −1');
-    await t.scrollUntilVisible(
-      rules,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(
-      find.textContaining('ikinci başlayan maça 1 puanla başlar'),
-      findsOneWidget,
-    );
+    // Live arena stays clean without repeating the long pre-match rules note.
+    expect(find.textContaining('Doğru kutu +1, yanlış kutu −1'), findsNothing);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump();

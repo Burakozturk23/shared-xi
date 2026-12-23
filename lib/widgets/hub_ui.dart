@@ -890,6 +890,7 @@ class HubResultCard extends StatelessWidget {
     this.subtitle,
     this.coins,
     this.xp,
+    this.eloDelta,
     this.notes = const [],
     this.titleKey,
   });
@@ -901,8 +902,8 @@ class HubResultCard extends StatelessWidget {
   /// Key for the title text, for pages whose tests locate the answer.
   final Key? titleKey;
 
-  /// Server-granted rewards; null or zero hides the chip.
-  final int? coins, xp;
+  /// Server-granted rewards; null or zero hides coins/xp, null hides eloDelta.
+  final int? coins, xp, eloDelta;
   final List<String> notes;
 
   @override
@@ -916,6 +917,12 @@ class HubResultCard extends StatelessWidget {
       HubResultTone.neutral => p.muted,
     };
     final chips = [
+      if (eloDelta != null)
+        (
+          Icons.military_tech_rounded,
+          'Elo ${eloDelta! > 0 ? '+' : ''}$eloDelta',
+          eloDelta! >= 0 ? p.limeInk : p.error,
+        ),
       if ((coins ?? 0) > 0)
         (Icons.monetization_on_rounded, '+$coins Link Coin', hubAmber(context)),
       if ((xp ?? 0) > 0) (Icons.bolt_rounded, '+$xp XP', p.accent),
