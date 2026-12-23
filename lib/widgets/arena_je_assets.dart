@@ -30,7 +30,7 @@ const String kArenaJeModeBurstAsset = 'assets/arena_je/mode_burst.webp';
 const String kArenaJeModePyramidAsset = 'assets/arena_je/mode_pyramid.webp';
 
 /// Feature flag for Batch 2 3D WebP emblems (stories + remaining choice modes).
-const bool kArenaJeBatch2IconsReady = false;
+const bool kArenaJeBatch2IconsReady = true;
 
 String arenaJeModeAsset(String modeId) => 'assets/arena_je/mode_$modeId.webp';
 
@@ -73,7 +73,7 @@ String? arenaJeAssetForStoryTitle(String title) {
     'Türk Futbolu: Nostalji' => 'assets/arena_je/story_turkish_nostalgia.webp',
     'International Glory' => 'assets/arena_je/story_international_glory.webp',
     'Dynasties' => 'assets/arena_je/story_dynasties.webp',
-    'Football Docu-Series' => 'assets/arena_je/story_docu_series.webp',
+    'Football Docu-Series' => null, // Pending final story_docu_series.webp
     'Derby Day' => 'assets/arena_je/story_derby_day.webp',
     _ => null,
   };
