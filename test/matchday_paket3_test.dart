@@ -504,7 +504,12 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.byType(MatchdayActionButton), findsOneWidget);
+          expect(find.byType(MatchdayActionButton), findsNWidgets(2));
+          expect(
+            find.byKey(const ValueKey('games-online-arena-card')),
+            findsOneWidget,
+          );
+          expect(find.text("Online Arena'ya Gir"), findsOneWidget);
           expect(find.text('Bota karşı oyna'), findsOneWidget);
           await tester.scrollUntilVisible(
             find.text('Hikâye Modu'),

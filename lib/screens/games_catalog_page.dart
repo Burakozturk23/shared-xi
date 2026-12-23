@@ -5,6 +5,7 @@ import '../app/game_launcher.dart';
 import '../app/route_appearance.dart';
 import '../controllers/home_resources_controller.dart';
 import '../models/mission_models.dart';
+import '../online/online_mode_selection_page.dart';
 import '../services/search_service.dart';
 import '../services/warm_up.dart';
 import '../theme/ortak_saha_theme.dart';
@@ -87,7 +88,7 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
         return (
           p.accent,
           ArenaJeEmblemBadge(
-            assetPath: kArenaJeModePlayerAuctionAsset,
+            assetPath: kArenaJeModeCareerPuzzleAsset,
             size: 50,
             accent: p.accent,
             fallback: _CareerRadarEmblem(color: p.accent),
@@ -108,7 +109,7 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
         return (
           amber,
           ArenaJeEmblemBadge(
-            assetPath: kArenaJeModeDuelAsset,
+            assetPath: kArenaJeModeBurstAsset,
             size: 50,
             accent: amber,
             fallback: _PosterBadgeEmblem(
@@ -342,19 +343,14 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
           elevation: 0,
           scrolledUnderElevation: 0,
           toolbarHeight: scaler.scale(16) > 24 ? 96 : 64,
-          title: Row(
-            children: [
-              Flexible(child: Text(group.title, maxLines: 2)),
-              const SizedBox(width: 8),
-              Flexible(
-                child: HubPill(
-                  '${games.length} MOD',
-                  color: p.accent,
-                  background: p.tint,
-                  dot: true,
-                ),
-              ),
-            ],
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              group.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           actions: _economyActions(),
           bottom: PreferredSize(
@@ -377,10 +373,23 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(group.subtitle, style: text.headlineSmall),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${games.length} oyun seni bekliyor.',
-                    style: text.bodyMedium?.copyWith(color: p.muted),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      HubPill(
+                        '${games.length} MOD',
+                        color: p.accent,
+                        background: p.tint,
+                        dot: true,
+                      ),
+                      Text(
+                        '${games.length} oyun seni bekliyor.',
+                        style: text.bodyMedium?.copyWith(color: p.muted),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -445,13 +454,22 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
     );
   }
 
-  Widget _gameRow(GameEntry game) => PitchRow(
-    title: game.title,
-    subtitle: game.subtitle,
-    icon: game.icon,
-    highlight: true,
-    onTap: () => GameLauncher.open(context, game),
-  );
+  Widget _gameRow(GameEntry game) {
+    final p = PitchColors.of(context);
+    return PitchRow(
+      title: game.title,
+      subtitle: game.subtitle,
+      icon: game.icon,
+      leading: ArenaJeModeIcon(
+        assetPath: arenaJeAssetForGameTitle(game.title),
+        fallbackIcon: game.icon,
+        accent: p.accent,
+        size: 48,
+      ),
+      highlight: true,
+      onTap: () => GameLauncher.open(context, game),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -495,15 +513,25 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
             ),
           ),
         ),
-        if (overview) ...[
+        if (overview)
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _categoryChips(),
                   const SizedBox(height: 16),
+                  _OnlineArenaQuickCard(
+                    onTap: () => Navigator.of(context).push(
+                      LinkballRoute(
+                        modern: true,
+                        builder: (_) =>
+                            const OnlineModeSelectionPage(ranked: true),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   _BotQuickMatch(
                     onTap: () => GameLauncher.open(context, GameCatalog.vsBot),
                   ),
@@ -524,16 +552,6 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                ],
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
                   // Pairs in the grid; an odd last category takes the full
                   // width, and the story hero closes the catalog.
                   PitchTileGrid(
@@ -574,8 +592,8 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
                 ],
               ),
             ),
-          ),
-        ] else if (filtered.isEmpty)
+          )
+        else if (filtered.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyState(
@@ -653,6 +671,159 @@ class _MissionCard extends StatelessWidget {
                   '${missions.dailyCompletedCount}/${missions.dailyClaimLimit}',
                   color: p.limeInk,
                   background: p.limeTint,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OnlineArenaQuickCard extends StatelessWidget {
+  const _OnlineArenaQuickCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    final gold = dark ? PitchColors.goldBright : p.gold;
+
+    return Container(
+      key: const ValueKey('games-online-arena-card'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: gold.withValues(alpha: dark ? 0.56 : 0.42),
+          width: 1.4,
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? [
+                  const Color(0xFF1A262C).withValues(alpha: 0.90),
+                  const Color(0xFF101C24).withValues(alpha: 0.88),
+                ]
+              : [p.goldSoft.withValues(alpha: 0.55), p.surface.withValues(alpha: 0.95)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: p.gold.withValues(alpha: dark ? 0.18 : 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0.85, -0.9),
+                          radius: 1.15,
+                          colors: [
+                            gold.withValues(alpha: dark ? 0.22 : 0.10),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 1.6,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.transparent,
+                            gold.withValues(alpha: dark ? 0.78 : 0.52),
+                            p.accent.withValues(alpha: dark ? 0.72 : 0.44),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          ArenaJeEmblemBadge(
+                            assetPath: kArenaJeModeDuelAsset,
+                            size: 52,
+                            accent: gold,
+                            fallback: _PosterBadgeEmblem(
+                              icon: Icons.public_rounded,
+                              color: gold,
+                              size: 48,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      'Online 1v1 Arena',
+                                      style: text.titleLarge?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    HubPill(
+                                      '15 MOD',
+                                      color: gold,
+                                      background: p.goldSoft,
+                                      dot: true,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Dereceli 1v1 veya arkadaşlarınla özel oda — 15 modun tamamı tek yerde.',
+                                  style: text.bodySmall?.copyWith(
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      MatchdayActionButton(
+                        label: "Online Arena'ya Gir",
+                        leadingIcon: Icons.public_rounded,
+                        onPressed: onTap,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -939,10 +1110,11 @@ class _FeaturedGame extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                _PosterBadgeEmblem(
-                  icon: game.icon,
-                  color: p.accent,
-                  size: 52,
+                ArenaJeModeIcon(
+                  assetPath: arenaJeAssetForGameTitle(game.title),
+                  fallbackIcon: game.icon,
+                  accent: p.accent,
+                  size: 56,
                 ),
                 const SizedBox(width: 14),
                 Expanded(child: Text(game.title, style: text.headlineSmall)),
@@ -1004,7 +1176,12 @@ class _ModeRow extends StatelessWidget {
             borderRadius: 20,
             child: Row(
               children: [
-                HubIconBox(game.icon),
+                ArenaJeModeIcon(
+                  assetPath: arenaJeAssetForGameTitle(game.title),
+                  fallbackIcon: game.icon,
+                  accent: p.accent,
+                  size: 48,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

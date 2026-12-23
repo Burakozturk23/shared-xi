@@ -71,8 +71,16 @@ class _OnlineModeSelectionPageState extends State<OnlineModeSelectionPage> {
   @override
   Widget build(BuildContext context) {
     final colors = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 24;
+    final searchRadius = BorderRadius.circular(16);
+    final chipBg = dark
+        ? const Color(0xFF0F1D26).withValues(alpha: 0.86)
+        : colors.surface.withValues(alpha: 0.94);
+    final chipBorder = dark
+        ? Colors.white.withValues(alpha: 0.14)
+        : colors.border;
     final modes = OnlinePlayMode.values
         .where(
           (mode) =>
@@ -88,6 +96,10 @@ class _OnlineModeSelectionPageState extends State<OnlineModeSelectionPage> {
     final groupColors = [colors.accent, colors.limeInk, hubAmber(context)];
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Text(
           _ranked ? 'Rastgele eşleş' : 'Arkadaşlarınla oyna',
           maxLines: 2,
@@ -113,8 +125,16 @@ class _OnlineModeSelectionPageState extends State<OnlineModeSelectionPage> {
                     ),
                     label: Text(ranked ? 'Online' : 'Arkadaşlarla'),
                     selected: _ranked == ranked,
+                    backgroundColor: chipBg,
                     selectedColor: colors.tint,
                     checkmarkColor: colors.accent,
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: _ranked == ranked
+                          ? colors.accent.withValues(alpha: dark ? 0.72 : 0.55)
+                          : chipBorder,
+                      width: _ranked == ranked ? 1.2 : 1.0,
+                    ),
                     onSelected: (_) => setState(() => _ranked = ranked),
                   ),
               ],
@@ -187,7 +207,24 @@ class _OnlineModeSelectionPageState extends State<OnlineModeSelectionPage> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: 'Oyun veya kategori ara',
-                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: chipBg,
+                prefixIcon: Icon(Icons.search_rounded, color: colors.accent),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: searchRadius,
+                  borderSide: BorderSide(color: chipBorder, width: 1.05),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: searchRadius,
+                  borderSide: BorderSide(
+                    color: colors.accent.withValues(alpha: dark ? 0.85 : 0.72),
+                    width: 1.5,
+                  ),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: searchRadius,
+                  borderSide: BorderSide(color: chipBorder),
+                ),
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
@@ -200,19 +237,35 @@ class _OnlineModeSelectionPageState extends State<OnlineModeSelectionPage> {
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 6,
               children: [
                 ChoiceChip(
+                  backgroundColor: chipBg,
                   selectedColor: colors.tint,
                   checkmarkColor: colors.accent,
+                  shape: const StadiumBorder(),
+                  side: BorderSide(
+                    color: _group == null
+                        ? PitchColors.lime.withValues(alpha: dark ? 0.80 : 0.70)
+                        : chipBorder,
+                    width: _group == null ? 1.2 : 1.0,
+                  ),
                   label: _ChipLabel('Tümü', OnlinePlayMode.values.length),
                   selected: _group == null,
                   onSelected: (_) => setState(() => _group = null),
                 ),
                 for (final group in onlineModeGroups)
                   ChoiceChip(
+                    backgroundColor: chipBg,
                     selectedColor: colors.tint,
                     checkmarkColor: colors.accent,
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: _group == group
+                          ? colors.accent.withValues(alpha: dark ? 0.78 : 0.62)
+                          : chipBorder,
+                      width: _group == group ? 1.2 : 1.0,
+                    ),
                     label: _ChipLabel(group, count(group)),
                     selected: _group == group,
                     onSelected: (_) => setState(() => _group = group),

@@ -16,6 +16,7 @@ import '../models/mission_models.dart';
 import '../models/season_pass.dart';
 import '../online/online_mode_catalog.dart';
 import '../online/online_mode_route.dart';
+import '../online/online_mode_selection_page.dart';
 import '../services/daily_reminders.dart';
 import '../services/experience/season_gateway.dart';
 import '../services/match_crate_service.dart';
@@ -617,9 +618,9 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
         builder: (context, constraints) {
           final compactHeight =
               constraints.maxHeight.isFinite && constraints.maxHeight < 560;
-          final heroHeight = (compactHeight ? 186.0 : 226.0) +
+          final heroHeight = (compactHeight ? 180.0 : 204.0) +
               (textScale - 1.0).clamp(0.0, 1.5) * 116.0;
-          final emblemSize = compactHeight ? 112.0 : 158.0;
+          final emblemSize = compactHeight ? 108.0 : 144.0;
 
           return ListView(
             key: const PageStorageKey('arena'),
@@ -761,14 +762,33 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                   ),
                 ),
               ),
+              if (_pillar != ArenaPillar.bot) ...[
+                const SizedBox(height: 5),
+                Center(
+                  child: _AllOnlineModesPill(
+                    key: const ValueKey('arena-all-online-modes'),
+                    friendsMode: _pillar == ArenaPillar.friends,
+                    onTap: () => unawaited(
+                      Navigator.of(context).push(
+                        LinkballRoute(
+                          modern: true,
+                          builder: (_) => OnlineModeSelectionPage(
+                            ranked: _pillar != ArenaPillar.friends,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               if (_pillar == ArenaPillar.friends) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 _FriendRoomQuickRow(
                   onOpenRoom: () => unawaited(_open(GameCatalog.onlineFriends)),
                   onJoinRoom: () => unawaited(_open(GameCatalog.onlineFriends)),
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 256),
@@ -808,6 +828,72 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
 }
 
 /// Top single-line VIP skybox telemetry strip.
+class _AllOnlineModesPill extends StatelessWidget {
+  const _AllOnlineModesPill({
+    super.key,
+    required this.friendsMode,
+    required this.onTap,
+  });
+
+  final bool friendsMode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = friendsMode
+        ? (dark ? PitchColors.goldBright : p.gold)
+        : p.accent;
+    final label = friendsMode
+        ? 'Tüm Oda Modları (15) ›'
+        : 'Tüm Online Modlar (15) ›';
+
+    return Material(
+      color: dark
+          ? const Color(0xFF0E1B24).withValues(alpha: 0.84)
+          : p.surface.withValues(alpha: 0.92),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: accent.withValues(alpha: dark ? 0.42 : 0.34),
+          width: 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                friendsMode ? Icons.groups_rounded : Icons.public_rounded,
+                size: 13,
+                color: accent,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: dark ? p.text : accent,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ArenaCanopyBar extends StatelessWidget {
   const _ArenaCanopyBar({
     super.key,

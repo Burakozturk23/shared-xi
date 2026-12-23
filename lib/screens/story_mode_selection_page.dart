@@ -7,6 +7,7 @@ import '../app/route_appearance.dart';
 import '../controllers/home_resources_controller.dart';
 import '../services/search_service.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
@@ -138,10 +139,16 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
         title: storySubModes[i].title,
         subtitle: _subtitle(i),
         icon: storySubModes[i].icon,
-        leading: HubIconBox(
-          storySubModes[i].icon,
-          color: amber,
-          background: amber.withValues(alpha: .12),
+        leading: ArenaJeModeIcon(
+          assetPath: arenaJeAssetForStoryTitle(storySubModes[i].title),
+          fallbackIcon: storySubModes[i].icon,
+          accent: amber,
+          size: 48,
+          fallback: HubIconBox(
+            storySubModes[i].icon,
+            color: amber,
+            background: amber.withValues(alpha: .12),
+          ),
         ),
         highlight: true,
         onTap: () => _open(i),
@@ -173,19 +180,14 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
-          title: Row(
-            children: [
-              const Flexible(child: Text('Hikâye Modu', maxLines: 2)),
-              const SizedBox(width: 8),
-              Flexible(
-                child: HubPill(
-                  '${storySubModes.length} HİKÂYE',
-                  color: amber,
-                  background: amber.withValues(alpha: .12),
-                  dot: true,
-                ),
-              ),
-            ],
+          title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Hikâye Modu',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           actions: [
             if (widget.resources case final resources?)
@@ -220,10 +222,23 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Futbolun hikâyelerine katıl.', style: text.headlineSmall),
-                const SizedBox(height: 6),
-                Text(
-                  'Bir yolculuk seç. Sahadaki izleri takip et.',
-                  style: text.bodyMedium?.copyWith(color: p.muted),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    HubPill(
+                      '${storySubModes.length} HİKÂYE',
+                      color: amber,
+                      background: amber.withValues(alpha: .12),
+                      dot: true,
+                    ),
+                    Text(
+                      'Bir yolculuk seç. Sahadaki izleri takip et.',
+                      style: text.bodyMedium?.copyWith(color: p.muted),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -271,11 +286,19 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                         const SizedBox(height: 14),
                         Row(
                           children: [
-                            HubIconBox(
-                              featured.icon,
-                              size: 52,
-                              color: amber,
-                              background: amber.withValues(alpha: .12),
+                            ArenaJeModeIcon(
+                              assetPath: arenaJeAssetForStoryTitle(
+                                featured.title,
+                              ),
+                              fallbackIcon: featured.icon,
+                              accent: amber,
+                              size: 56,
+                              fallback: HubIconBox(
+                                featured.icon,
+                                size: 52,
+                                color: amber,
+                                background: amber.withValues(alpha: .12),
+                              ),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
