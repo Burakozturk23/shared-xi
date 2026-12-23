@@ -8,7 +8,7 @@ import '../screens/player_profile_page.dart';
 import '../screens/friends_page.dart';
 import '../screens/leaderboard_page.dart';
 import '../models/leaderboard_models.dart';
-import '../widgets/user_avatar_badge.dart';
+import '../widgets/cosmetic_frame.dart';
 import 'online_friends_mode_page.dart';
 import 'online_ranked_mode_page.dart';
 
@@ -245,9 +245,10 @@ class _ProfileCard extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               child: Row(
                 children: [
-                  UserAvatarBadge(
+                  CosmeticAvatarFrame(
                     avatarId: profile?.avatarId ?? 'starter_ball',
-                    radius: 27,
+                    frameId: profile?.frameId ?? '',
+                    radius: 24,
                   ),
                   const SizedBox(width: 14),
                   Expanded(

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../controllers/manager_squad_draft.dart';
 import '../models/manager_formation.dart';
 import '../models/manager_pool.dart';
@@ -97,7 +98,7 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
           (c) => c.id == fixture.opponentId,
         );
         final played = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
+          LinkballRoute(
             builder: (_) => ClubManagerPrematchPage(
               xi: widget.formation.slots
                   .map((s) => _draft!.assignments[s]!)

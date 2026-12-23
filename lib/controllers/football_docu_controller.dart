@@ -1,8 +1,10 @@
 import 'dart:convert';
+import '../app/app_feedback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../models/docu_task.dart';
 import '../services/football_docu_service.dart';
+import '../services/game_error.dart';
 
 class FootballDocuController extends ChangeNotifier {
   FootballDocuController({required this.catalog, required this.store, required this.gateway});
@@ -141,7 +143,7 @@ class FootballDocuController extends ChangeNotifier {
   String _error(Object e) {
     if (e is StateError) return e.message;
     if (e is FirebaseFunctionsException && ['failed-precondition','permission-denied'].contains(e.code)) {
-      return e.message ?? 'Doğrulama yapılamadı.';
+      return gameErrorMessage(e);
     }
     return 'Şu an sunucuya ulaşılamıyor. Seçimlerin saklandı; bağlantı gelince “Eşitle” ile devam et.';
   }
@@ -154,6 +156,7 @@ class FootballDocuController extends ChangeNotifier {
       await _save();
       final response = await gateway.call('submit', {'version': catalog.version, 'taskId': id, 'answers': pending[id]});
       if (_disposed) return;
+      AppFeedback.answer(correct: response['correct'] == true);
       if (response['correct'] == true) {
         _merge(response); phase = 'result';
         message = 'Görev kaydedildi. Tekrar oynamak ikinci bir ödül vermez.';

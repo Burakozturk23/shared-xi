@@ -1,19 +1,21 @@
+import 'supported_grid_page.dart';
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../controllers/vs_bot_reverse_grid_controller.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/grid_player_identity.dart';
 
 /// Bot'a karşı tersten grid — tahmin sayfa içinde (bottom sheet yok).
-class VsBotReverseGridPage extends StatefulWidget {
-  const VsBotReverseGridPage({super.key, this.controllerFactory});
+class _LegacyVsBotReverseGridPage extends StatefulWidget {
+  const _LegacyVsBotReverseGridPage({this.controllerFactory});
   final VsBotReverseGridController Function()? controllerFactory;
 
   @override
-  State<VsBotReverseGridPage> createState() => _VsBotReverseGridPageState();
+  State<_LegacyVsBotReverseGridPage> createState() => __LegacyVsBotReverseGridPageState();
 }
 
-class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
+class __LegacyVsBotReverseGridPageState extends State<_LegacyVsBotReverseGridPage> {
   late final VsBotReverseGridController _c;
   final TextEditingController _answerController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
@@ -91,7 +93,6 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
     }
     if (_c.isLoading) {
       return Scaffold(
-        backgroundColor: PitchColors.of(context).background,
         body: Center(child: CircularProgressIndicator()),
       );
     }
@@ -103,7 +104,6 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
     final s = _c.puzzle;
     if (s.cellPlayers.length < 9) {
       return Scaffold(
-        backgroundColor: PitchColors.of(context).background,
         appBar: AppBar(title: Text('Bot · Tersten Grid')),
         body: Center(
           child: Padding(
@@ -122,7 +122,6 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
     final isRow = axis != null && axis < 3;
 
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(
         title: Text('Bot · Tersten Grid'),
         centerTitle: true,
@@ -320,7 +319,6 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
         : (_c.userScore > _c.botScore ? 'Kazandın! 🏆' : 'Bot Kazandı');
 
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(title: Text('Tersten Grid Bitti')),
       body: Center(
         child: Padding(
@@ -344,8 +342,9 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(
-                        builder: (_) => VsBotReverseGridPage()),
+                    LinkballRoute(
+                        modern: false,
+                        builder: (_) => _LegacyVsBotReverseGridPage()),
                   ),
                   child: Text('YENİDEN OYNA',
                       style: TextStyle(fontWeight: FontWeight.bold)),
@@ -440,5 +439,16 @@ class _GuessBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class VsBotReverseGridPage extends StatelessWidget {
+  const VsBotReverseGridPage({super.key, this.controllerFactory});
+  final VsBotReverseGridController Function()? controllerFactory;
+
+  @override
+  Widget build(BuildContext context) {
+    final legacy = _LegacyVsBotReverseGridPage(controllerFactory: controllerFactory);
+    return controllerFactory != null ? legacy : SupportedGridPage(mode: 'bot_grid_reverse', legacy: legacy);
   }
 }

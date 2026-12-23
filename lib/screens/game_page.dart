@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../controllers/game_controller.dart';
 import '../models/game_state.dart';
 import '../models/match_entity.dart';
@@ -86,7 +87,8 @@ class _GamePageState extends State<GamePage> {
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
+      LinkballRoute(
+        modern: false,
         builder: (_) => GameResultsPage(
           score: state.score,
           total: state.matchingPlayers.length,
@@ -128,7 +130,8 @@ class _GamePageState extends State<GamePage> {
     final displayName = AuthService.currentUser?.displayName;
 
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
+      LinkballRoute(
+        modern: false,
         builder: (_) => RandomMatchPage(
           autoStart: true,
           initialDisplayName: displayName,
@@ -152,7 +155,7 @@ class _GamePageState extends State<GamePage> {
 
     if (widget.isRankedMatch) {
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const OnlineModeHubPage()),
+        LinkballRoute(builder: (_) => const OnlineModeHubPage()),
         (route) => route.isFirst,
       );
     } else {

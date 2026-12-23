@@ -13,6 +13,8 @@ enum OnlinePlayMode {
   cinko,
   loto,
   clubManager,
+  letterDuel,
+  playerAuction,
   careerRace,
   transferDuel,
   mysteryDuel,
@@ -54,6 +56,10 @@ extension OnlinePlayModeX on OnlinePlayMode {
         return 'Football Loto';
       case OnlinePlayMode.clubManager:
         return 'Club Manager';
+      case OnlinePlayMode.letterDuel:
+        return 'Harf Düellosu';
+      case OnlinePlayMode.playerAuction:
+        return 'Açık Artırma';
     }
   }
 
@@ -70,17 +76,21 @@ extension OnlinePlayModeX on OnlinePlayMode {
       case OnlinePlayMode.gridClassic:
         return '3×3 kriter · üçlü';
       case OnlinePlayMode.gridRandom:
-        return 'Kulüp çifti · ortak oyuncu';
+        return 'Sırayla ikili çek · tahtayı kur';
       case OnlinePlayMode.gridReverse:
         return 'Oyuncular hazır · ortak nokta';
       case OnlinePlayMode.randomFive:
-        return '5 kulüp · 90 sn puan yarışı';
+        return '5 tur · her turda yeni beşli, tek tahmin';
       case OnlinePlayMode.cinko:
         return '5×5 · satır/sütun çinko';
       case OnlinePlayMode.loto:
         return '4×4 kriter · 16 oyuncu · 3 dk maç';
       case OnlinePlayMode.clubManager:
-        return 'Bütçe · 11 kur · kafa kafaya simülasyon';
+        return 'Draft · 11 kur · canlı maç simülasyonu';
+      case OnlinePlayMode.letterDuel:
+        return 'Gizli harfini seç, kesişen baş harflerle ilk futbolcuyu sen bul';
+      case OnlinePlayMode.playerAuction:
+        return '20 bütçeyle 14 futbolcudan en değerli 5’liyi kur';
     }
   }
 
@@ -108,6 +118,10 @@ extension OnlinePlayModeX on OnlinePlayMode {
         return Icons.grid_view;
       case OnlinePlayMode.clubManager:
         return Icons.emoji_events_rounded;
+      case OnlinePlayMode.letterDuel:
+        return Icons.spellcheck_rounded;
+      case OnlinePlayMode.playerAuction:
+        return Icons.sell_outlined;
     }
   }
 
@@ -135,6 +149,10 @@ extension OnlinePlayModeX on OnlinePlayMode {
         return const Color(0xFF26A69A);
       case OnlinePlayMode.clubManager:
         return const Color(0xFF00E676);
+      case OnlinePlayMode.letterDuel:
+        return const Color(0xFF33E6FF);
+      case OnlinePlayMode.playerAuction:
+        return const Color(0xFFFFB74D);
     }
   }
 
@@ -163,6 +181,10 @@ extension OnlinePlayModeX on OnlinePlayMode {
         return 'loto';
       case OnlinePlayMode.clubManager:
         return 'club_manager';
+      case OnlinePlayMode.letterDuel:
+        return 'letter_duel';
+      case OnlinePlayMode.playerAuction:
+        return 'player_auction';
     }
   }
 
@@ -194,6 +216,12 @@ extension OnlinePlayModeX on OnlinePlayMode {
       case 'club_manager':
       case 'clubManager':
         return OnlinePlayMode.clubManager;
+      case 'letter_duel':
+      case 'letterDuel':
+        return OnlinePlayMode.letterDuel;
+      case 'player_auction':
+      case 'playerAuction':
+        return OnlinePlayMode.playerAuction;
       default:
         return null;
     }

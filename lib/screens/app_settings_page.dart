@@ -4,9 +4,12 @@ import '../app/app_preferences.dart';
 import '../app/app_feedback.dart';
 import '../app/route_appearance.dart';
 import '../services/ads_consent_service.dart';
+import '../services/daily_reminders.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'privacy_account_page.dart';
 import 'social_safety_center_page.dart';
 import 'onboarding_page.dart';
@@ -62,12 +65,16 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     final value = await showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
+      backgroundColor: Colors.transparent,
+      showDragHandle: false,
+      builder: (sheet) => MatchdaySheetFrame(
+        accentColor: PitchColors.of(sheet).accent,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .8),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheet).height * .8,
+          ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,14 +86,22 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                 for (final option in options) ...[
                   Semantics(
                     selected: selected == option.$1,
-                    child: _SettingRow(
-                      icon: option.$4,
-                      title: option.$2,
-                      detail: option.$3,
-                      trailing: Icon(selected == option.$1
-                        ? Icons.check_circle_rounded : Icons.circle_outlined,
-                        color: selected == option.$1 ? PitchColors.of(sheet).accent : PitchColors.of(sheet).muted),
-                      onTap: () => Navigator.pop(sheet, option.$1),
+                    child: PitchPanel(
+                      padding: EdgeInsets.zero,
+                      child: _SettingRow(
+                        icon: option.$4,
+                        title: option.$2,
+                        detail: option.$3,
+                        trailing: Icon(
+                          selected == option.$1
+                              ? Icons.check_circle_rounded
+                              : Icons.circle_outlined,
+                          color: selected == option.$1
+                              ? PitchColors.of(sheet).accent
+                              : PitchColors.of(sheet).muted,
+                        ),
+                        onTap: () => Navigator.pop(sheet, option.$1),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -104,9 +119,18 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   Widget build(BuildContext context) {
     final p = PreferencesScope.of(context);
     final colors = PitchColors.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(c('Ayarlar', 'Settings'))),
-      body: SafeArea(
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(c('Ayarlar', 'Settings')),
+        ),
+        body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
@@ -176,7 +200,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                     _SettingRow(
                       icon: p.sound ? Icons.volume_up_outlined : Icons.volume_off_outlined,
                       title: c('Oyun sesleri', 'Game sounds'),
-                      detail: c('Doğru cevap ve ödül sesleri', 'Correct answer and reward sounds'),
+                      detail: c('Cevap, ipucu, maç ve ödül efektleri', 'Answer, hint, match and reward effects'),
                       trailing: Semantics(
                         label: c('Oyun sesleri', 'Game sounds'),
                         child: Switch(
@@ -194,6 +218,23 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                         label: Text(c('Sesi dene', 'Test sound'), textAlign: TextAlign.center),
                       ),
                     ),
+                    _VolumeRow(key: const ValueKey('sfx-volume'), label: c('Efekt seviyesi', 'Effects volume'),
+                      value: p.sfxVolume, enabled: !_saving && p.sound, onChanged: (v) => _save(() => p.setSfxVolume(v))),
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    _SettingRow(
+                      icon: p.music ? Icons.music_note_outlined : Icons.music_off_outlined,
+                      title: c('Müzik', 'Music'),
+                      detail: c('Menü, hikâye ve oyun türüne göre arka plan müziği', 'Background music for menus, stories and game types'),
+                      trailing: Semantics(
+                        label: c('Müzik', 'Music'),
+                        child: Switch(
+                        key: const ValueKey('music-switch'),
+                        value: p.music,
+                        onChanged: _saving ? null : (v) => _save(() => p.setMusic(v)),
+                      )),
+                    ),
+                    _VolumeRow(key: const ValueKey('music-volume'), label: c('Müzik seviyesi', 'Music volume'),
+                      value: p.musicVolume, enabled: !_saving && p.music, onChanged: (v) => _save(() => p.setMusicVolume(v))),
                     const Divider(height: 1, indent: 16, endIndent: 16),
                     _SettingRow(
                       icon: Icons.vibration_rounded,
@@ -215,9 +256,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                         description: c('Hissettiğin güç cihazına göre değişebilir.', 'The intensity you feel depends on your device.'),
                         selected: p.hapticStrength,
                         options: [
-                          (HapticStrength.gentle, _strengthName(HapticStrength.gentle), c('Kısa ve hafif dokunuş', 'A subtle tap'), Icons.touch_app_outlined),
-                          (HapticStrength.standard, _strengthName(HapticStrength.standard), c('Seçime ve cevaba göre', 'Varies with selections and answers'), Icons.vibration_rounded),
-                          (HapticStrength.strong, _strengthName(HapticStrength.strong), c('Daha belirgin geri bildirim', 'More pronounced feedback'), Icons.bolt_rounded),
+                          (HapticStrength.gentle, _strengthName(HapticStrength.gentle), c('Kısa ve hafif dokunuş; yanlışta çift', 'A subtle tap; double on a wrong answer'), Icons.touch_app_outlined),
+                          (HapticStrength.standard, _strengthName(HapticStrength.standard), c('Doğruda tek, yanlışta çift titreşim', 'One pulse when right, two when wrong'), Icons.vibration_rounded),
+                          (HapticStrength.strong, _strengthName(HapticStrength.strong), c('Daha belirgin; yanlışta çift', 'More pronounced; double on a wrong answer'), Icons.bolt_rounded),
                         ],
                         save: p.setHapticStrength,
                       ),
@@ -232,12 +273,21 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                         label: Text(c('Titreşimi dene', 'Test vibration'), textAlign: TextAlign.center),
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Text(
+                        c('Önce doğru (tek), sonra yanlış (çift) cevap titreşimi çalar. Hiçbir şey hissetmiyorsan telefonunun ayarlarında dokunma titreşimini aç.',
+                          'Plays the right (single) then the wrong (double) answer pulse. Feel nothing? Turn on touch vibration in your phone settings.'),
+                        key: const ValueKey('haptics-system-note'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
+                      ),
+                    ),
                   ],
                 )),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-                  child: Text(c('Ses düzeyi ve sessiz mod cihazından yönetilir. Ses ve titreşim, cihaz desteğine bağlıdır.',
-                    'Volume and silent mode are controlled by your device. Sound and vibration depend on device support.'),
+                  child: Text(c('Müzik ve efekt seviyeleri cihaz ses düzeyine göre çalar; iPhone sessiz modda oyun sesi çıkarmaz. Reklam sırasında ve uygulama arka plandayken müzik durur.',
+                    'Music and effect levels follow your device volume; iPhone silent mode mutes game audio. Music pauses during ads and in the background.'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted)),
                 ),
                 PitchSectionTitle(c('Hesap ve destek', 'Account & support')),
@@ -273,6 +323,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -291,6 +342,35 @@ class _SettingsIcon extends StatelessWidget {
       width: 40, height: 40,
       decoration: BoxDecoration(color: colors.tint, borderRadius: BorderRadius.circular(12)),
       child: Icon(icon, size: 22, color: colors.accent),
+    );
+  }
+}
+
+class _VolumeRow extends StatefulWidget {
+  const _VolumeRow({super.key, required this.label, required this.value, required this.enabled, required this.onChanged});
+  final String label;
+  final double value;
+  final bool enabled;
+  final ValueChanged<double> onChanged;
+  @override
+  State<_VolumeRow> createState() => _VolumeRowState();
+}
+
+// Dragging stays local; only the released value is persisted.
+class _VolumeRowState extends State<_VolumeRow> {
+  double? _drag;
+  @override
+  Widget build(BuildContext context) {
+    final value = _drag ?? widget.value;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('${widget.label} · %${(value * 100).round()}', style: Theme.of(context).textTheme.bodyMedium),
+        Slider(value: value, divisions: 20, label: '%${(value * 100).round()}', semanticFormatterCallback: (v) =>
+            '${widget.label} %${(v * 100).round()}',
+          onChanged: widget.enabled ? (v) => setState(() => _drag = v) : null,
+          onChangeEnd: widget.enabled ? (v) { setState(() => _drag = null); widget.onChanged(v); } : null),
+      ]),
     );
   }
 }
@@ -339,49 +419,112 @@ class NotificationPreferencesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PreferencesScope.of(context);
     String c(String tr, String en) => appCopy(context, tr, en);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(c('Bildirim tercihleri', 'Notification preferences')),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            SocialNotice(
-              title: c('Kontrol sende', 'You are in control'),
-              message: c(
-                'Bildirim gönderimi henüz etkin değil. Bu seçimler yalnızca bu cihazda saklanır ve bildirim izni vermez.',
-                'Notifications are not enabled yet. These choices are saved on this device and do not grant notification permission.',
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(c('Bildirim tercihleri', 'Notification preferences')),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              SocialNotice(
+                title: c('Kontrol sende', 'You are in control'),
+                message: c(
+                  'Günlük oyun hatırlatıcısı bu cihazda planlanır: günde en fazla bir bildirim, 22:00–09:00 arası hiç yok. Diğer bildirimler henüz etkin değil.',
+                  'The daily games reminder is scheduled on this device: at most one a day, none between 22:00 and 09:00. Other notifications are not enabled yet.',
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            for (final row in [
-              ('daily', c('Günün maçları', 'Daily games')),
-              ('social', c('Arkadaşlar ve davetler', 'Friends & invitations')),
-              ('rewards', c('Görevler ve ödüller', 'Missions & rewards')),
-            ])
-              SwitchListTile(
-                title: Text(row.$2),
-                value: p.notification(row.$1),
-                onChanged: (v) async {
-                  try {
-                    await p.setNotification(row.$1, v);
-                  } catch (_) {
-                    if (context.mounted)
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            c(
-                              'Tercih kaydedilemedi.',
-                              'Could not save preference.',
-                            ),
-                          ),
+              const SizedBox(height: 16),
+              PitchPanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: Text(
+                        c('Günlük oyun hatırlatıcısı', 'Daily games reminder'),
+                      ),
+                      subtitle: Text(
+                        c(
+                          'Her akşam 20:00 · Haftalık Passa: Pzt 10:00, Paz 19:00',
+                          'Every evening 20:00 · Weekly Passa: Mon 10:00, Sun 19:00',
                         ),
-                      );
-                  }
-                },
+                      ),
+                      value: p.notification('daily'),
+                      onChanged: (v) async {
+                        try {
+                          if (!v) {
+                            await DailyReminders.disable(p);
+                          } else if (!await DailyReminders.enable(p) &&
+                              context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  c(
+                                    'Bildirim izni verilmedi. Telefon ayarlarından açabilirsin.',
+                                    'Notification permission was not granted. You can allow it in system settings.',
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  c(
+                                    'Tercih kaydedilemedi.',
+                                    'Could not save preference.',
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                    for (final row in [
+                      (
+                        'social',
+                        c('Arkadaşlar ve davetler', 'Friends & invitations'),
+                      ),
+                      ('rewards', c('Görevler ve ödüller', 'Missions & rewards')),
+                    ]) ...[
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      SwitchListTile(
+                        title: Text(row.$2),
+                        value: p.notification(row.$1),
+                        onChanged: (v) async {
+                          try {
+                            await p.setNotification(row.$1, v);
+                          } catch (_) {
+                            if (context.mounted)
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    c(
+                                      'Tercih kaydedilemedi.',
+                                      'Could not save preference.',
+                                    ),
+                                  ),
+                                ),
+                              );
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

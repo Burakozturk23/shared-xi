@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/safety_models.dart';
 import '../services/social/social_gateways.dart';
 import '../widgets/pitch_ui.dart';
@@ -56,7 +57,7 @@ class _SocialSafetyCenterPageState extends State<SocialSafetyCenterPage> {
 
   void _openFriends(int tab) => Navigator.of(
     context,
-  ).push(MaterialPageRoute<void>(builder: (_) => FriendsPage(initialTab: tab)));
+  ).push(LinkballRoute<void>(builder: (_) => FriendsPage(initialTab: tab)));
   @override
   Widget build(BuildContext context) {
     final rows = _reports

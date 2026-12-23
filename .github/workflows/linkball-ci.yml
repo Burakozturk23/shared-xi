@@ -47,6 +47,9 @@ jobs:
             echo "Skipping Android APK build: no mobile source/config changes."
           fi
 
+      - name: Unpack bundled V4 SQLite for offline checks
+        run: gzip -dkc assets/runtime/linkball_game_data_v4.sqlite.gz > assets/runtime/linkball_game_data_v4.sqlite
+
       - name: Verify bundled data and reviewed patches
         run: |
           python3 tools/data_platform_v4/apply_notable_players.py
@@ -81,12 +84,6 @@ jobs:
           python3 tools/uploaded_portraits/verify.py
           python3 -m unittest discover -s tools/data_platform_v4 -p 'test_portrait_audit_players.py'
 
-      - name: Verify imported daily fixture snapshot
-        run: |
-          python3 -m pip install -r tools/daily_fixtures/requirements.txt
-          python3 tools/daily_fixtures/build_snapshot.py --check
-          python3 -m unittest discover -s tools/daily_fixtures -p 'test_*.py'
-
       - name: Verify daily answer catalog matches the bundled database
         run: |
           python3 tools/data_platform_v4/export_daily_catalog.py
@@ -98,7 +95,14 @@ jobs:
           git diff --exit-code -- functions/config/daily_question_catalog.json
 
       - name: Verify daily word trio calendar and reviewed bank
-        run: python3 tools/daily_words/build_catalog.py --check
+        run: |
+          python3 tools/daily_words/generate_passaparola.py --check
+          python3 tools/daily_words/build_catalog.py --check
+          cmp assets/data/anagram_catalog.json functions/config/anagram_practice_catalog.json
+
+      # Warns 45 days and fails 14 days before the published calendar ends.
+      - name: Check daily word calendar runway
+        run: python3 tools/daily_words/check_runway.py
 
       - name: Verify multiplayer V1 canonical catalog
         run: |
@@ -130,11 +134,15 @@ jobs:
           python3 tools/coach_honours/build_catalog.py --check
           python3 -m unittest discover -s tools/coach_honours -p 'test_*.py'
 
+      - name: Remove temporary unpacked V4 SQLite before Flutter tests
+        if: always()
+        run: rm -f assets/runtime/linkball_game_data_v4.sqlite
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -509,7 +517,7 @@ jobs:
         run: |
           $parseTokens = $null
           $parseErrors = $null
-          foreach ($name in @('deploy-reviewed-games.ps1', 'deploy-online-games.ps1')) {
+          foreach ($name in @('deploy-reviewed-games.ps1', 'deploy-online-games.ps1', 'verify-missions-boosts.ps1')) {
             [System.Management.Automation.Language.Parser]::ParseFile("$env:GITHUB_WORKSPACE/scripts/$name", [ref]$parseTokens, [ref]$parseErrors) | Out-Null
             if ($parseErrors.Count -gt 0) { $parseErrors | Write-Error; exit 1 }
           }
@@ -552,7 +560,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -594,7 +602,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2

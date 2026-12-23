@@ -1,20 +1,22 @@
+import 'supported_grid_page.dart';
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../controllers/vs_bot_random_grid_controller.dart';
 import '../models/club.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/grid_player_identity.dart';
 
 /// Bot'a karşı rastgele grid — sheet yok, sayfa içi input.
-class VsBotRandomGridPage extends StatefulWidget {
-  const VsBotRandomGridPage({super.key, this.controllerFactory});
+class _LegacyVsBotRandomGridPage extends StatefulWidget {
+  const _LegacyVsBotRandomGridPage({this.controllerFactory});
   final VsBotRandomGridController Function()? controllerFactory;
 
   @override
-  State<VsBotRandomGridPage> createState() => _VsBotRandomGridPageState();
+  State<_LegacyVsBotRandomGridPage> createState() => __LegacyVsBotRandomGridPageState();
 }
 
-class _VsBotRandomGridPageState extends State<VsBotRandomGridPage> {
+class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage> {
   late final VsBotRandomGridController _c;
   final TextEditingController _pendingNameCtrl = TextEditingController();
   final TextEditingController _cellNameCtrl = TextEditingController();
@@ -122,7 +124,6 @@ class _VsBotRandomGridPageState extends State<VsBotRandomGridPage> {
   Widget build(BuildContext context) {
     if (_c.isLoading) {
       return Scaffold(
-        backgroundColor: PitchColors.of(context).background,
         body: Center(child: CircularProgressIndicator()),
       );
     }
@@ -134,7 +135,6 @@ class _VsBotRandomGridPageState extends State<VsBotRandomGridPage> {
     final s = _c.puzzle;
 
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(
         title: Text('Bot · Rastgele Grid'),
         centerTitle: true,
@@ -592,7 +592,6 @@ class _VsBotRandomGridPageState extends State<VsBotRandomGridPage> {
       title = 'Bot Kazandı';
     }
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(title: Text('Rastgele Grid Bitti')),
       body: Center(
         child: Padding(
@@ -616,8 +615,9 @@ class _VsBotRandomGridPageState extends State<VsBotRandomGridPage> {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(
-                        builder: (_) => VsBotRandomGridPage()),
+                    LinkballRoute(
+                        modern: false,
+                        builder: (_) => _LegacyVsBotRandomGridPage()),
                   ),
                   child: Text('YENİDEN OYNA',
                       style: TextStyle(fontWeight: FontWeight.bold)),
@@ -638,5 +638,16 @@ class _VsBotRandomGridPageState extends State<VsBotRandomGridPage> {
         ),
       ),
     );
+  }
+}
+
+class VsBotRandomGridPage extends StatelessWidget {
+  const VsBotRandomGridPage({super.key, this.controllerFactory});
+  final VsBotRandomGridController Function()? controllerFactory;
+
+  @override
+  Widget build(BuildContext context) {
+    final legacy = _LegacyVsBotRandomGridPage(controllerFactory: controllerFactory);
+    return controllerFactory != null ? legacy : SupportedGridPage(mode: 'bot_grid_random', legacy: legacy);
   }
 }

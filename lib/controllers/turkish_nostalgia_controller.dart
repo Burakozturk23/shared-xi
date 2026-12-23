@@ -1,10 +1,12 @@
 import 'dart:async';
+import '../app/app_feedback.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../models/turkish_nostalgia_state.dart';
+import '../services/game_error.dart';
 import '../services/nostalgia_service.dart';
 
 class TurkishNostalgiaController extends ChangeNotifier {
@@ -232,16 +234,25 @@ class TurkishNostalgiaController extends ChangeNotifier {
       if (syncing) return;
       busy = true; _notify();
       pending[task!.id] = List<String>.from(answers);
-      try { await _save(); await sync(); }
+      try {
+        await _save(); await sync();
+        if (phase == 'result') {
+          AppFeedback.answer(correct: true);
+        } else if (message.startsWith('Cevap doğru değil')) {
+          AppFeedback.answer(correct: false);
+        }
+      }
       catch (_) { message = 'Seçim kaydedilemedi. Yeniden dene.'; }
       finally { busy = false; _notify(); }
       return;
     }
     if (!task!.accepts(answers)) {
       message = 'Henüz doğru değil. İpucuna bakıp yeniden dene.';
+      AppFeedback.answer(correct: false);
       _notify();
       return;
     }
+    AppFeedback.answer(correct: true);
     busy = true;
     final id = task!.id;
     final wasSolved = solved.contains(id);
@@ -282,7 +293,7 @@ class TurkishNostalgiaController extends ChangeNotifier {
     if (e is StateError) return e.message;
     if (e is FirebaseFunctionsException &&
         ['failed-precondition', 'permission-denied'].contains(e.code)) {
-      return e.message ?? 'İşlem doğrulanamadı.';
+      return gameErrorMessage(e);
     }
     return 'Çevrimdışı devam edebilirsin. İlerlemen cihazda; ödüller bağlantı gelince Eşitle ile doğrulanır.';
   }

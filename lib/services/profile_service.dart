@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 import '../models/linkball_profile_schema.dart';
+import '../models/ranked_tier.dart';
 import '../models/user_avatar_catalog.dart';
 
 import 'auth_service.dart';
@@ -55,6 +56,10 @@ class UserProfile {
   final bool nicknameNeedsSetup;
   final String avatarId;
   final String kitId;
+  final String frameId;
+  final String vsCardId;
+  final String stageId;
+  final String victoryId;
   final Set<String> ownedAvatarIds;
   final String accountType;
   final int profileVersion;
@@ -64,6 +69,8 @@ class UserProfile {
   final int losses;
   final int draws;
   final int elo;
+  final String? seasonId;
+  final List<SeasonBadge> seasonBadges;
   final List<MatchHistoryEntry> recentMatches;
 
   const UserProfile({
@@ -73,6 +80,10 @@ class UserProfile {
     this.nicknameNeedsSetup = false,
     this.avatarId = LinkballProfileSchema.defaultAvatarId,
     this.kitId = '',
+    this.frameId = '',
+    this.vsCardId = '',
+    this.stageId = '',
+    this.victoryId = '',
     this.ownedAvatarIds = const {},
     this.accountType = LinkballProfileSchema.guestAccountType,
     this.profileVersion = LinkballProfileSchema.version,
@@ -82,6 +93,8 @@ class UserProfile {
     this.losses = 0,
     this.draws = 0,
     this.elo = ProfileService.defaultElo,
+    this.seasonId,
+    this.seasonBadges = const [],
     this.recentMatches = const [],
   });
 
@@ -157,6 +170,10 @@ class UserProfile {
       nicknameNeedsSetup: data['nicknameNeedsSetup'] == true,
       avatarId: avatarId,
       kitId: data['kitId']?.toString() ?? '',
+      frameId: data['frameId']?.toString() ?? '',
+      vsCardId: data['vsCardId']?.toString() ?? '',
+      stageId: data['stageId']?.toString() ?? '',
+      victoryId: data['victoryId']?.toString() ?? '',
       ownedAvatarIds: Set<String>.unmodifiable(ownedAvatarIds),
       accountType: accountType,
       profileVersion:
@@ -167,6 +184,8 @@ class UserProfile {
       losses: _toInt(data['losses']) ?? 0,
       draws: _toInt(data['draws']) ?? 0,
       elo: _toInt(data['elo']) ?? ProfileService.defaultElo,
+      seasonId: data['seasonId']?.toString(),
+      seasonBadges: SeasonBadge.parseMap(data['seasonBadges']),
       recentMatches: history.take(15).toList(),
     );
   }
