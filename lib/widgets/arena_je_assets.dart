@@ -73,7 +73,7 @@ String? arenaJeAssetForStoryTitle(String title) {
     'Türk Futbolu: Nostalji' => 'assets/arena_je/story_turkish_nostalgia.webp',
     'International Glory' => 'assets/arena_je/story_international_glory.webp',
     'Dynasties' => 'assets/arena_je/story_dynasties.webp',
-    'Football Docu-Series' => null, // Pending final story_docu_series.webp
+    'Football Docu-Series' => 'assets/arena_je/story_docu_series.webp',
     'Derby Day' => 'assets/arena_je/story_derby_day.webp',
     _ => null,
   };
