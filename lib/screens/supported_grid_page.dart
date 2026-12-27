@@ -12,6 +12,7 @@ import '../services/runtime_v4/game_data_v4_query_service.dart';
 import '../services/story_support_service.dart';
 import '../services/telemetry_service.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
 import '../widgets/data_issue_report.dart';
@@ -88,7 +89,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
     if (widget.service == null) {
       WarmUp.functions(const ['actGridSupport', 'searchGridSupport']);
     }
-    if (widget.service == null)
+    if (widget.service == null) {
       _auth = AuthService.authStateChanges.listen((user) {
         if (_owner != null && user?.uid != _owner && mounted) {
           setState(() {
@@ -100,6 +101,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
           });
         }
       });
+    }
     _load();
   }
 
@@ -110,8 +112,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
     if (_legacy ||
         _accountChanged ||
         _run['turn'] != 'bot' ||
-        _run['finished'] == true)
+        _run['finished'] == true) {
       return;
+    }
     final botAt = (_run['botAt'] as num?)?.toInt();
     final serverNow = (_data['serverNow'] as num?)?.toInt();
     final wait = botAt != null && serverNow != null
@@ -124,8 +127,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
   }
 
   Future<void> _quietLoad() async {
-    if (!mounted || _busy || _polling || _accountChanged || _error != null)
+    if (!mounted || _busy || _polling || _accountChanged || _error != null) {
       return;
+    }
     _polling = true;
     try {
       final data = await _service.load(widget.mode, widget.mode);
@@ -140,8 +144,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_legacy && !_accountChanged)
+    if (state == AppLifecycleState.resumed && !_legacy && !_accountChanged) {
       _load();
+    }
   }
 
   @override
@@ -179,8 +184,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
     final id = after['id'];
     if (id == null) return;
     final same = before['id'] == id;
-    if (!same && after['finished'] != true)
+    if (!same && after['finished'] != true) {
       AppFeedback.sfx(Sfx.matchStart, eventId: 'grid:$id:start');
+    }
     if (same && action == 'guess') {
       AppFeedback.sfx(
         after['feedback'] == 'Doğru.' ? Sfx.answerCorrect : Sfx.answerWrong,
@@ -212,8 +218,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       _run = rewardMap(data['session']);
       // Follow the match being played (or a new one); after a match the pick stays the player's.
       if (_run['difficulty'] != null &&
-          (previous['id'] != _run['id'] || _run['finished'] != true))
+          (previous['id'] != _run['id'] || _run['finished'] != true)) {
         _difficulty = '${_run['difficulty']}';
+      }
       if (!_legacy) _sounds(previous, _run, action);
       if (_run['turn'] != 'user' ||
           _run['finished'] == true ||
@@ -251,8 +258,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
   Future<Map<String, dynamic>> _pool() async {
     if (widget.poolInput != null) return widget.poolInput!();
     final pool = await GridClubPoolStore.load();
-    if (pool.kind == GridPoolKind.broad)
+    if (pool.kind == GridPoolKind.broad) {
       return {'clubIds': <String>[], 'minimumAnswers': 1};
+    }
     final clubs = pool.filter(
       await GameDataV4QueryService.instance.sharedXiClubCatalog(),
     );
@@ -261,12 +269,13 @@ class _SupportedGridPageState extends State<SupportedGridPage>
         .map((c) => 'club:${c.id}')
         .where(supported.contains)
         .toList();
-    if (ids.isEmpty)
+    if (ids.isEmpty) {
       throw FirebaseFunctionsException(
         code: 'failed-precondition',
         message:
             'Bu seçimde desteklenen kulüp yok. Grid menüsünden havuzu genişlet.',
       );
+    }
     return {'clubIds': ids, 'minimumAnswers': pool.minimumAnswers};
   }
 
@@ -304,7 +313,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       'sessionId': _run['id'],
       'target': target,
       'boostId': 'boost_basic',
-      if (itemId != null) 'itemId': itemId,
+      'itemId': ?itemId,
     });
     _accept(await _service.load(widget.mode, widget.mode));
   });
@@ -363,8 +372,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
         if (!mounted ||
             epoch != _searchEpoch ||
             revision != _run['revision'] ||
-            _accountChanged)
+            _accountChanged) {
           return;
+        }
         final items =
             (result[_reverse ? 'criteria' : 'players'] as List? ?? const [])
                 .map(rewardMap)
@@ -377,11 +387,12 @@ class _SupportedGridPageState extends State<SupportedGridPage>
           _noMatch = _suggestions.isEmpty;
         });
       } catch (e) {
-        if (mounted && epoch == _searchEpoch)
+        if (mounted && epoch == _searchEpoch) {
           setState(() {
             _searching = false;
             _error = _message(e);
           });
+        }
       }
     });
   }
@@ -516,6 +527,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
   Widget build(BuildContext context) {
     if (_legacy) return widget.legacy;
     final answering = _answering;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
     return PopScope(
       canPop: !_busy,
       child: StadiumBackdrop(
@@ -548,10 +560,14 @@ class _SupportedGridPageState extends State<SupportedGridPage>
                       ),
                     ],
                   ),
-                  Divider(height: 1, color: _p.border),
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        keyboardOpen ? 8 : 12,
+                        16,
+                        24,
+                      ),
                       children: [
                         if (_busy) const LinearProgressIndicator(),
                         if (_error != null)
@@ -575,7 +591,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
                           if (answering) _targetCard(),
                           if (_active) ...[
                             const SizedBox(height: 14),
-                            ArenaNote(icon: Icons.rule_rounded, text: _rules),
+                            _GridRuleStrip(text: _rules),
                             const SizedBox(height: 8),
                             ArenaFinishLink(
                               onPressed: _busy ? null : () => _act('finish'),
@@ -629,24 +645,21 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: _p.limeTint,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Arena.lime.withValues(alpha: .35)),
-            ),
-            child: Icon(
+          ArenaJeEmblemBadge(
+            assetPath: kArenaJeModeGridAsset,
+            accent: _p.accent,
+            size: 58,
+            fallback: Icon(
               _reverse
                   ? Icons.swap_horiz_rounded
                   : _random
                   ? Icons.shuffle_rounded
                   : Icons.grid_view_rounded,
               color: Arena.lime,
+              size: 28,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -727,6 +740,15 @@ class _SupportedGridPageState extends State<SupportedGridPage>
     final unit = _reverse ? 'eksen' : 'kutu';
     final user = (_run['userScore'] as num? ?? 0).toInt();
     final bot = (_run['botScore'] as num? ?? 0).toInt();
+    if (_active && MediaQuery.viewInsetsOf(context).bottom > 100) {
+      return _CompactGridScoreStrip(
+        key: const ValueKey('grid-score'),
+        userScore: user,
+        botLabel: '$level bot',
+        botScore: bot,
+        userTurn: userTurn,
+      );
+    }
     return ClubRaceScoreCard(
       key: const ValueKey('grid-score'),
       me: ClubRaceSide(
@@ -789,6 +811,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
 
   // Bot level for the next board; the server keeps it for the whole match.
   Widget _levelPicker() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final reverse = _reverse;
     final about = {
       'easy': reverse
@@ -805,7 +828,10 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Bot seviyesi', style: _text.titleSmall),
+          Text(
+            'Bot seviyesi',
+            style: _text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -816,6 +842,30 @@ class _SupportedGridPageState extends State<SupportedGridPage>
                   key: ValueKey('grid-level-$level'),
                   label: Text(_levels[level]!),
                   selected: _difficulty == level,
+                  showCheckmark: false,
+                  backgroundColor: dark
+                      ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                      : _p.surface,
+                  selectedColor: _p.accent.withValues(
+                    alpha: dark ? 0.24 : 0.16,
+                  ),
+                  side: BorderSide(
+                    color: _difficulty == level
+                        ? _p.accent.withValues(alpha: dark ? 0.85 : 0.72)
+                        : (dark
+                              ? Colors.white.withValues(alpha: 0.14)
+                              : _p.border),
+                    width: _difficulty == level ? 1.4 : 1.0,
+                  ),
+                  labelStyle: _text.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: _difficulty == level
+                        ? (dark ? Colors.white : _p.accent)
+                        : _p.text,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   onSelected: _busy
                       ? null
                       : (_) => setState(() => _difficulty = level),
@@ -1060,37 +1110,96 @@ class _SupportedGridPageState extends State<SupportedGridPage>
     final solutions = rewardMap(_run['solutions']);
     final accepted = _list('accepted');
     if (solutions.isEmpty && accepted.isEmpty) return const SizedBox.shrink();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = dark
+        ? Colors.white.withValues(alpha: 0.08)
+        : _p.border;
+    final entries = solutions.entries.toList();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: ArenaCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              accepted.isNotEmpty
-                  ? 'Kabul edilen kriterler'
-                  : 'Boş kalan kutulara örnek cevaplar',
-              style: _text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            if (accepted.isNotEmpty)
-              for (var i = 0; i < accepted.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+            Row(
+              children: [
+                Icon(
+                  accepted.isNotEmpty
+                      ? Icons.fact_check_outlined
+                      : Icons.lightbulb_outline_rounded,
+                  size: 18,
+                  color: _p.accent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
                   child: Text(
-                    '${i < 3 ? 'Satır' : 'Sütun'} ${i % 3 + 1}: '
-                    '${(accepted[i] as List? ?? const []).join(' · ')}',
-                  ),
-                )
-            else
-              for (final e in solutions.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    '${_cellCriteria(int.parse(e.key)).replaceAll('\n', ' · ')}: '
-                    '${rewardMap(e.value)['name']}',
+                    accepted.isNotEmpty
+                        ? 'Kabul edilen kriterler'
+                        : 'Boş kalan kutulara örnek cevaplar',
+                    style: _text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (accepted.isNotEmpty)
+              for (var i = 0; i < accepted.length; i++) ...[
+                if (i > 0) Divider(height: 12, color: dividerColor),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _p.accent,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${i < 3 ? 'Satır' : 'Sütun'} ${i % 3 + 1}: '
+                        '${(accepted[i] as List? ?? const []).join(' · ')}',
+                        style: _text.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ]
+            else
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0) Divider(height: 12, color: dividerColor),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Arena.lime,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${_cellCriteria(int.parse(entries[i].key)).replaceAll('\n', ' · ')}: '
+                        '${rewardMap(entries[i].value)['name']}',
+                        style: _text.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
           ],
         ),
       ),
@@ -1147,17 +1256,45 @@ class _SupportedGridPageState extends State<SupportedGridPage>
         children: [
           ArenaCard(
             glow: Arena.lime,
-            padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+            padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
             child: Row(
               children: [
-                const Icon(Icons.adjust_rounded, color: Arena.lime, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: _text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: _p.limeTint,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: Arena.lime.withValues(alpha: 0.45),
                     ),
+                  ),
+                  child: const Icon(
+                    Icons.adjust_rounded,
+                    color: Arena.lime,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SEÇİLİ HEDEF',
+                        style: _text.labelSmall?.copyWith(
+                          color: Arena.lime,
+                          letterSpacing: 1.0,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Text(
+                        title,
+                        style: _text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(
@@ -1261,6 +1398,215 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       hint: _reverse
           ? 'Kulüp, milliyet, mevki ya da TD; dokun, gitsin'
           : 'En az 2 harf; öneriye dokun, gitsin',
+    );
+  }
+}
+
+class _CompactGridScoreStrip extends StatelessWidget {
+  const _CompactGridScoreStrip({
+    super.key,
+    required this.userScore,
+    required this.botLabel,
+    required this.botScore,
+    required this.userTurn,
+  });
+
+  final int userScore;
+  final String botLabel;
+  final int botScore;
+  final bool userTurn;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final turnColor = userTurn ? Arena.lime : Arena.bot;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            : p.surface.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            height: 1.5,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  PitchColors.goldBright.withValues(alpha: dark ? 0.55 : 0.35),
+                  p.accent.withValues(alpha: dark ? 0.65 : 0.40),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Sen $userScore',
+                      style: text.titleSmall?.copyWith(
+                        color: p.accent,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: turnColor.withValues(alpha: dark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: turnColor.withValues(alpha: 0.48),
+                    ),
+                  ),
+                  child: Text(
+                    userTurn ? 'SIRA SENDE' : 'BOT OYNUYOR',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      color: turnColor,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '$botLabel $botScore',
+                      style: text.titleSmall?.copyWith(
+                        color: Arena.bot,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GridRuleStrip extends StatefulWidget {
+  const _GridRuleStrip({required this.text});
+
+  final String text;
+
+  @override
+  State<_GridRuleStrip> createState() => _GridRuleStripState();
+}
+
+class _GridRuleStripState extends State<_GridRuleStrip> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+            : p.surface.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _open
+              ? p.accent.withValues(alpha: dark ? 0.40 : 0.32)
+              : (dark ? Colors.white.withValues(alpha: 0.12) : p.border),
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                onTap: () => setState(() => _open = !_open),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.rule_rounded,
+                        size: 16,
+                        color: _open ? p.accent : p.muted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Kurallar',
+                          style: textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: _open ? p.text : p.muted,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        _open
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: p.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_open)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: Text(
+                    widget.text,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: p.muted,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

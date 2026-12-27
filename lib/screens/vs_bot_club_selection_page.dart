@@ -12,7 +12,9 @@ import '../services/story_support_service.dart';
 import '../services/search_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/club_badge.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'team_race_page.dart';
 
 /// V4-backed setup for Botla Oyna > Takım Yarışı.
@@ -110,6 +112,8 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final query = _searchText.trim();
     final filtered = query.isEmpty
         ? _clubs
@@ -117,66 +121,127 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
               .where((club) => SearchService.contains(club.name, query))
               .toList(growable: false);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Takım Yarışı')),
-      body: SafeArea(
-        bottom: false,
-        child: _loading
-            ? _message(
-                icon: Icons.shield_outlined,
-                title: 'Takımlar hazırlanıyor',
-                text:
-                    'Ortak oyuncu havuzu yükleniyor. Bu işlem yalnızca ilk açılışta biraz sürebilir.',
-                loading: true,
-              )
-            : _error != null
-            ? _message(
-                icon: Icons.cloud_off_outlined,
-                title: 'Takımlar yüklenemedi',
-                text:
-                    'Bağlantıyı veya oyun veri paketini kontrol edip yeniden deneyebilirsin.',
-                actions: [
-                  PitchAction(label: 'Yeniden dene', onPressed: _loadClubs),
-                ],
-              )
-            : CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    sliver: SliverToBoxAdapter(child: _header()),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    sliver: SliverGrid(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) => _clubCard(filtered[index]),
-                        childCount: filtered.length,
-                      ),
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 190,
-                            mainAxisExtent: 148,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                          ),
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: const Text('Takım Yarışı'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    PitchColors.goldBright.withValues(
+                      alpha: dark ? 0.55 : 0.34,
                     ),
-                  ),
-                  if (filtered.isEmpty)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(child: Text('Takım bulunamadı.')),
-                    ),
-                ],
+                    p.border.withValues(alpha: dark ? 0.65 : 0.85),
+                    p.accent.withValues(alpha: dark ? 0.55 : 0.34),
+                  ],
+                ),
               ),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: PitchAction(
-          label: _selected == null
-              ? 'Önce takımını seç'
-              : '${_selected!.name} ile devam et',
-          onPressed: _selected == null ? null : _start,
+            ),
+          ),
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: _loading
+              ? _message(
+                  icon: Icons.shield_outlined,
+                  title: 'Takımlar hazırlanıyor',
+                  text:
+                      'Ortak oyuncu havuzu yükleniyor. Bu işlem yalnızca ilk açılışta biraz sürebilir.',
+                  loading: true,
+                )
+              : _error != null
+              ? _message(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Takımlar yüklenemedi',
+                  text:
+                      'Bağlantıyı veya oyun veri paketini kontrol edip yeniden deneyebilirsin.',
+                  actions: [
+                    PitchAction(label: 'Yeniden dene', onPressed: _loadClubs),
+                  ],
+                )
+              : CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                      sliver: SliverToBoxAdapter(child: _header()),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      sliver: SliverGrid(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => _clubCard(filtered[index]),
+                          childCount: filtered.length,
+                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 190,
+                              mainAxisExtent: 150,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
+                      ),
+                    ),
+                    if (filtered.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: MatchdayVipPanel(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 16,
+                              ),
+                              child: const Text('Takım bulunamadı.'),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        bottomNavigationBar: Material(
+          color: dark
+              ? const Color(0xFF0B161E).withValues(alpha: 0.94)
+              : p.surface.withValues(alpha: 0.96),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                height: 1.2,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      PitchColors.goldBright.withValues(
+                        alpha: dark ? 0.52 : 0.30,
+                      ),
+                      p.accent.withValues(alpha: dark ? 0.60 : 0.38),
+                    ],
+                  ),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: PitchAction(
+                  label: _selected == null
+                      ? 'Önce takımını seç'
+                      : '${_selected!.name} ile devam et',
+                  onPressed: _selected == null ? null : _start,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -184,58 +249,132 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
 
   Widget _header() {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    final activeTone = dark ? PitchColors.lime : p.limeInk;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Takımını seç', style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
+        Text('Takımını seç', style: text.headlineSmall),
+        const SizedBox(height: 6),
         Text(
           'Seçtiğin kulübün ortak oyuncularını bottan önce bul.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: p.muted),
+          style: text.bodyMedium?.copyWith(color: p.muted),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         TextField(
           controller: _searchController,
           onChanged: (value) => setState(() => _searchText = value),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: 'Kulüp ara',
-            prefixIcon: Icon(Icons.search_rounded),
+            filled: true,
+            fillColor: dark
+                ? const Color(0xFF101E28).withValues(alpha: 0.92)
+                : p.surface.withValues(alpha: 0.96),
+            prefixIcon: Icon(Icons.search_rounded, color: p.accent),
+            suffixIcon: _searchText.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Temizle',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _searchText = '');
+                    },
+                  ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(
+                color: p.accent.withValues(alpha: dark ? 0.42 : 0.34),
+                width: 1.1,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: p.accent, width: 1.7),
+            ),
           ),
         ),
-        const PitchSectionTitle('Zorluk'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final difficulty in VsBotDifficulty.values)
-              ChoiceChip(
-                label: Text(_difficultyLabel(difficulty)),
-                selected: _difficulty == difficulty,
-                onSelected: (_) {
-                  AppFeedback.selection();
-                  setState(() => _difficulty = difficulty);
-                },
+        const SizedBox(height: 14),
+        MatchdayVipPanel(
+          accentColor: p.accent,
+          borderRadius: 18,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.tune_rounded, size: 18, color: p.accent),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Zorluk',
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
               ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          switch (_difficulty) {
-            VsBotDifficulty.easy =>
-              'En tanınmış ortak futbolcular gelir; bot yalnız çok bilinenleri, yavaş bulur.',
-            VsBotDifficulty.medium =>
-              'Tanınmış ortak futbolcular gelir; bot bilinenleri orta hızda bulur.',
-            VsBotDifficulty.hard =>
-              'Daha az bilinen ortak futbolcular da gelir; bot herkesi bilir ve hızlı bulur.',
-          },
-          key: const ValueKey('race-level-about'),
-          style: Theme.of(context).textTheme.bodySmall,
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final difficulty in VsBotDifficulty.values)
+                    ChoiceChip(
+                      label: Text(_difficultyLabel(difficulty)),
+                      selected: _difficulty == difficulty,
+                      backgroundColor: dark
+                          ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                          : p.surface,
+                      selectedColor: dark
+                          ? Color.lerp(
+                              const Color(0xFF10202A),
+                              PitchColors.lime,
+                              0.22,
+                            )!.withValues(alpha: 0.94)
+                          : p.limeTint,
+                      side: BorderSide(
+                        color: _difficulty == difficulty
+                            ? activeTone.withValues(alpha: 0.85)
+                            : (dark
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : p.border),
+                        width: _difficulty == difficulty ? 1.4 : 1.0,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      onSelected: (_) {
+                        AppFeedback.selection();
+                        setState(() => _difficulty = difficulty);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                switch (_difficulty) {
+                  VsBotDifficulty.easy =>
+                    'En tanınmış ortak futbolcular gelir; bot yalnız çok bilinenleri, yavaş bulur.',
+                  VsBotDifficulty.medium =>
+                    'Tanınmış ortak futbolcular gelir; bot bilinenleri orta hızda bulur.',
+                  VsBotDifficulty.hard =>
+                    'Daha az bilinen ortak futbolcular da gelir; bot herkesi bilir ve hızlı bulur.',
+                },
+                key: const ValueKey('race-level-about'),
+                style: text.bodySmall?.copyWith(color: p.muted),
+              ),
+            ],
+          ),
         ),
         if (_selected != null) ...[
-          const SizedBox(height: 16),
-          PitchPanel(
+          const SizedBox(height: 14),
+          MatchdayVipPanel(
+            accentColor: activeTone,
+            borderRadius: 18,
+            padding: const EdgeInsets.all(14),
             child: Row(
               children: [
                 ClubBadge(club: _selected!, size: 48),
@@ -246,17 +385,22 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
                     children: [
                       Text(
                         'Seçilen takım',
-                        style: Theme.of(context).textTheme.labelMedium,
+                        style: text.labelMedium?.copyWith(
+                          color: activeTone,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         _selected!.name,
-                        style: Theme.of(context).textTheme.titleSmall,
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.check_circle_rounded, color: p.accent),
+                Icon(Icons.check_circle_rounded, color: activeTone),
               ],
             ),
           ),
@@ -267,38 +411,102 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
 
   Widget _clubCard(Club club) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final selected = club.id == _selected?.id;
+    final activeTone = dark ? PitchColors.lime : p.accent;
+    final radius = BorderRadius.circular(18);
     return Semantics(
       button: true,
       selected: selected,
       label: '${club.name}, ${club.country}',
-      child: PitchPanel(
-        onTap: () {
-          AppFeedback.selection();
-          setState(() => _selected = club);
-        },
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            ClubBadge(club: club, size: 48),
-            const SizedBox(height: 8),
-            Text(
-              club.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              club.country,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: selected ? p.accent : p.muted,
-              ),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: selected
+              ? (dark
+                    ? Color.lerp(
+                        const Color(0xFF0E1A22),
+                        activeTone,
+                        0.18,
+                      )!.withValues(alpha: 0.94)
+                    : p.tint)
+              : (dark
+                    ? const Color(0xFF0E1A22).withValues(alpha: 0.88)
+                    : p.surface.withValues(alpha: 0.96)),
+          border: Border.all(
+            color: selected
+                ? activeTone
+                : (dark ? Colors.white.withValues(alpha: 0.13) : p.border),
+            width: selected ? 1.8 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: selected
+                  ? activeTone.withValues(alpha: dark ? 0.28 : 0.14)
+                  : Colors.black.withValues(alpha: dark ? 0.26 : 0.05),
+              blurRadius: selected ? 16 : 10,
+              offset: const Offset(0, 4),
             ),
           ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () {
+              AppFeedback.selection();
+              setState(() => _selected = club);
+            },
+            child: Stack(
+              children: [
+                if (selected)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Icon(
+                      Icons.check_circle_rounded,
+                      size: 20,
+                      color: activeTone,
+                    ),
+                  ),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ClubBadge(club: club, size: 48),
+                        const SizedBox(height: 8),
+                        Text(
+                          club.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          club.country,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: selected ? activeTone : p.muted,
+                                fontWeight: selected ? FontWeight.w700 : null,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -311,20 +519,39 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
     bool loading = false,
     List<Widget> actions = const <Widget>[],
   }) {
+    final p = PitchColors.of(context);
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       children: [
-        const SizedBox(height: 40),
-        Icon(icon, size: 42, color: PitchColors.of(context).accent),
-        const SizedBox(height: 20),
-        Text(title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        Text(text),
-        if (loading) ...[
-          const SizedBox(height: 24),
-          const LinearProgressIndicator(minHeight: 4),
-        ],
-        if (actions.isNotEmpty) ...[const SizedBox(height: 28), ...actions],
+        const SizedBox(height: 28),
+        MatchdayVipPanel(
+          accentColor: p.accent,
+          borderRadius: 20,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: HubIconBox(icon, size: 52, color: p.accent),
+              ),
+              const SizedBox(height: 16),
+              Text(title, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text(
+                text,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: p.muted),
+              ),
+              if (loading) ...[
+                const SizedBox(height: 20),
+                const LinearProgressIndicator(minHeight: 4),
+              ],
+              if (actions.isNotEmpty) ...[const SizedBox(height: 20), ...actions],
+            ],
+          ),
+        ),
       ],
     );
   }

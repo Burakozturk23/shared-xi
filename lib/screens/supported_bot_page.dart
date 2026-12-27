@@ -10,6 +10,7 @@ import '../services/game_error.dart';
 import '../services/story_support_service.dart';
 import '../services/telemetry_service.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/club_race_arena.dart';
 import '../widgets/data_issue_report.dart';
@@ -106,7 +107,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
           loadCallable: 'getBotSupport',
           watchPlacement: 'bot_support_hint',
         );
-    if (widget.service == null)
+    if (widget.service == null) {
       _auth = AuthService.authStateChanges.listen((user) {
         if (_owner != null && user?.uid != _owner && mounted) {
           setState(() {
@@ -119,6 +120,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
           });
         }
       });
+    }
     _load();
     if (widget.service == null) {
       WarmUp.functions(
@@ -129,18 +131,21 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     }
     _poll = Timer.periodic(Duration(milliseconds: _realtime ? 1000 : 750), (_) {
       // A server that sends `rules` also sends botAt: no fixed-rate poll needed.
-      if (_kind == 'loto' || _kind == 'team_race' && _run['rules'] != null)
+      if (_kind == 'loto' || _kind == 'team_race' && _run['rules'] != null) {
         return _lotoTick();
-      if (_busy || _error != null || _accountChanged || !_active || _paused)
+      }
+      if (_busy || _error != null || _accountChanged || !_active || _paused) {
         return;
+      }
       if (_realtime) {
         _refresh();
         return;
       }
       if (_run['turn'] != 'bot') return;
       final botAt = _run['botAt'] as num?;
-      if (botAt == null || _now >= botAt || _now - _lastSync >= 10000)
+      if (botAt == null || _now >= botAt || _now - _lastSync >= 10000) {
         _refresh();
+      }
     });
   }
 
@@ -152,8 +157,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         _realtime &&
         _active &&
         !_paused &&
-        (_run['pausesLeft'] == null || _pausesLeft > 0))
+        (_run['pausesLeft'] == null || _pausesLeft > 0)) {
       _act('pause');
+    }
     if (state == AppLifecycleState.resumed) _load();
   }
 
@@ -235,8 +241,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     if (_busy || _error != null) return;
     if (deadline != null && _now >= deadline ||
         botAt != null && _now >= botAt ||
-        _now - _lastSync >= 10000)
+        _now - _lastSync >= 10000) {
       _refresh();
+    }
   }
 
   // Cues follow the server-confirmed session; event IDs stop polls repeating them.
@@ -248,8 +255,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     final id = after['id'];
     if (id == null) return;
     final same = before['id'] == id;
-    if (!same && after['finished'] != true)
+    if (!same && after['finished'] != true) {
       AppFeedback.sfx(Sfx.matchStart, eventId: 'bot:$id:start');
+    }
     if (same && action != null) {
       final last = rewardMap(after['last']);
       switch ((_kind, action)) {
@@ -296,10 +304,11 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       _data = data;
       _legacy = data['legacy'] == true;
       _run = rewardMap(data['session']);
-      if (_run['serverNow'] is num)
+      if (_run['serverNow'] is num) {
         _offset =
             (_run['serverNow'] as num).toInt() -
             DateTime.now().millisecondsSinceEpoch;
+      }
       _lastSync = _now;
       if (_run['revision'] != previous['revision'] ||
           _run['round'] != previous['round']) {
@@ -320,8 +329,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         }
       }
       if (_hintCell != null &&
-          rewardMap(_cellsOf(_hintCell!))['playable'] != true)
+          rewardMap(_cellsOf(_hintCell!))['playable'] != true) {
         _hintCell = null;
+      }
       if (!_legacy) _sounds(previous, _run, action);
     });
     TelemetryService.setGameContext(
@@ -391,7 +401,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         'sessionId': _run['id'],
         'target': target,
         'boostId': 'boost_basic',
-        if (itemId != null) 'itemId': itemId,
+        'itemId': ?itemId,
       });
     } finally {
       _watching = false;
@@ -430,8 +440,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         if (!mounted ||
             epoch != _searchEpoch ||
             revision != _run['revision'] ||
-            _accountChanged)
+            _accountChanged) {
           return;
+        }
         final items = (result['players'] as List? ?? const [])
             .map(rewardMap)
             .toList();
@@ -439,8 +450,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         _searchCache[cacheKey] = items;
         setState(() => _suggestions = items);
       } catch (e) {
-        if (mounted && epoch == _searchEpoch)
+        if (mounted && epoch == _searchEpoch) {
           setState(() => _error = _message(e));
+        }
       }
     });
   }
@@ -502,6 +514,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     if (_legacy) return widget.legacy;
     final threeActions = _run.isNotEmpty && _realtime && _active;
     final iconSize = threeActions ? 40.0 : 44.0;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
     return PopScope(
       canPop: !_busy,
       child: StadiumBackdrop(
@@ -511,157 +524,169 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         child: Scaffold(
           backgroundColor: Colors.transparent,
           body: SafeArea(
-            child: Column(
-              children: [
-                ArenaHeader(
-                  title: _title,
-                  subtitle: _subtitle,
-                  canPop: !_busy,
-                  actions: [
-                    if (_realtime && _active)
+            child: GameContent(
+              child: Column(
+                children: [
+                  ArenaHeader(
+                    title: _title,
+                    subtitle: _subtitle,
+                    canPop: !_busy,
+                    actions: [
+                      if (_realtime && _active)
+                        ArenaIconButton(
+                          size: iconSize,
+                          tooltip: _paused
+                              ? 'Devam et'
+                              : _run['pausesLeft'] != null
+                              ? 'Duraklat · $_pausesLeft hak'
+                              : 'Duraklat',
+                          icon: _paused
+                              ? Icons.play_arrow_rounded
+                              : Icons.pause_rounded,
+                          onPressed:
+                              _busy ||
+                                  !_paused &&
+                                      _run['pausesLeft'] != null &&
+                                      _pausesLeft <= 0
+                              ? null
+                              : () => _act(_paused ? 'resume' : 'pause'),
+                        ),
+                      if (_run.isNotEmpty)
+                        DataIssueReportButton.icon(
+                          size: iconSize,
+                          reportContext: _reportContext(),
+                          enabled: !_accountChanged,
+                        ),
                       ArenaIconButton(
                         size: iconSize,
-                        tooltip: _paused
-                            ? 'Devam et'
-                            : _run['pausesLeft'] != null
-                            ? 'Duraklat · $_pausesLeft hak'
-                            : 'Duraklat',
-                        icon: _paused
-                            ? Icons.play_arrow_rounded
-                            : Icons.pause_rounded,
-                        onPressed:
-                            _busy ||
-                                !_paused &&
-                                    _run['pausesLeft'] != null &&
-                                    _pausesLeft <= 0
-                            ? null
-                            : () => _act(_paused ? 'resume' : 'pause'),
+                        tooltip: 'Yenile',
+                        icon: Icons.refresh_rounded,
+                        onPressed: _busy || _accountChanged ? null : _load,
                       ),
-                    if (_run.isNotEmpty)
-                      DataIssueReportButton.icon(
-                        size: iconSize,
-                        reportContext: _reportContext(),
-                        enabled: !_accountChanged,
-                      ),
-                    ArenaIconButton(
-                      size: iconSize,
-                      tooltip: 'Yenile',
-                      icon: Icons.refresh_rounded,
-                      onPressed: _busy || _accountChanged ? null : _load,
-                    ),
-                  ],
-                ),
-                Divider(height: 1, color: _p.border),
-                Expanded(
-                  child: ListView(
-                    key: const ValueKey('bot-list'),
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                    children: [
-                      if (_busy) const LinearProgressIndicator(),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: ArenaNote(
-                            text: _error!,
-                            icon: Icons.error_outline_rounded,
-                            color: _p.error,
-                          ),
-                        ),
-                      if (_run.isEmpty && !_busy && !_accountChanged) ..._setup(),
-                      if (_notice != null &&
-                          !(['loto', 'cinko'].contains(_kind) && _active))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: ArenaNote(
-                              key: const ValueKey('bot-notice'),
-                              text: _notice!,
-                              icon: Icons.info_outline_rounded,
-                            ),
-                          ),
-                        ),
-                      if (_run.isNotEmpty && _kind == 'loto')
-                        ValueListenableBuilder<int>(
-                          valueListenable: _clockTick,
-                          builder: (_, _, _) => _lotoScore(),
-                        ),
-                      if (_run.isNotEmpty && _kind == 'cinko') _cinkoScore(),
-                      if (_run.isNotEmpty && _kind == 'random_five') _fiveScore(),
-                      if (_run.isNotEmpty && _kind == 'team_race')
-                        ValueListenableBuilder<int>(
-                          valueListenable: _clockTick,
-                          builder: (_, _, _) => _raceScore(),
-                        ),
-                      if (_run.isNotEmpty) ...[
-                        if (![
-                          'loto',
-                          'cinko',
-                          'random_five',
-                          'team_race',
-                        ].contains(_kind))
-                          ArenaScoreRow(
-                            assisted: _run['assisted'] == true,
-                            user: _run['userScore'] ?? 0,
-                            bot: _run['botScore'] ?? 0,
-                            scoreLabel: _kind == 'team_race' ? 'TUR' : 'SKOR',
-                          ),
-                        if (_run['feedback'] != null && !_fiveBarShown) ...[
-                          const SizedBox(height: 12),
-                          ArenaNote(text: '${_run['feedback']}'),
-                        ],
-                        if (_paused) ...[
-                          const SizedBox(height: 12),
-                          const ArenaNote(
-                            icon: Icons.pause_circle_outline_rounded,
-                            text:
-                                'Oyun duraklatıldı. Devam ettiğinde saat kaldığı yerden işler.',
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        if (_kind == 'loto') ..._loto(),
-                        if (_kind == 'team_race') ..._race(),
-                        if (_kind == 'cinko') ..._cinko(),
-                        if (_kind == 'random_five') ..._five(),
-                        if (_active) ...[
-                          const SizedBox(height: 12),
-                          ArenaFinishLink(
-                            onPressed: _busy ? null : () => _act('finish'),
-                          ),
-                        ],
-                        if (!_active) ...[
-                          const SizedBox(height: 16),
-                          serverMatchResult(_run, bot: true),
-                          ?_rewardCard(),
-                          const SizedBox(height: 8),
-                          Center(
-                            child: DataIssueReportButton.pill(
-                              reportContext: _reportContext(),
-                              enabled: !_accountChanged,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ArenaPrimaryButton(
-                            label: 'Yeni maç',
-                            icon: Icons.replay_rounded,
-                            onPressed: _busy || _data['availability'] != true
-                                ? null
-                                : () => _act('start'),
-                          ),
-                        ],
-                      ],
                     ],
                   ),
-                ),
-                if (_kind == 'loto' && _active) _lotoBar(),
-                if (_fiveBarShown) _fiveBar(),
-                if (_raceBarShown) _raceBar(),
-                if (_kind == 'cinko' &&
-                    _canPlay &&
-                    _cells.isNotEmpty &&
-                    _cinkoConnected)
-                  _cinkoBar(),
-              ],
+                  Expanded(
+                    child: ListView(
+                      key: const ValueKey('bot-list'),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        keyboardOpen ? 8 : 14,
+                        16,
+                        28,
+                      ),
+                      children: [
+                        if (_busy) const LinearProgressIndicator(),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: ArenaNote(
+                              text: _error!,
+                              icon: Icons.error_outline_rounded,
+                              color: _p.error,
+                            ),
+                          ),
+                        if (_run.isEmpty && !_busy && !_accountChanged)
+                          ..._setup(),
+                        if (_notice != null &&
+                            !(['loto', 'cinko'].contains(_kind) && _active))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: ArenaNote(
+                                key: const ValueKey('bot-notice'),
+                                text: _notice!,
+                                icon: Icons.info_outline_rounded,
+                              ),
+                            ),
+                          ),
+                        if (_run.isNotEmpty && _kind == 'loto')
+                          ValueListenableBuilder<int>(
+                            valueListenable: _clockTick,
+                            builder: (_, _, _) => _lotoScore(),
+                          ),
+                        if (_run.isNotEmpty && _kind == 'cinko') _cinkoScore(),
+                        if (_run.isNotEmpty && _kind == 'random_five')
+                          _fiveScore(),
+                        if (_run.isNotEmpty && _kind == 'team_race')
+                          ValueListenableBuilder<int>(
+                            valueListenable: _clockTick,
+                            builder: (_, _, _) => _raceScore(),
+                          ),
+                        if (_run.isNotEmpty) ...[
+                          if (![
+                            'loto',
+                            'cinko',
+                            'random_five',
+                            'team_race',
+                          ].contains(_kind))
+                            ArenaScoreRow(
+                              assisted: _run['assisted'] == true,
+                              user: _run['userScore'] ?? 0,
+                              bot: _run['botScore'] ?? 0,
+                              scoreLabel: _kind == 'team_race' ? 'TUR' : 'SKOR',
+                            ),
+                          if (_run['feedback'] != null && !_fiveBarShown) ...[
+                            const SizedBox(height: 12),
+                            ArenaNote(text: '${_run['feedback']}'),
+                          ],
+                          if (_paused) ...[
+                            const SizedBox(height: 12),
+                            const ArenaNote(
+                              icon: Icons.pause_circle_outline_rounded,
+                              text:
+                                  'Oyun duraklatıldı. Devam ettiğinde saat kaldığı yerden işler.',
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          if (_kind == 'loto') ..._loto(),
+                          if (_kind == 'team_race') ..._race(),
+                          if (_kind == 'cinko') ..._cinko(),
+                          if (_kind == 'random_five') ..._five(),
+                          if (_active) ...[
+                            const SizedBox(height: 12),
+                            ArenaFinishLink(
+                              onPressed: _busy ? null : () => _act('finish'),
+                            ),
+                          ],
+                          if (!_active) ...[
+                            const SizedBox(height: 16),
+                            serverMatchResult(_run, bot: true),
+                            ?_rewardCard(),
+                            const SizedBox(height: 8),
+                            Center(
+                              child: DataIssueReportButton.pill(
+                                reportContext: _reportContext(),
+                                enabled: !_accountChanged,
+                              ),
+                            ),
+                            if (widget.difficulty == null) ...[
+                              const SizedBox(height: 12),
+                              _postMatchDifficultyCard(),
+                            ],
+                            const SizedBox(height: 12),
+                            ArenaPrimaryButton(
+                              label: 'Yeni maç',
+                              icon: Icons.replay_rounded,
+                              onPressed: _busy || _data['availability'] != true
+                                  ? null
+                                  : () => _act('start'),
+                            ),
+                          ],
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (_kind == 'loto' && _active) _lotoBar(),
+                  if (_fiveBarShown) _fiveBar(),
+                  if (_raceBarShown) _raceBar(),
+                  if (_kind == 'cinko' &&
+                      _canPlay &&
+                      _cells.isNotEmpty &&
+                      _cinkoConnected)
+                    _cinkoBar(),
+                ],
+              ),
             ),
           ),
         ),
@@ -711,72 +736,192 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     );
   }
 
-  List<Widget> _setup() => [
-    ArenaCard(
-      glow: _p.accent,
+  String get _modeAssetPath => switch (_kind) {
+    'loto' => kArenaJeModeLotoAsset,
+    'team_race' => kArenaJeModeDuelAsset,
+    'cinko' => kArenaJeModeCinkoAsset,
+    _ => kArenaJeHudCrestAsset,
+  };
+
+  IconData get _modeFallbackIcon => switch (_kind) {
+    'loto' => Icons.grid_4x4_rounded,
+    'team_race' => Icons.groups_rounded,
+    'cinko' => Icons.grid_on_rounded,
+    _ => Icons.casino_outlined,
+  };
+
+  String? get _difficultyAbout => switch (_kind) {
+    'cinko' => const {
+      'easy':
+          'Bot en bilinen 1.500 futbolcuyu bilir, bir hamlede en fazla 2 bağlı kutu alır, sık sık yanlış kutu işaretler.',
+      'medium':
+          'Bot ilk 4.000 futbolcuyu bilir, bir hamlede en fazla 3 bağlı kutu alır, ara sıra yanlış kutu işaretler.',
+      'hard':
+          'Bot neredeyse herkesi bilir, en uzun bağlı grubu alır, nadiren yanlış kutu işaretler.',
+    }[_difficulty],
+    'loto' => const {
+      'easy': '20 sn/oyuncu · daha bilinen futbolcular, daha yavaş bot.',
+      'medium': '15 sn/oyuncu · dengeli havuz ve orta hızda bot.',
+      'hard': '12 sn/oyuncu · daha derin havuz, hızlı ve isabetli bot.',
+    }[_difficulty],
+    'random_five' => const {
+      'easy': 'Bot 1–2 kulübe uyan cevaplar verir, bazen pas geçer.',
+      'medium': 'Bot çoğunlukla 3, ara sıra 4 kulübe uyan ismi bulur.',
+      'hard': 'Bot bildiği en yüksek puanlı cevabı seçer.',
+    }[_difficulty],
+    _ => null,
+  };
+
+  Widget _difficultyChip(String id, String label) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final selected = _difficulty == id;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      backgroundColor: dark
+          ? const Color(0xFF10202A).withValues(alpha: 0.90)
+          : _p.surface,
+      selectedColor: _p.accent.withValues(alpha: dark ? 0.24 : 0.16),
+      side: BorderSide(
+        color: selected
+            ? _p.accent.withValues(alpha: dark ? 0.85 : 0.72)
+            : (dark ? Colors.white.withValues(alpha: 0.14) : _p.border),
+        width: selected ? 1.4 : 1.0,
+      ),
+      labelStyle: _text.labelLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        color: selected ? (dark ? Colors.white : _p.accent) : _p.text,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: _busy ? null : (_) => setState(() => _difficulty = id),
+    );
+  }
+
+  Widget _postMatchDifficultyCard() {
+    final about = _difficultyAbout;
+    return ArenaCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            widget.clubName == null
-                ? 'Her hamle hesabına kaydedilir. Maç Coin vermez, sonunda isteğe bağlı bonus olabilir; yardımlı sonuç ayrı tutulur.'
-                : '${widget.clubName} ile yarış. Her hamle hesabına kaydedilir; yardımlı sonuç ayrı tutulur.',
-            style: _text.bodyMedium,
+            'Sonraki maç için bot seviyesi',
+            style: _text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
-          if (widget.difficulty == null) ...[
-            const SizedBox(height: 14),
-            Text(
-              'ZORLUK',
-              style: _text.labelSmall?.copyWith(
-                color: _p.muted,
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final (id, label) in const [
-                  ('easy', 'Kolay'),
-                  ('medium', 'Orta'),
-                  ('hard', 'Zor'),
-                ])
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: _difficulty == id,
-                    onSelected: (_) => setState(() => _difficulty = id),
-                  ),
-              ],
-            ),
-            if (_kind == 'cinko') ...[
-              const SizedBox(height: 8),
-              Text(
-                const {
-                  'easy':
-                      'Bot en bilinen 1.500 futbolcuyu bilir, bir hamlede en fazla 2 bağlı kutu alır, sık sık yanlış kutu işaretler.',
-                  'medium':
-                      'Bot ilk 4.000 futbolcuyu bilir, bir hamlede en fazla 3 bağlı kutu alır, ara sıra yanlış kutu işaretler.',
-                  'hard':
-                      'Bot neredeyse herkesi bilir, en uzun bağlı grubu alır, nadiren yanlış kutu işaretler.',
-                }[_difficulty]!,
-                key: const ValueKey('cinko-level-about'),
-                style: _text.bodySmall?.copyWith(color: _p.muted),
-              ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (id, label) in const [
+                ('easy', 'Kolay'),
+                ('medium', 'Orta'),
+                ('hard', 'Zor'),
+              ])
+                _difficultyChip(id, label),
             ],
+          ),
+          if (about != null) ...[
+            const SizedBox(height: 8),
+            Text(about, style: _text.bodySmall?.copyWith(color: _p.muted)),
           ],
         ],
       ),
-    ),
-    const SizedBox(height: 16),
-    ArenaPrimaryButton(
-      label: 'Maça başla',
-      icon: Icons.sports_soccer_rounded,
-      onPressed: _data['availability'] == true && _error == null
-          ? () => _act('start')
-          : null,
-    ),
-  ];
+    );
+  }
+
+  List<Widget> _setup() {
+    final about = _difficultyAbout;
+    return [
+      ArenaCard(
+        glow: _p.accent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ArenaJeEmblemBadge(
+                  assetPath: _modeAssetPath,
+                  accent: _p.accent,
+                  size: 56,
+                  fallback: Icon(
+                    _modeFallbackIcon,
+                    color: _p.accent,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _title,
+                        style: _text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.clubName == null
+                            ? 'Her hamle hesabına kaydedilir. Maç Coin vermez, sonunda isteğe bağlı bonus olabilir; yardımlı sonuç ayrı tutulur.'
+                            : '${widget.clubName} ile yarış. Her hamle hesabına kaydedilir; yardımlı sonuç ayrı tutulur.',
+                        style: _text.bodyMedium?.copyWith(color: _p.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (widget.difficulty == null) ...[
+              const SizedBox(height: 16),
+              Text(
+                'ZORLUK',
+                style: _text.labelSmall?.copyWith(
+                  color: _p.muted,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (id, label) in const [
+                    ('easy', 'Kolay'),
+                    ('medium', 'Orta'),
+                    ('hard', 'Zor'),
+                  ])
+                    _difficultyChip(id, label),
+                ],
+              ),
+              if (about != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  about,
+                  key: _kind == 'cinko'
+                      ? const ValueKey('cinko-level-about')
+                      : null,
+                  style: _text.bodySmall?.copyWith(color: _p.muted),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      ArenaPrimaryButton(
+        label: 'Maça başla',
+        icon: Icons.sports_soccer_rounded,
+        onPressed: _data['availability'] == true && _error == null
+            ? () => _act('start')
+            : null,
+      ),
+    ];
+  }
 
   Widget _support(
     Object target,
@@ -941,8 +1086,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       ],
       if (_active) ...[
         const SizedBox(height: 12),
-        ArenaNote(
-          icon: Icons.rule_rounded,
+        _CollapsibleRuleStrip(
           text:
               'Gelen futbolcuyu kulüp, milliyet ya da lig kriterine uyan boş bir kutuya koy. '
               'Bot aynı 16 futbolcuyu kendi kartında oynar. Doğrular maç sonunda açılır: '
@@ -1043,6 +1187,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
 
   // Pinned like the online Loto bar: what to do now, and the pass.
   Widget _lotoBar() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final current = rewardMap(_run['current']);
     final open = _lotoOpen;
     final (String label, Color tone) = _paused
@@ -1055,41 +1200,78 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         : !open
         ? ('Sıradaki futbolcu geliyor…', _p.muted)
         : ('${current['name']} · kartında uyduğu kutuya dokun', Arena.lime);
-    return Material(
-      color: _p.surface,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: _p.border)),
-        ),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                label,
-                key: ValueKey(
-                  _notice != null ? 'bot-notice' : 'loto-bar-label',
-                ),
-                style: _text.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: tone,
-                ),
+    return Container(
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xF00E1A22) : _p.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.36 : 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 1.5,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  PitchColors.goldBright.withValues(alpha: dark ? 0.55 : 0.35),
+                  _p.accent.withValues(alpha: dark ? 0.65 : 0.40),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            ArenaSecondaryButton(
-              key: const ValueKey('loto-pass'),
-              label: 'Pas geç · 0 puan, kutu boş kalır',
-              icon: Icons.redo_rounded,
-              onPressed: open
-                  ? () => _act('pass', {'index': _run['index']})
-                  : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    if (current.isNotEmpty && !_paused && open) ...[
+                      ArenaPlayerAvatar(
+                        id: current['id'],
+                        name: '${current['name']}',
+                        size: 28,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          label,
+                          key: ValueKey(
+                            _notice != null ? 'bot-notice' : 'loto-bar-label',
+                          ),
+                          style: _text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: tone,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ArenaSecondaryButton(
+                  key: const ValueKey('loto-pass'),
+                  label: 'Pas geç · 0 puan, kutu boş kalır',
+                  icon: Icons.redo_rounded,
+                  onPressed: open
+                      ? () => _act('pass', {'index': _run['index']})
+                      : null,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1197,11 +1379,30 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         'Orta';
     final ticking = _active && !over && !_paused && _run['endsAt'] != null;
     final maxRounds = _run['maxRounds'];
+    final userFound = (_run['userFound'] as num? ?? 0).toInt();
+    final botFound = (_run['botFound'] as num? ?? 0).toInt();
+    final seconds = ticking && countdown == 0 ? _seconds('endsAt') : null;
+    if (_active && MediaQuery.viewInsetsOf(context).bottom > 100) {
+      return _CompactBotScoreStrip(
+        key: const ValueKey('race-score'),
+        myScore: userFound,
+        rivalLabel: '$level bot',
+        rivalScore: botFound,
+        centerLabel: seconds != null
+            ? '⏱ ${seconds}s'
+            : _paused
+            ? 'DURAKLADI'
+            : over
+            ? 'TUR BİTTİ'
+            : 'TUR ${round + 1}${maxRounds == null ? '' : '/$maxRounds'}',
+        centerAccent: seconds != null && seconds <= 10 ? _p.error : Arena.lime,
+      );
+    }
     return ClubRaceScoreCard(
       key: const ValueKey('race-score'),
       me: ClubRaceSide(
         name: 'Sen',
-        score: (_run['userFound'] as num? ?? 0).toInt(),
+        score: userFound,
         wrong: 0,
         caption:
             'Tur galibiyeti ${_run['userScore'] ?? 0}/3'
@@ -1209,13 +1410,13 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       ),
       rival: ClubRaceSide(
         name: '$level bot',
-        score: (_run['botFound'] as num? ?? 0).toInt(),
+        score: botFound,
         wrong: 0,
         caption: 'Tur galibiyeti ${_run['botScore'] ?? 0}/3',
       ),
       rivalTag: 'BOT',
       maxWrong: null,
-      secondsLeft: ticking && countdown == 0 ? _seconds('endsAt') : null,
+      secondsLeft: seconds,
       totalSeconds: ticking ? 70 : null,
       countdown: ticking && countdown > 0 ? countdown : null,
       status: !_active
@@ -1379,8 +1580,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       ],
       if (_active) ...[
         const SizedBox(height: 12),
-        ArenaNote(
-          icon: Icons.rule_rounded,
+        _CollapsibleRuleStrip(
           text:
               'Sırayla oynanır: yan yana ya da üst üste bağlı açık kutuları seç (çapraz sayılmaz), '
               'sonra bir futbolcu yaz. Doğru kutu +1, yanlış kutu −1; uyan kutular senin olur, '
@@ -1427,11 +1627,23 @@ class _SupportedBotPageState extends State<SupportedBotPage>
           'hard': 'Zor',
         }['${_run['difficulty']}'] ??
         'Orta';
+    final myScore = (_run['userScore'] as num? ?? 0).toInt();
+    final rivalScore = (_run['botScore'] as num? ?? 0).toInt();
+    if (_active && MediaQuery.viewInsetsOf(context).bottom > 100) {
+      return _CompactBotScoreStrip(
+        key: const ValueKey('cinko-score'),
+        myScore: myScore,
+        rivalLabel: '$level bot',
+        rivalScore: rivalScore,
+        centerLabel: userTurn ? 'SIRA SENDE' : 'BOT OYNUYOR',
+        centerAccent: userTurn ? Arena.lime : Arena.bot,
+      );
+    }
     return ClubRaceScoreCard(
       key: const ValueKey('cinko-score'),
       me: ClubRaceSide(
         name: 'Sen',
-        score: (_run['userScore'] as num? ?? 0).toInt(),
+        score: myScore,
         wrong: 0,
         caption:
             'Kutu $mine${bonus > 0 && botFirst ? ' · +$bonus ikinci başlama' : ''}'
@@ -1439,7 +1651,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       ),
       rival: ClubRaceSide(
         name: '$level bot',
-        score: (_run['botScore'] as num? ?? 0).toInt(),
+        score: rivalScore,
         wrong: 0,
         caption:
             'Kutu $theirs${bonus > 0 && !botFirst ? ' · +$bonus ikinci başlama' : ''}',
@@ -1515,33 +1727,126 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         rewardMap(_run['last']),
     ];
     if (moves.isEmpty) return const [];
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final amber = hubAmber(context);
     return [
       const SizedBox(height: 12),
       const ArenaSection('Son hamleler', icon: Icons.history_rounded),
-      for (final m in moves)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            children: [
-              Icon(
-                m['pass'] == true
-                    ? Icons.redo_rounded
-                    : (m['points'] as num? ?? 0) > 0
-                    ? Icons.add_circle_outline_rounded
-                    : Icons.remove_circle_outline_rounded,
-                size: 18,
-                color: m['owner'] == 1 ? _p.accent : hubAmber(context),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${m['owner'] == 1 ? 'Sen' : 'Bot'} · '
-                  '${m['pass'] == true ? 'pas' : '${rewardMap(m['player'])['name']} · ${(m['correct'] as List? ?? []).length} doğru, ${(m['wrong'] as List? ?? []).length} yanlış · ${(m['points'] as num? ?? 0) > 0 ? '+' : ''}${m['points'] ?? 0}'}',
+      ArenaCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          children: [
+            for (var i = 0; i < moves.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 14,
+                  color: dark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : _p.border,
                 ),
+              Builder(
+                builder: (_) {
+                  final m = moves[i];
+                  final mine = m['owner'] == 1;
+                  final isPass = m['pass'] == true;
+                  final pts = (m['points'] as num? ?? 0).toInt();
+                  final sideColor = mine ? _p.accent : amber;
+                  final scoreColor = isPass
+                      ? _p.muted
+                      : pts > 0
+                      ? Arena.lime
+                      : pts < 0
+                      ? _p.error
+                      : _p.muted;
+                  final scoreText = isPass
+                      ? 'Pas'
+                      : pts > 0
+                      ? '+$pts'
+                      : pts < 0
+                      ? '−${pts.abs()}'
+                      : '0';
+                  return Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sideColor.withValues(alpha: dark ? 0.20 : 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: sideColor.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Text(
+                          mine ? 'Sen' : 'Bot',
+                          style: _text.labelSmall?.copyWith(
+                            color: sideColor,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: isPass
+                            ? Text(
+                                'Pas geçti',
+                                style: _text.bodyMedium?.copyWith(
+                                  color: _p.muted,
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${rewardMap(m['player'])['name'] ?? '—'}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: _text.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${(m['correct'] as List? ?? []).length} doğru · ${(m['wrong'] as List? ?? []).length} yanlış',
+                                    style: _text.labelSmall?.copyWith(
+                                      color: _p.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scoreColor.withValues(
+                            alpha: dark ? 0.16 : 0.10,
+                          ),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: scoreColor.withValues(alpha: 0.42),
+                          ),
+                        ),
+                        child: Text(
+                          scoreText,
+                          style: _text.labelMedium?.copyWith(
+                            color: scoreColor,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ],
-          ),
+          ],
         ),
+      ),
     ];
   }
 
@@ -1602,38 +1907,84 @@ class _SupportedBotPageState extends State<SupportedBotPage>
                     as num? ??
                 0)
             .toInt();
+    final dark = Theme.of(context).brightness == Brightness.dark;
     Widget step(int n) {
       final done =
           history.length > n &&
           history[n]['user'] != null &&
           history[n]['bot'] != null;
       final current = n == round && !closed && _active;
+      final uPts = done ? points(n, 'user') : 0;
+      final bPts = done ? points(n, 'bot') : 0;
+      final winnerBarColor = !done
+          ? null
+          : uPts > bPts
+          ? _p.accent
+          : bPts > uPts
+          ? Arena.bot
+          : PitchColors.goldBright;
       return Expanded(
         child: Container(
           key: ValueKey('five-step-$n'),
           margin: EdgeInsets.only(left: n == 0 ? 0 : 6),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: current ? _p.limeTint : _p.surface,
+            color: dark
+                ? (current
+                      ? const Color(0xFF13262E).withValues(alpha: 0.94)
+                      : const Color(0xFF0E1A22).withValues(alpha: 0.88))
+                : (current ? _p.limeTint : _p.surface),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: current ? Arena.lime.withValues(alpha: .6) : _p.border,
+              color: current
+                  ? Arena.lime.withValues(alpha: 0.65)
+                  : done && winnerBarColor != null
+                  ? winnerBarColor.withValues(alpha: dark ? 0.36 : 0.32)
+                  : (dark ? Colors.white.withValues(alpha: 0.12) : _p.border),
+              width: current ? 1.3 : 1.0,
             ),
+            boxShadow: current
+                ? [
+                    BoxShadow(
+                      color: Arena.lime.withValues(alpha: dark ? 0.16 : 0.08),
+                      blurRadius: 8,
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             children: [
-              Text(
-                '${n + 1}',
-                style: _text.labelSmall?.copyWith(color: _p.muted),
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  done ? '+${points(n, 'user')} · +${points(n, 'bot')}' : '–',
-                  style: _text.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: done ? _p.text : _p.muted,
-                  ),
+              if (winnerBarColor != null)
+                Container(height: 2.5, color: winnerBarColor)
+              else if (current)
+                Container(
+                  height: 2.5,
+                  color: Arena.lime.withValues(alpha: 0.75),
+                ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  4,
+                  (winnerBarColor != null || current) ? 4 : 6,
+                  4,
+                  6,
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      '${n + 1}',
+                      style: _text.labelSmall?.copyWith(color: _p.muted),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        done ? '+$uPts · +$bPts' : '–',
+                        style: _text.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: done ? _p.text : _p.muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1691,18 +2042,42 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       if (closed)
         ..._fiveRecap(now, clubs, title: false)
       else if (_active) ...[
-        ArenaNote(
-          icon: Icons.bolt_rounded,
-          text:
-              'Bu beşli için tek tahmin: en çok kulübünde oynamış futbolcuyu yaz. '
-              'Hiçbir kulübe uymayan isim için ${_run['wrongLeft'] ?? 3} deneme hakkın var; '
-              'üçü de uymazsa beşli pas sayılır.',
-        ),
-        const SizedBox(height: 8),
-        const ArenaNote(
-          key: ValueKey('five-bot-locked'),
-          icon: Icons.lock_rounded,
-          text: 'Bot tahminini yaptı; sen cevaplayınca ikisi birlikte açılır.',
+        ArenaCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.lock_rounded, size: 16, color: Arena.lime),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Bot tahminini yaptı; cevaplayınca ikisi birlikte açılır.',
+                      key: const ValueKey('five-bot-locked'),
+                      style: _text.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: _p.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(Icons.bolt_rounded, size: 16, color: _p.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Tek tahmin · ${_run['wrongLeft'] ?? 3} deneme hakkın var; üçü de uymazsa pas sayılır.',
+                      style: _text.bodySmall?.copyWith(color: _p.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         ArenaSecondaryButton(
@@ -1729,21 +2104,27 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         ),
       ],
       if (history.any((h) => (h['round'] as num? ?? -1) != round)) ...[
-        const SizedBox(height: 4),
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          initiallyExpanded: !_active,
-          title: Text(
-            'Önceki beşliler',
-            style: _text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        const SizedBox(height: 10),
+        ArenaCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              initiallyExpanded: !_active,
+              title: Text(
+                'Önceki beşliler',
+                style: _text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              children: [
+                for (final h in history.reversed)
+                  if ((h['round'] as num? ?? -1) != round)
+                    ..._fiveRecap(h, [
+                      for (final k in _list2(h['clubs'])) rewardMap(k),
+                    ]),
+              ],
+            ),
           ),
-          children: [
-            for (final h in history.reversed)
-              if ((h['round'] as num? ?? -1) != round)
-                ..._fiveRecap(h, [
-                  for (final k in _list2(h['clubs'])) rewardMap(k),
-                ]),
-          ],
         ),
       ],
     ];
@@ -1834,11 +2215,28 @@ class _SupportedBotPageState extends State<SupportedBotPage>
           'hard': 'Zor',
         }['${_run['difficulty']}'] ??
         'Orta';
+    final myScore = (_run['userScore'] as num? ?? 0).toInt();
+    final rivalScore = (_run['botScore'] as num? ?? 0).toInt();
+    final statusText = !_active
+        ? 'BİTTİ'
+        : _run['turn'] == 'result'
+        ? 'BEŞLİ AÇILDI'
+        : 'BEŞLİ ${round + 1}/${_run['totalRounds'] ?? 5}';
+    if (_active && MediaQuery.viewInsetsOf(context).bottom > 100) {
+      return _CompactBotScoreStrip(
+        key: const ValueKey('five-score'),
+        myScore: myScore,
+        rivalLabel: '$level bot',
+        rivalScore: rivalScore,
+        centerLabel: statusText,
+        centerAccent: _run['turn'] == 'user' ? Arena.lime : _p.accent,
+      );
+    }
     return ClubRaceScoreCard(
       key: const ValueKey('five-score'),
       me: ClubRaceSide(
         name: 'Sen',
-        score: (_run['userScore'] as num? ?? 0).toInt(),
+        score: myScore,
         wrong: 0,
         caption:
             '${played ? 'Son beşli +${last('user')}' : 'Henüz beşli yok'}'
@@ -1846,7 +2244,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       ),
       rival: ClubRaceSide(
         name: '$level bot',
-        score: (_run['botScore'] as num? ?? 0).toInt(),
+        score: rivalScore,
         wrong: 0,
         caption: played ? 'Son beşli +${last('bot')}' : 'Henüz beşli yok',
       ),
@@ -1854,38 +2252,54 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       maxWrong: null,
       secondsLeft: null,
       totalSeconds: null,
-      status: !_active
-          ? 'BİTTİ'
-          : _run['turn'] == 'result'
-          ? 'BEŞLİ AÇILDI'
-          : 'BEŞLİ ${round + 1}/${_run['totalRounds'] ?? 5}',
+      status: statusText,
       myTurn: _active ? _run['turn'] == 'user' : null,
     );
   }
 
   // Pinned like the online bar: the last refusal, then the search.
   Widget _fiveBar() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final feedback = _run['feedback']?.toString();
+    final amber = hubAmber(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (feedback != null)
-          Material(
-            color: _p.surface,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  feedback,
-                  key: const ValueKey('five-feedback'),
-                  style: _text.labelLarge?.copyWith(
-                    color: hubAmber(context),
-                    fontWeight: FontWeight.w800,
-                  ),
+          Container(
+            decoration: BoxDecoration(
+              color: dark
+                  ? const Color(0xF21B1712)
+                  : amber.withValues(alpha: 0.10),
+              border: Border(
+                top: BorderSide(
+                  color: amber.withValues(alpha: dark ? 0.50 : 0.35),
+                  width: 1.2,
                 ),
               ),
+            ),
+            padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline_rounded, size: 16, color: amber),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      feedback,
+                      key: const ValueKey('five-feedback'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _text.labelMedium?.copyWith(
+                        color: amber,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ClubRaceInputBar(
@@ -2039,4 +2453,214 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   }
 
   List<dynamic> _list2(dynamic raw) => raw is List ? raw : const [];
+}
+
+class _CompactBotScoreStrip extends StatelessWidget {
+  const _CompactBotScoreStrip({
+    super.key,
+    required this.myScore,
+    required this.rivalLabel,
+    required this.rivalScore,
+    required this.centerLabel,
+    required this.centerAccent,
+  });
+
+  final int myScore;
+  final String rivalLabel;
+  final int rivalScore;
+  final String centerLabel;
+  final Color centerAccent;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            : p.surface.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            height: 1.5,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  PitchColors.goldBright.withValues(alpha: dark ? 0.55 : 0.35),
+                  p.accent.withValues(alpha: dark ? 0.65 : 0.40),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Sen $myScore',
+                      style: text.titleSmall?.copyWith(
+                        color: p.accent,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: centerAccent.withValues(alpha: dark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: centerAccent.withValues(alpha: 0.48),
+                    ),
+                  ),
+                  child: Text(
+                    centerLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      color: centerAccent,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '$rivalLabel $rivalScore',
+                      style: text.titleSmall?.copyWith(
+                        color: Arena.bot,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CollapsibleRuleStrip extends StatefulWidget {
+  const _CollapsibleRuleStrip({required this.text});
+
+  final String text;
+
+  @override
+  State<_CollapsibleRuleStrip> createState() => _CollapsibleRuleStripState();
+}
+
+class _CollapsibleRuleStripState extends State<_CollapsibleRuleStrip> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: dark
+            ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+            : p.surface.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _open
+              ? p.accent.withValues(alpha: dark ? 0.40 : 0.32)
+              : (dark ? Colors.white.withValues(alpha: 0.12) : p.border),
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                onTap: () => setState(() => _open = !_open),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.rule_rounded,
+                        size: 16,
+                        color: _open ? p.accent : p.muted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Kurallar & puanlama',
+                          style: textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: _open ? p.text : p.muted,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        _open
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: p.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_open)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: Text(
+                    widget.text,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: p.muted,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'arena_je_assets.dart';
 import 'hub_ui.dart';
-import 'pitch_ui.dart';
 
 /// Bot game entry. The compact variant is a list or grid tile; [featured]
 /// renders the full-width hero with an explicit play action.
@@ -63,9 +62,17 @@ class BotModeCard extends StatelessWidget {
     if (featured) {
       return Semantics(
         button: true,
-        child: HubHeroCard(
+        child: MatchdayVipPanel(
           onTap: onTap,
+          accentColor: p.accent,
+          borderRadius: 22,
           padding: const EdgeInsets.all(16),
+          topHighlightColors: [
+            Colors.transparent,
+            PitchColors.goldBright.withValues(alpha: dark ? 0.72 : 0.42),
+            p.accent.withValues(alpha: dark ? 0.78 : 0.48),
+            Colors.transparent,
+          ],
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -74,7 +81,7 @@ class BotModeCard extends StatelessWidget {
                   Flexible(
                     child: HubPill(
                       'ÖNE ÇIKAN',
-                      color: p.limeInk,
+                      color: dark ? PitchColors.lime : p.limeInk,
                       background: p.limeTint,
                       dot: true,
                     ),
@@ -145,12 +152,22 @@ class BotModeCard extends StatelessWidget {
         ),
       );
     }
-    final footer = accentFooter ? p.accent : p.limeInk;
+    final footer = accentFooter
+        ? p.accent
+        : (dark ? PitchColors.lime : p.limeInk);
     return Semantics(
       button: true,
-      child: PitchPanel(
+      child: MatchdayVipPanel(
         onTap: onTap,
         accentColor: footer,
+        borderRadius: 20,
+        padding: const EdgeInsets.all(15),
+        topHighlightColors: [
+          Colors.transparent,
+          PitchColors.goldBright.withValues(alpha: dark ? 0.50 : 0.28),
+          footer.withValues(alpha: dark ? 0.65 : 0.36),
+          Colors.transparent,
+        ],
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

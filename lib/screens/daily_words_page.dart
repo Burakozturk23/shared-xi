@@ -1,21 +1,26 @@
 import 'dart:async';
-import '../services/warm_up.dart';
-import '../widgets/paid_hint_button.dart';
-import '../widgets/hint_panel.dart';
-import '../services/game_error.dart';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import '../models/daily_words.dart';
+
 import '../app/app_feedback.dart';
 import '../app/route_appearance.dart';
-import '../theme/ortak_saha_theme.dart';
-import '../widgets/game_ui.dart';
+import '../models/daily_words.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/auth_service.dart';
 import '../services/daily_words_service.dart';
+import '../services/game_error.dart';
+import '../services/warm_up.dart';
+import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
+import '../widgets/bot_arena.dart' show ArenaNote;
+import '../widgets/game_ui.dart';
+import '../widgets/hint_panel.dart';
 import '../widgets/hub_ui.dart';
+import '../widgets/manager_ui.dart';
+import '../widgets/paid_hint_button.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/share_result.dart';
+import '../widgets/stadium_backdrop.dart';
 
 List<Map<String, dynamic>> _rows(dynamic raw) =>
     (raw is List ? raw : const []).map((r) => rewardMap(r)).toList();
@@ -73,6 +78,12 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   Map<String, dynamic> get _round =>
       _rounds.isEmpty ? {} : _rounds[(_session['index'] as num? ?? 0).toInt()];
 
+  String get _modeAsset => _lingo
+      ? kArenaJeModeFutbolLingoAsset
+      : _anagram
+      ? kArenaJeModeAnagramAsset
+      : kArenaJeModePassaparolaAsset;
+
   @override
   void initState() {
     super.initState();
@@ -101,16 +112,18 @@ class _DailyWordsPageState extends State<DailyWordsPage>
           _records ||
           _archive ||
           _session.isEmpty ||
-          _finished)
+          _finished) {
         return;
+      }
       if (_weekly) setState(() {});
       if (!_busy &&
           !_offline &&
           _error == null &&
           (_weekly && _seconds == 0 ||
               !_weekly &&
-                  _now >= (_session['closesAt'] as num? ?? double.infinity)))
+                  _now >= (_session['closesAt'] as num? ?? double.infinity))) {
         _load();
+      }
     });
   }
 
@@ -184,8 +197,9 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     try {
       await body();
     } catch (e) {
-      if (mounted && !_changedAccount)
+      if (mounted && !_changedAccount) {
         setState(() => _error = _errorMessage(e));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -207,6 +221,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       if (firstLoad && _scroll.hasClients) _scroll.jumpTo(0);
     }
   });
+
   Future<void> _act(String action, [Map<String, dynamic> payment = const {}]) =>
       _run(() async {
         final response = await _service
@@ -244,13 +259,12 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             _answerCounts(_session),
           );
         }
-        if (_scroll.hasClients && ['next', 'start'].contains(action))
+        if (_scroll.hasClients && ['next', 'start'].contains(action)) {
           _scroll.jumpTo(0);
-        // The move's answer already holds the new session, so the board unlocks now;
-        // the rest of the status (streak, archive, today's trio) follows in the
-        // background instead of holding every guess for a second round trip.
+        }
         unawaited(_refreshStatus());
       });
+
   Future<void> _refreshStatus() async {
     try {
       final status = await _service
@@ -262,6 +276,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       // A failed background refresh changes nothing; the next move or Yenile retries.
     }
   }
+
   Widget _paidHint(
     String action,
     String sku,
@@ -279,6 +294,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       if (mounted && !_changedAccount) setState(() => _accept(status));
     }),
   );
+
   Future<void> _history(String period) => _run(() async {
     final value = await _service
         .history(widget.mode, period)
@@ -291,6 +307,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   });
+
   Future<void> _giveup() async {
     final yes = await showDialog<bool>(
       context: context,
@@ -316,126 +333,210 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     if (yes == true && mounted) await _act('giveup');
   }
 
+  Widget _vipActionButton({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: dark
+              ? const Color(0xFF10202A).withValues(alpha: 0.84)
+              : p.surface.withValues(alpha: 0.92),
+          border: Border.all(
+            color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
+          ),
+        ),
+        child: IconButton(
+          padding: EdgeInsets.zero,
+          tooltip: tooltip,
+          onPressed: onPressed,
+          icon: Icon(icon, size: 20),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _appBarActions() => [
     if (!_practice)
-      IconButton(
+      _vipActionButton(
         tooltip: '30 günlük arşiv',
+        icon: Icons.calendar_month_outlined,
         onPressed: _busy || _changedAccount || _status.isEmpty
             ? null
             : () => setState(() {
                 _records = !_records;
               }),
-        icon: const Icon(Icons.calendar_month_outlined),
       ),
-    IconButton(
+    _vipActionButton(
       tooltip: 'Yenile',
+      icon: Icons.refresh_rounded,
       onPressed: _busy || _changedAccount ? null : _load,
-      icon: const Icon(Icons.refresh),
     ),
   ];
+
   @override
   Widget build(BuildContext context) {
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 24;
-    return Scaffold(
+    final inMatch = _session.isNotEmpty && !_records && !_archive;
+    return ManagerVipScaffold(
+      variant: inMatch
+          ? StadiumBackdropVariant.match
+          : StadiumBackdropVariant.hub,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Text(dailyWordsTitle(widget.mode), maxLines: 2),
         toolbarHeight: largeText ? 96 : 64,
         actions: largeText ? null : _appBarActions(),
         bottom: largeText
             ? PreferredSize(
-                preferredSize: const Size.fromHeight(48),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: _appBarActions(),
+                preferredSize: const Size.fromHeight(49.2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: 48,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: _appBarActions(),
+                      ),
+                    ),
+                    const ManagerAppBarHairline(),
+                  ],
                 ),
               )
-            : null,
+            : const ManagerAppBarHairline(),
       ),
-      body: GameContent(
-        child: ListView(
-          controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          children: [
-            if (_status.isEmpty) ...[
-              _welcome(),
-              const SizedBox(height: 16),
-              if (_busy) _loadingPanel(),
-            ] else if (_busy) ...[
-              Semantics(
-                label: 'Oyun eşitleniyor',
-                child: const LinearProgressIndicator(),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (_error != null) _errorPanel(),
-            if (_status['notice'] != null) _notice('${_status['notice']}'),
-            if (_status.isNotEmpty) ...[
-              _facts(),
-              const SizedBox(height: 12),
-              if (_archive) ...[
-                const Text('Arşiv · Salt okunur · Ödülsüz görüntüleme'),
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () {
-                          _archive = false;
-                          _load();
-                        },
-                  child: const Text('Bugüne dön'),
-                ),
-              ],
-              if (_records)
-                ..._archivePanel()
-              else ...[
-                if (_status['availability'] != true && !_archive)
-                  _notice(
-                    '${_status['reason'] ?? 'Bugünün içeriği henüz hazır değil.'}',
+      body: SafeArea(
+        top: false,
+        child: GameContent(
+          child: ListView(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            children: [
+              if (_status.isEmpty) ...[
+                _welcome(),
+                const SizedBox(height: 14),
+                if (_busy) _loadingPanel(),
+              ] else if (_busy) ...[
+                Semantics(
+                  label: 'Oyun eşitleniyor',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: const LinearProgressIndicator(minHeight: 4),
                   ),
-                if (_fresh) ...[_introCard(), const SizedBox(height: 16)],
-                SizedBox(key: _gameAnchor),
-                if (_session.isEmpty)
-                  ..._intro()
-                else if (_lingo)
-                  ..._lingoPanel()
-                else if (_anagram)
-                  ..._anagramPanel()
-                else
-                  ..._passaPanel(),
-                if (_finished) ..._resultPanel(),
-                if (_practice && _finished)
-                  FilledButton(
-                    onPressed:
-                        _busy || _offline || _changedAccount || _error != null
-                        ? null
-                        : () => _act('start'),
-                    child: Text(
-                      'Yeni seri · ${_status['energyCost'] ?? 0} enerji',
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (_error != null) _errorPanel(),
+              if (_status['notice'] != null) _notice('${_status['notice']}'),
+              if (_status.isNotEmpty) ...[
+                _facts(),
+                const SizedBox(height: 12),
+                if (_archive) ...[
+                  MatchdayVipPanel(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [
+                        const Text('Arşiv · Salt okunur · Ödülsüz görüntüleme'),
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  _archive = false;
+                                  _load();
+                                },
+                          child: const Text('Bugüne dön'),
+                        ),
+                      ],
                     ),
                   ),
-                if (_session.isNotEmpty && !_finished && !_archive)
-                  TextButton(
-                    onPressed: _locked ? null : _giveup,
-                    child: const Text('Cevabı göster / bırak'),
-                  ),
-                const SizedBox(height: 18),
-                if (!_practice) ..._trioPanel(),
-                if (widget.mode == 'passa_daily')
-                  _linkRow(
-                    icon: Icons.timelapse,
-                    title: 'Haftalık Klasik',
-                    subtitle: '29 harf / 240 sn · Haftada tek resmî sonuç',
-                    mode: 'passa_weekly',
-                  ),
-                if (widget.mode == 'daily_anagram')
-                  _linkRow(
-                    icon: Icons.track_changes_rounded,
-                    title: 'Sekizli Pratik',
-                    subtitle: '8 futbolcu · Coin / XP ödülü yok',
-                    mode: 'anagram_practice',
-                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (_records)
+                  ..._archivePanel()
+                else ...[
+                  if (_status['availability'] != true && !_archive)
+                    _notice(
+                      '${_status['reason'] ?? 'Bugünün içeriği henüz hazır değil.'}',
+                    ),
+                  if (_fresh) ...[_introCard(), const SizedBox(height: 14)],
+                  SizedBox(key: _gameAnchor),
+                  if (_session.isEmpty)
+                    ..._intro()
+                  else if (_lingo)
+                    ..._lingoPanel()
+                  else if (_anagram)
+                    ..._anagramPanel()
+                  else
+                    ..._passaPanel(),
+                  if (_finished) ..._resultPanel(),
+                  if (_practice && _finished) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        onPressed:
+                            _busy ||
+                                _offline ||
+                                _changedAccount ||
+                                _error != null
+                            ? null
+                            : () => _act('start'),
+                        child: Text(
+                          'Yeni seri · ${_status['energyCost'] ?? 0} enerji',
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (_session.isNotEmpty && !_finished && !_archive)
+                    TextButton(
+                      onPressed: _locked ? null : _giveup,
+                      child: const Text('Cevabı göster / bırak'),
+                    ),
+                  const SizedBox(height: 16),
+                  if (!_practice) ..._trioPanel(),
+                  if (widget.mode == 'passa_daily')
+                    _linkRow(
+                      icon: Icons.timelapse,
+                      title: 'Haftalık Klasik',
+                      subtitle: '29 harf / 240 sn · Haftada tek resmî sonuç',
+                      mode: 'passa_weekly',
+                    ),
+                  if (widget.mode == 'daily_anagram')
+                    _linkRow(
+                      icon: Icons.track_changes_rounded,
+                      title: 'Sekizli Pratik',
+                      subtitle: '8 futbolcu · Coin / XP ödülü yok',
+                      mode: 'anagram_practice',
+                    ),
+                ],
               ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -453,7 +554,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       !_weekly &&
       (_session['attempts'] as num? ?? 0) == 0;
 
-  /// Date, cost and allowance as labelled tiles.
+  /// Date, cost and allowance as smoky VIP glass tiles.
   Widget _facts() {
     final (label, value) = _weekly
         ? ('HARF', '29 harf')
@@ -465,25 +566,56 @@ class _DailyWordsPageState extends State<DailyWordsPage>
         ? ('HEDEF', '3 futbolcu')
         : ('HARF', '7 harf');
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     Widget tile(String caption, String text, Color color) => Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: p.surface,
+          color: dark
+              ? const Color(0xFF0E1A22).withValues(alpha: 0.88)
+              : p.surface.withValues(alpha: 0.96),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: p.border),
+          border: Border.all(
+            color: dark ? Colors.white.withValues(alpha: 0.13) : p.border,
+          ),
         ),
-        child: Column(
+        child: Stack(
           children: [
-            Text(caption, style: hubCaps(context)),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                text,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(color: color),
+            Positioned(
+              top: 0,
+              left: 10,
+              right: 10,
+              height: 1.3,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      color.withValues(alpha: dark ? 0.50 : 0.32),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: Column(
+                children: [
+                  Text(caption, style: hubCaps(context)),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      text,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -550,6 +682,8 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   /// a button that takes the player to the first move.
   Widget _introCard() {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = _lingo ? p.accent : p.gold;
     final text = Theme.of(context).textTheme;
     final round = _round;
     final letters = '${round['scrambledLetters'] ?? ''}'.split('')
@@ -578,35 +712,51 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       ],
     );
     return HubHeroCard(
+      accent: accent,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              HubIconBox(
-                _introIcon,
-                size: 52,
-                background: p.background.withValues(alpha: .4),
+              ArenaJeEmblemBadge(
+                assetPath: _modeAsset,
+                size: 56,
+                accent: accent,
+                fallback: HubIconBox(_introIcon, size: 50, color: accent),
               ),
-              HubPill(
-                'GÜNLÜK MOD',
-                color: p.limeInk,
-                background: p.limeTint,
-                dot: true,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    HubPill(
+                      'GÜNLÜK MOD',
+                      color: p.limeInk,
+                      background: p.limeTint,
+                      dot: true,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _introTitle,
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text(_introTitle, style: text.headlineSmall),
           const SizedBox(height: 8),
           Text(_introMessage, style: text.bodyMedium?.copyWith(color: p.muted)),
-          const SizedBox(height: 16),
-          Divider(height: 1, color: p.border),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          Divider(
+            height: 1,
+            color: dark ? Colors.white.withValues(alpha: 0.10) : p.border,
+          ),
+          const SizedBox(height: 12),
           if (_lingo)
             Wrap(
               spacing: 16,
@@ -630,7 +780,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             ExcludeSemantics(
               child: Wrap(
                 spacing: 6,
@@ -638,15 +788,24 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                 children: [
                   for (final letter in letters)
                     Container(
-                      width: 40,
-                      height: 44,
+                      width: 38,
+                      height: 40,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: p.background.withValues(alpha: .5),
+                        color: dark
+                            ? const Color(0xFF0E1D27).withValues(alpha: 0.90)
+                            : p.background.withValues(alpha: .5),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: p.border),
+                        border: Border.all(
+                          color: accent.withValues(alpha: dark ? 0.42 : 0.30),
+                        ),
                       ),
-                      child: Text(letter, style: text.titleMedium),
+                      child: Text(
+                        letter,
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -660,7 +819,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                 fact(Icons.redo_rounded, '1 pas / soru'),
               ],
             ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           PitchAction(
             label: _lingo
                 ? 'Kelimeyi bulmaya başla'
@@ -681,42 +840,119 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     required String title,
     required String subtitle,
     required String mode,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: PitchRow(
-      title: title,
-      subtitle: subtitle,
-      icon: icon,
-      onTap: () => Navigator.of(context).push(
-        LinkballRoute(
-          builder: (_) => DailyWordsPage(mode: mode, service: widget.service),
+  }) {
+    final p = PitchColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: MatchdayVipPanel(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        onTap: () => Navigator.of(context).push(
+          LinkballRoute(
+            builder: (_) => DailyWordsPage(mode: mode, service: widget.service),
+          ),
+        ),
+        child: Row(
+          children: [
+            HubIconBox(icon, color: p.accent, size: 42),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: p.muted),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _welcome() =>
-      GameIntro(icon: _introIcon, title: _introTitle, message: _introMessage);
+  Widget _welcome() {
+    final p = PitchColors.of(context);
+    final accent = _lingo ? p.accent : p.gold;
+    return HubHeroCard(
+      accent: accent,
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ArenaJeEmblemBadge(
+            assetPath: _modeAsset,
+            size: 56,
+            accent: accent,
+            fallback: HubIconBox(_introIcon, size: 50, color: accent),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _introTitle,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _introMessage,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: p.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-  Widget _loadingPanel() => PitchPanel(
+  Widget _loadingPanel() => MatchdayVipPanel(
+    accentColor: PitchColors.of(context).accent,
+    padding: const EdgeInsets.all(16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Günlük içerik yükleniyor',
-          style: Theme.of(context).textTheme.titleMedium,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         const Text('Günün bulmacası ve kayıtlı ilerlemen kontrol ediliyor.'),
-        const SizedBox(height: 16),
-        const LinearProgressIndicator(
-          semanticsLabel: 'Günlük içerik yükleniyor',
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: const LinearProgressIndicator(
+            minHeight: 5,
+            semanticsLabel: 'Günlük içerik yükleniyor',
+          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Text(
           _practice
               ? 'Seri yalnız Başlat ile açılır; yükleme enerji harcamaz.'
               : 'Yükleme enerji veya destek hakkı harcamaz.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: PitchColors.of(context).muted),
         ),
       ],
     ),
@@ -730,23 +966,20 @@ class _DailyWordsPageState extends State<DailyWordsPage>
 
   Widget _notice(String text) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
-    child: PitchPanel(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            color: PitchColors.of(context).accent,
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text)),
-        ],
-      ),
+    child: ArenaNote(
+      icon: Icons.info_outline_rounded,
+      text: text,
+      color: PitchColors.of(context).accent,
     ),
   );
 
   List<Widget> _intro() => _archive
-      ? [const Text('Bu tarihte bu oyun için kayıt yok.')]
+      ? [
+          MatchdayVipPanel(
+            padding: const EdgeInsets.all(16),
+            child: const Text('Bu tarihte bu oyun için kayıt yok.'),
+          ),
+        ]
       : [
           _welcome(),
           if (_practice) ...[
@@ -808,10 +1041,11 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   }
 
   List<Widget> _lingoPanel() {
+    final p = PitchColors.of(context);
     final guesses = _rows(_session['guesses']);
     final length = (_session['length'] as num? ?? 5).toInt();
     final category =
-        {
+        const {
           'player': 'Futbolcu',
           'club': 'Kulüp',
           'country': 'Ülke',
@@ -824,21 +1058,37 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       final word = '${guess['word']}';
       final marks = List<String>.from(guess['marks'] as List);
       for (var i = 0; i < word.length; i++) {
-        if ((order[marks[i]] ?? -1) > (order[keyboard[word[i]]] ?? -1))
+        if ((order[marks[i]] ?? -1) > (order[keyboard[word[i]]] ?? -1)) {
           keyboard[word[i]] = marks[i];
+        }
       }
     }
     return [
-      PitchPanel(
+      MatchdayVipPanel(
+        accentColor: p.accent,
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Günün kelimesi',
-              style: Theme.of(context).textTheme.titleLarge,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
-            Text('$category · $length harf · ${6 - guesses.length} hak kaldı'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (category.isNotEmpty) ManagerTag(category, active: true),
+                ManagerTag('$length harf'),
+                ManagerTag(
+                  '${6 - guesses.length} hak kaldı',
+                  color: (6 - guesses.length) <= 1 ? p.error : p.accent,
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -858,9 +1108,10 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                   padding: const EdgeInsets.only(bottom: 5),
                   child: Row(
                     children: List.generate(length, (col) {
+                      final activeRow = row == guesses.length && !_finished;
                       final word = row < guesses.length
                           ? '${guesses[row]['word']}'
-                          : row == guesses.length && !_finished
+                          : activeRow
                           ? typed
                           : '';
                       final letter = col < word.length ? word[col] : '';
@@ -875,6 +1126,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                           letter,
                           width: width,
                           mark: mark,
+                          active: activeRow && letter.isNotEmpty,
                           semantics: 'Satır ${row + 1}, sütun ${col + 1}',
                         ),
                       );
@@ -893,81 +1145,40 @@ class _DailyWordsPageState extends State<DailyWordsPage>
           action: 'guess',
           onChanged: (_) => setState(() {}),
         ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 4,
-          runSpacing: 5,
-          children: 'QWERTYUIOPASDFGHJKLZXCVBNM'
-              .split('')
-              .map(
-                (letter) => Semantics(
-                  label:
-                      '$letter${keyboard[letter] == null ? '' : ', ${dailyWordMark(keyboard[letter]!)}'}',
-                  button: true,
-                  child: SizedBox(
-                    width: MediaQuery.textScalerOf(context).scale(14) > 20
-                        ? 48
-                        : 40,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        minimumSize: const Size(36, 48),
-                        backgroundColor: _markColor(keyboard[letter]),
-                      ),
-                      onPressed: _locked
-                          ? null
-                          : () {
-                              if (dailyWordKey(_answer.text).length < length)
-                                setState(() => _answer.text += letter);
-                            },
-                      child: Column(
-                        children: [
-                          Text(
-                            letter,
-                            style: TextStyle(
-                              color: keyboard[letter] == null
-                                  ? PitchColors.of(context).text
-                                  : Colors.white,
-                            ),
-                          ),
-                          if (keyboard[letter] != null)
-                            Icon(
-                              _markIcon(keyboard[letter]),
-                              size: 12,
-                              color: Colors.white,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-        ),
+        const SizedBox(height: 12),
+        _lingoKeyboard(keyboard, length),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
             onPressed: _locked
                 ? null
                 : () {
-                    if (_answer.text.isNotEmpty)
+                    if (_answer.text.isNotEmpty) {
                       setState(
                         () => _answer.text = _answer.text.substring(
                           0,
                           _answer.text.length - 1,
                         ),
                       );
+                    }
                   },
             icon: const Icon(Icons.backspace_outlined),
             label: const Text('Sil'),
           ),
         ),
-        if (hintEntry(_session, disabled: _locked, send: (p) => _act('hint', p),
-            watch: (id) => _run(() async {
-              await _service.watchHint(_session, 'boost_basic', itemId: id);
-              final status = await _service.load(widget.mode);
-              if (mounted && !_changedAccount) setState(() => _accept(status));
-            })) case final w?)
+        if (hintEntry(
+              _session,
+              disabled: _locked,
+              send: (p) => _act('hint', p),
+              watch: (id) => _run(() async {
+                await _service.watchHint(_session, 'boost_basic', itemId: id);
+                final status = await _service.load(widget.mode);
+                if (mounted && !_changedAccount) {
+                  setState(() => _accept(status));
+                }
+              }),
+            )
+            case final w?)
           w
         else if (_session['hintUsed'] == true)
           _notice('İpucu: ${_session['hint']}')
@@ -986,150 +1197,420 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             icon: const Icon(Icons.lightbulb_outline),
             label: const Text('Bağlam ipucu · 3. tahminden sonra'),
           ),
-        const Text(
+        const SizedBox(height: 6),
+        Text(
           'Ç/Ğ/İ/Ö/Ş/Ü ve aksanlar A–Z biçimine çevrilir. Boşluk ve noktalama sayılmaz.',
-          style: TextStyle(fontSize: 12),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: p.muted),
         ),
       ] else ...[
         const SizedBox(height: 12),
-        Text(
-          '${_session['display']} · ${_session['answer']}',
-          style: Theme.of(context).textTheme.titleLarge,
+        MatchdayVipPanel(
+          accentColor: PitchColors.goldBright,
+          padding: const EdgeInsets.all(14),
+          child: Text(
+            '${_session['display']} · ${_session['answer']}',
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+          ),
         ),
       ],
     ];
   }
 
+  Widget _lingoKeyboard(Map<String, String> keyboard, int length) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+
+    Widget keyBtn(String letter, double width) {
+      final mark = keyboard[letter];
+      final bg = mark != null
+          ? _markColor(mark)
+          : (dark
+                ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                : p.surface);
+      final borderColor = mark != null
+          ? Colors.white.withValues(alpha: 0.22)
+          : (dark ? Colors.white.withValues(alpha: 0.14) : p.border);
+      return Semantics(
+        label:
+            '$letter${mark == null ? '' : ', ${dailyWordMark(mark)}'}',
+        button: true,
+        child: SizedBox(
+          width: width,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              minimumSize: const Size(24, 46),
+              backgroundColor: bg,
+              side: BorderSide(color: borderColor),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: _locked
+                ? null
+                : () {
+                    if (dailyWordKey(_answer.text).length < length) {
+                      setState(() => _answer.text += letter);
+                    }
+                  },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  letter,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: mark == null ? p.text : Colors.white,
+                  ),
+                ),
+                if (mark != null)
+                  Icon(_markIcon(mark), size: 11, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (scale > 1.35) {
+      return Wrap(
+        spacing: 4,
+        runSpacing: 5,
+        children: [
+          for (final letter in 'QWERTYUIOPASDFGHJKLZXCVBNM'.split(''))
+            keyBtn(letter, 46),
+        ],
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 4.0;
+        final keyWidth = ((constraints.maxWidth - gap * 9) / 10).clamp(
+          26.0,
+          42.0,
+        );
+        return Column(
+          children: [
+            for (final (rowIdx, row) in rows.indexed) ...[
+              if (rowIdx > 0) const SizedBox(height: 5),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final (i, ch) in row.split('').indexed) ...[
+                    if (i > 0) const SizedBox(width: gap),
+                    keyBtn(ch, keyWidth),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
   Color _markColor(String? mark) => switch (mark) {
-    'exact' => const Color(0xff236847),
-    'present' => const Color(0xff73591c),
-    'absent' => const Color(0xff394944),
+    'exact' => const Color(0xFF1D784E),
+    'present' => const Color(0xFF9C6B14),
+    'absent' => const Color(0xFF2B3A40),
     _ => PitchColors.of(context).raised,
   };
+
   IconData _markIcon(String? mark) => switch (mark) {
     'exact' => Icons.check,
     'present' => Icons.swap_horiz,
     _ => Icons.close,
   };
+
   Widget _tile(
     String letter, {
     required double width,
     String? mark,
+    bool active = false,
     String semantics = '',
-  }) => Semantics(
-    label:
-        '$semantics $letter ${mark == null ? 'boş veya gönderilmedi' : dailyWordMark(mark)}',
-    excludeSemantics: true,
-    child: Container(
-      width: width,
-      constraints: const BoxConstraints(minHeight: 54),
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      decoration: BoxDecoration(
-        color: mark == null ? PitchColors.of(context).raised : _markColor(mark),
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        children: [
-          Text(
-            letter.isEmpty ? ' ' : letter,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: mark == null ? null : Colors.white,
-              fontSize: 18,
-            ),
+  }) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = mark != null
+        ? _markColor(mark)
+        : (dark
+              ? const Color(0xFF0E1D27).withValues(alpha: 0.90)
+              : p.surface.withValues(alpha: 0.95));
+    final borderColor = mark != null
+        ? Colors.white.withValues(alpha: 0.24)
+        : active
+        ? p.accent
+        : (dark ? Colors.white.withValues(alpha: 0.16) : p.border);
+    return Semantics(
+      label:
+          '$semantics $letter ${mark == null ? 'boş veya gönderilmedi' : dailyWordMark(mark)}',
+      excludeSemantics: true,
+      child: Container(
+        width: width,
+        constraints: const BoxConstraints(minHeight: 54),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: bg,
+          border: Border.all(
+            color: borderColor,
+            width: active ? 1.8 : 1.0,
           ),
-          if (mark != null)
-            Icon(_markIcon(mark), size: 14, color: Colors.white),
-        ],
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: active
+              ? [
+                  BoxShadow(
+                    color: p.accent.withValues(alpha: dark ? 0.25 : 0.12),
+                    blurRadius: 8,
+                  ),
+                ]
+              : null,
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (mark != null)
+              Positioned(
+                top: 0,
+                left: 6,
+                right: 6,
+                height: 1.4,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        Colors.white.withValues(alpha: 0.42),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    letter.isEmpty ? ' ' : letter,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: mark == null ? p.text : Colors.white,
+                      fontSize: 18,
+                    ),
+                  ),
+                  if (mark != null)
+                    Icon(_markIcon(mark), size: 13, color: Colors.white),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
   Widget _input(
     String label, {
     required String action,
     ValueChanged<String>? onChanged,
-  }) => Column(
-    children: [
-      TextField(
-        controller: _answer,
-        focusNode: _answerFocus,
-        enabled: !_locked,
-        autocorrect: false,
-        enableSuggestions: false,
-        textCapitalization: TextCapitalization.characters,
-        maxLength: _lingo ? 30 : 100,
-        decoration: InputDecoration(labelText: label, counterText: ''),
-        onChanged: onChanged,
-        onSubmitted: (_) {
-          if (!_locked) _act(action);
-        },
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          onPressed: _locked ? null : () => _act(action),
-          child: const Text('Yanıtla'),
+  }) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      children: [
+        TextField(
+          controller: _answer,
+          focusNode: _answerFocus,
+          enabled: !_locked,
+          autocorrect: false,
+          enableSuggestions: false,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: _lingo ? 30 : 100,
+          decoration: InputDecoration(
+            labelText: label,
+            counterText: '',
+            filled: true,
+            fillColor: dark
+                ? const Color(0xFF0E1D27).withValues(alpha: 0.92)
+                : p.surface,
+            suffixIcon: _answer.text.isNotEmpty && !_locked
+                ? IconButton(
+                    tooltip: 'Temizle',
+                    onPressed: () => setState(() {
+                      _answer.clear();
+                      _chosen.clear();
+                    }),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  )
+                : null,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(
+                color: dark ? Colors.white.withValues(alpha: 0.16) : p.border,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: p.accent, width: 1.5),
+            ),
+          ),
+          onChanged: onChanged,
+          onSubmitted: (_) {
+            if (!_locked) _act(action);
+          },
         ),
-      ),
-    ],
-  );
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            onPressed: _locked ? null : () => _act(action),
+            child: const Text('Yanıtla'),
+          ),
+        ),
+      ],
+    );
+  }
+
   List<Widget> _anagramPanel() {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final round = _round;
     final index = (_session['index'] as num? ?? 0).toInt();
     final ended = round['status'] != 'pending';
     final guesses = List<String>.from(round['guesses'] as List? ?? []);
     return [
-      Text(
-        'Futbolcu ${index + 1}/${_practice ? 8 : 3} · ${_session['score'] ?? 0}/${_practice ? 800 : 300} puan',
-        style: Theme.of(context).textTheme.titleLarge,
-      ),
-      const SizedBox(height: 8),
-      Text('${3 - guesses.length} tahmin kaldı · Süresiz'),
-      const SizedBox(height: 16),
-      if (!ended && !_finished) ...[
-        Wrap(
-          spacing: 6,
-          runSpacing: 8,
-          children: List.generate(
-            _letters.length,
-            (i) => SizedBox(
-              width: 48,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                onPressed: _locked || _chosen.contains(i)
-                    ? null
-                    : () => setState(() {
-                        _chosen.add(i);
-                        _answer.text = _chosen.map((n) => _letters[n]).join();
-                      }),
-                child: Text(_letters[i]),
-              ),
-            ),
-          ),
-        ),
-        Wrap(
-          spacing: 8,
+      MatchdayVipPanel(
+        accentColor: PitchColors.goldBright,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextButton.icon(
-              onPressed: _locked ? null : () => _act('shuffle'),
-              icon: const Icon(Icons.shuffle),
-              label: const Text('Yeniden karıştır'),
+            Text(
+              'Futbolcu ${index + 1}/${_practice ? 8 : 3} · ${_session['score'] ?? 0}/${_practice ? 800 : 300} puan',
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
             ),
-            TextButton(
-              onPressed: _locked
-                  ? null
-                  : () => setState(() {
-                      _chosen.clear();
-                      _answer.clear();
-                    }),
-              child: const Text('Temizle'),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ManagerTag(
+                  '${3 - guesses.length} tahmin kaldı',
+                  active: true,
+                  color: (3 - guesses.length) <= 1 ? p.error : p.accent,
+                ),
+                const ManagerTag('Süresiz'),
+              ],
             ),
           ],
         ),
+      ),
+      const SizedBox(height: 12),
+      if (!ended && !_finished) ...[
+        MatchdayVipPanel(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: List.generate(_letters.length, (i) {
+                  final used = _chosen.contains(i);
+                  return SizedBox(
+                    width: 48,
+                    height: 50,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        backgroundColor: used
+                            ? (dark
+                                  ? const Color(
+                                      0xFF0A141B,
+                                    ).withValues(alpha: 0.65)
+                                  : p.raised)
+                            : (dark
+                                  ? const Color(
+                                      0xFF10222E,
+                                    ).withValues(alpha: 0.94)
+                                  : p.surface),
+                        foregroundColor: used
+                            ? p.muted
+                            : (dark ? Colors.white : p.text),
+                        side: BorderSide(
+                          color: used
+                              ? (dark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : p.border)
+                              : p.accent.withValues(alpha: dark ? 0.68 : 0.52),
+                          width: used ? 1.0 : 1.35,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _locked || used
+                          ? null
+                          : () => setState(() {
+                              _chosen.add(i);
+                              _answer.text = _chosen
+                                  .map((n) => _letters[n])
+                                  .join();
+                            }),
+                      child: Text(
+                        _letters[i],
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  TextButton.icon(
+                    onPressed: _locked ? null : () => _act('shuffle'),
+                    icon: const Icon(Icons.shuffle_rounded, size: 18),
+                    label: const Text('Yeniden karıştır'),
+                  ),
+                  TextButton(
+                    onPressed: _locked
+                        ? null
+                        : () => setState(() {
+                            _chosen.clear();
+                            _answer.clear();
+                          }),
+                    child: const Text('Temizle'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         _input(
           'Harfleri seç veya adını yaz',
           action: 'guess',
@@ -1141,12 +1622,19 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             child: _notice('Denemelerin: ${guesses.join(' · ')}'),
           ),
         const SizedBox(height: 12),
-        if (hintEntry(_session, disabled: _locked, send: (p) => _act('hint', p),
-            watch: (id) => _run(() async {
-              await _service.watchHint(_session, 'boost_basic', itemId: id);
-              final status = await _service.load(widget.mode);
-              if (mounted && !_changedAccount) setState(() => _accept(status));
-            })) case final w?)
+        if (hintEntry(
+              _session,
+              disabled: _locked,
+              send: (p) => _act('hint', p),
+              watch: (id) => _run(() async {
+                await _service.watchHint(_session, 'boost_basic', itemId: id);
+                final status = await _service.load(widget.mode);
+                if (mounted && !_changedAccount) {
+                  setState(() => _accept(status));
+                }
+              }),
+            )
+            case final w?)
           w
         else if (round['bio'] == true)
           _notice('Ülke / mevki: ${round['hint']}')
@@ -1173,28 +1661,52 @@ class _DailyWordsPageState extends State<DailyWordsPage>
           child: const Text('Bu cevabı aç · 0 puan'),
         ),
       ] else ...[
-        PitchPanel(
+        MatchdayVipPanel(
+          accentColor: round['status'] == 'correct' ? p.success : p.error,
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 '${round['name'] ?? ''}',
-                style: Theme.of(context).textTheme.headlineSmall,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-              Text('${round['answer'] ?? ''} · ${round['score'] ?? 0} puan'),
+              const SizedBox(height: 4),
+              Text(
+                '${round['answer'] ?? ''} · ${round['score'] ?? 0} puan',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: p.accent),
+              ),
+              const SizedBox(height: 4),
               Text(
                 round['status'] == 'correct'
                     ? 'Doğru!'
                     : 'Bu futbolcu kapandı.',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: round['status'] == 'correct' ? p.success : p.error,
+                ),
               ),
             ],
           ),
         ),
         if (!_finished) ...[
           const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _locked ? null : () => _act('next'),
-            child: const Text('Sonraki futbolcu'),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              onPressed: _locked ? null : () => _act('next'),
+              child: const Text('Sonraki futbolcu'),
+            ),
           ),
         ],
       ],
@@ -1205,38 +1717,61 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   /// for the last 10.
   Widget _clockBar() {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final color = _seconds <= 10
-        ? Theme.of(context).colorScheme.error
+        ? p.error
         : _seconds <= 30
         ? hubAmber(context)
         : p.accent;
     return Semantics(
+      container: true,
       label: 'Kalan süre $_seconds saniye',
       excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            '$_seconds sn',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(color: color),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: MatchdayVipPanel(
+          accentColor: color,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          borderRadius: 14,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.timer_outlined, size: 18, color: color),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$_seconds sn',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: _seconds / 240,
+                  minHeight: 8,
+                  color: color,
+                  backgroundColor: dark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : p.raised,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: _seconds / 240,
-            minHeight: 8,
-            borderRadius: BorderRadius.circular(4),
-            color: color,
-            backgroundColor: p.raised,
-          ),
-          const SizedBox(height: 8),
-        ],
+        ),
       ),
     );
   }
 
   List<Widget> _passaPanel() {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final q = rewardMap(_session['question']);
     final rounds = _rounds;
     final correct = rounds.where((r) => r['status'] == 'correct').length;
@@ -1246,52 +1781,71 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     final letters = List.generate(rounds.length, (i) {
       final r = rounds[i];
       final active = !_finished && i == _session['index'];
-      final icon = r['status'] == 'correct'
-          ? Icons.check
-          : ['wrong', 'timeout'].contains(r['status'])
-          ? Icons.close
-          : r['passed'] == true
-          ? Icons.redo
-          : Icons.more_horiz;
-      final dark = Theme.of(context).brightness == Brightness.dark;
-      final color = r['status'] == 'correct'
-          ? (dark ? const Color(0xff6cdda3) : const Color(0xff236847))
-          : ['wrong', 'timeout'].contains(r['status'])
-          ? Theme.of(context).colorScheme.error
-          : r['passed'] == true
-          ? (dark ? const Color(0xfff2ca66) : const Color(0xff73591c))
-          : Theme.of(context).colorScheme.onSurfaceVariant;
+      final isCorrect = r['status'] == 'correct';
+      final isWrong = ['wrong', 'timeout'].contains(r['status']);
+      final isPassed = r['passed'] == true;
+      final icon = isCorrect
+          ? Icons.check_rounded
+          : isWrong
+          ? Icons.close_rounded
+          : isPassed
+          ? Icons.redo_rounded
+          : Icons.more_horiz_rounded;
+      final color = isCorrect
+          ? p.success
+          : isWrong
+          ? p.error
+          : isPassed
+          ? hubAmber(context)
+          : (active ? p.accent : p.muted);
+      final bg = isCorrect || isWrong || isPassed
+          ? color.withValues(alpha: dark ? 0.22 : 0.14)
+          : active
+          ? p.accent.withValues(alpha: dark ? 0.24 : 0.14)
+          : (dark
+                ? const Color(0xFF0E1D27).withValues(alpha: 0.86)
+                : p.surface);
       return Semantics(
         label:
-            '${r['letter']}, ${r['status'] == 'correct'
+            '${r['letter']}, ${isCorrect
                 ? 'doğru'
                 : r['status'] == 'wrong'
                 ? 'yanlış'
-                : r['passed'] == true
+                : isPassed
                 ? 'pas kullanıldı'
                 : 'bekliyor'}${active ? ', şu anki soru' : ''}',
         excludeSemantics: true,
         child: Container(
-          width: 48,
-          margin: const EdgeInsets.only(right: 5, bottom: 5),
-          padding: const EdgeInsets.all(6),
+          width: 46,
+          margin: const EdgeInsets.only(right: 4, bottom: 5),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            color: color.withAlpha(20),
+            borderRadius: BorderRadius.circular(14),
+            color: bg,
             border: Border.all(
               color: active
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).dividerColor,
-              width: active ? 2 : 1,
+                  ? p.accent
+                  : (isCorrect || isWrong || isPassed)
+                  ? color.withValues(alpha: 0.55)
+                  : (dark ? Colors.white.withValues(alpha: 0.14) : p.border),
+              width: active ? 2.0 : 1.0,
             ),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: p.accent.withValues(alpha: dark ? 0.28 : 0.14),
+                      blurRadius: 8,
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             children: [
               Text(
                 '${r['letter']}',
-                style: TextStyle(fontWeight: FontWeight.bold, color: color),
+                style: TextStyle(fontWeight: FontWeight.w900, color: color),
               ),
-              Icon(icon, size: 15, color: color),
+              Icon(icon, size: 14, color: color),
             ],
           ),
         ),
@@ -1299,16 +1853,25 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     });
     return [
       Wrap(
-        spacing: 16,
+        spacing: 8,
         runSpacing: 6,
         children: [
-          Text(
+          HubPill(
             '$correct doğru',
-            style: Theme.of(context).textTheme.titleMedium,
+            icon: Icons.check_circle_outline,
+            color: p.success,
+            background: p.success.withValues(alpha: 0.14),
           ),
-          Text('$wrong yanlış'),
-          Text(
+          HubPill(
+            '$wrong yanlış',
+            icon: Icons.cancel_outlined,
+            color: wrong > 0 ? p.error : p.muted,
+            background: (wrong > 0 ? p.error : p.muted).withValues(alpha: 0.14),
+          ),
+          HubPill(
             '${rounds.where((r) => r['status'] != 'pending').length}/${rounds.length} tamamlandı',
+            color: p.accent,
+            background: p.accent.withValues(alpha: 0.14),
           ),
         ],
       ),
@@ -1316,54 +1879,62 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       const SizedBox(height: 10),
       Wrap(spacing: 4, runSpacing: 4, children: letters),
       if (!_finished) ...[
-        const SizedBox(height: 16),
-        PitchPanel(
+        const SizedBox(height: 14),
+        MatchdayVipPanel(
+          accentColor: p.accent,
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: PitchColors.of(context).tint,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${q['letter']} ${q['rule'] == 'contains' ? 'içinde geçer' : 'ile başlar'}',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: PitchColors.of(context).accent,
-                  ),
-                ),
+              ManagerTag(
+                '${q['letter']} ${q['rule'] == 'contains' ? 'içinde geçer' : 'ile başlar'}',
+                active: true,
+                color: p.accent,
               ),
               const SizedBox(height: 12),
               Text(
                 '${q['prompt']}',
-                style: Theme.of(context).textTheme.titleMedium,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 q['passAvailable'] == true
                     ? '1 pas hakkın var.'
                     : 'Pas kullanıldı. Cevapla veya boş bırak.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: p.muted),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         _input('Cevabın', action: 'guess'),
-        if (hintEntry(_session, disabled: _locked, send: (p) => _act('hint', p),
-            watch: (id) => _run(() async {
-              await _service.watchHint(_session, 'boost_basic', itemId: id);
-              final status = await _service.load(widget.mode);
-              if (mounted && !_changedAccount) setState(() => _accept(status));
-            })) case final w?)
+        if (hintEntry(
+              _session,
+              disabled: _locked,
+              send: (p) => _act('hint', p),
+              watch: (id) => _run(() async {
+                await _service.watchHint(_session, 'boost_basic', itemId: id);
+                final status = await _service.load(widget.mode);
+                if (mounted && !_changedAccount) {
+                  setState(() => _accept(status));
+                }
+              }),
+            )
+            case final w?)
           w
         else if (q['hint'] != null)
           _notice('${q['hint']}')
         else if (rewardMap(_session['support'])['version'] == 1)
-          _paidHint('hint', 'boost_basic', 'Cevabın uzunluğu'),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: _paidHint('hint', 'boost_basic', 'Cevabın uzunluğu'),
+          ),
+        const SizedBox(height: 10),
         // Pass and give-up sit at opposite ends so a hurried tap on Pas
         // never marks the letter wrong.
         Wrap(
@@ -1373,6 +1944,16 @@ class _DailyWordsPageState extends State<DailyWordsPage>
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(
+                  color: q['passAvailable'] == true
+                      ? p.accent.withValues(alpha: 0.55)
+                      : p.border,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               onPressed: _locked || q['passAvailable'] != true
                   ? null
                   : () => _act('pass'),
@@ -1381,7 +1962,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             ),
             TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: p.error,
               ),
               onPressed: _locked ? null : () => _act('skip'),
               child: const Text('Boş bırak · yanlış'),
@@ -1393,20 +1974,21 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   }
 
   List<Widget> _resultPanel() {
+    final p = PitchColors.of(context);
     final result = rewardMap(_session['result']);
     final reason =
-        {
+        const {
           'completed': 'Resmî sonuç kaydedildi.',
           'timeout': 'Süre doldu; sonuç kaydedildi.',
-          'expired': _practice
-              ? '24 saatlik devam süresi doldu.'
-              : 'Gün değişti; bu oyun arşivlendi.',
           'giveup': 'Cevap açıldı; ödülsüz sonuç.',
           'void':
               'Soru incelemeye alındı. Bu sonuç başarısızlık veya ödüllü tamamlama sayılmaz.',
         }[result['reason']] ??
-        '';
-    // Official completions carry the medal tone; closed or voided runs stay neutral.
+        (result['reason'] == 'expired'
+            ? (_practice
+                  ? '24 saatlik devam süresi doldu.'
+                  : 'Gün değişti; bu oyun arşivlendi.')
+            : '');
     final official = result['reason'] == 'completed';
     final medal = result['medal'] as String?;
     final medalled =
@@ -1456,24 +2038,40 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               : 'Yeni bulmaca: 00.00 · İstanbul',
         ],
       ),
-      if (!_lingo)
-        ..._rounds.map(
-          (r) => ExpansionTile(
-            title: Text(
-              _anagram
-                  ? '${r['name'] ?? 'Futbolcu'} · ${r['score'] ?? 0} puan'
-                  : '${r['letter']} · ${r['status'] == 'correct' ? 'Doğru' : 'Kapalı'}',
-            ),
-            childrenPadding: const EdgeInsets.all(12),
-            children: [
-              Text(
-                _anagram
-                    ? '${r['answer']} · Ülke/mevki ipucu: ${r['bio'] == true ? 'açıldı' : 'yok'} · İlk harf: ${r['first'] == true ? 'açıldı' : 'yok'}'
-                    : '${r['prompt']}\n${r['answer']}\n${r['explanation']}',
+      if (!_lingo) ...[
+        const SizedBox(height: 12),
+        for (final r in _rounds)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: MatchdayVipPanel(
+              accentColor: r['status'] == 'correct' ? p.success : p.error,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              child: Theme(
+                data: Theme.of(
+                  context,
+                ).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  title: Text(
+                    _anagram
+                        ? '${r['name'] ?? 'Futbolcu'} · ${r['score'] ?? 0} puan'
+                        : '${r['letter']} · ${r['status'] == 'correct' ? 'Doğru' : 'Kapalı'}',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  children: [
+                    Text(
+                      _anagram
+                          ? '${r['answer']} · Ülke/mevki ipucu: ${r['bio'] == true ? 'açıldı' : 'yok'} · İlk harf: ${r['first'] == true ? 'açıldı' : 'yok'}'
+                          : '${r['prompt']}\n${r['answer']}\n${r['explanation']}',
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
-        ),
+      ],
       const SizedBox(height: 12),
       ShareResultButtons(text: dailyWordsShare(_session)),
     ];
@@ -1483,11 +2081,14 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     final completed = rewardMap(_status['dailyCompletion']);
     final bonus = rewardMap(_status['bonus']);
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     const modes = ['daily_lingo', 'passa_daily', 'daily_anagram'];
     final done = modes.where((m) => completed[m] == true).length;
     return [
-      PitchPanel(
+      MatchdayVipPanel(
+        accentColor: done == 3 ? PitchColors.goldBright : p.accent,
+        padding: const EdgeInsets.all(15),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1503,7 +2104,12 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                     Icon(Icons.military_tech_outlined, color: p.accent),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text('Günlük üçleme', style: text.titleMedium),
+                      child: Text(
+                        'Günlük üçleme',
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1521,11 +2127,15 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             ),
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
-                color: p.background.withValues(alpha: .4),
+                color: dark
+                    ? const Color(0xFF0C1820).withValues(alpha: 0.72)
+                    : p.background.withValues(alpha: .4),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: p.border),
+                border: Border.all(
+                  color: dark ? Colors.white.withValues(alpha: 0.10) : p.border,
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1557,6 +2167,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   /// One trio game: done, this page, or a shortcut to the other mode.
   Widget _trioChip(String mode, bool done) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final current = mode == widget.mode;
     final label = mode == 'daily_lingo'
         ? 'Lingo'
@@ -1568,11 +2179,22 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       button: !current,
       selected: current,
       child: Material(
-        color: current ? p.tint : Colors.transparent,
+        color: done
+            ? p.success.withValues(alpha: dark ? 0.16 : 0.10)
+            : current
+            ? p.accent.withValues(alpha: dark ? 0.20 : 0.12)
+            : (dark
+                  ? const Color(0xFF0E1D27).withValues(alpha: 0.78)
+                  : Colors.transparent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: current ? p.accent : (done ? p.success : p.border),
+            color: current
+                ? p.accent
+                : done
+                ? p.success
+                : (dark ? Colors.white.withValues(alpha: 0.14) : p.border),
+            width: current ? 1.4 : 1.0,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -1606,6 +2228,9 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: current ? p.text : color,
+                      fontWeight: current || done
+                          ? FontWeight.w800
+                          : FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1618,47 +2243,133 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   }
 
   List<Widget> _archivePanel() {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final data = rewardMap(_status['archive']);
     final days = _rows(data['days']);
     return [
-      Text(
-        'Günlük seri · ${_status['playStreak'] ?? data['streak'] ?? 0} gün',
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
-      const Text(
-        'Son 30 gün · Geçmiş sonuçlar değiştirilemez, tekrar ödül verilmez.',
-      ),
-      if (_weekly)
-        ..._rows(data['weeks']).map(
-          (w) => ListTile(
-            title: Text('${w['period']} haftası'),
-            subtitle: Text('${rewardMap(w['result'])['medal'] ?? 'Oynanıyor'}'),
-            onTap: _busy || _offline ? null : () => _history('${w['period']}'),
-          ),
+      MatchdayVipPanel(
+        accentColor: PitchColors.goldBright,
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            HubIconBox(
+              Icons.local_fire_department_rounded,
+              color: PitchColors.goldBright,
+              size: 44,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Günlük seri · ${_status['playStreak'] ?? data['streak'] ?? 0} gün',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Son 30 gün · Geçmiş sonuçlar değiştirilemez, tekrar ödül verilmez.',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ...days.map((d) {
-        final result = rewardMap(rewardMap(d['results'])[widget.mode]);
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text('${d['day']}'),
-          leading: Icon(
-            d['status'] == 'completed'
-                ? Icons.check_circle_outline
-                : Icons.calendar_today_outlined,
+      ),
+      const SizedBox(height: 12),
+      if (_weekly)
+        for (final w in _rows(data['weeks']))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: dark
+                  ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                  : p.surface.withValues(alpha: 0.96),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                title: Text(
+                  '${w['period']} haftası',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  '${rewardMap(w['result'])['medal'] ?? 'Oynanıyor'}',
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+                onTap: _busy || _offline
+                    ? null
+                    : () => _history('${w['period']}'),
+              ),
+            ),
           ),
-          subtitle: Text(
-            result.isNotEmpty
-                ? '${result['medal']} · ${result['solved']} doğru'
-                : d['status'] == 'missed'
-                ? 'Oynanmadı'
-                : 'Günlük ilerleme kayıtlı',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _weekly || _busy || _offline
-              ? null
-              : () => _history('${d['day']}'),
-        );
-      }),
+      for (final d in days)
+        Builder(
+          builder: (_) {
+            final result = rewardMap(rewardMap(d['results'])[widget.mode]);
+            final done = d['status'] == 'completed';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: dark
+                    ? const Color(0xFF10202A).withValues(alpha: 0.88)
+                    : p.surface.withValues(alpha: 0.96),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: done
+                        ? p.success.withValues(alpha: dark ? 0.42 : 0.32)
+                        : (dark
+                              ? Colors.white.withValues(alpha: 0.12)
+                              : p.border),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  title: Text(
+                    '${d['day']}',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  leading: Icon(
+                    done
+                        ? Icons.check_circle_rounded
+                        : Icons.calendar_today_outlined,
+                    color: done ? p.success : p.muted,
+                  ),
+                  subtitle: Text(
+                    result.isNotEmpty
+                        ? '${result['medal']} · ${result['solved']} doğru'
+                        : d['status'] == 'missed'
+                        ? 'Oynanmadı'
+                        : 'Günlük ilerleme kayıtlı',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: p.muted),
+                  ),
+                  trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+                  onTap: _weekly || _busy || _offline
+                      ? null
+                      : () => _history('${d['day']}'),
+                ),
+              ),
+            );
+          },
+        ),
+      const SizedBox(height: 4),
       TextButton(
         onPressed: () => setState(() => _records = false),
         child: const Text('Oyuna dön'),

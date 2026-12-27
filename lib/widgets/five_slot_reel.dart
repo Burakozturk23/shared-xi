@@ -118,36 +118,66 @@ class _FiveSlotReelState extends State<FiveSlotReel>
     const h = FiveSlotReel.rowHeight;
     final id = '${widget.clubs[i]['id']}';
     final dots = landed ? widget.marks[id] ?? const <Color>[] : const <Color>[];
+    final baseColor = dark
+        ? (landed
+              ? const Color(0xFF0F1D26).withValues(alpha: 0.92)
+              : const Color(0xFF132430).withValues(alpha: 0.90))
+        : (landed ? p.surface : p.raised);
+    final rowColor = dots.isNotEmpty
+        ? Color.alphaBlend(
+            dots.first.withValues(alpha: dark ? 0.14 : 0.08),
+            baseColor,
+          )
+        : baseColor;
+    final topSheenColor = dots.isNotEmpty
+        ? dots.first.withValues(alpha: dark ? 0.72 : 0.48)
+        : !landed
+        ? PitchColors.goldBright.withValues(alpha: dark ? 0.60 : 0.42)
+        : Colors.white.withValues(alpha: dark ? 0.14 : 0.08);
     return Container(
       key: ValueKey('five-reel-$i'),
       height: h,
       decoration: BoxDecoration(
-        color: dark
-            ? (landed
-                  ? const Color(0xFF0F1D26).withValues(alpha: 0.92)
-                  : const Color(0xFF132430).withValues(alpha: 0.90))
-            : (landed ? p.surface : p.raised),
+        color: rowColor,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: dots.isNotEmpty
-              ? dots.first.withValues(alpha: 0.72)
+              ? dots.first.withValues(alpha: 0.78)
               : landed
               ? (dark ? Colors.white.withValues(alpha: 0.12) : p.border)
-              : Arena.lime.withValues(alpha: 0.45),
-          width: dots.isNotEmpty ? 1.4 : 1.0,
+              : Arena.lime.withValues(alpha: 0.58),
+          width: dots.isNotEmpty ? 1.4 : (!landed ? 1.25 : 1.0),
         ),
-        boxShadow: dots.isNotEmpty
-            ? [
-                BoxShadow(
-                  color: dots.first.withValues(alpha: dark ? 0.18 : 0.08),
-                  blurRadius: 10,
-                ),
-              ]
-            : null,
+        boxShadow: [
+          BoxShadow(
+            color: dots.isNotEmpty
+                ? dots.first.withValues(alpha: dark ? 0.22 : 0.10)
+                : Colors.black.withValues(alpha: dark ? 0.24 : 0.05),
+            blurRadius: dots.isNotEmpty ? 12 : 6,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
+          Positioned(
+            left: 10,
+            right: 10,
+            top: 0,
+            height: 1.4,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.transparent,
+                    topSheenColor,
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
           Positioned(
             left: 0,
             right: 0,
@@ -175,6 +205,7 @@ class _FiveSlotReelState extends State<FiveSlotReel>
     required bool spinning,
   }) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final label = GridCriterionLabel.text(k);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -201,8 +232,20 @@ class _FiveSlotReelState extends State<FiveSlotReel>
           ),
           for (final c in dots)
             Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: Icon(Icons.check_circle_rounded, size: 18, color: c),
+              padding: const EdgeInsets.only(left: 5),
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.withValues(alpha: dark ? 0.22 : 0.14),
+                  border: Border.all(
+                    color: c.withValues(alpha: dark ? 0.85 : 0.72),
+                    width: 1.3,
+                  ),
+                ),
+                child: Icon(Icons.check_rounded, size: 15, color: c),
+              ),
             ),
         ],
       ),

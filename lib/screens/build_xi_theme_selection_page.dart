@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
-import '../services/warm_up.dart';
-import '../app/route_appearance.dart';
 
+import '../app/route_appearance.dart';
 import '../data/build_xi_formations.dart';
 import '../models/squad_challenge.dart';
-import '../widgets/hub_ui.dart';
 import '../services/profile_service.dart';
 import '../services/squad_challenge_progress_service.dart';
 import '../services/squad_challenge_service.dart';
+import '../services/warm_up.dart';
+import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/manager_ui.dart';
 import '../widgets/pitch_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'build_xi_formation_selection_page.dart';
 import 'build_xi_page.dart';
 import 'premium_page.dart';
@@ -56,7 +59,9 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
   @override
   void initState() {
     super.initState();
-    if (widget.gateway == null) WarmUp.functions(const ['startSquadChallenge', 'finishSquadChallenge']);
+    if (widget.gateway == null) {
+      WarmUp.functions(const ['startSquadChallenge', 'finishSquadChallenge']);
+    }
     _load();
   }
 
@@ -92,8 +97,9 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
     });
     try {
       final hub = await _gateway.load(_catalog!.version);
-      if (hub.version != _catalog!.version)
+      if (hub.version != _catalog!.version) {
         throw StateError('Görevler güncellendi. Uygulamanı güncelle.');
+      }
       if (mounted) setState(() => _hub = hub);
     } catch (e) {
       if (mounted) setState(() => _cloudError = managerError(e));
@@ -163,10 +169,11 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
   }
 
   void _toast(Object error) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(managerError(error))));
+    }
   }
 
   Future<void> _openRun(SquadRun run) async {
@@ -198,22 +205,25 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
         );
       }
       if (active != null) {
-        if (active.mission.id != mission.id)
+        if (active.mission.id != mission.id) {
           throw StateError('Önce açık görevine dön veya onu bırak.');
+        }
         await _openRun(active);
       } else {
         var spend = false;
         int? quotedPrice;
         if (!_hub!.premium && _hub!.freeRemaining == 0) {
-          if (_hub!.extraRemaining == 0)
+          if (_hub!.extraRemaining == 0) {
             throw StateError(
               'Bugünkü ek denemelerin bitti. Antrenman her zaman açık.',
             );
+          }
           final price = _priceOf(mission, _hub!);
-          if (_hub!.coins < price)
+          if (_hub!.coins < price) {
             throw StateError(
               'Link Coin’in yetersiz. Yeni ücretsiz haklar 00.00’da gelir.',
             );
+          }
           quotedPrice = price;
           spend =
               await showDialog<bool>(
@@ -341,64 +351,135 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Squad Challenge'),
-      bottom: TabBar(
-        controller: _tabs,
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        tabs: const [
-          Tab(text: 'Günün görevleri'),
-          Tab(text: 'Antrenman'),
-        ],
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ManagerVipScaffold(
+      variant: StadiumBackdropVariant.hub,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Squad Challenge'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight + 1.2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TabBar(
+                controller: _tabs,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                indicatorColor: p.accent,
+                indicatorWeight: 2.5,
+                labelColor: dark ? Colors.white : p.text,
+                unselectedLabelColor: p.muted,
+                labelStyle: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                dividerColor: Colors.transparent,
+                tabs: const [
+                  Tab(text: 'Günün görevleri'),
+                  Tab(text: 'Antrenman'),
+                ],
+              ),
+              const ManagerAppBarHairline(),
+            ],
+          ),
+        ),
       ),
-    ),
-    body: SafeArea(
-      top: false,
-      child: _loading || _error != null
-          ? ManagerMessage(
-              title: _error == null
-                  ? 'Görev tahtası hazırlanıyor'
-                  : 'Görev tahtası açılamadı',
-              message: _error ?? 'Temalar ve oyuncular yükleniyor.',
-              loading: _error == null,
-              onRetry: _error == null ? null : _load,
-            )
-          : TabBarView(controller: _tabs, children: [_daily(), _training()]),
-    ),
-  );
+      body: SafeArea(
+        top: false,
+        child: _loading || _error != null
+            ? ManagerMessage(
+                title: _error == null
+                    ? 'Görev tahtası hazırlanıyor'
+                    : 'Görev tahtası açılamadı',
+                message: _error ?? 'Temalar ve oyuncular yükleniyor.',
+                loading: _error == null,
+                onRetry: _error == null ? null : _load,
+              )
+            : TabBarView(controller: _tabs, children: [_daily(), _training()]),
+      ),
+    );
+  }
 
   Widget _daily() {
+    final p = PitchColors.of(context);
     final hub = _hub;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
         key: const PageStorageKey<String>('squad-daily-list'),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
-          Text(
-            'Bilgini kadroya dönüştür.',
-            style: Theme.of(context).textTheme.headlineMedium,
+          HubHeroCard(
+            accent: p.gold,
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ArenaJeEmblemBadge(
+                  assetPath: kArenaJeModeSquadChallengeAsset,
+                  size: 56,
+                  accent: p.gold,
+                  fallback: HubIconBox(
+                    Icons.groups_rounded,
+                    size: 52,
+                    color: p.gold,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Bilgini kadroya dönüştür.',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Her gün 3 görev. Hedefleri tamamla, Link Coinlerini koleksiyonunda kullan.',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(color: p.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          const Text(
-            'Her gün 3 görev. Hedefleri tamamla, Link Coinlerini koleksiyonunda kullan.',
-          ),
-          const SizedBox(height: 18),
-          if (_cloudLoading) const LinearProgressIndicator(),
+          const SizedBox(height: 16),
+          if (_cloudLoading) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: const LinearProgressIndicator(minHeight: 4),
+            ),
+            const SizedBox(height: 14),
+          ],
           if (_gateway.userId == null) ...[
-            PitchPanel(
+            MatchdayVipPanel(
+              accentColor: p.accent,
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     'Coinlerin hesabında kalsın.',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  const Text(
+                  const SizedBox(height: 8),
+                  Text(
                     'Günlük 3 ücretsiz deneme ve Link Coin görevleri için hesabını bağla. Antrenman için giriş gerekmez.',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: p.muted),
                   ),
                   const SizedBox(height: 14),
                   PitchAction(
@@ -410,7 +491,9 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
               ),
             ),
           ] else if (_cloudError != null) ...[
-            PitchPanel(
+            MatchdayVipPanel(
+              accentColor: p.error,
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -440,23 +523,52 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            const Text(
+            const SizedBox(height: 10),
+            Text(
               'Görevler ve ücretsiz haklar Türkiye saatiyle 00.00’da yenilenir. Her görevin Link Coin ödülü bir kez alınır.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: p.muted),
             ),
             if (hub.active != null) ...[
               const SizedBox(height: 16),
-              PitchPanel(
+              MatchdayVipPanel(
+                accentColor: p.accent,
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Yarım kalan kadron',
-                      style: Theme.of(context).textTheme.titleMedium,
+                    Row(
+                      children: [
+                        HubIconBox(
+                          Icons.play_circle_outline_rounded,
+                          color: p.accent,
+                          size: 38,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Yarım kalan kadron',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _catalog!
+                                    .themes[hub.active!.mission.themeId]!
+                                    .name,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: p.accent),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(_catalog!.themes[hub.active!.mission.themeId]!.name),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     PitchAction(
                       label: 'Göreve devam et · Ücretsiz',
                       onPressed: _busy
@@ -477,22 +589,32 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
               const SizedBox(height: 12),
             ],
             if (!hub.premium) ...[
-              PitchPanel(
+              MatchdayVipPanel(
+                accentColor: PitchColors.goldBright,
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       'Daha fazla denemek ister misin?',
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Ücretsiz haklardan sonra görev ödülünün yarısı kadar Link Coinle ek deneme açabilirsin. '
                       'Bugün ${hub.extraRemaining} ek deneme kaldı. Premium ile deneme sınırı kalkar.',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: p.muted),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
+                    const SizedBox(height: 6),
+                    Text(
                       'Günlük Link Coin ödülü sınırı ve kadro koşulları herkes için aynıdır.',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: p.muted),
                     ),
                     const SizedBox(height: 12),
                     PitchAction(
@@ -505,25 +627,63 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
                 ),
               ),
             ] else
-              const ManagerTag('Premium · Sınırsız deneme', active: true),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ManagerTag(
+                  'Premium · Sınırsız deneme',
+                  active: true,
+                  color: PitchColors.goldBright,
+                ),
+              ),
             const SizedBox(height: 14),
-            PitchRow(
-              title: 'Coin mağazası',
-              subtitle: 'Kazandığın Link Coinlerle avatar koleksiyonunu büyüt',
-              icon: Icons.storefront_outlined,
+            MatchdayVipPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               onTap: _busy ? null : _store,
+              child: Row(
+                children: [
+                  HubIconBox(
+                    Icons.storefront_outlined,
+                    color: PitchColors.goldBright,
+                    size: 42,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Coin mağazası',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Kazandığın Link Coinlerle avatar koleksiyonunu büyüt',
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: p.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.muted),
+                ],
+              ),
             ),
           ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           PitchAction(
             label: 'Ücretsiz antrenmana geç',
             secondary: true,
             neutral: true,
             onPressed: () => _tabs.animateTo(1),
           ),
-          const SizedBox(height: 12),
-          const Text(
+          const SizedBox(height: 10),
+          Text(
             'Antrenmanda tüm temalar açık. İnternet, Link Coin veya deneme hakkı gerekmez.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: p.muted),
           ),
         ],
       ),
@@ -535,6 +695,9 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
       m.extraPrice > 0 ? m.extraPrice : hub.extraPrice;
 
   Widget _missionCard(SquadMission m, SquadHub hub) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final amber = hubAmber(context);
     final theme = _catalog!.themes[m.themeId]!;
     final price = _priceOf(m, hub);
     final blocked =
@@ -553,7 +716,14 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
         : blocked
         ? 'Yeni haklar 00.00’da'
         : 'Başla · $price Link Coin';
-    return PitchPanel(
+    final cardAccent = m.completed
+        ? p.success
+        : activeHere
+        ? p.accent
+        : PitchColors.goldBright;
+    return MatchdayVipPanel(
+      accentColor: cardAccent,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -565,13 +735,24 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
               ManagerTag(
                 m.completed ? 'Ödül alındı' : '+${m.reward} Link Coin',
                 active: true,
+                color: m.completed ? p.success : PitchColors.goldBright,
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(theme.name, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            theme.name,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+          ),
           const SizedBox(height: 6),
-          Text(theme.description),
+          Text(
+            theme.description,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: p.muted),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -588,18 +769,36 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
             ],
           ),
           if (m.twoStar > 0) ...[
-            const SizedBox(height: 10),
-            Text(
-              '★★ ${m.twoStar} bağ · +${m.starBonus[2] ?? 0} coin   '
-              '★★★ ${m.threeStar} bağ · +${m.starBonus[3] ?? 0} coin',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: hubAmber(context),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: amber.withValues(alpha: dark ? 0.12 : 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: amber.withValues(alpha: dark ? 0.34 : 0.24),
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Her kulüp en fazla ${m.clubLinkCap} bağ verir.',
-              style: Theme.of(context).textTheme.bodySmall,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '★★ ${m.twoStar} bağ · +${m.starBonus[2] ?? 0} coin   '
+                    '★★★ ${m.threeStar} bağ · +${m.starBonus[3] ?? 0} coin',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: amber,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Her kulüp en fazla ${m.clubLinkCap} bağ verir.',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: p.muted),
+                  ),
+                ],
+              ),
             ),
           ],
           const SizedBox(height: 14),
@@ -622,56 +821,154 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
     );
   }
 
-  Widget _training() => ListView(
-    key: const PageStorageKey<String>('squad-practice-list'),
-    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-    children: [
-      Text(
-        'Kendi 11’ini keşfet.',
-        style: Theme.of(context).textTheme.headlineMedium,
-      ),
-      const SizedBox(height: 10),
-      const Text(
-        '32 tema, 7 diziliş. İstediğin kadar dene; en iyi kadro puanın burada kalsın. Antrenman Link Coin kazandırmaz.',
-      ),
-      if (_legacy > 0) ...[
-        const SizedBox(height: 12),
-        Text(
-          'Önceki ilerlemen korundu: $_legacy temada başarın vardı. Artık tüm temalar antrenmana açık.',
-        ),
-      ],
-      const SizedBox(height: 16),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final (id, label) in [
-            ('leagues', 'Ligler'),
-            ('regions', 'Bölgeler'),
-            ('rivalries', 'Derbiler'),
-            ('special', 'Özel'),
-          ])
-            ChoiceChip(
-              label: Text(label),
-              selected: _category == id,
-              onSelected: (_) => setState(() => _category = id),
-            ),
-        ],
-      ),
-      const SizedBox(height: 16),
-      for (final t in _catalog!.themes.values.where(
-        (t) => t.category == _category,
-      ))
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: PitchRow(
-            title: t.name,
-            subtitle:
-                '${t.description}${_records[t.id] == null ? '' : '\nRekor: ${_records[t.id]} puan'}',
-            icon: Icons.groups_outlined,
-            onTap: _busy ? null : () => _practice(t),
+  IconData _categoryIcon(String category) => switch (category) {
+    'leagues' => Icons.emoji_events_outlined,
+    'regions' => Icons.public_rounded,
+    'rivalries' => Icons.local_fire_department_outlined,
+    _ => Icons.auto_awesome_outlined,
+  };
+
+  Color _categoryColor(String category, PitchColors p) => switch (category) {
+    'leagues' => p.accent,
+    'regions' => p.success,
+    'rivalries' => hubAmber(context),
+    _ => PitchColors.goldBright,
+  };
+
+  Widget _training() {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ListView(
+      key: const PageStorageKey<String>('squad-practice-list'),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        MatchdayVipPanel(
+          accentColor: p.accent,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Kendi 11’ini keşfet.',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '32 tema, 7 diziliş. İstediğin kadar dene; en iyi kadro puanın burada kalsın. Antrenman Link Coin kazandırmaz.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: p.muted),
+              ),
+              if (_legacy > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Önceki ilerlemen korundu: $_legacy temada başarın vardı. Artık tüm temalar antrenmana açık.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: p.accent),
+                ),
+              ],
+            ],
           ),
         ),
-    ],
-  );
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (id, label) in const [
+              ('leagues', 'Ligler'),
+              ('regions', 'Bölgeler'),
+              ('rivalries', 'Derbiler'),
+              ('special', 'Özel'),
+            ])
+              ChoiceChip(
+                label: Text(label),
+                selected: _category == id,
+                showCheckmark: false,
+                backgroundColor: dark
+                    ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                    : p.surface,
+                selectedColor: p.accent.withValues(alpha: dark ? 0.24 : 0.16),
+                side: BorderSide(
+                  color: _category == id
+                      ? p.accent.withValues(alpha: dark ? 0.85 : 0.72)
+                      : (dark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : p.border),
+                  width: _category == id ? 1.4 : 1.0,
+                ),
+                labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: _category == id
+                      ? (dark ? Colors.white : p.accent)
+                      : p.text,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                onSelected: (_) => setState(() => _category = id),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        for (final t in _catalog!.themes.values.where(
+          (t) => t.category == _category,
+        ))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _themeRow(t),
+          ),
+      ],
+    );
+  }
+
+  Widget _themeRow(SquadTheme t) {
+    final p = PitchColors.of(context);
+    final record = _records[t.id];
+    final tone = _categoryColor(t.category, p);
+    return MatchdayVipPanel(
+      accentColor: record != null ? PitchColors.goldBright : null,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      onTap: _busy ? null : () => _practice(t),
+      child: Row(
+        children: [
+          HubIconBox(_categoryIcon(t.category), color: tone, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.name,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  t.description,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: p.muted),
+                ),
+                if (record != null) ...[
+                  const SizedBox(height: 7),
+                  ManagerTag(
+                    'Rekor: $record puan',
+                    active: true,
+                    color: PitchColors.goldBright,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Icon(Icons.chevron_right_rounded, color: p.muted),
+        ],
+      ),
+    );
+  }
 }

@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import '../app/app_feedback.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -6,15 +5,17 @@ import 'package:flutter/services.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/warm_up.dart';
 import '../services/choice_service.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart';
 import '../widgets/higher_lower_board.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/player_portrait.dart';
-import '../widgets/pitch_ui.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/paid_hint_button.dart';
 import '../widgets/hint_panel.dart';
 import '../widgets/share_result.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../services/game_error.dart';
 import '../theme/ortak_saha_theme.dart';
 
@@ -91,9 +92,9 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
       themeId = run['bracketId'] ?? themeId;
       metricId = run['metricId'] ?? metricId;
       if (!hl) size = (run['size'] as num? ?? size).toInt();
-      if (tot)
+      if (tot) {
         category = '${run['type'] ?? category}';
-      else if (!hl) {
+      } else if (!hl) {
         type = '${run['type'] ?? type}';
         personalId = '${run['themeId'] ?? personalId}';
       }
@@ -101,22 +102,26 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     if (run.isEmpty &&
         !tot &&
         !hl &&
-        !metrics.any((m) => m['gatePassed'] == true))
+        !metrics.any((m) => m['gatePassed'] == true)) {
       type = 'personal';
+    }
     final available = themes.where((t) => t['type'] == category).toList();
-    if (!available.any((t) => t['id'] == themeId) && available.isNotEmpty)
+    if (!available.any((t) => t['id'] == themeId) && available.isNotEmpty) {
       themeId = '${available.first['id']}';
-    if (!metrics.any((m) => m['id'] == metricId) && metrics.isNotEmpty)
+    }
+    if (!metrics.any((m) => m['id'] == metricId) && metrics.isNotEmpty) {
       metricId =
           '${(metrics.where((m) => m['gatePassed'] == true).firstOrNull ?? metrics.first)['id']}';
+    }
   }
 
   Future<void> load({bool more = false}) async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         busy = true;
         error = null;
       });
+    }
     try {
       final result = await service.load(
         widget.mode,
@@ -200,11 +205,12 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
             'metricId': metricId,
         },
       }, prepare: true);
-      if (mounted)
+      if (mounted) {
         setState(() {
           data = result;
           configuring = false;
         });
+      }
     } catch (e) {
       if (mounted) setState(() => error = gameErrorMessage(e));
     } finally {
@@ -237,9 +243,109 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     if (confirmed == true && mounted) await action('finish');
   }
 
-  Widget panel(List<Widget> children) => Padding(
+  String get _modeAsset => tot
+      ? arenaJeModeAsset('this_or_that')
+      : hl
+      ? arenaJeModeAsset('higher_lower')
+      : arenaJeModeAsset('blind_ranking');
+
+  IconData get _modeIcon => tot
+      ? Icons.compare_arrows_rounded
+      : hl
+      ? Icons.swap_vert_rounded
+      : Icons.format_list_numbered_rounded;
+
+  Color get _modeAccent => tot
+      ? (Theme.of(context).brightness == Brightness.dark
+            ? PitchColors.goldBright
+            : hubAmber(context))
+      : accent;
+
+  Widget _modeHeroCard(String headingText, String bodyText) {
+    final text = Theme.of(context).textTheme;
+    final tone = _modeAccent;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: HubHeroCard(
+        accent: tone,
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ArenaJeEmblemBadge(
+              assetPath: _modeAsset,
+              accent: tone,
+              size: 56,
+              fallback: Icon(_modeIcon, color: tone, size: 28),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    headingText,
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (bodyText.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      bodyText,
+                      style: text.bodyMedium?.copyWith(color: palette.muted),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _vipAppBarAction({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    bool active = false,
+  }) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: active
+              ? accent.withValues(alpha: dark ? 0.22 : 0.14)
+              : (dark
+                    ? const Color(0xFF101E28).withValues(alpha: 0.86)
+                    : palette.surface.withValues(alpha: 0.92)),
+          border: Border.all(
+            color: active
+                ? accent.withValues(alpha: 0.65)
+                : (dark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : palette.border),
+          ),
+        ),
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          icon: Icon(icon, size: 20, color: active ? accent : palette.text),
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          padding: EdgeInsets.zero,
+        ),
+      ),
+    );
+  }
+
+  Widget panel(List<Widget> children, {Color? accentColor}) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
-    child: PitchPanel(
+    child: MatchdayVipPanel(
+      accentColor: accentColor,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -247,11 +353,16 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     ),
   );
   Widget heading(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Text(text, style: Theme.of(context).textTheme.headlineSmall),
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      text,
+      style: Theme.of(
+        context,
+      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+    ),
   );
   Widget note(String text) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
+    padding: const EdgeInsets.symmetric(vertical: 6),
     child: Text(
       text,
       style: Theme.of(
@@ -263,68 +374,132 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     String text,
     VoidCallback? onPressed, {
     bool secondary = false,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: secondary
-        ? OutlinedButton(
-            onPressed: busy ? null : onPressed,
-            child: Text(text, textAlign: TextAlign.center),
-          )
-        : FilledButton(
-            onPressed: busy ? null : onPressed,
-            child: Text(text, textAlign: TextAlign.center),
-          ),
-  );
+  }) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: SizedBox(
+        width: double.infinity,
+        child: secondary
+            ? OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  backgroundColor: dark
+                      ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+                      : palette.surface.withValues(alpha: 0.94),
+                  foregroundColor: palette.text,
+                  side: BorderSide(
+                    color: accent.withValues(alpha: dark ? 0.48 : 0.36),
+                    width: 1.2,
+                  ),
+                ),
+                onPressed: busy ? null : onPressed,
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              )
+            : FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  backgroundColor: dark ? Arena.lime : accent,
+                  foregroundColor: dark ? PitchColors.onAction : Colors.white,
+                  textStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                onPressed: busy ? null : onPressed,
+                child: Text(text, textAlign: TextAlign.center),
+              ),
+      ),
+    );
+  }
   Widget chips(
     List<(String, String)> items,
     String current,
     void Function(String) change,
-  ) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: items.map((item) {
-      final selected = current == item.$1;
-      // Button height follows the wrapped label, including accessibility scaling.
-      return Semantics(
-        selected: selected,
-        inMutuallyExclusiveGroup: true,
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            foregroundColor: selected ? accent : palette.text,
-            backgroundColor: selected ? palette.tint : palette.surface,
-            textStyle: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            side: BorderSide(color: selected ? accent : palette.border),
-          ),
-          onPressed: busy ? null : () => setState(() => change(item.$1)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selected) ...[
-                const Icon(Icons.check, size: 18),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  item.$2,
-                  softWrap: true,
-                  textAlign: TextAlign.center,
-                ),
+  ) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final activeTone = dark ? Arena.lime : accent;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: items.map((item) {
+        final selected = current == item.$1;
+        // Button height follows the wrapped label, including accessibility scaling.
+        return Semantics(
+          selected: selected,
+          inMutuallyExclusiveGroup: true,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              foregroundColor: selected ? activeTone : palette.text,
+              backgroundColor: selected
+                  ? (dark
+                        ? Color.alphaBlend(
+                            activeTone.withValues(alpha: 0.16),
+                            const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                          )
+                        : palette.tint)
+                  : (dark
+                        ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+                        : palette.surface),
+              textStyle: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
               ),
-            ],
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              side: BorderSide(
+                color: selected
+                    ? activeTone
+                    : (dark
+                          ? Colors.white.withValues(alpha: 0.14)
+                          : palette.border),
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+            onPressed: busy ? null : () => setState(() => change(item.$1)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selected) ...[
+                  Icon(Icons.check_rounded, size: 18, color: activeTone),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    item.$2,
+                    softWrap: true,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      );
-    }).toList(),
-  );
+        );
+      }).toList(),
+    );
+  }
 
   /// Fixed, short option sets; open-ended lists keep [chips].
   Widget segmented(
@@ -342,28 +517,38 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     ),
   );
   Widget rewards() => panel([
-    ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: const Text('Ödüller ve günlük haklar'),
-      children: [
-        note(
-          tot
-              ? '16 / 32 / 64 / 128 aday: 2 / 3 / 4 / 5 coin. İstanbul gününde en fazla 2 ödüllü turnuva; aynı tema ve boyut günde bir kez. Üst sınır 10 coin + 20 XP.'
-              : hl
-              ? '5 / 10 / 20 seri: 1 / 2 / 3 coin. Aynı kriterde yalnızca yeni eşiğin farkı ödenir. İstanbul gününde toplam en fazla 6 coin + 12 XP.'
-              : '5 / 10 oyuncu: 2 / 3 coin. UTC gününde (Türkiye saatiyle 03:00’te yenilenir) ilk 2 tam liste ödüllü; bunlardan en fazla biri kişisel liste olabilir. Üst sınır 6 coin + 12 XP.',
+    Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        iconColor: accent,
+        collapsedIconColor: palette.muted,
+        title: Text(
+          'Ödüller ve günlük haklar',
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
         ),
-        note(
-          tot
-              ? 'İlk şampiyon, oyuncu şampiyonu, kulüp şampiyonu ve 4 farklı tema: birer kez 2 coin + 4 XP. Bir turnuva bitirme günlük görevi: ortak görev sınırı içinde 2 coin + 4 XP.'
-              : hl
-              ? 'İlk 5 / 10 / 20 seri ve 3 farklı kriterde 5 seri (üçten az kriter açıksa hepsinde): sırasıyla 1 / 2 / 2 / 3 coin, iki katı XP. Her koşuda bir joker. Başarımlar hesap başına bir kez.'
-              : 'İlk liste 1; ilk 10’lu liste 2; 10’lu listede 80+ ya da kusursuz 5’li liste 2; kusursuz 10’lu liste 3; ilk kişisel liste 1; üç istatistik kriteri (üçten az açıksa hepsi) 2 coin. İki katı XP. Her başarım bir kez. Her listede değerleri birbirine yakın en az bir çift bulunur.',
-        ),
-        note(
-          'Ödüller bağlı hesap ve sunucu doğrulaması gerektirir. Misafir oyunları sonradan ödüle çevrilmez.',
-        ),
-      ],
+        children: [
+          note(
+            tot
+                ? '16 / 32 / 64 / 128 aday: 2 / 3 / 4 / 5 coin. İstanbul gününde en fazla 2 ödüllü turnuva; aynı tema ve boyut günde bir kez. Üst sınır 10 coin + 20 XP.'
+                : hl
+                ? '5 / 10 / 20 seri: 1 / 2 / 3 coin. Aynı kriterde yalnızca yeni eşiğin farkı ödenir. İstanbul gününde toplam en fazla 6 coin + 12 XP.'
+                : '5 / 10 oyuncu: 2 / 3 coin. UTC gününde (Türkiye saatiyle 03:00’te yenilenir) ilk 2 tam liste ödüllü; bunlardan en fazla biri kişisel liste olabilir. Üst sınır 6 coin + 12 XP.',
+          ),
+          note(
+            tot
+                ? 'İlk şampiyon, oyuncu şampiyonu, kulüp şampiyonu ve 4 farklı tema: birer kez 2 coin + 4 XP. Bir turnuva bitirme günlük görevi: ortak görev sınırı içinde 2 coin + 4 XP.'
+                : hl
+                ? 'İlk 5 / 10 / 20 seri ve 3 farklı kriterde 5 seri (üçten az kriter açıksa hepsinde): sırasıyla 1 / 2 / 2 / 3 coin, iki katı XP. Her koşuda bir joker. Başarımlar hesap başına bir kez.'
+                : 'İlk liste 1; ilk 10’lu liste 2; 10’lu listede 80+ ya da kusursuz 5’li liste 2; kusursuz 10’lu liste 3; ilk kişisel liste 1; üç istatistik kriteri (üçten az açıksa hepsi) 2 coin. İki katı XP. Her başarım bir kez. Her listede değerleri birbirine yakın en az bir çift bulunur.',
+          ),
+          note(
+            'Ödüller bağlı hesap ve sunucu doğrulaması gerektirir. Misafir oyunları sonradan ödüle çevrilmez.',
+          ),
+        ],
+      ),
     ),
     note(
       'Bugün: ${rewardMap(data['daily'])['coins'] ?? 0} coin · ${data['dayZone'] ?? (tot || hl ? 'Europe/Istanbul' : 'UTC')}',
@@ -372,6 +557,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
       note('Ödüller bu sürümde henüz açılmadı.'),
   ]);
   Widget setup() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final theme =
         themes.where((t) => t['id'] == themeId).firstOrNull ??
         <String, dynamic>{};
@@ -391,24 +577,28 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _modeHeroCard(
+          tot
+              ? 'Favorini şampiyon yap'
+              : hl
+              ? 'Hangi istatistikte kapışalım?'
+              : 'Yerini seç. Kararını kilitle.',
+          tot
+              ? 'Doğru cevap yok. İki adaydan favorini seç; tek şampiyona ulaş.'
+              : hl
+              ? 'İki oyuncu karşılaşır: gizli değer, gösterilenden çok mu az mı? Bir joker hakkın var, ikinci yanlış seriyi bitirir. Süre sınırı yok.'
+              : 'Oyuncular birer birer açılır. Boş bir sıra seçip onayla. Kilitlenen sıra değişmez.',
+        ),
         panel([
-          heading(
-            tot
-                ? 'Favorini şampiyon yap'
-                : hl
-                ? 'Hangi istatistikte kapışalım?'
-                : 'Yerini seç. Kararını kilitle.',
-          ),
-          note(
-            tot
-                ? 'Doğru cevap yok. İki adaydan favorini seç; tek şampiyona ulaş.'
-                : hl
-                ? 'İki oyuncu karşılaşır: gizli değer, gösterilenden çok mu az mı? Bir joker hakkın var, ikinci yanlış seriyi bitirir. Süre sınırı yok.'
-                : 'Oyuncular birer birer açılır. Boş bir sıra seçip onayla. Kilitlenen sıra değişmez.',
-          ),
           if (hl && !metrics.any((m) => m['gatePassed'] == true))
-            note(
-              'İstatistikler incelemede. Doğrulanmış bir karşılaştırma havuzu yayımlandığında bu oyun açılacak. Enerji harcanmaz.',
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ArenaNote(
+                icon: Icons.hourglass_bottom_rounded,
+                color: hubAmber(context),
+                text:
+                    'İstatistikler incelemede. Doğrulanmış bir karşılaştırma havuzu yayımlandığında bu oyun açılacak. Enerji harcanmaz.',
+              ),
             ),
           if (tot) ...[
             segmented(
@@ -421,23 +611,108 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                 size = 16;
               },
             ),
-            ...themes
-                .where((t) => t['type'] == category)
-                .map(
-                  (t) => RadioListTile<String>(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('${t['title']}'),
-                    subtitle: Text('${t['candidateCount']} aday'),
-                    value: '${t['id']}',
-                    groupValue: themeId,
-                    onChanged: busy
-                        ? null
-                        : (v) => setState(() {
-                            themeId = v;
-                            size = 16;
-                          }),
-                  ),
-                ),
+            const SizedBox(height: 6),
+            for (final t in themes.where((t) => t['type'] == category))
+              Builder(
+                builder: (context) {
+                  final id = '${t['id']}';
+                  final selected = themeId == id;
+                  final tone = _modeAccent;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Semantics(
+                      selected: selected,
+                      inMutuallyExclusiveGroup: true,
+                      button: true,
+                      child: Material(
+                        color: selected
+                            ? (dark
+                                  ? Color.alphaBlend(
+                                      tone.withValues(alpha: 0.16),
+                                      const Color(0xFF0E1A22).withValues(
+                                        alpha: 0.92,
+                                      ),
+                                    )
+                                  : tone.withValues(alpha: 0.10))
+                            : (dark
+                                  ? const Color(0xFF0E1A22).withValues(
+                                      alpha: 0.84,
+                                    )
+                                  : palette.surface),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: selected
+                                ? tone
+                                : (dark
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : palette.border),
+                            width: selected ? 1.5 : 1,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: busy
+                              ? null
+                              : () => setState(() {
+                                  themeId = id;
+                                  size = 16;
+                                }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  selected
+                                      ? Icons.radio_button_checked_rounded
+                                      : Icons.radio_button_unchecked_rounded,
+                                  size: 20,
+                                  color: selected ? tone : palette.muted,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${t['title']}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${t['candidateCount']} aday',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(color: palette.muted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (selected)
+                                  Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                    color: tone,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             segmented(
               'Turnuva boyutu',
               formats
@@ -447,8 +722,14 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
               (v) => size = int.parse(v),
             ),
             if (!approved)
-              note(
-                'Ödülsüz deneme: Bu temanın sezon bilgileri ve kısa listeleri inceleme bekliyor. Enerji harcanmaz; doğrulanmamış istatistikler gösterilmez.',
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: ArenaNote(
+                  icon: Icons.science_outlined,
+                  color: hubAmber(context),
+                  text:
+                      'Ödülsüz deneme: Bu temanın sezon bilgileri ve kısa listeleri inceleme bekliyor. Enerji harcanmaz; doğrulanmamış istatistikler gösterilmez.',
+                ),
               ),
           ],
           if (!tot && !hl) ...[
@@ -483,24 +764,30 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
           if (hl || !tot && type == 'objective') ...[
             ...metricPicker(),
             if (metrics.any((m) => m['gatePassed'] != true))
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                leading: const Icon(Icons.lock_outline),
-                title: Text(
-                  'İncelemedeki ölçütler (${metrics.where((m) => m['gatePassed'] != true).length})',
-                ),
-                children: metrics
-                    .where((m) => m['gatePassed'] != true)
-                    .map(
-                      (m) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text('${m['label'] ?? m['id']}'),
-                        subtitle: Text(
-                          '${m['reason'] ?? 'Kaynak doğrulaması bekleniyor.'}',
+              Theme(
+                data: Theme.of(
+                  context,
+                ).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  leading: Icon(Icons.lock_outline, color: palette.muted),
+                  title: Text(
+                    'İncelemedeki ölçütler (${metrics.where((m) => m['gatePassed'] != true).length})',
+                  ),
+                  children: metrics
+                      .where((m) => m['gatePassed'] != true)
+                      .map(
+                        (m) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text('${m['label'] ?? m['id']}'),
+                          subtitle: Text(
+                            '${m['reason'] ?? 'Kaynak doğrulaması bekleniyor.'}',
+                          ),
                         ),
-                      ),
-                    )
-                    .toList(),
+                      )
+                      .toList(),
+                ),
               ),
           ],
           if (!tot &&
@@ -591,43 +878,153 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     Map<String, dynamic> p, {
     String? caption,
     bool compact = false,
+    Color? ringColor,
   }) {
     final id = int.tryParse('${p['playerId'] ?? ''}');
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tone = ringColor ?? accent;
+    final facts = (p['verifiedFacts'] as List? ?? [])
+        .map((f) => '$f'.trim())
+        .where((f) => f.isNotEmpty)
+        .toList();
+    final metaLine = [
+      p['country'],
+      p['position'],
+    ].where((x) => x != null && '$x'.trim().isNotEmpty).join(' · ');
     return Column(
       children: [
         if (!compact) ...[
-          PlayerPortrait(
-            playerId: id ?? -1,
-            size: 72,
-            fallback: Icon(
-              p['type'] == 'club'
-                  ? Icons.shield_outlined
-                  : Icons.person_outline,
-              size: 48,
-              color: accent,
+          if (p['type'] == 'club')
+            Container(
+              width: 74,
+              height: 74,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dark
+                    ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+                    : palette.raised,
+                border: Border.all(
+                  color: tone.withValues(alpha: dark ? 0.65 : 0.45),
+                  width: 2,
+                ),
+                boxShadow: dark
+                    ? [
+                        BoxShadow(
+                          color: tone.withValues(alpha: 0.24),
+                          blurRadius: 14,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: CriterionMark(
+                ArenaCriterion({'label': '${p['name'] ?? ''}', 'type': 'club'}),
+                size: 54,
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: tone.withValues(alpha: dark ? 0.72 : 0.48),
+                  width: 2,
+                ),
+                boxShadow: dark
+                    ? [
+                        BoxShadow(
+                          color: tone.withValues(alpha: 0.22),
+                          blurRadius: 12,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: PlayerPortrait(
+                playerId: id ?? -1,
+                size: 72,
+                fallback: Icon(Icons.person_outline, size: 44, color: tone),
+              ),
             ),
-          ),
           const SizedBox(height: 10),
         ],
         Text(
           '${p['name'] ?? 'Aday'}',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: compact ? 16 : 22,
-            fontWeight: FontWeight.w700,
+            fontSize: compact ? 16 : 21,
+            fontWeight: FontWeight.w800,
             fontFamily: 'Satoshi',
           ),
         ),
-        if (p['seasonKey'] != null) note('${p['seasonKey']}'),
-        if (p['badge'] != null && p['badge'] != '') note('${p['badge']}'),
-        if (p['country'] != null || p['position'] != null)
-          note(
-            [
-              p['country'],
-              p['position'],
-            ].where((x) => x != null && x != '').join(' · '),
+        if (p['seasonKey'] != null ||
+            (p['badge'] != null && p['badge'] != '')) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (p['seasonKey'] != null)
+                HubPill(
+                  '${p['seasonKey']}',
+                  color: tone,
+                  background: tone.withValues(alpha: 0.14),
+                ),
+              if (p['badge'] != null && p['badge'] != '')
+                HubPill(
+                  '${p['badge']}',
+                  color: palette.muted,
+                  background: palette.raised,
+                ),
+            ],
           ),
-        ...((p['verifiedFacts'] as List? ?? []).map((f) => note('$f'))),
+        ],
+        if (metaLine.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            metaLine,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: palette.muted),
+          ),
+        ],
+        if (facts.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final f in facts)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? const Color(0xFF12232D).withValues(alpha: 0.84)
+                        : palette.raised,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.10)
+                          : palette.border,
+                    ),
+                  ),
+                  child: Text(
+                    f,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: palette.text),
+                  ),
+                ),
+            ],
+          ),
+        ],
         if (caption != null) note(caption),
       ],
     );
@@ -635,22 +1032,69 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
 
   Widget tree(Map<String, dynamic> r) {
     final candidates = rewardMap(r['candidates']);
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: const Text('Turnuva ağacı'),
-      children: rows(r['history'])
-          .map(
-            (e) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                '${e['matchNumber']}. ${rewardMap(candidates[e['winnerId']])['name']}',
-              ),
-              subtitle: Text(
-                '${rewardMap(candidates[e['leftId']])['name']} × ${rewardMap(candidates[e['rightId']])['name']}',
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
+    final history = rows(r['history']);
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        iconColor: accent,
+        collapsedIconColor: palette.muted,
+        title: Text(
+          'Turnuva ağacı',
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        children: [
+          for (final e in history)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+                      : palette.raised,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: dark
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : palette.border,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.emoji_events_rounded, size: 18, color: gold),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${e['matchNumber']}. ${rewardMap(candidates[e['winnerId']])['name']}',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${rewardMap(candidates[e['leftId']])['name']} × ${rewardMap(candidates[e['rightId']])['name']}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: palette.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          )
-          .toList(),
+        ],
+      ),
     );
   }
 
@@ -659,38 +1103,121 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     final count = rows(run['history']).length;
     final total = (run['size'] as num? ?? 16).toInt() - 1;
     final round = run['roundSize'];
-    return panel([
-      heading(
-        round == 2
-            ? 'Final'
-            : round == 4
-            ? 'Yarı final'
-            : round == 8
-            ? 'Çeyrek final'
-            : 'Son $round',
-      ),
-      note('Seçim ${count + 1} / $total'),
-      LinearProgressIndicator(
-        value: count / total,
-        color: accent,
-        backgroundColor: palette.raised,
-      ),
-      const SizedBox(height: 16),
-      for (final side in ['leftId', 'rightId']) ...[
-        person(rewardMap(candidates[run[side]])),
-        button(
-          'Seç: ${rewardMap(candidates[run[side]])['name']}',
-          () => action('choose', {'candidateId': run[side]}),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
+    final roundLabel = round == 2
+        ? 'Final'
+        : round == 4
+        ? 'Yarı final'
+        : round == 8
+        ? 'Çeyrek final'
+        : 'Son $round';
+    Widget duelCard(String side, Color tone) {
+      final candidate = rewardMap(candidates[run[side]]);
+      return MatchdayVipPanel(
+        accentColor: tone,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            person(candidate, ringColor: tone),
+            const SizedBox(height: 12),
+            button(
+              'Seç: ${candidate['name']}',
+              () => action('choose', {'candidateId': run[side]}),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        panel([
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Text(
+                roundLabel,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              HubPill(
+                'Seçim ${count + 1} / $total',
+                color: gold,
+                background: gold.withValues(alpha: 0.14),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          LinearProgressIndicator(
+            value: total > 0 ? (count / total).clamp(0.0, 1.0) : 0.0,
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+            color: dark ? Arena.lime : accent,
+            backgroundColor: dark
+                ? Colors.white.withValues(alpha: 0.12)
+                : palette.raised,
+          ),
+        ]),
+        duelCard('leftId', accent),
+        SizedBox(
+          height: 44,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              const ManagerAppBarHairline(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0xFF0E1A22).withValues(alpha: 0.94)
+                      : palette.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: gold.withValues(alpha: dark ? 0.72 : 0.55),
+                    width: 1.2,
+                  ),
+                  boxShadow: dark
+                      ? [
+                          BoxShadow(
+                            color: gold.withValues(alpha: 0.24),
+                            blurRadius: 10,
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  'VS',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: gold,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        duelCard('rightId', gold),
+        const SizedBox(height: 12),
+        button(
+          'Son seçimi geri al',
+          count > 0 ? () => action('undo') : null,
+          secondary: true,
+        ),
+        const SizedBox(height: 6),
+        panel([tree(run)]),
       ],
-      button(
-        'Son seçimi geri al',
-        count > 0 ? () => action('undo') : null,
-        secondary: true,
-      ),
-      tree(run),
-    ]);
+    );
   }
 
   String number(dynamic n, [String? metric]) {
@@ -728,16 +1255,21 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
       if (m['scopeLabel'] != null ||
           m['poolLabel'] != null ||
           (m['sources'] is List && (m['sources'] as List).isNotEmpty))
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: const Text('Kapsam ve kaynak'),
-          children: [
-            if (m['scopeLabel'] != null) note('${m['scopeLabel']}'),
-            if (m['poolLabel'] != null) note('${m['poolLabel']}'),
-            if (m['edition'] != null) note('${m['edition']}'),
-            for (final source in m['sources'] as List? ?? const [])
-              SelectableText('$source'),
-          ],
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            iconColor: accent,
+            collapsedIconColor: palette.muted,
+            title: const Text('Kapsam ve kaynak'),
+            children: [
+              if (m['scopeLabel'] != null) note('${m['scopeLabel']}'),
+              if (m['poolLabel'] != null) note('${m['poolLabel']}'),
+              if (m['edition'] != null) note('${m['edition']}'),
+              for (final source in m['sources'] as List? ?? const [])
+                SelectableText('$source'),
+            ],
+          ),
         ),
     ];
   }
@@ -781,15 +1313,17 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
               await service.watchHint(r, 'boost_basic');
               if (mounted) await load();
             } catch (e) {
-              if (mounted)
+              if (mounted) {
                 setState(() {
                   error = gameErrorMessage(e);
                 });
+              }
             } finally {
-              if (mounted)
+              if (mounted) {
                 setState(() {
                   busy = false;
                 });
+              }
             }
           },
         ),
@@ -914,9 +1448,17 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     );
   }
 
+  Color _medalColor(int rank, bool dark) => switch (rank) {
+    1 => dark ? PitchColors.goldBright : hubAmber(context),
+    2 => dark ? const Color(0xFFC8D5E0) : const Color(0xFF6B7B88),
+    3 => dark ? const Color(0xFFCD8B52) : const Color(0xFF9A5B25),
+    _ => palette.muted,
+  };
+
   Widget ranking(Map<String, dynamic> r, {bool result = false}) {
     final placements = rows(r['placements']);
     final count = (r['size'] as num? ?? 5).toInt();
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return panel([
       heading(
         result
@@ -941,42 +1483,103 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
           builder: (context) {
             final p = placements.where((p) => p['slot'] == slot).firstOrNull;
             final chosen = previewSlot == slot && !result;
+            final rank = slot + 1;
+            final isTopThree = rank <= 3;
+            final medalTone = _medalColor(rank, dark);
+            final fill = chosen
+                ? (dark
+                      ? Color.alphaBlend(
+                          Arena.lime.withValues(alpha: 0.16),
+                          const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                        )
+                      : palette.limeTint)
+                : p != null
+                ? (dark
+                      ? Color.alphaBlend(
+                          accent.withValues(alpha: 0.14),
+                          const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                        )
+                      : palette.tint)
+                : (dark
+                      ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+                      : palette.surface);
+            final borderColor = chosen
+                ? Arena.lime
+                : p != null
+                ? accent.withValues(alpha: dark ? 0.62 : 0.48)
+                : isTopThree
+                ? medalTone.withValues(alpha: dark ? 0.42 : 0.30)
+                : (dark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : palette.border);
+            final slotText =
+                '${slot + 1}. ${p == null ? 'Boş sıra' : rewardMap(p['player'])['name']}'
+                '${result && r['completed'] == true && r['type'] == 'objective' && p != null ? ' · ${number(rewardMap(r['values'])[p['candidateId']], '${r['metricId']}')}' : ''}';
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 56),
-                  alignment: Alignment.centerLeft,
-                  backgroundColor: chosen
-                      ? palette.limeTint
-                      : p != null
-                      ? palette.tint
-                      : null,
-                  side: BorderSide(
-                    color: chosen
-                        ? Arena.lime
-                        : p != null
-                        ? palette.accent.withValues(alpha: .5)
-                        : palette.border,
-                    width: chosen ? 1.6 : 1,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 56),
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      backgroundColor: fill,
+                      disabledBackgroundColor: fill,
+                      side: BorderSide(
+                        color: borderColor,
+                        width: chosen ? 1.8 : 1.15,
+                      ),
+                    ),
+                    onPressed:
+                        result || p != null || busy || data['offline'] == true
+                        ? null
+                        : () => setState(() => previewSlot = slot),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isTopThree
+                              ? Icons.emoji_events_rounded
+                              : (p != null
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.format_list_numbered_rounded),
+                          size: 20,
+                          color: chosen
+                              ? (dark ? Arena.lime : palette.limeInk)
+                              : isTopThree
+                              ? medalTone
+                              : (p != null ? accent : palette.muted),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            slotText,
+                            style: TextStyle(
+                              fontWeight: p != null || chosen
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: p == null && !chosen
+                                  ? palette.muted
+                                  : palette.text,
+                            ),
+                          ),
+                        ),
+                        if (chosen)
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 14,
+                            color: dark ? Arena.lime : palette.limeInk,
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                onPressed:
-                    result || p != null || busy || data['offline'] == true
-                    ? null
-                    : () => setState(() => previewSlot = slot),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    '${slot + 1}. ${p == null ? 'Boş sıra' : rewardMap(p['player'])['name']}'
-                    '${result && r['completed'] == true && r['type'] == 'objective' && p != null ? ' · ${number(rewardMap(r['values'])[p['candidateId']], '${r['metricId']}')}' : ''}',
-                    style: TextStyle(color: p == null ? null : palette.text),
-                  ),
-                ),
-              ),
                   if (chosen) ...[
                     button(
                       '${slot + 1}. sıraya yerleştir',
@@ -999,36 +1602,82 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
           },
         ),
       if (result && r['completed'] == true && r['type'] == 'objective')
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: const Text('Doğru sıralama'),
-          children: [
-            ...(() {
-              final values = rewardMap(r['values']);
-              final ordered = [...placements]
-                ..sort(
-                  (a, b) => (values[b['candidateId']] as num).compareTo(
-                    values[a['candidateId']] as num,
-                  ),
-                );
-              return ordered.map((p) {
-                final value = values[p['candidateId']] as num;
-                final rank =
-                    ordered
-                        .where((x) => (values[x['candidateId']] as num) > value)
-                        .length +
-                    1;
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('$rank. ${rewardMap(p['player'])['name']}'),
-                  subtitle: Text(number(value, '${r['metricId']}')),
-                );
-              });
-            })(),
-            note(
-              'Eşit değerler aynı sırayı paylaşır; eşit çiftler puan hesabına katılmaz.',
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            iconColor: accent,
+            collapsedIconColor: palette.muted,
+            title: Text(
+              'Doğru sıralama',
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
-          ],
+            children: [
+              ...(() {
+                final values = rewardMap(r['values']);
+                final ordered = [...placements]
+                  ..sort(
+                    (a, b) => (values[b['candidateId']] as num).compareTo(
+                      values[a['candidateId']] as num,
+                    ),
+                  );
+                return ordered.asMap().entries.map((entry) {
+                  final p = entry.value;
+                  final value = values[p['candidateId']] as num;
+                  final rank =
+                      ordered
+                          .where(
+                            (x) => (values[x['candidateId']] as num) > value,
+                          )
+                          .length +
+                      1;
+                  final tone = _medalColor(rank, dark);
+                  return Column(
+                    children: [
+                      if (entry.key > 0)
+                        Divider(
+                          height: 1,
+                          color: dark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : palette.border,
+                        ),
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          rank <= 3
+                              ? Icons.emoji_events_rounded
+                              : Icons.circle_outlined,
+                          size: rank <= 3 ? 20 : 14,
+                          color: tone,
+                        ),
+                        title: Text(
+                          '$rank. ${rewardMap(p['player'])['name']}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        trailing: Text(
+                          number(value, '${r['metricId']}'),
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: rank <= 3 ? tone : accent,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                        ),
+                      ),
+                    ],
+                  );
+                });
+              })(),
+              note(
+                'Eşit değerler aynı sırayı paylaşır; eşit çiftler puan hesabına katılmaz.',
+              ),
+            ],
+          ),
         ),
     ]);
   }
@@ -1139,38 +1788,83 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
   /// champion and the three most picked champions.
   Widget communityPanel(Map<String, dynamic> c, Map<String, dynamic> r) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
     final champion = rewardMap(rewardMap(r['candidates'])[r['championId']]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('TOPLULUK', style: hubCaps(context)),
+        Text('TOPLULUK', style: hubCaps(context, color: gold)),
         const SizedBox(height: 6),
         Text(
           '${c['total']} turnuvanın %${c['championShare']}\'inde şampiyon ${champion['name'] ?? 'senin seçimin'}.',
-          style: Theme.of(context).textTheme.titleMedium,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 10),
-        for (final t in rows(c['top']))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Expanded(child: Text('${t['name']}')),
-                SizedBox(
-                  width: 110,
-                  child: LinearProgressIndicator(
-                    value: ((t['share'] as num? ?? 0) / 100).clamp(0.0, 1.0),
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(3),
-                    backgroundColor: p.raised,
-                    color: t['id'] == r['championId'] ? p.accent : p.muted,
-                  ),
+        const SizedBox(height: 12),
+        for (final t in rows(c['top'])) ...[
+          Builder(
+            builder: (context) {
+              final mine = t['id'] == r['championId'];
+              final barColor = mine ? gold : p.accent;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    if (mine) ...[
+                      Icon(Icons.emoji_events_rounded, size: 16, color: gold),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Text(
+                        '${t['name']}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: mine ? FontWeight.w800 : FontWeight.w600,
+                          color: mine ? p.text : p.muted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 100,
+                      child: LinearProgressIndicator(
+                        value: ((t['share'] as num? ?? 0) / 100).clamp(
+                          0.0,
+                          1.0,
+                        ),
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(4),
+                        backgroundColor: dark
+                            ? Colors.white.withValues(alpha: 0.10)
+                            : p.raised,
+                        color: barColor,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 42,
+                      child: Text(
+                        '%${t['share']}',
+                        textAlign: TextAlign.end,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: mine
+                                  ? FontWeight.w900
+                                  : FontWeight.w700,
+                              color: mine ? gold : p.muted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                SizedBox(width: 40, child: Text('%${t['share']}')),
-              ],
-            ),
+              );
+            },
           ),
+        ],
       ],
     );
   }
@@ -1179,6 +1873,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     try {
       final bytes = await choiceSharePng(r);
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -1196,14 +1891,15 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                     'linkball/share',
                   ).invokeMethod<void>('png', bytes);
                 } catch (_) {
-                  if (mounted)
-                    ScaffoldMessenger.of(this.context).showSnackBar(
+                  if (mounted) {
+                    messenger.showSnackBar(
                       const SnackBar(
                         content: Text(
                           'PNG paylaşımı bu cihazda kullanılamıyor.',
                         ),
                       ),
                     );
+                  }
                 }
               },
               child: const Text('Paylaş / kaydet'),
@@ -1224,18 +1920,29 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        heading('Koleksiyon ve rekorlar'),
-        note(
+        _modeHeroCard(
+          'Koleksiyon ve rekorlar',
           'Hesabına ait tamamlanan oyunlar. Her veri sürümünün rekoru ayrı tutulur.',
         ),
         ...best.map(
           (r) => panel([
             Text(
               '${metrics.where((m) => m['id'] == r['metricId']).firstOrNull?['label'] ?? r['metricId']}',
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: palette.muted),
             ),
-            heading('${r['best']} ${hl ? 'seri' : 'puan'}'),
+            const SizedBox(height: 4),
+            Text(
+              '${r['best']} ${hl ? 'seri' : 'puan'}',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w900,
+                color: _modeAccent,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
             note('${r['size'] ?? ''} · ${r['dataVersion']}'),
-          ]),
+          ], accentColor: _modeAccent),
         ),
         if (rewardMap(data['legacy']).isNotEmpty)
           panel([
@@ -1254,22 +1961,39 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
             ),
           ]),
         if (archive.isEmpty && best.isEmpty)
-          panel([note('Henüz tamamlanmış oyun yok.')]),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: ArenaNote(
+              icon: Icons.collections_bookmark_outlined,
+              color: palette.muted,
+              text: 'Henüz tamamlanmış oyun yok.',
+            ),
+          ),
         ...archive.map(
           (r) => panel([
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: Text(
-                tot
-                    ? '${themes.where((t) => t['id'] == r['bracketId']).firstOrNull?['title'] ?? 'Turnuva'}'
-                    : r['type'] == 'personal'
-                    ? 'Benim Sıralamam'
-                    : 'İstatistik Sıralaması',
+            Theme(
+              data: Theme.of(
+                context,
+              ).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                iconColor: accent,
+                collapsedIconColor: palette.muted,
+                title: Text(
+                  tot
+                      ? '${themes.where((t) => t['id'] == r['bracketId']).firstOrNull?['title'] ?? 'Turnuva'}'
+                      : r['type'] == 'personal'
+                      ? 'Benim Sıralamam'
+                      : 'İstatistik Sıralaması',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  '${r['size']} aday · ${choiceDate(r['completedAt'])}',
+                ),
+                children: [outcome(r, archive: true)],
               ),
-              subtitle: Text(
-                '${r['size']} aday · ${choiceDate(r['completedAt'])}',
-              ),
-              children: [outcome(r, archive: true)],
             ),
           ]),
         ),
@@ -1286,89 +2010,106 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title, maxLines: 3, softWrap: true),
-        toolbarHeight: MediaQuery.textScalerOf(context).scale(16) > 24
-            ? 144
-            : 64,
-        actions: [
-          IconButton(
-            tooltip: 'Koleksiyon',
-            onPressed: busy ? null : () => setState(() => records = !records),
-            icon: const Icon(Icons.collections_bookmark_outlined),
-          ),
-          IconButton(
-            tooltip: 'Yenile',
-            onPressed: busy ? null : load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: GameContent(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            if (busy) const LinearProgressIndicator(),
-            if (data.isEmpty) ...[
-              GameIntro(
-                icon: tot
-                    ? Icons.compare_arrows_rounded
-                    : hl
-                    ? Icons.swap_vert_rounded
-                    : Icons.format_list_numbered_rounded,
-                title: title,
-                message: tot
-                    ? 'Favorilerini seç ve şampiyonunu belirle.'
-                    : hl
-                    ? 'İstatistikleri karşılaştır ve serini büyüt.'
-                    : 'Oyuncuları gör, boş sıralara yerleştir.',
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (error != null)
-              GameErrorPanel(message: error!, onRetry: busy ? null : load),
-            if (data['notice'] != null) panel([note('${data['notice']}')]),
-            if (data.isNotEmpty)
-              if (records)
-                collection()
-              else if (configuring || run.isEmpty)
-                setup()
-              else if (run['finished'] == true)
-                outcome(run)
-              else if (run['phase'] == 'prepared')
-                panel([
-                  heading('Oyunun hazır'),
+    final inMatch =
+        !records && !configuring && run.isNotEmpty && run['finished'] != true;
+    return StadiumBackdrop(
+      variant: inMatch
+          ? StadiumBackdropVariant.match
+          : StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(title, maxLines: 3, softWrap: true),
+          toolbarHeight: MediaQuery.textScalerOf(context).scale(16) > 24
+              ? 144
+              : 64,
+          bottom: const ManagerAppBarHairline(),
+          actions: [
+            _vipAppBarAction(
+              tooltip: 'Koleksiyon',
+              icon: Icons.collections_bookmark_outlined,
+              active: records,
+              onPressed: busy ? null : () => setState(() => records = !records),
+            ),
+            _vipAppBarAction(
+              tooltip: 'Yenile',
+              icon: Icons.refresh_rounded,
+              onPressed: busy ? null : load,
+            ),
+            const SizedBox(width: 6),
+          ],
+        ),
+        body: GameContent(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              if (busy) const LinearProgressIndicator(minHeight: 2),
+              if (data.isEmpty)
+                _modeHeroCard(
+                  title,
+                  tot
+                      ? 'Favorilerini seç ve şampiyonunu belirle.'
+                      : hl
+                      ? 'İstatistikleri karşılaştır ve serini büyüt.'
+                      : 'Oyuncuları gör, boş sıralara yerleştir.',
+                ),
+              if (error != null)
+                GameErrorPanel(message: error!, onRetry: busy ? null : load),
+              if (data['notice'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: ArenaNote(
+                    icon: Icons.info_outline_rounded,
+                    color: hubAmber(context),
+                    text: '${data['notice']}',
+                  ),
+                ),
+              if (data.isNotEmpty)
+                if (records)
+                  collection()
+                else if (configuring || run.isEmpty)
+                  setup()
+                else if (run['finished'] == true)
+                  outcome(run)
+                else if (run['phase'] == 'prepared')
+                  panel([
+                    heading('Oyunun hazır'),
+                    note(
+                      'Başlatınca ${run['practice'] == true ? 0 : data['energyCost'] ?? 0} enerji kullanılır. Devam etmek ücretsizdir.',
+                    ),
+                    button(
+                      'Başlat',
+                      data['offline'] == true ? null : () => action('confirm'),
+                    ),
+                    button(
+                      'Vazgeç',
+                      data['offline'] == true ? null : () => action('cancel'),
+                      secondary: true,
+                    ),
+                  ], accentColor: _modeAccent)
+                else ...[
+                  if (tot)
+                    tournament()
+                  else if (hl)
+                    higher(run)
+                  else
+                    ranking(run),
                   note(
-                    'Başlatınca ${run['practice'] == true ? 0 : data['energyCost'] ?? 0} enerji kullanılır. Devam etmek ücretsizdir.',
+                    'Ekrandan çıkınca oyunun saklanır. Daha sonra aynı yerden devam edebilirsin.',
                   ),
                   button(
-                    'Başlat',
-                    data['offline'] == true ? null : () => action('confirm'),
-                  ),
-                  button(
-                    'Vazgeç',
-                    data['offline'] == true ? null : () => action('cancel'),
+                    'Oyunu sonlandır',
+                    !tot && data['offline'] == true ? null : finish,
                     secondary: true,
                   ),
-                ])
-              else ...[
-                if (tot)
-                  tournament()
-                else if (hl)
-                  higher(run)
-                else
-                  ranking(run),
-                note(
-                  'Ekrandan çıkınca oyunun saklanır. Daha sonra aynı yerden devam edebilirsin.',
-                ),
-                button(
-                  'Oyunu sonlandır',
-                  !tot && data['offline'] == true ? null : finish,
-                  secondary: true,
-                ),
-              ],
-          ],
+                ],
+            ],
+          ),
         ),
       ),
     );

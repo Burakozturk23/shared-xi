@@ -58,6 +58,23 @@ class _BotGameDetailPageState extends State<BotGameDetailPage> {
           elevation: 0,
           scrolledUnderElevation: 0,
           title: Text(game.entry.title),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    PitchColors.goldBright.withValues(
+                      alpha: dark ? 0.55 : 0.34,
+                    ),
+                    p.border.withValues(alpha: dark ? 0.65 : 0.85),
+                    p.accent.withValues(alpha: dark ? 0.55 : 0.34),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
         body: SafeArea(
           bottom: false,
@@ -173,27 +190,79 @@ class _BotGameDetailPageState extends State<BotGameDetailPage> {
                 ),
               ),
               const SizedBox(height: 12),
-              PitchPanel(
+              MatchdayVipPanel(
+                accentColor: PitchColors.goldBright,
+                borderRadius: 18,
+                padding: const EdgeInsets.all(16),
+                topHighlightColors: [
+                  Colors.transparent,
+                  PitchColors.goldBright.withValues(alpha: dark ? 0.70 : 0.40),
+                  Colors.white.withValues(alpha: dark ? 0.25 : 0.45),
+                  Colors.transparent,
+                ],
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Skor ve kazanma', style: type.titleSmall),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.emoji_events_outlined,
+                          size: 18,
+                          color: dark ? PitchColors.goldBright : p.gold,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Skor ve kazanma',
+                            style: type.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
-                    Text(game.scoring, style: type.bodySmall),
+                    Text(
+                      game.scoring,
+                      style: type.bodySmall?.copyWith(color: p.muted),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-          child: PitchAction(
-            label: _launching ? 'Oyun hazırlanıyor…' : game.action,
-            icon: Icons.play_arrow_rounded,
-            busy: _launching,
-            onPressed: _launching ? null : _start,
+        bottomNavigationBar: Material(
+          color: dark
+              ? const Color(0xFF0B161E).withValues(alpha: 0.94)
+              : p.surface.withValues(alpha: 0.96),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                height: 1.2,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      PitchColors.goldBright.withValues(
+                        alpha: dark ? 0.52 : 0.30,
+                      ),
+                      p.accent.withValues(alpha: dark ? 0.60 : 0.38),
+                    ],
+                  ),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                child: PitchAction(
+                  label: _launching ? 'Oyun hazırlanıyor…' : game.action,
+                  icon: Icons.play_arrow_rounded,
+                  busy: _launching,
+                  onPressed: _launching ? null : _start,
+                ),
+              ),
+            ],
           ),
         ),
       ),

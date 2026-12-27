@@ -11,8 +11,10 @@ import '../services/manager_career_store.dart';
 import '../services/manager_roster_service.dart';
 import '../services/manager_season_service.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/manager_ui.dart';
 import '../widgets/pitch_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'club_manager_prematch_page.dart';
 
 class ClubManagerSquadPage extends StatefulWidget {
@@ -75,8 +77,9 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
     );
   }
 
-  void _toast(Object e) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(e is String ? e : managerError(e))));
+  void _toast(Object e) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(e is String ? e : managerError(e))));
 
   Future<bool> _save({bool play = false}) async {
     if (_busy || _draft == null) return false;
@@ -179,71 +182,62 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => FractionallySizedBox(
-        heightFactor: .85,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                '${ManagerFormation.labelOf(slot)} · Oyuncunu seç',
-                style: Theme.of(ctx).textTheme.titleLarge,
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                children: [
-                  if (current != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: PitchAction(
-                        label: _draft!.isOwned(current.playerId)
-                            ? 'Yedeğe al'
-                            : 'Seçimi geri al',
-                        secondary: true,
-                        neutral: true,
-                        onPressed: () => Navigator.pop(ctx, -1),
-                      ),
-                    ),
-                  for (final p in candidates)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: PitchPanel(
-                        onTap: () => Navigator.pop(ctx, p.playerId),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.name,
-                              style: Theme.of(ctx).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                ManagerTag('Güç ${p.overall.round()}'),
-                                ManagerTag(
-                                  _draft!.isOwned(p.playerId)
-                                      ? 'Kadronda · Ücretsiz'
-                                      : '${p.costLink} LINK',
-                                  active: true,
-                                ),
-                                if (_draft!.selectedIds.contains(p.playerId))
-                                  const ManagerTag('İlk 11’de'),
-                              ],
-                            ),
-                          ],
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final p = PitchColors.of(ctx);
+        return FractionallySizedBox(
+          heightFactor: 0.85,
+          child: MatchdaySheetFrame(
+            accentColor: p.accent,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+                  child: Row(
+                    children: [
+                      ManagerTag(ManagerFormation.labelOf(slot), active: true),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Oyuncunu seç',
+                          style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    children: [
+                      if (current != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: PitchAction(
+                            label: _draft!.isOwned(current.playerId)
+                                ? 'Yedeğe al'
+                                : 'Seçimi geri al',
+                            secondary: true,
+                            neutral: true,
+                            onPressed: () => Navigator.pop(ctx, -1),
+                          ),
+                        ),
+                      for (final cand in candidates)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _candidateRow(ctx, cand),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
     if (!mounted || selected == null) return;
     try {
@@ -259,36 +253,133 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
     }
   }
 
-  Future<void> _placeReserve(ManagerPoolPlayer p) async {
+  Widget _candidateRow(BuildContext ctx, ManagerPoolPlayer cand) {
+    final p = PitchColors.of(ctx);
+    final isOwned = _draft!.isOwned(cand.playerId);
+    final inXi = _draft!.selectedIds.contains(cand.playerId);
+    return MatchdayVipPanel(
+      accentColor: inXi ? p.accent : (isOwned ? p.success : null),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: () => Navigator.pop(ctx, cand.playerId),
+      child: Row(
+        children: [
+          ManagerOvrBadge(rating: cand.overall.round(), size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  cand.name,
+                  style: Theme.of(
+                    ctx,
+                  ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ManagerTag(
+                      isOwned ? 'Kadronda · Ücretsiz' : '${cand.costLink} LINK',
+                      active: true,
+                      color: isOwned ? p.success : PitchColors.goldBright,
+                    ),
+                    if (inXi) ManagerTag('İlk 11’de', color: p.accent),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            inXi ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+            color: inXi ? p.accent : p.muted,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _placeReserve(ManagerPoolPlayer player) async {
     if (_busy) return;
     final slot = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => FractionallySizedBox(
-        heightFactor: .6,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text(p.name, style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            const Text('Yerleştireceğin mevkiyi seç.'),
-            for (final s in widget.formation.slots.where(
-              (s) => ManagerFormation.groupOf(s) == p.positionGroup,
-            ))
-              ListTile(
-                title: Text(ManagerFormation.labelOf(s)),
-                subtitle: Text(_draft!.assignments[s]?.name ?? 'Boş mevki'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.pop(ctx, s),
-              ),
-          ],
-        ),
-      ),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final p = PitchColors.of(ctx);
+        return FractionallySizedBox(
+          heightFactor: 0.62,
+          child: MatchdaySheetFrame(
+            accentColor: p.accent,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              children: [
+                Row(
+                  children: [
+                    ManagerOvrBadge(rating: player.overall.round(), size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            player.name,
+                            style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Yerleştireceğin mevkiyi seç.',
+                            style: Theme.of(
+                              ctx,
+                            ).textTheme.bodySmall?.copyWith(color: p.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                for (final s in widget.formation.slots.where(
+                  (s) => ManagerFormation.groupOf(s) == player.positionGroup,
+                ))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: MatchdayVipPanel(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      onTap: () => Navigator.pop(ctx, s),
+                      child: Row(
+                        children: [
+                          ManagerTag(ManagerFormation.labelOf(s), active: true),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _draft!.assignments[s]?.name ?? 'Boş mevki',
+                              style: Theme.of(ctx).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, color: p.muted),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
     if (slot != null && mounted) {
       try {
-        setState(() => _draft!.place(slot, p));
+        setState(() => _draft!.place(slot, player));
       } catch (e) {
         _toast(e);
       }
@@ -309,40 +400,98 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => FractionallySizedBox(
-        heightFactor: .7,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text('Takım bağları', style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            const Text(
-              'Ortak kulüp ve ülke en güçlü bağdır. Ardından ortak kulüp, '
-              'ülke ve lig gelir. Bağlar takım gücüne katkı verir.',
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final p = PitchColors.of(ctx);
+        return FractionallySizedBox(
+          heightFactor: 0.72,
+          child: MatchdaySheetFrame(
+            accentColor: p.accent,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              children: [
+                Row(
+                  children: [
+                    HubIconBox(Icons.hub_outlined, color: p.accent, size: 42),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Takım bağları',
+                        style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Ortak kulüp ve ülke en güçlü bağdır. Ardından ortak kulüp, '
+                  'ülke ve lig gelir. Bağlar takım gücüne katkı verir.',
+                  style: Theme.of(
+                    ctx,
+                  ).textTheme.bodyMedium?.copyWith(color: p.muted),
+                ),
+                const SizedBox(height: 16),
+                if (connections.isEmpty)
+                  MatchdayVipPanel(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      'Henüz ortak bağlantı yok.',
+                      style: Theme.of(
+                        ctx,
+                      ).textTheme.bodyMedium?.copyWith(color: p.muted),
+                    ),
+                  ),
+                for (final text in connections)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: MatchdayVipPanel(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.link_rounded,
+                            size: 18,
+                            color: p.accent,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(text)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: 16),
-            if (connections.isEmpty) const Text('Henüz ortak bağlantı yok.'),
-            for (final text in connections)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(text),
-              ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
     final draft = _draft;
     return PopScope(
       canPop: _allowExit || (!_busy && draft?.changed != true),
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _back();
       },
-      child: Scaffold(
-        appBar: AppBar(title: Text('Kadro · ${widget.formation.label}')),
+      child: ManagerVipScaffold(
+        variant: StadiumBackdropVariant.match,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text('Kadro · ${widget.formation.label}'),
+          bottom: const ManagerAppBarHairline(),
+        ),
         body: SafeArea(
           top: false,
           child: _loading || _error != null
@@ -357,18 +506,22 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
                   onRetry: _error == null ? null : _load,
                 )
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                   children: [
                     Text(
                       'İlk 11’ini yerleştir.',
-                      style: Theme.of(context).textTheme.headlineSmall,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w900),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
+                    const SizedBox(height: 6),
+                    Text(
                       'Bir mevkiye dokun ve oyuncunu seç. '
                       'Mevcut oyuncularını yedekler arasında ücretsiz taşıyabilirsin.',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: p.muted),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     ManagerMetrics(
                       values: [
                         (
@@ -382,7 +535,7 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     _pitch(),
                     const SizedBox(height: 14),
                     PitchAction(
@@ -395,17 +548,48 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
                     const SizedBox(height: 8),
                     Text(
                       'Önce sahip olduğun oyuncular, sonra en uygun fiyatlı seçenekler kullanılır.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: p.muted),
                     ),
                     const SizedBox(height: 14),
-                    PitchRow(
-                      title: 'Takım bağları',
-                      icon: Icons.hub_outlined,
-                      subtitle:
-                          'Bağ puanı ${_roster!.linkFor(draft.assignments.values).toStringAsFixed(1)}',
+                    MatchdayVipPanel(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       onTap: _busy ? null : _connections,
+                      child: Row(
+                        children: [
+                          HubIconBox(
+                            Icons.hub_outlined,
+                            color: p.accent,
+                            size: 42,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Takım bağları',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Bağ puanı ${_roster!.linkFor(draft.assignments.values).toStringAsFixed(1)}',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: p.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, color: p.muted),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     PitchAction(
                       label: 'Kadroyu kaydet',
                       icon: Icons.save_outlined,
@@ -417,8 +601,11 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
                     if (draft.career.ownedIds
                         .difference(draft.selectedIds)
                         .isEmpty)
-                      const Text(
+                      Text(
                         'İlk 11’den çıkardığın oyuncular burada görünür.',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(color: p.muted),
                       ),
                     for (final id in draft.career.ownedIds.difference(
                       draft.selectedIds,
@@ -426,25 +613,14 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
                       if (_roster!.byId[id] != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: PitchRow(
-                            title: _roster!.byId[id]!.name,
-                            subtitle:
-                                '${_roster!.byId[id]!.positionGroup} · '
-                                'Güç ${_roster!.byId[id]!.overall.round()} · Kadronda',
-                            icon: Icons.person_outline,
-                            onTap: _busy
-                                ? null
-                                : () => _placeReserve(_roster!.byId[id]!),
-                          ),
+                          child: _reserveTile(_roster!.byId[id]!),
                         ),
                   ],
                 ),
         ),
         bottomNavigationBar: draft == null || _error != null
             ? null
-            : SafeArea(
-                top: false,
-                minimum: const EdgeInsets.all(12),
+            : ManagerBottomBar(
                 child: PitchAction(
                   label: draft.complete
                       ? 'Kaydet ve maç planına geç'
@@ -457,101 +633,182 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
     );
   }
 
+  Widget _reserveTile(ManagerPoolPlayer player) {
+    final p = PitchColors.of(context);
+    return MatchdayVipPanel(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: _busy ? null : () => _placeReserve(player),
+      child: Row(
+        children: [
+          ManagerOvrBadge(rating: player.overall.round(), size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  player.name,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${player.positionGroup} · Güç ${player.overall.round()} · Kadronda',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: p.muted),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: p.muted),
+        ],
+      ),
+    );
+  }
+
   Widget _pitch() => LayoutBuilder(
     builder: (context, box) {
       final p = PitchColors.of(context);
+      final dark = Theme.of(context).brightness == Brightness.dark;
       final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
       final maxRow = widget.formation.rows.map((r) => r.length).reduce(max);
-      final width = max(box.maxWidth, maxRow * 76.0 * scale);
-      final slotWidth = width / maxRow - 8;
+      final innerWidth = max(box.maxWidth - 24, maxRow * 78.0 * scale);
+      final slotWidth = (innerWidth / maxRow - 8).clamp(64.0, 180.0);
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: SizedBox(
-          width: width,
-          child: Column(
-            children: [
-              for (final row in widget.formation.rows)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (final slot in row)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: SizedBox(
-                            width: slotWidth,
-                            child: Semantics(
-                              button: true,
-                              label:
-                                  '${ManagerFormation.labelOf(slot)}: ${_draft!.assignments[slot]?.name ?? 'Boş'}',
-                              child: Material(
-                                color: _draft!.assignments[slot] == null
-                                    ? p.raised
-                                    : p.tint,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: BorderSide(color: p.border),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: _busy ? null : () => _pick(slot),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 5,
-                                      vertical: 12,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          ManagerFormation.labelOf(slot),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall,
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Icon(
-                                          _draft!.assignments[slot] == null
-                                              ? Icons.add_circle_outline
-                                              : Icons.person_outline,
-                                          color: p.accent,
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          _draft!.assignments[slot]?.name
-                                                  .split(' ')
-                                                  .last ??
-                                              'Oyuncu seç',
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelMedium,
-                                        ),
-                                        if (_draft!.assignments[slot] !=
-                                            null) ...[
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            '${_draft!.assignments[slot]!.overall.round()}',
-                                            style: TextStyle(color: p.accent),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
+          width: innerWidth + 24,
+          child: TacticalPitchCanvas(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+            child: Column(
+              children: [
+                for (final row in widget.formation.rows)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (final slot in row)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: SizedBox(
+                              width: slotWidth,
+                              child: _slotCard(context, slot, p, dark),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       );
     },
   );
+
+  Widget _slotCard(
+    BuildContext context,
+    String slot,
+    PitchColors p,
+    bool dark,
+  ) {
+    final player = _draft!.assignments[slot];
+    final filled = player != null;
+    final rating = player?.overall.round() ?? 0;
+    final borderTone = !filled
+        ? p.accent.withValues(alpha: dark ? 0.36 : 0.34)
+        : rating >= 85
+        ? PitchColors.goldBright.withValues(alpha: dark ? 0.78 : 0.65)
+        : p.accent.withValues(alpha: dark ? 0.72 : 0.58);
+    final bg = !filled
+        ? (dark
+              ? const Color(0xFF0A1A1E).withValues(alpha: 0.78)
+              : p.surface.withValues(alpha: 0.88))
+        : (dark
+              ? const Color(0xFF0E212A).withValues(alpha: 0.92)
+              : p.surface.withValues(alpha: 0.97));
+    return Semantics(
+      button: true,
+      label: '${ManagerFormation.labelOf(slot)}: ${player?.name ?? 'Boş'}',
+      child: Material(
+        color: bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: borderTone, width: filled ? 1.3 : 1.0),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _busy ? null : () => _pick(slot),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (filled ? p.accent : p.muted).withValues(
+                      alpha: dark ? 0.18 : 0.12,
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    ManagerFormation.labelOf(slot),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: filled ? p.accent : p.muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (!filled) ...[
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: p.accent.withValues(alpha: dark ? 0.16 : 0.10),
+                      border: Border.all(
+                        color: p.accent.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Icon(Icons.add_rounded, size: 17, color: p.accent),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Oyuncu seç',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: p.muted),
+                  ),
+                ] else ...[
+                  Text(
+                    player.name.split(' ').last,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ManagerOvrBadge(rating: rating, compact: true),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -11,7 +11,7 @@ enum StadiumBackdropVariant {
   /// Full VIP Skybox showcase used on the Arena lobby tab.
   arena,
 
-  /// Calm, high-contrast match scrim with unobtrusive edge light lines.
+  /// Calm, high-contrast tunnel scrim for live matches without distracting edge bars.
   match,
 
   /// Smoky unified hub scrim used on non-Arena tabs and secondary pages.
@@ -62,18 +62,14 @@ class StadiumBackdrop extends StatelessWidget {
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => fallbackBrand,
     );
-    if (activeVariant == StadiumBackdropVariant.arena ||
-        activeVariant == StadiumBackdropVariant.hub) {
-      return Image.asset(
-        kArenaJeTunnelBgAsset,
-        fit: BoxFit.cover,
-        cacheWidth: 900,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, _, _) => skyboxImage,
-      );
-    }
-    return skyboxImage;
+    return Image.asset(
+      kArenaJeTunnelBgAsset,
+      fit: BoxFit.cover,
+      cacheWidth: 900,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, _, _) => skyboxImage,
+    );
   }
 
   @override
@@ -86,7 +82,7 @@ class StadiumBackdrop extends StatelessWidget {
     final effectiveImageOpacity = switch (activeVariant) {
       StadiumBackdropVariant.arena => dark ? 0.95 : 0.20,
       StadiumBackdropVariant.match => dark
-          ? imageOpacity.clamp(0.18, 0.28)
+          ? imageOpacity.clamp(0.24, 0.34)
           : (imageOpacity * 0.28).clamp(0.05, 0.10),
       StadiumBackdropVariant.hub => dark
           ? imageOpacity.clamp(0.28, 0.42)
@@ -116,9 +112,9 @@ class StadiumBackdrop extends StatelessWidget {
             ],
       StadiumBackdropVariant.match => dark
           ? [
-              p.stadiumTop.withValues(alpha: 0.82),
-              p.background.withValues(alpha: 0.74),
-              p.pitchTurf.withValues(alpha: 0.86),
+              p.stadiumTop.withValues(alpha: 0.80),
+              p.background.withValues(alpha: 0.72),
+              p.pitchTurf.withValues(alpha: 0.84),
             ]
           : [
               p.stadiumTop.withValues(alpha: 0.92),
@@ -242,7 +238,9 @@ class StadiumBackdrop extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (activeVariant != null && !isDarkArena)
+                  if (activeVariant != null &&
+                      !isDarkArena &&
+                      activeVariant != StadiumBackdropVariant.match)
                     _SkyboxFrameOverlay(
                       p: p,
                       dark: dark,

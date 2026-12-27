@@ -10,8 +10,8 @@ import '../theme/ortak_saha_theme.dart';
 import '../widgets/arena_je_assets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/hub_ui.dart';
-import '../widgets/pitch_ui.dart';
 import '../widgets/stadium_backdrop.dart';
+import '../widgets/story_archive_ui.dart';
 import 'story_collections_page.dart';
 import 'player_journey_chapter_list_page.dart';
 import 'derby_day_country_page.dart';
@@ -104,7 +104,7 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
 
   static const _featured = storyFeaturedIndex;
   final _search = TextEditingController();
-  StoryCounts _counts = StoryCounts.current;
+  final StoryCounts _counts = StoryCounts.current;
 
   /// The catalog-derived line, or the mode's own subtitle.
   String _subtitle(int i) =>
@@ -132,25 +132,27 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
 
   Widget _row(int i) {
     final amber = hubAmber(context);
+    final mode = storySubModes[i];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: PitchRow(
+      child: StoryArchiveEntry(
         key: ValueKey('story-mode-$i'),
-        title: storySubModes[i].title,
+        title: mode.title,
         subtitle: _subtitle(i),
-        icon: storySubModes[i].icon,
+        icon: mode.icon,
+        accent: amber,
+        highlight: true,
         leading: ArenaJeModeIcon(
-          assetPath: arenaJeAssetForStoryTitle(storySubModes[i].title),
-          fallbackIcon: storySubModes[i].icon,
+          assetPath: arenaJeAssetForStoryTitle(mode.title),
+          fallbackIcon: mode.icon,
           accent: amber,
           size: 48,
           fallback: HubIconBox(
-            storySubModes[i].icon,
+            mode.icon,
             color: amber,
             background: amber.withValues(alpha: .12),
           ),
         ),
-        highlight: true,
         onTap: () => _open(i),
       ),
     );
@@ -160,7 +162,9 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final amber = hubAmber(context);
+    final gold = dark ? PitchColors.goldBright : amber;
     final query = _search.text.trim();
     final matches = [
       for (var i = 0; i < storySubModes.length; i++)
@@ -178,6 +182,7 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
           title: const FittedBox(
@@ -204,24 +209,19 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                 ),
               ),
           ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : p.border.withValues(alpha: 0.6),
-            ),
-          ),
         ),
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Futbolun hikâyelerine katıl.', style: text.headlineSmall),
+                Text(
+                  'Futbolun hikâyelerine katıl.',
+                  style: text.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 10,
@@ -231,7 +231,7 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                     HubPill(
                       '${storySubModes.length} HİKÂYE',
                       color: amber,
-                      background: amber.withValues(alpha: .12),
+                      background: amber.withValues(alpha: .14),
                       dot: true,
                     ),
                     Text(
@@ -246,7 +246,7 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText: 'Hikâyelerde ara',
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    prefixIcon: Icon(Icons.search_rounded, color: amber),
                     suffixIcon: _search.text.isEmpty
                         ? null
                         : IconButton(
@@ -254,6 +254,25 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                             onPressed: () => setState(_search.clear),
                             icon: const Icon(Icons.close_rounded),
                           ),
+                    filled: true,
+                    fillColor: dark
+                        ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+                        : p.surface.withValues(alpha: 0.94),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(
+                        color: dark
+                            ? Colors.white.withValues(alpha: 0.12)
+                            : p.border,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: amber, width: 1.5),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -271,20 +290,12 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                   HubHeroCard(
                     onTap: () => _open(_featured),
                     accent: amber,
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: HubPill(
-                            'ÖNE ÇIKAN',
-                            color: amber,
-                            background: amber.withValues(alpha: .12),
-                            dot: true,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             ArenaJeModeIcon(
                               assetPath: arenaJeAssetForStoryTitle(
@@ -292,27 +303,44 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                               ),
                               fallbackIcon: featured.icon,
                               accent: amber,
-                              size: 56,
+                              size: 60,
                               fallback: HubIconBox(
                                 featured.icon,
-                                size: 52,
+                                size: 54,
                                 color: amber,
                                 background: amber.withValues(alpha: .12),
                               ),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
-                              child: Text(
-                                featured.title,
-                                style: text.headlineSmall,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  HubPill(
+                                    'ÖNE ÇIKAN',
+                                    color: amber,
+                                    background: amber.withValues(alpha: .14),
+                                    dot: true,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    featured.title,
+                                    style: text.headlineSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         Text(
                           _subtitle(_featured),
-                          style: text.bodyMedium?.copyWith(color: p.muted),
+                          style: text.bodyMedium?.copyWith(
+                            color: p.muted,
+                            height: 1.45,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         MatchdayActionButton(
@@ -324,21 +352,59 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  PitchRow(
-                    title: 'Hikâye Kupaları',
-                    subtitle:
-                        'Müze odası · 8 hikâyeden damgalar, kartlar ve hatıralar',
-                    icon: Icons.emoji_events_outlined,
-                    leading: HubIconBox(
-                      Icons.emoji_events_outlined,
-                      color: p.limeInk,
-                      background: p.limeTint,
+                  const SizedBox(height: 14),
+                  StoryGlassPanel(
+                    accent: gold,
+                    highlighted: true,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 15,
                     ),
+                    borderRadius: 18,
                     onTap: () => Navigator.of(context).push(
                       LinkballRoute(
                         builder: (_) => const StoryCollectionsPage(),
                       ),
+                    ),
+                    child: Row(
+                      children: [
+                        HubIconBox(
+                          Icons.emoji_events_rounded,
+                          color: gold,
+                          size: 48,
+                          background: gold.withValues(alpha: 0.16),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              HubPill(
+                                'MÜZE ODASI',
+                                color: gold,
+                                background: gold.withValues(alpha: 0.14),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Hikâye Kupaları',
+                                style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Müze odası · 8 hikâyeden damgalar, kartlar ve hatıralar',
+                                style: text.bodySmall?.copyWith(
+                                  color: p.muted,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(Icons.chevron_right_rounded, color: gold),
+                      ],
                     ),
                   ),
                   HubSectionHeader(

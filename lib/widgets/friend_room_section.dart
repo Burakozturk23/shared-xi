@@ -4,8 +4,8 @@ import '../app/route_appearance.dart';
 import '../online/online_mode_catalog.dart';
 import '../online/online_mode_route.dart';
 import '../theme/ortak_saha_theme.dart';
+import 'arena_je_assets.dart';
 import 'hub_ui.dart';
-import 'pitch_ui.dart';
 
 /// A mode's own menu links straight to a friend room, so a friend match does
 /// not need the Online menu first. Each entry: online mode, title, short specs.
@@ -16,6 +16,8 @@ class FriendRoomSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -26,7 +28,7 @@ class FriendRoomSection extends StatelessWidget {
             Expanded(
               child: Text(
                 'Arkadaşınla oyna',
-                style: Theme.of(context).textTheme.titleLarge,
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -35,17 +37,23 @@ class FriendRoomSection extends StatelessWidget {
         Text(
           'Oda kur, kodu paylaş veya arkadaşının koduyla katıl. Dostluk maçları '
           'Elo ve ödül vermez; Google hesabı gerekir.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: p.muted),
+          style: text.bodySmall?.copyWith(color: p.muted),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         for (final (mode, title, specs) in modes)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: PitchPanel(
+            child: MatchdayVipPanel(
               key: ValueKey('friend-room-${mode.wireName}'),
+              accentColor: mode.color,
+              borderRadius: 18,
               padding: const EdgeInsets.all(14),
+              topHighlightColors: [
+                Colors.transparent,
+                PitchColors.goldBright.withValues(alpha: dark ? 0.45 : 0.26),
+                mode.color.withValues(alpha: dark ? 0.62 : 0.34),
+                Colors.transparent,
+              ],
               onTap: () => Navigator.of(context).push(
                 LinkballRoute(
                   modern: true,
@@ -54,7 +62,29 @@ class FriendRoomSection extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  HubIconBox(mode.icon, color: mode.color),
+                  Builder(
+                    builder: (_) {
+                      final assetPath = arenaJeAssetForOnlineWire(
+                        mode.wireName,
+                      );
+                      final fallback = HubIconBox(
+                        mode.icon,
+                        size: 46,
+                        color: mode.color,
+                      );
+                      if (assetPath == null) return fallback;
+                      return ArenaJeEmblemBadge(
+                        assetPath: assetPath,
+                        size: 46,
+                        accent: mode.color,
+                        fallback: Icon(
+                          mode.icon,
+                          size: 22,
+                          color: mode.color,
+                        ),
+                      );
+                    },
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -62,18 +92,20 @@ class FriendRoomSection extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           specs,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(color: p.muted),
+                          style: text.bodySmall?.copyWith(color: p.muted),
                         ),
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: p.muted),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right_rounded, color: mode.color),
                 ],
               ),
             ),

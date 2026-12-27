@@ -7,12 +7,14 @@ import '../app/app_feedback.dart';
 import '../app/game_audio.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/warm_up.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart';
 import '../services/arcade_service.dart';
-import '../widgets/pitch_ui.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/share_result.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/hub_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../services/game_error.dart';
 import '../theme/ortak_saha_theme.dart';
 
@@ -97,8 +99,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
           error != null ||
           offline ||
           background ||
-          run['paused'] == true)
+          run['paused'] == true) {
         return;
+      }
       // Both Burst styles have a round clock; Speed also has a total clock.
       final speedExpired =
           widget.mode == 'burst' &&
@@ -132,8 +135,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     background = state != AppLifecycleState.resumed;
-    if (error == null && background && active && run['paused'] != true && !busy)
+    if (error == null && background && active && run['paused'] != true && !busy) {
       unawaited(act('pause'));
+    }
     if (!background && !busy) unawaited(load());
   }
 
@@ -142,16 +146,18 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     elapsed
       ..reset()
       ..start();
-    if (slotId != null && rewardMap(run['filled']).containsKey(slotId))
+    if (slotId != null && rewardMap(run['filled']).containsKey(slotId)) {
       slotId = null;
+    }
   }
 
   Future<void> load() async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         busy = true;
         error = null;
       });
+    }
     try {
       final value = await service.load(widget.mode);
       if (mounted) setState(() => accept(value));
@@ -165,8 +171,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         showRecords &&
         active &&
         run['paused'] != true &&
-        !offline)
+        !offline) {
       unawaited(act('pause'));
+    }
   }
 
   Future<void> act(
@@ -203,10 +210,11 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         accept(value);
         if (action == 'answer') AppFeedback.answerFrom(before, run);
         // Matching: the flip is confirmed by the server; a new pair is a combo.
-        if (action == 'flip')
+        if (action == 'flip') {
           AppFeedback.sfx(
             matched() > matchedBefore ? Sfx.perfectCombo : Sfx.cardFlip,
           );
+        }
         if (action == 'answer' ||
             beforeQuestion != rewardMap(run['question'])['id']) {
           answer.clear();
@@ -224,8 +232,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         active &&
         run['paused'] != true &&
         !offline &&
-        action != 'pause')
+        action != 'pause') {
       unawaited(act('pause'));
+    }
   }
 
   Future<void> checkpoint() {
@@ -251,8 +260,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     } finally {
       checkpointing = false;
     }
-    if (error == null && background && active && run['paused'] != true)
+    if (error == null && background && active && run['paused'] != true) {
       unawaited(act('pause'));
+    }
   }
 
   Future<void> prepare({bool daily = false}) async {
@@ -274,11 +284,12 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         'pairType': pairType,
         if (daily) 'daily': true,
       }, prepare: true);
-      if (mounted)
+      if (mounted) {
         setState(() {
           accept(value);
           showRecords = false;
         });
+      }
     } catch (e) {
       if (mounted) setState(() => error = gameErrorMessage(e));
     } finally {
@@ -296,8 +307,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     debounce = Timer(const Duration(milliseconds: 250), () async {
       try {
         final found = await service.search(widget.mode, '${run['id']}', text);
-        if (mounted && epoch == searchEpoch)
+        if (mounted && epoch == searchEpoch) {
           setState(() => suggestions = found);
+        }
       } catch (_) {
         if (mounted && epoch == searchEpoch) setState(() => suggestions = []);
       }
@@ -324,8 +336,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         ],
       ),
     );
-    if (yes == true)
+    if (yes == true) {
       await act(run['phase'] == 'prepared' ? 'cancel' : 'finish');
+    }
   }
 
   Future<void> adHint({String? boostId, String? itemId}) async {
@@ -343,6 +356,123 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     if (mounted) await load();
   }
 
+  String get _modeAsset => switch (widget.mode) {
+    'burst' => kArenaJeModeBurstAsset,
+    'pyramid' => kArenaJeModePyramidAsset,
+    _ => arenaJeModeAsset('matching'),
+  };
+
+  IconData get _modeIcon => switch (widget.mode) {
+    'burst' => Icons.bolt_rounded,
+    'pyramid' => Icons.account_tree_rounded,
+    _ => Icons.grid_view_rounded,
+  };
+
+  Color get _modeAccent {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (widget.mode) {
+      'burst' => dark ? Arena.lime : palette.accent,
+      'pyramid' => dark ? PitchColors.goldBright : hubAmber(context),
+      _ => accent,
+    };
+  }
+
+  Widget _modeHeroCard(String heading, String body) {
+    final text = Theme.of(context).textTheme;
+    final tone = _modeAccent;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: HubHeroCard(
+        accent: tone,
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ArenaJeEmblemBadge(
+              assetPath: _modeAsset,
+              accent: tone,
+              size: 56,
+              fallback: Icon(_modeIcon, color: tone, size: 28),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    heading,
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (body.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      body,
+                      style: text.bodyMedium?.copyWith(color: palette.muted),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _vipExpansionTile({
+    required String title,
+    String? subtitle,
+    required List<Widget> children,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: MatchdayVipPanel(
+      padding: EdgeInsets.zero,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          iconColor: accent,
+          collapsedIconColor: palette.muted,
+          title: Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          subtitle: subtitle == null
+              ? null
+              : Text(
+                  subtitle,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: palette.muted),
+                ),
+          children: children,
+        ),
+      ),
+    ),
+  );
+
+  ButtonStyle _vipOutlinedStyle({Color? borderTone}) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tone = borderTone ?? accent;
+    return OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: dark
+          ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+          : palette.surface.withValues(alpha: 0.94),
+      foregroundColor: palette.text,
+      side: BorderSide(
+        color: tone.withValues(alpha: dark ? 0.48 : 0.36),
+        width: 1.2,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -350,142 +480,162 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         if (busy) return;
+        final nav = Navigator.of(context);
         if (run['paused'] != true) await act('pause');
-        if (mounted && run['paused'] == true) Navigator.of(context).pop();
+        if (mounted && run['paused'] == true) nav.pop();
       },
-      child: Scaffold(
-        body: GameContent(
-          child: Column(
-            children: [
-              ArenaHeader(
-                title: showRecords ? '$title Rekor Merkezi' : title,
-                subtitle: subtitle,
-                tag: tag,
-                canPop: !active || error != null || offline,
-                actions: [
-                  ArenaIconButton(
-                    tooltip: 'Rekor Merkezi',
-                    icon: Icons.emoji_events_outlined,
-                    onPressed: busy
-                        ? null
-                        : () async {
-                            if (active && run['paused'] != true && !offline)
-                              await act('pause');
-                            if (mounted)
-                              setState(() => showRecords = !showRecords);
-                          },
-                  ),
-                  ArenaIconButton(
-                    tooltip: 'Yenile',
-                    icon: Icons.refresh_rounded,
-                    onPressed: busy ? null : load,
-                  ),
-                ],
-              ),
-              Divider(height: 1, color: palette.border),
-              if (busy) const LinearProgressIndicator(minHeight: 2),
-
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                  children: [
-                    if (data.isEmpty) ...[
-                      GameIntro(
-                        icon: widget.mode == 'burst'
-                            ? Icons.bolt_outlined
-                            : widget.mode == 'pyramid'
-                            ? Icons.account_tree_outlined
-                            : Icons.grid_view_outlined,
-                        title: title,
-                        message: widget.mode == 'burst'
-                            ? 'Ortak bağları bul, serini büyüt.'
-                            : widget.mode == 'pyramid'
-                            ? 'Oyuncularla bağlantıları tamamla ve zirveye ulaş.'
-                            : 'Oyuncuları kulüpleriyle eşleştir.',
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (error != null)
-                      GameErrorPanel(
-                        message: error!,
-                        onRetry: busy ? null : load,
-                      ),
-                    if (data['notice'] != null)
-                      panel('Oyun durumu', '${data['notice']}'),
-                    if (showRecords && data.isNotEmpty)
-                      ...records()
-                    else if (data.isNotEmpty) ...[
-                      if (run.isEmpty || run['finished'] == true) ...[
-                        if (run['finished'] == true) ...result(),
-                        ...setup(),
-                      ] else ...[
-                        if (run['phase'] == 'prepared') ...[
-                          panel(
-                            'Tahtan hazır',
-                            'Veriler ve çözüm kontrol edildi. Başlatınca ${data['energyCost'] ?? 0} enerji kullanılır.',
-                          ),
-                          button('Başlat', () => act('confirm')),
-                          TextButton(
-                            onPressed: busy ? null : finish,
-                            child: const Text('Hazırlığı iptal et'),
-                          ),
-                        ] else if (run['paused'] == true) ...[
-                          panel(
-                            'Oyun duraklatıldı',
-                            'Kaldığın yer ve kalan hakların hesabında saklı. 24 saat içinde ücretsiz devam edebilirsin.',
-                          ),
-                          button('Devam et', () => act('resume')),
-                        ] else ...[
-                          if (widget.mode == 'burst') ...burst(),
-                          if (widget.mode == 'pyramid') ...pyramid(),
-                          if (widget.mode == 'matching') ...matching(),
-                        ],
-                        if (run['phase'] == 'active')
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 12,
-                            children: [
-                              TextButton(
-                                onPressed: busy || offline
-                                    ? null
-                                    : () => act(
-                                        run['paused'] == true
-                                            ? 'resume'
-                                            : 'pause',
-                                      ),
-                                child: Text(
-                                  run['paused'] == true
-                                      ? 'Devam et'
-                                      : 'Duraklat',
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: busy || offline ? null : finish,
-                                child: const Text('Oyunu bitir'),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ],
+      child: StadiumBackdrop(
+        variant: active && !showRecords
+            ? StadiumBackdropVariant.match
+            : StadiumBackdropVariant.hub,
+        showPitchLines: false,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: GameContent(
+            child: Column(
+              children: [
+                ArenaHeader(
+                  title: showRecords ? '$title Rekor Merkezi' : title,
+                  subtitle: subtitle,
+                  tag: tag,
+                  canPop: !active || error != null || offline,
+                  actions: [
+                    ArenaIconButton(
+                      tooltip: 'Rekor Merkezi',
+                      icon: Icons.emoji_events_outlined,
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              if (active && run['paused'] != true && !offline) {
+                                await act('pause');
+                              }
+                              if (mounted) {
+                                setState(() => showRecords = !showRecords);
+                              }
+                            },
+                    ),
+                    ArenaIconButton(
+                      tooltip: 'Yenile',
+                      icon: Icons.refresh_rounded,
+                      onPressed: busy ? null : load,
+                    ),
                   ],
                 ),
-              ),
-            ],
+                if (busy) const LinearProgressIndicator(minHeight: 2),
+
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                    children: [
+                      if (data.isEmpty)
+                        _modeHeroCard(
+                          title,
+                          widget.mode == 'burst'
+                              ? 'Ortak bağları bul, serini büyüt.'
+                              : widget.mode == 'pyramid'
+                              ? 'Oyuncularla bağlantıları tamamla ve zirveye ulaş.'
+                              : 'Oyuncuları kulüpleriyle eşleştir.',
+                        ),
+                      if (error != null)
+                        GameErrorPanel(
+                          message: error!,
+                          onRetry: busy ? null : load,
+                        ),
+                      if (data['notice'] != null)
+                        panel(
+                          'Oyun durumu',
+                          '${data['notice']}',
+                          accentColor: hubAmber(context),
+                        ),
+                      if (showRecords && data.isNotEmpty)
+                        ...records()
+                      else if (data.isNotEmpty) ...[
+                        if (run.isEmpty || run['finished'] == true) ...[
+                          if (run['finished'] == true) ...result(),
+                          ...setup(),
+                        ] else ...[
+                          if (run['phase'] == 'prepared') ...[
+                            panel(
+                              'Tahtan hazır',
+                              'Veriler ve çözüm kontrol edildi. Başlatınca ${data['energyCost'] ?? 0} enerji kullanılır.',
+                              accentColor: _modeAccent,
+                            ),
+                            button('Başlat', () => act('confirm')),
+                            TextButton(
+                              onPressed: busy ? null : finish,
+                              child: const Text('Hazırlığı iptal et'),
+                            ),
+                          ] else if (run['paused'] == true) ...[
+                            panel(
+                              'Oyun duraklatıldı',
+                              'Kaldığın yer ve kalan hakların hesabında saklı. 24 saat içinde ücretsiz devam edebilirsin.',
+                              accentColor: hubAmber(context),
+                            ),
+                            button('Devam et', () => act('resume')),
+                          ] else ...[
+                            if (widget.mode == 'burst') ...burst(),
+                            if (widget.mode == 'pyramid') ...pyramid(),
+                            if (widget.mode == 'matching') ...matching(),
+                          ],
+                          if (run['phase'] == 'active')
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 12,
+                              children: [
+                                TextButton(
+                                  onPressed: busy || offline
+                                      ? null
+                                      : () => act(
+                                          run['paused'] == true
+                                              ? 'resume'
+                                              : 'pause',
+                                        ),
+                                  child: Text(
+                                    run['paused'] == true
+                                        ? 'Devam et'
+                                        : 'Duraklat',
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: busy || offline ? null : finish,
+                                  child: const Text('Oyunu bitir'),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget panel(String heading, String body, {Widget? child}) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: PitchPanel(
+  Widget panel(
+    String heading,
+    String body, {
+    Widget? child,
+    Color? accentColor,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: MatchdayVipPanel(
+      accentColor: accentColor,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(heading, style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            heading,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
           if (body.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Text(
               body,
               style: Theme.of(
@@ -493,18 +643,37 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
               ).textTheme.bodyMedium?.copyWith(color: palette.muted),
             ),
           ],
-          if (child != null) child,
+          ?child,
         ],
       ),
     ),
   );
-  Widget button(String text, VoidCallback onPressed) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: FilledButton(
-      onPressed: busy || offline ? null : onPressed,
-      child: Text(text, textAlign: TextAlign.center),
-    ),
-  );
+  Widget button(String text, VoidCallback onPressed) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            backgroundColor: dark ? Arena.lime : accent,
+            foregroundColor: dark ? PitchColors.onAction : Colors.white,
+            textStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.2,
+            ),
+          ),
+          onPressed: busy || offline ? null : onPressed,
+          child: Text(text, textAlign: TextAlign.center),
+        ),
+      ),
+    );
+  }
   Widget choices(
     String label,
     String current,
@@ -521,7 +690,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   );
   List<Widget> setup() => [
     if (widget.mode == 'burst') ...[
-      panel(
+      _modeHeroCard(
         'Üç isim. Bir ortak bağ.',
         'Her turda 3 farklı futbolcu bul. Doğru cevap 100 puan; seriyle en fazla ×2. Tur bonusu +50.',
       ),
@@ -539,7 +708,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             : '5 can · 12 tamamlanan tur · 2 pas · Tur 75 sn (dolarsa −1 can)\nİpucu önce milliyeti, ikincisi baş harfleri söyler\nDuraklatınca çift gizlenir\nReklam ipuçları diğer solo modlarla ortak 4/gün sınırına tabidir.',
       ),
     ] else ...[
-      panel(
+      _modeHeroCard(
         widget.mode == 'pyramid'
             ? 'Bağları kur, zirveye ulaş.'
             : 'Hatırla. Eşleştir. Tamamla.',
@@ -559,11 +728,11 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       ),
     ],
     const SizedBox(height: 12),
-    ExpansionTile(
-      title: const Text('Başarılar ve günlük görev'),
+    _vipExpansionTile(
+      title: 'Başarılar ve günlük görev',
       children: [
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
           child: Text(
             widget.mode == 'burst'
                 ? style == 'speed'
@@ -574,33 +743,52 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                 : 'Kolay 1, Normal 2, Zor 2 Coin. Zor tahtayı en fazla 12 hamlede bitir: Ustalık 3 Coin. XP, Coin’in iki katıdır. Normal veya Zor zafer: Pyramid ile ortak günde bir kez 2 Coin + 4 XP.',
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.all(12),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: Text(
             'Başarı ödülleri hesap başına bir kez verilir. Günlük görevler ortak görev sınırına tabidir.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: palette.muted),
           ),
         ),
       ],
     ),
-    Text(
-      data['linked'] == true
-          ? 'Yeni oyun: ${data['energyCost'] ?? 0} enerji · Kayıtlı oyuna devam: ücretsiz'
-          : 'Konuk alıştırması · Enerji ve Coin ödülü yok',
+    Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        data['linked'] == true
+            ? 'Yeni oyun: ${data['energyCost'] ?? 0} enerji · Kayıtlı oyuna devam: ücretsiz'
+            : 'Konuk alıştırması · Enerji ve Coin ödülü yok',
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: palette.muted),
+      ),
     ),
     if (rewardMap(data['availability'])['enabled'] == true) ...[
       button('Oyunu hazırla', prepare),
       if (widget.mode != 'burst') ...[
-        OutlinedButton.icon(
-          onPressed: busy ? null : () => prepare(daily: true),
-          icon: const Icon(Icons.today_outlined),
-          label: Text(
-            widget.mode == 'pyramid' ? 'Günün piramidi' : 'Günün kartları',
+        const SizedBox(height: 4),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            style: _vipOutlinedStyle(borderTone: _modeAccent),
+            onPressed: busy ? null : () => prepare(daily: true),
+            icon: Icon(Icons.today_outlined, color: _modeAccent),
+            label: Text(
+              widget.mode == 'pyramid' ? 'Günün piramidi' : 'Günün kartları',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ),
+        const SizedBox(height: 8),
         Text(
           widget.mode == 'pyramid'
               ? 'Herkes bugün aynı normal tahtayı çözer. Henüz oynamadığın tahtalar önce gelir.'
               : 'Herkes bugün aynı normal kart dizilimini çözer. Sonucu paylaşabilirsin.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: palette.muted),
         ),
       ],
     ] else
@@ -609,80 +797,162 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         'Bu mod henüz açılmadı. Rekorların korunuyor.',
       ),
   ];
-  List<Widget> message() => [
-    if ('${run['message'] ?? ''}'.isNotEmpty)
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Text('${run['message']}', style: TextStyle(color: accent)),
-      ),
-    if ('${run['hint'] ?? ''}'.isNotEmpty) panel('İpucu', '${run['hint']}'),
-  ];
-  Widget input() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      TextField(
-        controller: answer,
-        maxLength: 120,
-        enabled: !busy && !offline,
-        onChanged: search,
-        decoration: InputDecoration(
-          labelText: 'Ad yaz veya öneriden seç',
-          hintText: 'En az 2 harf',
-          prefixIcon: const Icon(Icons.search_rounded),
-          filled: true,
-          fillColor: palette.background,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => submit(),
-      ),
-      for (final item in suggestions)
+  List<Widget> message() {
+    final msg = '${run['message'] ?? ''}';
+    final lower = msg.toLowerCase();
+    final isNegative =
+        lower.contains('yanlış') ||
+        lower.contains('hatalı') ||
+        lower.contains('bulunamadı') ||
+        lower.contains('olmadı') ||
+        lower.contains('geçersiz') ||
+        lower.contains('süre doldu') ||
+        lower.contains('can');
+    final isPositive =
+        lower.contains('doğru') ||
+        lower.contains('bulundu') ||
+        lower.contains('tamam') ||
+        lower.contains('harika') ||
+        lower.contains('eşleş');
+    final noteColor = isNegative
+        ? palette.error
+        : isPositive
+        ? palette.success
+        : accent;
+    final noteIcon = isNegative
+        ? Icons.error_outline_rounded
+        : isPositive
+        ? Icons.check_circle_outline_rounded
+        : Icons.info_outline_rounded;
+    return [
+      if (msg.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Material(
-            color: palette.raised,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: palette.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              dense: true,
-              minVerticalPadding: 10,
-              leading: item['type'] == 'club' || item['type'] == 'country'
-                  ? CriterionMark(
-                      ArenaCriterion({
-                        'label': '${item['name']}',
-                        'type': '${item['type']}',
-                      }),
-                      size: 28,
-                    )
-                  : ArenaPlayerAvatar(
-                      id: item['playerId'] ?? item['id'],
-                      name: '${item['name']}',
-                      size: 32,
-                    ),
-              title: Text('${item['name']}'),
-              subtitle: Text(
-                item['type'] == 'club'
-                    ? 'Kulüp'
-                    : item['type'] == 'country'
-                    ? 'Ülke'
-                    : '${item['country'] ?? 'Oyuncu'}',
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: ArenaNote(icon: noteIcon, color: noteColor, text: msg),
+        ),
+      if ('${run['hint'] ?? ''}'.isNotEmpty)
+        panel(
+          'İpucu',
+          '${run['hint']}',
+          accentColor: Theme.of(context).brightness == Brightness.dark
+              ? PitchColors.goldBright
+              : hubAmber(context),
+        ),
+    ];
+  }
+
+  Widget input() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: answer,
+          maxLength: 120,
+          enabled: !busy && !offline,
+          onChanged: (value) {
+            setState(() {});
+            search(value);
+          },
+          decoration: InputDecoration(
+            labelText: 'Ad yaz veya öneriden seç',
+            hintText: 'En az 2 harf',
+            prefixIcon: Icon(Icons.search_rounded, color: accent),
+            suffixIcon: answer.text.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Temizle',
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: busy || offline
+                        ? null
+                        : () {
+                            debounce?.cancel();
+                            searchEpoch++;
+                            setState(() {
+                              answer.clear();
+                              suggestions = [];
+                            });
+                          },
+                  )
+                : null,
+            filled: true,
+            fillColor: dark ? palette.glass : palette.surface,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(
+                color: accent.withValues(alpha: dark ? 0.36 : 0.28),
               ),
-              onTap: busy ? null : () => submit(entityId: '${item['id']}'),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: accent, width: 1.6),
             ),
           ),
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => submit(),
         ),
-      const SizedBox(height: 4),
-      ArenaPrimaryButton(
-        label: 'Cevabı kontrol et',
-        icon: Icons.bolt_rounded,
-        onPressed: busy || offline ? null : submit,
-      ),
-      const SizedBox(height: 12),
-    ],
-  );
+        for (final item in suggestions)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Material(
+              color: dark
+                  ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+                  : palette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: dark
+                      ? accent.withValues(alpha: 0.24)
+                      : palette.border,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                dense: true,
+                minVerticalPadding: 10,
+                leading: item['type'] == 'club' || item['type'] == 'country'
+                    ? CriterionMark(
+                        ArenaCriterion({
+                          'label': '${item['name']}',
+                          'type': '${item['type']}',
+                        }),
+                        size: 28,
+                      )
+                    : ArenaPlayerAvatar(
+                        id: item['playerId'] ?? item['id'],
+                        name: '${item['name']}',
+                        size: 32,
+                      ),
+                title: Text(
+                  '${item['name']}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  item['type'] == 'club'
+                      ? 'Kulüp'
+                      : item['type'] == 'country'
+                      ? 'Ülke'
+                      : '${item['country'] ?? 'Oyuncu'}',
+                ),
+                trailing: Icon(
+                  Icons.north_west_rounded,
+                  size: 18,
+                  color: palette.muted,
+                ),
+                onTap: busy ? null : () => submit(entityId: '${item['id']}'),
+              ),
+            ),
+          ),
+        const SizedBox(height: 4),
+        ArenaPrimaryButton(
+          label: 'Cevabı kontrol et',
+          icon: Icons.bolt_rounded,
+          onPressed: busy || offline ? null : submit,
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
   void submit({String? entityId}) {
     if (widget.mode == 'pyramid' && slotId == null) {
       setState(() => error = 'Önce iki alt desteği dolu bir boş hücre seç.');
@@ -691,8 +961,8 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     unawaited(
       act('answer', {
         'query': answer.text,
-        if (entityId != null) 'entityId': entityId,
-        if (slotId != null) 'slotId': slotId,
+        'entityId': ?entityId,
+        'slotId': ?slotId,
       }),
     );
   }
@@ -723,6 +993,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         DefaultTextStyle.merge(
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w900,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
           child: value,
         ),
@@ -734,21 +1005,36 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     final speed = run['style'] == 'speed';
     final q = rewardMap(run['question']);
     final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final found = _rows(run['found']);
     final country = '${run['pairType'] ?? q['id'] ?? ''}'.toLowerCase().contains('country');
     int seconds(String key) =>
         (math.max(0, _n(run[key]) - delta) / 1000).ceil();
-    Widget side(String name, String type) => Expanded(
+    Widget side(String name, String type, Color rim) => Expanded(
       child: Column(
         children: [
           Container(
-            width: 64,
-            height: 64,
+            width: 66,
+            height: 66,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: palette.raised,
+              color: dark
+                  ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+                  : palette.raised,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: palette.border),
+              border: Border.all(
+                color: rim.withValues(alpha: dark ? 0.50 : 0.34),
+                width: 1.3,
+              ),
+              boxShadow: dark
+                  ? [
+                      BoxShadow(
+                        color: rim.withValues(alpha: 0.16),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
             ),
             child: CriterionMark(
               ArenaCriterion({'label': name, 'type': type}),
@@ -771,11 +1057,30 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: done ? color.withValues(alpha: .08) : palette.surface,
+          color: dark
+              ? (done
+                    ? Color.alphaBlend(
+                        color.withValues(alpha: 0.14),
+                        const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                      )
+                    : const Color(0xFF0E1A22).withValues(alpha: 0.86))
+              : (done ? color.withValues(alpha: .08) : palette.surface),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: done ? color.withValues(alpha: .5) : palette.border,
+            color: done
+                ? color.withValues(alpha: dark ? 0.65 : 0.55)
+                : (dark ? Colors.white.withValues(alpha: 0.12) : palette.border),
+            width: done ? 1.4 : 1.0,
           ),
+          boxShadow: done && dark
+              ? [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.16),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
         ),
         child: Row(
           children: [
@@ -836,13 +1141,17 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                   speed
                       ? 'Toplam ${seconds('totalRemainingMs')} sn'
                       : 'Hedef 12 tur',
-                  style: text.labelLarge?.copyWith(color: palette.muted),
+                  style: text.labelLarge?.copyWith(
+                    color: palette.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
                 Text(
                   'Tur ${seconds('roundRemainingMs')} sn',
                   style: text.labelLarge?.copyWith(
                     color: accent,
                     fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -901,7 +1210,11 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  side('${q['left'] ?? ''}', 'club'),
+                  side(
+                    '${q['left'] ?? ''}',
+                    'club',
+                    dark ? PitchColors.goldBright : hubAmber(context),
+                  ),
                   Padding(
                     padding: const EdgeInsets.only(top: 14),
                     child: Column(
@@ -911,7 +1224,19 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                           height: 40,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: accent.withValues(alpha: .5)),
+                            color: dark
+                                ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+                                : palette.surface,
+                            border: Border.all(
+                              color: accent.withValues(alpha: .65),
+                              width: 1.4,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: accent.withValues(alpha: dark ? 0.34 : 0.16),
+                                blurRadius: 12,
+                              ),
+                            ],
                           ),
                           child: Icon(Icons.close_rounded, color: accent, size: 20),
                         ),
@@ -920,7 +1245,11 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                       ],
                     ),
                   ),
-                  side('${q['right'] ?? ''}', country ? 'country' : 'club'),
+                  side(
+                    '${q['right'] ?? ''}',
+                    country ? 'country' : 'club',
+                    accent,
+                  ),
                 ],
               ),
             ),
@@ -954,11 +1283,25 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
           Container(
             width: 44,
             height: 44,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: palette.raised,
+              color: dark
+                  ? accent.withValues(alpha: 0.10)
+                  : palette.raised,
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: accent.withValues(alpha: dark ? 0.42 : 0.28),
+                width: 1.1,
+              ),
             ),
-            child: Icon(Icons.help_outline_rounded, color: palette.muted),
+            child: Text(
+              '${i + 1}',
+              style: text.titleMedium?.copyWith(
+                color: accent,
+                fontWeight: FontWeight.w900,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
           '${i + 1}. oyuncu bekleniyor',
           country
@@ -973,6 +1316,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         runSpacing: 8,
         children: [
           OutlinedButton.icon(
+            style: _vipOutlinedStyle(),
             icon: const Icon(Icons.fast_forward_rounded, size: 18),
             onPressed: busy || offline || _n(run['passes']) >= 2
                 ? null
@@ -995,6 +1339,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             )
           else if (!speed)
             OutlinedButton(
+              style: _vipOutlinedStyle(),
               onPressed:
                   busy ||
                       offline ||
@@ -1032,25 +1377,78 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     required VoidCallback? onTap,
   }) {
     final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final solved = entity.isNotEmpty && !start;
-    final (Color edge, Color fill) = selected
-        ? (Arena.lime, palette.limeTint)
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
+    final baseGlass = dark
+        ? const Color(0xFF0E1A22).withValues(alpha: 0.88)
+        : palette.surface;
+    final (Color edge, Color fill, double borderWidth) = selected
+        ? (
+            Arena.lime,
+            dark
+                ? Color.alphaBlend(
+                    Arena.lime.withValues(alpha: 0.18),
+                    const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                  )
+                : palette.limeTint,
+            2.0,
+          )
         : top && entity.isNotEmpty
-        ? (accent, palette.tint)
+        ? (
+            gold,
+            dark
+                ? Color.alphaBlend(
+                    gold.withValues(alpha: 0.14),
+                    const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                  )
+                : gold.withValues(alpha: 0.12),
+            1.6,
+          )
         : solved
-        ? (palette.success, palette.success.withValues(alpha: .1))
+        ? (
+            palette.success,
+            dark
+                ? Color.alphaBlend(
+                    palette.success.withValues(alpha: 0.15),
+                    const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                  )
+                : palette.success.withValues(alpha: .10),
+            1.5,
+          )
         : linked
-        ? (accent, palette.surface)
+        ? (
+            accent,
+            dark
+                ? Color.alphaBlend(
+                    accent.withValues(alpha: 0.16),
+                    const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                  )
+                : accent.withValues(alpha: 0.12),
+            1.8,
+          )
         : available
-        ? (accent.withValues(alpha: .6), palette.surface)
-        : (palette.border, entity.isEmpty ? palette.background : palette.surface);
+        ? (
+            accent.withValues(alpha: dark ? 0.62 : 0.48),
+            baseGlass,
+            1.2,
+          )
+        : (
+            dark ? Colors.white.withValues(alpha: 0.10) : palette.border,
+            entity.isEmpty
+                ? (dark
+                      ? const Color(0xFF091218).withValues(alpha: 0.72)
+                      : palette.background)
+                : baseGlass,
+            1.0,
+          );
     final type = '${entity['type'] ?? ''}';
     Widget mark() => type == 'player'
         ? ArenaPlayerAvatar(
             id: entity['playerId'],
             name: '${entity['name']}',
             size: 34,
-            ring: solved ? palette.success : accent,
+            ring: top ? gold : (solved ? palette.success : accent),
           )
         : CriterionMark(
             ArenaCriterion({
@@ -1061,6 +1459,10 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
           );
     final children = entity.isNotEmpty
         ? <Widget>[
+            if (top) ...[
+              Icon(Icons.workspace_premium_rounded, size: 13, color: gold),
+              const SizedBox(height: 2),
+            ],
             mark(),
             const SizedBox(height: 4),
             Text(
@@ -1103,22 +1505,50 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
               ),
             ),
           ];
-    return Material(
-      color: fill,
-      shape: RoundedRectangleBorder(
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: edge, width: selected || linked ? 1.8 : 1),
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: Arena.lime.withValues(alpha: dark ? 0.34 : 0.20),
+                  blurRadius: 14,
+                  spreadRadius: 0.5,
+                ),
+              ]
+            : (top && entity.isNotEmpty && dark)
+            ? [
+                BoxShadow(
+                  color: gold.withValues(alpha: 0.22),
+                  blurRadius: 12,
+                ),
+              ]
+            : (linked && dark)
+            ? [
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.20),
+                  blurRadius: 10,
+                ),
+              ]
+            : null,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 84, minWidth: 48),
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: children,
+      child: Material(
+        color: fill,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: edge, width: borderWidth),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 84, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: children,
+              ),
             ),
           ),
         ),
@@ -1135,18 +1565,15 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         .map((x) => '$x')
         .toSet();
     if (selected?['row'] == 1) highlighted.add('0');
+    final viewportWidth =
+        math.min(MediaQuery.sizeOf(context).width, 640.0) - 48;
     // A five-level board fits a phone; only large text needs side scrolling.
     final boardWidth = math.max(
-      math.min(MediaQuery.sizeOf(context).width, 640.0) - 32,
+      viewportWidth,
       _n(board['levels']) * 70.0 * MediaQuery.textScalerOf(context).scale(1),
     );
     pyramidScroll ??= ScrollController(
-      initialScrollOffset: math.max(
-        0,
-        (boardWidth -
-                (math.min(MediaQuery.sizeOf(context).width, 640.0) - 32)) /
-            2,
-      ),
+      initialScrollOffset: math.max(0, (boardWidth - viewportWidth) / 2),
     );
     final initial = (board['initial'] as List? ?? []).map((x) => '$x').toSet();
     final cells = _n(board['cells'] ?? (_n(board['levels']) == 4 ? 5 : 9));
@@ -1175,67 +1602,78 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         ),
       ),
       const SizedBox(height: 14),
-      if (boardWidth > math.min(MediaQuery.sizeOf(context).width, 640.0) - 32)
-        const Text('Tüm hücreleri görmek için tahtayı yatay kaydırabilirsin.'),
-      SingleChildScrollView(
-        controller: pyramidScroll,
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(
-          width: boardWidth,
-          child: Column(
-            children: [
-              for (var row = 0; row < _n(board['levels']); row++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: slots.where((s) => s['row'] == row).map((s) {
-                      final id = '${s['id']}';
-                      final entity = rewardMap(filled[id]);
-                      final supports = (s['supports'] as List? ?? []).map(
-                        (x) => '$x',
-                      );
-                      final available =
-                          entity.isEmpty &&
-                          supports.length == 2 &&
-                          supports.every(filled.containsKey);
-                      return Flexible(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth:
-                                135 * MediaQuery.textScalerOf(context).scale(1),
-                            minWidth: 48,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: Semantics(
-                              label: entity.isEmpty
-                                  ? 'Boş hücre ${_n(s['id']) + 1}${available ? ', seçilebilir' : ', alt destekleri doldur'}'
-                                  : '${entity['name']}',
-                              button: available,
-                              child: _pyramidCell(
-                                id: id,
-                                entity: entity,
-                                start: initial.contains(id),
-                                top: s['row'] == 0,
-                                selected: id == slotId,
-                                linked: highlighted.contains(id),
-                                available: available,
-                                onTap: !busy && !offline && available
-                                    ? () => setState(() {
-                                        slotId = id;
-                                        error = null;
-                                      })
-                                    : null,
+      if (boardWidth > viewportWidth)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            'Tüm hücreleri görmek için tahtayı yatay kaydırabilirsin.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: palette.muted),
+          ),
+        ),
+      MatchdayVipPanel(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+        child: SingleChildScrollView(
+          controller: pyramidScroll,
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: boardWidth,
+            child: Column(
+              children: [
+                for (var row = 0; row < _n(board['levels']); row++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: slots.where((s) => s['row'] == row).map((s) {
+                        final id = '${s['id']}';
+                        final entity = rewardMap(filled[id]);
+                        final supports = (s['supports'] as List? ?? []).map(
+                          (x) => '$x',
+                        );
+                        final available =
+                            entity.isEmpty &&
+                            supports.length == 2 &&
+                            supports.every(filled.containsKey);
+                        return Flexible(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  135 * MediaQuery.textScalerOf(context).scale(1),
+                              minWidth: 48,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              child: Semantics(
+                                label: entity.isEmpty
+                                    ? 'Boş hücre ${_n(s['id']) + 1}${available ? ', seçilebilir' : ', alt destekleri doldur'}'
+                                    : '${entity['name']}',
+                                button: available,
+                                child: _pyramidCell(
+                                  id: id,
+                                  entity: entity,
+                                  start: initial.contains(id),
+                                  top: s['row'] == 0,
+                                  selected: id == slotId,
+                                  linked: highlighted.contains(id),
+                                  available: available,
+                                  onTap: !busy && !offline && available
+                                      ? () => setState(() {
+                                          slotId = id;
+                                          error = null;
+                                        })
+                                      : null,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1252,6 +1690,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       input(),
       Wrap(
         spacing: 10,
+        runSpacing: 8,
         children: [
           if (hintEntry(run, target: slotId, disabled: busy || offline || slotId == null,
               send: (p) => act('hint', {'slotId': slotId, ...p})) case final w?)
@@ -1270,6 +1709,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             )
           else
             OutlinedButton(
+              style: _vipOutlinedStyle(),
               onPressed:
                   busy ||
                       offline ||
@@ -1302,6 +1742,8 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         _n(run['lockUntil']) >
         _n(run['serverNow']) + elapsed.elapsedMilliseconds;
     final seconds = ((_n(run['activeMs']) + delta) / 1000).floor();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
     // Sixteen cards in four columns; older six-pair boards keep three.
     final columns = _n(run['board']?['count']) == 6 ? 3 : 4;
     final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -1310,15 +1752,29 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     final boardWidth = scale > 1.3
         ? math.max(availableWidth, columns * 100.0 * scale + (columns - 1) * 8)
         : availableWidth;
+    final clockText =
+        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
     return [
-      Text(
-        '${run['moves']} hamle · ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')} · ${run['correct']}/${board['count']} çift',
-        style: TextStyle(color: accent),
+      ArenaCard(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        child: Row(
+          children: [
+            _stat('HAMLE', Text('${run['moves']}')),
+            _stat('SÜRE', Text(clockText, style: TextStyle(color: accent))),
+            _stat(
+              'ÇİFT',
+              Text(
+                '${run['correct']}/${board['count']}',
+                style: const TextStyle(color: Arena.lime),
+              ),
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 12),
       if (hintEntry(run, disabled: busy || offline || locked || (run['open'] as List? ?? []).isNotEmpty,
           send: (p) => act('hint', p)) case final w?)
-        w
+        Padding(padding: const EdgeInsets.only(bottom: 10), child: w)
       else if (rewardMap(run['support'])['version'] == 1) ...[
         PaidHintButton(
           session: run,
@@ -1332,18 +1788,37 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
               _n(run['hints']) >= 1,
           onUse: (payment) => act('hint', payment),
         ),
-        const Text('Oyun başına bir öneri. Yardımlı rekor ayrı tutulur.'),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            'Oyun başına bir öneri. Yardımlı rekor ayrı tutulur.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: palette.muted),
+          ),
+        ),
       ],
-      if (suggested.isNotEmpty) panel('Önerilen çift', '${run['hint'] ?? ''}'),
+      if (suggested.isNotEmpty)
+        panel('Önerilen çift', '${run['hint'] ?? ''}', accentColor: gold),
       if (locked)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text('Kartları hatırla…'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: ArenaNote(
+            icon: Icons.visibility_rounded,
+            color: hubAmber(context),
+            text: 'Kartları hatırla…',
+          ),
         ),
       if (boardWidth > availableWidth)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: Text('Kartları görmek için tahtayı yatay kaydırabilirsin.'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            'Kartları görmek için tahtayı yatay kaydırabilirsin.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: palette.muted),
+          ),
         ),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -1365,27 +1840,52 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             itemBuilder: (context, i) {
               final c = cards[i];
               final visible = c['visible'] == true;
+              final matched = visible && c['matched'] == true;
+              final isSuggested = suggested.contains(c['id']);
+              final cardFill = matched
+                  ? (dark
+                        ? Color.alphaBlend(
+                            palette.success.withValues(alpha: 0.16),
+                            const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                          )
+                        : palette.success.withValues(alpha: 0.10))
+                  : visible
+                  ? (dark
+                        ? const Color(0xFF13242E).withValues(alpha: 0.94)
+                        : palette.surface)
+                  : (dark ? palette.glass : palette.raised);
+              final cardBorderColor = isSuggested
+                  ? gold
+                  : matched
+                  ? palette.success
+                  : visible
+                  ? accent.withValues(alpha: dark ? 0.55 : 0.42)
+                  : accent.withValues(alpha: dark ? 0.28 : 0.22);
+              final cardBorderWidth = isSuggested
+                  ? 2.0
+                  : matched
+                  ? 1.8
+                  : 1.15;
               // Hidden cards have no face text, image, tooltip or semantic identity.
               return Semantics(
                 label:
-                    '${visible ? '${c['name']}${c['matched'] == true ? ', eşleşti' : ''}' : 'Kapalı kart ${i + 1}'}${suggested.contains(c['id']) ? ', önerilen çift' : ''}',
+                    '${visible ? '${c['name']}${c['matched'] == true ? ', eşleşti' : ''}' : 'Kapalı kart ${i + 1}'}${isSuggested ? ', önerilen çift' : ''}',
                 button: !visible,
                 child: ExcludeSemantics(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      padding: const EdgeInsets.all(6),
-                      backgroundColor: visible
-                          ? palette.surface
-                          : palette.raised,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 6,
+                      ),
+                      backgroundColor: cardFill,
+                      disabledBackgroundColor: cardFill,
                       side: BorderSide(
-                        color:
-                            c['matched'] == true || suggested.contains(c['id'])
-                            ? accent
-                            : palette.border,
-                        width: suggested.contains(c['id']) ? 2 : 1,
+                        color: cardBorderColor,
+                        width: cardBorderWidth,
                       ),
                     ),
                     onPressed: busy || offline || locked || visible
@@ -1395,24 +1895,47 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                         ? Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                c['type'] == 'club'
-                                    ? Icons.shield_outlined
-                                    : Icons.person_outline,
-                                color: accent,
-                              ),
+                              if (c['type'] == 'club')
+                                CriterionMark(
+                                  ArenaCriterion({
+                                    'label': '${c['name']}',
+                                    'type': 'club',
+                                  }),
+                                  size: 32,
+                                )
+                              else
+                                ArenaPlayerAvatar(
+                                  id: c['playerId'] ?? c['entityId'],
+                                  name: '${c['name']}',
+                                  size: 34,
+                                  ring: matched ? palette.success : accent,
+                                ),
                               const SizedBox(height: 6),
-                              Text(
-                                '${c['name']}',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: palette.text,
+                              Flexible(
+                                child: Text(
+                                  '${c['name']}',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.15,
+                                    color: palette.text,
+                                  ),
                                 ),
                               ),
                             ],
                           )
-                        : Icon(Icons.sports_soccer, color: palette.muted),
+                        : Icon(
+                            Icons.sports_soccer,
+                            size: 26,
+                            color: isSuggested
+                                ? gold
+                                : (dark
+                                      ? accent.withValues(alpha: 0.72)
+                                      : palette.muted),
+                          ),
                   ),
                 ),
               );
@@ -1463,12 +1986,12 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     ),
     if (widget.mode == 'burst')
       for (final h in _rows(run['history']))
-        ExpansionTile(
-          title: Text('${h['title']}'),
-          subtitle: const Text('Bulamadığın geçerli oyuncular'),
+        _vipExpansionTile(
+          title: '${h['title']}',
+          subtitle: 'Bulamadığın geçerli oyuncular',
           children: [
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
               child: Text((h['missed'] as List? ?? []).join(' • ')),
             ),
           ],
@@ -1485,11 +2008,12 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       ShareResultButtons(text: matchingShare(run)),
     ],
     if (widget.mode == 'pyramid')
-      ExpansionTile(
-        title: const Text('Doğrulanmış çözüm'),
+      _vipExpansionTile(
+        title: 'Doğrulanmış çözüm',
         children: [
           ...rewardMap(run['solution']).entries.map(
             (e) => ListTile(
+              dense: true,
               title: Text(
                 'Hücre ${int.parse(e.key) + 1}: ${rewardMap(e.value)['name']}',
               ),
@@ -1497,6 +2021,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
           ),
           ..._rows(run['solutionProof']).map(
             (p) => ListTile(
+              dense: true,
               title: Text('Hücre ${_n(p['from']) + 1} → ${_n(p['to']) + 1}'),
               subtitle: Text('${p['evidence']}'),
             ),
@@ -1504,11 +2029,12 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         ],
       ),
     if (widget.mode == 'matching')
-      ExpansionTile(
-        title: const Text('Kariyer bağları ve kaynaklar'),
+      _vipExpansionTile(
+        title: 'Kariyer bağları ve kaynaklar',
         children: _rows(run['proof'])
             .map(
               (p) => ListTile(
+                dense: true,
                 title: Text('${p['player']} → ${p['club']}'),
                 subtitle: SelectableText(
                   (p['sources'] as List? ?? []).join('\n'),
@@ -1529,8 +2055,20 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       onPressed: () => Navigator.of(context).maybePop(),
       child: const Text('Ana sayfa'),
     ),
-    const Text('Yeni seçim için aşağıdaki ayarları değiştirebilirsin.'),
-    const Divider(height: 32),
+    Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        'Yeni seçim için aşağıdaki ayarları değiştirebilirsin.',
+        textAlign: TextAlign.center,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: palette.muted),
+      ),
+    ),
+    const Padding(
+      padding: EdgeInsets.symmetric(vertical: 16),
+      child: ManagerAppBarHairline(),
+    ),
   ];
   String _medalLabel(String key) {
     const labels = {
@@ -1555,6 +2093,8 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   }
 
   List<Widget> records() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final gold = dark ? PitchColors.goldBright : hubAmber(context);
     final records = rewardMap(data['records']).entries
         .map(
           (e) => {
@@ -1566,20 +2106,33 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         )
         .where((r) => r['mode'] == widget.mode)
         .toList();
+    final medals = rewardMap(
+      data['medals'],
+    ).entries.where((e) => e.key.startsWith(widget.mode)).toList();
+    final recent = _rows(data['recent']);
     return [
-      panel(
+      _modeHeroCard(
         'Kişisel rekorların',
         widget.mode == 'burst'
             ? 'Hız Atağı ve Dayanıklılık; Kulüp × Kulüp ve Kulüp × Ülke için dört ayrı kayıt.'
             : 'Her zorluk için ayrı kayıt. Veriler hesabına ve içerik sürümüne bağlıdır.',
       ),
-      if (records.isEmpty) const Text('Henüz tamamlanan oyun yok.'),
+      if (records.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: ArenaNote(
+            icon: Icons.emoji_events_outlined,
+            color: palette.muted,
+            text: 'Henüz tamamlanan oyun yok.',
+          ),
+        ),
       for (final r in records)
         panel(
           '${widget.mode == 'burst' ? '${r['style'] == 'speed' ? 'Hız Atağı' : 'Dayanıklılık'} · ${r['pairType'] == 'clubClub' ? 'Kulüp × Kulüp' : 'Kulüp × Ülke'}' : _difficulty('${r['difficulty']}')}${r['assisted'] == true ? ' · Yardımlı' : ''}',
           widget.mode == 'matching'
               ? 'En az hamle: ${r['bestMoves'] ?? '—'}\nEn iyi süre: ${r['bestTimeMs'] == null ? '—' : (_n(r['bestTimeMs']) / 1000).round()} sn\n${r['sessions']} oyun'
               : 'En iyi skor: ${r['bestScore']}\n${widget.mode == 'burst' ? 'Tur: ${r['bestRounds']} · En uzun seri: ${r['bestStreak']}\n' : ''}Doğru: ${r['bestCorrect']} · ${r['sessions']} oyun${widget.mode == 'burst' ? '\nİpucusuz en iyi: ${r['bestNoHintScore'] ?? 0}${r['style'] == 'speed' && r['bestAverageAnswerMs'] != null ? '\nEn hızlı ortalama yanıt: ${(_n(r['bestAverageAnswerMs']) / 1000).toStringAsFixed(1)} sn' : ''}${r['style'] == 'survival' && r['bestLives'] != null ? '\nEn çok kalan can: ${r['bestLives']}' : ''}' : ''}',
+          accentColor: r['assisted'] == true ? hubAmber(context) : _modeAccent,
         ),
       if (rewardMap(data['legacy']).isNotEmpty)
         panel(
@@ -1588,34 +2141,112 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             data['legacy'],
           ).entries.map((e) => '${e.key}: ${e.value}').join('\n'),
         ),
-      for (final e in rewardMap(
-        data['medals'],
-      ).entries.where((e) => e.key.startsWith(widget.mode)))
-        ListTile(
-          leading: Icon(Icons.military_tech, color: accent),
-          title: Text(_medalLabel(e.key)),
-          subtitle: Text(
-            '${rewardMap(e.value)['coins']} Coin · ${rewardMap(data['paid'])[e.key] == true ? 'Ödendi' : 'Bekliyor'}',
+      for (final e in medals) ...[
+        Builder(
+          builder: (context) {
+            final isPaid = rewardMap(data['paid'])[e.key] == true;
+            final statusColor = isPaid ? palette.success : hubAmber(context);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: MatchdayVipPanel(
+                accentColor: gold,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    HubIconBox(
+                      Icons.military_tech_rounded,
+                      color: gold,
+                      size: 40,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _medalLabel(e.key),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${rewardMap(e.value)['coins']} Coin',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: palette.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    HubPill(
+                      isPaid ? 'Ödendi' : 'Bekliyor',
+                      color: statusColor,
+                      background: statusColor.withValues(alpha: 0.14),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+      if (recent.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 12, 2, 8),
+          child: Row(
+            children: [
+              Icon(Icons.history_rounded, size: 18, color: accent),
+              const SizedBox(width: 8),
+              Text(
+                'Son oyunlar',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ],
           ),
         ),
-      if (_rows(data['recent']).isNotEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 14),
-          child: Text('Son oyunlar'),
-        ),
-      for (final r in _rows(data['recent']))
-        ListTile(
-          title: Text(
-            widget.mode == 'matching'
-                ? '${r['moves']} hamle'
-                : '${r['score']} puan',
-          ),
-          subtitle: Text(
-            '${r['style'] == 'survival' && widget.mode == 'burst'
-                ? 'Dayanıklılık'
-                : widget.mode == 'burst'
-                ? 'Hız Atağı'
-                : _difficulty('${r['difficulty']}')} · ${(_n(r['activeMs']) / 1000).round()} sn${r['assisted'] == true ? ' · Yardımlı' : ''}',
+      for (final r in recent)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: MatchdayVipPanel(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                HubIconBox(_modeIcon, color: _modeAccent, size: 38),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.mode == 'matching'
+                            ? '${r['moves']} hamle'
+                            : '${r['score']} puan',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${r['style'] == 'survival' && widget.mode == 'burst'
+                            ? 'Dayanıklılık'
+                            : widget.mode == 'burst'
+                            ? 'Hız Atağı'
+                            : _difficulty('${r['difficulty']}')} · ${(_n(r['activeMs']) / 1000).round()} sn${r['assisted'] == true ? ' · Yardımlı' : ''}',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: palette.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
     ];
