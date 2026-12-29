@@ -1,5 +1,6 @@
 "use strict";
-const {pinCatalog} = require("./catalog_pin");
+const {economySnapshot, economyDiff} = require("./economy_diff");
+const {pinCompressedCatalog, readPinnedCatalog} = require("./catalog_pin");
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
@@ -10,11 +11,128 @@ const energy = require("./energy");
 const {dayKey} = require("./rewarded_ads");
 const {normalize: nameKey} = require("./daily_words");
 const {validId} = require("./career_transfer");
+const {countryTr} = require("./countries_tr");
 const {catalog, fail, hydrate} = E;
 const defaults = {enabled: false, rewardsEnabled: false};
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const state = (s) => ({sessions: {}, active: {}, records: {}, claims: {}, medals: {}, pending: {}, paid: {},
   daily: {}, ...s});
+const isSyntheticId = (id) => /^(?:3000|4100)\d{6}$/.test(String(id || ""));
+function searchRank(c, p) {
+  if ((p.type || "player") !== "player") return p.rank ?? 1e9;
+  const base = p.playerId ? c.players[p.playerId] : p;
+  const raw = p.rank ?? 1e9;
+  const synthetic = isSyntheticId(base?.id || p.id);
+  const hasAvatar = Boolean(base?.avatarKey);
+  return raw + (synthetic ? 100000 : 0) + (hasAvatar ? 0 : 50000);
+}
+const disambiguatorCache = new WeakMap();
+const burstKitCache = new WeakMap();
+function sortedClubNames(c, clubIds) {
+  return [...(clubIds || [])]
+      .filter((id) => c.clubs?.[id]?.name)
+      .sort((a, b) => (c.clubs[b].popularity || 0) - (c.clubs[a].popularity || 0) ||
+        c.clubs[a].name.localeCompare(c.clubs[b].name))
+      .map((id) => c.clubs[id].name);
+}
+function clubFor(c, mode, p) {
+  let byMode = disambiguatorCache.get(c);
+  if (!byMode) {
+    byMode = new Map();
+    disambiguatorCache.set(c, byMode);
+  }
+  const bucket = mode === "pyramid" ? "pyramid" : "burst";
+  let map = byMode.get(bucket);
+  if (!map) {
+    map = new Map();
+    const pool = bucket === "pyramid" ?
+      Object.values(c.entities || {}).filter((x) => x.type === "player") :
+      Object.values(c.players || {});
+    const groups = new Map();
+    for (const row of pool) {
+      const key = `${nameKey(row.name)}|${row.countryId || ""}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    for (const rows of groups.values()) {
+      const enriched = rows.map((row) => ({row, clubs: sortedClubNames(c, row.clubs)}));
+      const firstCounts = new Map();
+      for (const item of enriched) {
+        const first = item.clubs[0] || "";
+        firstCounts.set(first, (firstCounts.get(first) || 0) + 1);
+      }
+      const labels = new Map();
+      for (const item of enriched) {
+        const first = item.clubs[0] || "";
+        let label = first;
+        if (rows.length > 1 && firstCounts.get(first) > 1) {
+          const otherClubs = new Set(enriched.filter((o) => o !== item).flatMap((o) => o.clubs));
+          const unique = item.clubs.find((name) => !otherClubs.has(name));
+          label = unique || item.clubs.slice(0, 2).join(" · ") || first;
+        }
+        labels.set(item.row.id, label);
+      }
+      if (rows.length > 1) {
+        const labelCounts = new Map();
+        for (const label of labels.values()) labelCounts.set(label, (labelCounts.get(label) || 0) + 1);
+        for (const row of rows) {
+          const current = labels.get(row.id) || "";
+          if (labelCounts.get(current) > 1) {
+            const alias = (row.aliases || []).find((a) => nameKey(a) !== nameKey(row.name));
+            if (alias) labels.set(row.id, alias);
+          }
+        }
+      }
+      for (const [id, label] of labels.entries()) map.set(id, label);
+    }
+    byMode.set(bucket, map);
+  }
+  return map.get(p.id) || "";
+}
+function buildBurstKit(c) {
+  let kit = burstKitCache.get(c);
+  if (kit) return kit;
+  const byClub = new Map();
+  for (const p of Object.values(c.players || {})) {
+    for (const clubId of p.clubs || []) {
+      let arr = byClub.get(clubId);
+      if (!arr) {
+        arr = [];
+        byClub.set(clubId, arr);
+      }
+      arr.push(p);
+    }
+  }
+  const questions = (c.burst || []).map((q) => {
+    const [, a] = String(q.id).split(":");
+    const seen = new Set(q.answers || []);
+    const extra = [];
+    for (const p of byClub.get(a) || []) {
+      if (!seen.has(p.id) && E.fitsPair(c, q, p.id)) {
+        seen.add(p.id);
+        extra.push(p.id);
+      }
+    }
+    extra.sort();
+    return {
+      ...q,
+      right: q.pairType === "clubCountry" ? countryTr(q.right) : q.right,
+      answers: [...(q.answers || []), ...extra],
+    };
+  });
+  const players = Object.fromEntries(Object.values(c.players || {}).map((p) => [p.id, {
+    id: p.id,
+    name: p.name,
+    country: p.country ? countryTr(p.country) : "",
+    countryId: p.countryId,
+    aliases: p.aliases,
+    rank: searchRank(c, p),
+    club: clubFor(c, "burst", p),
+  }]));
+  kit = {version: c.version, questions, players};
+  burstKitCache.set(c, kit);
+  return kit;
+}
 // Hard Matching mastery: stricter than three stars (14 moves for 8 pairs).
 const MATCHING_MASTER_MOVES = 12;
 const recordKey = (r) => r.mode === "burst" ? `burst__${r.style}__${r.pairType}` : r.mode + "__" + r.difficulty;
@@ -92,15 +210,16 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
   const read = async (uid) => state((await db.ref(`economyState/${uid}/arcade`).get()).val());
   async function pinned(version) {
     if (version === catalog.version) return catalog;
-    const c = (await db.ref(`arcadeCatalogs/${version}`).get()).val();
+    const c = await readPinnedCatalog(db, `arcadeCatalogs/${version}`);
     if (!c) fail("unavailable", "Kayıtlı veri sürümü yüklenemedi. Hak harcanmadı; yeniden dene.");
     c.pyramids = E.list(c.pyramids); c.burst = E.list(c.burst); c.careers = E.list(c.careers);
     return c;
   }
   async function change(uid, fn) {
-    let error; const time = now();
+    let error; let beforeEcon = null; const time = now();
     const tx = await db.ref(`economyState/${uid}`).transaction((raw) => {
       error = null; const e = normalize(structuredClone(raw));
+      beforeEcon = economySnapshot(e);
       e.arcade = state(e.arcade); e.energy = energy.refreshed(e.energy, time);
       try {
         for (const r of Object.values(e.arcade.sessions)) B.recoverUnused(e, r, time);
@@ -114,7 +233,7 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     if (error) throw error;
     if (!tx.committed) fail("aborted", "İsteği aynı kimlikle yeniden gönder.");
     const e = normalize(tx.snapshot.val()); e.arcade = state(e.arcade); e.energy = energy.refreshed(e.energy, time);
-    await project(db, uid, e); return e;
+    await project(db, uid, e, economyDiff(beforeEcon, e)); return e;
   }
   async function cost(uid, mode) {
     if (!await isLinked(uid)) return 0;
@@ -146,13 +265,18 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     const s = await read(uid); const r = hydrate(s.sessions[s.active[mode]]);
     const c = r ? await pinned(r.dataVersion) : catalog;
     return {version: catalog.version,
-      ...(mode === "burst" && kitVersion != null && kitVersion !== c.version ? {burstKit: {
-        version: c.version, questions: c.burst,
-        players: Object.fromEntries(Object.values(c.players).map((p) => [p.id,
-          {id: p.id, name: p.name, country: p.country, countryId: p.countryId, aliases: p.aliases, rank: p.rank}])),
-      }} : {}), availability: {...defaults, ...await getPolicy()},
+      ...(mode === "burst" && kitVersion != null && kitVersion !== c.version ? {burstKit: buildBurstKit(c)} : {}),
+      availability: {...defaults, ...await getPolicy()},
       energyCost: await cost(uid, mode), linked: await isLinked(uid),
-      session: E.publicRun(c, r, now()), records: s.records, medals: {...s.medals, ...s.claims}, paid: s.paid,
+      session: E.publicRun(c, r, now()), records: s.records,
+      medals: {
+        ...Object.fromEntries(Object.entries(s.medals || {}).map(([id, v]) => [
+          id,
+          v && typeof v === "object" ? v : {at: v, coins: 0, unrewarded: true},
+        ])),
+        ...(s.claims || {}),
+      },
+      paid: s.paid,
       pendingCoins: Object.values(s.pending).reduce((n, p) => n + p.coins, 0), daily: s.daily,
       recent: Object.values(s.sessions).filter((x) => x.mode === mode && x.finished).sort((a,
           b) => b.finishedAt - a.finishedAt)
@@ -201,7 +325,7 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     H.pinAny(draft, boostPolicy, null, now());
     // Pyramid and Matching are timed boards: their hints are stock, Joker or Coin, never an ad.
     if (H.active(draft) && ["pyramid", "matching"].includes(draft.mode)) draft.hintPolicy.ads = false;
-    await pinCatalog(db, `arcadeCatalogs/${catalog.version}`, catalog);
+    await pinCompressedCatalog(db, `arcadeCatalogs/${catalog.version}`, catalog, catalog.version, now());
     await change(uid, (s, e, time) => {
       if (s.sessions[input.requestId]) {
         const r = s.sessions[input.requestId];
@@ -224,7 +348,7 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
       s.sessions[draft.id] = draft; s.active[draft.mode] = draft.id;
       const old = Object.values(s.sessions).filter((x) => x.finished &&
         !Object.values(s.active).includes(x.id)).sort((a, b) => b.createdAt - a.createdAt);
-      for (const x of old.slice(30)) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
+      for (const x of old.slice(15)) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
     });
     return result(uid, input.mode, "none");
   }
@@ -357,12 +481,39 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     }
     // No question/answers/filled state is consulted, including ranking and cache keys.
     const pool = input.mode === "pyramid" ? Object.values(c.entities) : Object.values(c.players);
-    const items = pool.filter((p) => [p.name, ...(p.aliases || [])].some((x) => nameKey(x).includes(query)))
+    const displayName = (p) => p.type === "country" ? countryTr(p.name) : p.name;
+    const items = pool.filter((p) => {
+      const names = p.type === "country" ? [p.name, displayName(p), ...(p.aliases || [])] :
+        [p.name, ...(p.aliases || [])];
+      return names.some((x) => nameKey(x).includes(query));
+    })
         // Better known players first among equal matches (question independent).
-        .sort((a, b) => Number(nameKey(b.name).startsWith(query)) - Number(nameKey(a.name).startsWith(query)) ||
-          (a.rank ?? 1e9) - (b.rank ?? 1e9) || nameKey(a.name).localeCompare(nameKey(b.name)) ||
-          a.id.localeCompare(b.id)).slice(0, 12)
-        .map((p) => ({id: p.id, name: p.name, type: p.type || "player", country: p.country || ""}));
+        .sort((a, b) => {
+          const da = displayName(a); const db = displayName(b);
+          return Number(nameKey(db).startsWith(query) || nameKey(b.name).startsWith(query)) -
+            Number(nameKey(da).startsWith(query) || nameKey(a.name).startsWith(query)) ||
+            searchRank(c, a) - searchRank(c, b) ||
+            (b.clubs?.length || 0) - (a.clubs?.length || 0) ||
+            nameKey(da).localeCompare(nameKey(db)) ||
+            a.id.localeCompare(b.id);
+        }).slice(0, 12)
+        .map((p) => {
+          const type = p.type || "player";
+          if (type === "player") {
+            const playerId = p.playerId || p.id;
+            const base = c.players[playerId];
+            const rawCountry = base?.country || c.entities?.["n" + p.countryId]?.name || "";
+            return {
+              id: p.id,
+              playerId,
+              name: p.name,
+              type: "player",
+              country: rawCountry ? countryTr(rawCountry) : "",
+              club: clubFor(c, input.mode, p),
+            };
+          }
+          return {id: p.id, name: displayName(p), type, country: ""};
+        });
     return {items};
   }
   async function prepareHint(uid, placement, context) {

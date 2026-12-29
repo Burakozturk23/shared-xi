@@ -33,6 +33,14 @@ class StoreGateway {
     expectedPriceCoins: expectedPriceCoins,
   );
   Future<void> equip(String itemId) => StoreService.equip(itemId);
+  Future<void> equipMany(List<String> itemIds) async {
+    if (runtimeType == StoreGateway) {
+      return StoreService.equipMany(itemIds);
+    }
+    for (final id in itemIds) {
+      await equip(id);
+    }
+  }
   Future<List<String>> saveEmoteLoadout(List<String> emoteLoadout) =>
       StoreService.saveEmoteLoadout(emoteLoadout);
   Future<Map<String, int>> convertLegacy() =>

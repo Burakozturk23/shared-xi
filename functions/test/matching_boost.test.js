@@ -98,3 +98,14 @@ test("Matching existing sessions retain their original rules when pilot is enabl
   const completed = await finish(h, old); assert.equal(completed.won, true);
   assert.equal(completed.matchingHint, undefined);
 });
+test("Matching clears matchingHint and hint text when the suggested pair is matched", async () => {
+  const h = setup(); let s = await start(h, "easy");
+  s = await act(h, s, hint);
+  assert.equal(s.matchingHint.cards.length, 2);
+  assert.ok(s.hint.length > 0);
+  for (const card of s.matchingHint.cards) {
+    s = await act(h, s, {action: "flip", cardId: card.id});
+  }
+  assert.equal(s.matchingHint, undefined);
+  assert.equal(s.hint, "");
+});

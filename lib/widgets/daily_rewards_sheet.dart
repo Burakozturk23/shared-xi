@@ -110,43 +110,77 @@ class DailyRewardsSheet extends StatefulWidget {
     required this.missions,
     this.gateway = const ProgressGateway(),
     this.openGame = GameLauncher.open,
+    this.onClaimed,
   });
   final ProgressionProfile progression;
   final MissionProfile missions;
   final ProgressGateway gateway;
   final Future<void> Function(BuildContext, GameEntry) openGame;
+  final VoidCallback? onClaimed;
 
   /// Shows the sheet at most once per account and day, only for linked
   /// accounts and only when a check-in reward or a mission is claimable.
   /// Any loading error keeps the app quiet: the sheet is a shortcut, not a gate.
-  static Future<void> maybeShow(
+  static Future<bool> maybeShow(
     BuildContext context, {
     ProgressGateway gateway = const ProgressGateway(),
     String? uid,
+    DateTime? now,
   }) async {
-    if (!gateway.connected) return;
+    if (!gateway.connected) return false;
     final owner = uid ?? AuthService.uid;
-    if (owner == null) return;
+    if (owner == null) return false;
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
+    final istanbul = (now ?? DateTime.now()).toUtc().add(
+      const Duration(hours: 3),
+    );
+    final todayKey =
+        '${istanbul.year}-${istanbul.month.toString().padLeft(2, '0')}-${istanbul.day.toString().padLeft(2, '0')}';
+    final localKey = 'daily_rewards_sheet_v1_${owner}_$todayKey';
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(localKey) == true) return false;
+    } catch (_) {
+      prefs = null;
+    }
     ProgressionProfile progression;
     MissionProfile missions;
     try {
       progression = await gateway.progression();
       missions = await gateway.missions();
     } catch (_) {
-      return;
+      return false;
     }
     final daily = progression.dailyReward;
     final worth = daily.enabled && daily.canClaim || missions.daily.any(_ready);
-    if (!worth || !context.mounted) return;
-    final key = 'daily_rewards_sheet_v1_${owner}_${daily.dateKey}';
+    if (!worth ||
+        !context.mounted ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
+    final serverKey = daily.dateKey.isNotEmpty
+        ? 'daily_rewards_sheet_v1_${owner}_${daily.dateKey}'
+        : localKey;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(key) == true) return;
-      await prefs.setBool(key, true);
+      prefs ??= await SharedPreferences.getInstance();
+      if (prefs.getBool(localKey) == true ||
+          prefs.getBool(serverKey) == true) {
+        return false;
+      }
+      await prefs.setBool(localKey, true);
+      if (serverKey != localKey) {
+        await prefs.setBool(serverKey, true);
+      }
     } catch (_) {
       // Without storage the sheet may show again; still better than never.
     }
-    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
+    var claimed = false;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -156,8 +190,10 @@ class DailyRewardsSheet extends StatefulWidget {
         progression: progression,
         missions: missions,
         gateway: gateway,
+        onClaimed: () => claimed = true,
       ),
     );
+    return claimed;
   }
 
   @override
@@ -178,6 +214,7 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
       if (!mounted) return;
       setState(() => _progression = r.profile);
       if (r.granted) {
+        widget.onClaimed?.call();
         AppFeedback.earned(
           coins: r.amount,
           xp: r.xp,
@@ -204,7 +241,10 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
       final r = await widget.gateway.claimMission(m.id, periodKey: m.periodKey);
       if (!mounted) return;
       setState(() => _missions = r.profile);
-      if (r.granted) AppFeedback.earned(coins: r.amount, xp: m.rewardXp);
+      if (r.granted) {
+        widget.onClaimed?.call();
+        AppFeedback.earned(coins: r.amount, xp: m.rewardXp);
+      }
       final note = supportRewardNote(context, r.supportBonus);
       _snack(
         r.granted
@@ -449,7 +489,7 @@ class _DailyRewardsSheetState extends State<DailyRewardsSheet> {
               colors: dark
                   ? [
                       pc.gold.withValues(alpha: 0.24),
-                      const Color(0xFF131F26).withValues(alpha: 0.92),
+                      PitchColors.vipGlassSurface.withValues(alpha: 0.92),
                     ]
                   : [pc.goldSoft, pc.surface],
             ),

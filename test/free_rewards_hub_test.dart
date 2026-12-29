@@ -226,10 +226,12 @@ class _FakeAdsGateway implements RewardedAdsGateway {
   _FakeAdsGateway({
     required this.rewardsGateway,
     this.pro = false,
+    this.enabled = true,
   });
 
   final _FakeFreeRewardsGateway rewardsGateway;
   bool pro;
+  bool enabled;
   final List<String> preparedPlacements = <String>[];
   final List<String> cancelledTickets = <String>[];
   String? _lastPlacement;
@@ -253,7 +255,7 @@ class _FakeAdsGateway implements RewardedAdsGateway {
       );
     }
     return RewardedAdStatus(
-      enabled: true,
+      enabled: enabled,
       pro: pro,
       testingOnly: false,
       amount: snap.dailyBonus.amount,
@@ -900,5 +902,151 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, 1);
     });
+
+    testWidgets(
+      'free_gift_ad and piggy_bank_double still work when generic rewarded ads are disabled',
+      (tester) async {
+        tester.view.physicalSize = const Size(416, 1100);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final rewards = _FakeFreeRewardsGateway(piggyAccumulated: 25);
+        final ads = _FakeAdsGateway(rewardsGateway: rewards, enabled: false);
+        final player = _FakeAdsPlayer();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: OrtakSahaTheme.dark,
+            home: Scaffold(
+              body: FreeRewardsHubDialog(
+                gateway: rewards,
+                adsGateway: ads,
+                player: player,
+                pollInterval: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('free-reward-gift-cta')));
+        await tester.pumpAndSettle();
+        expect(ads.preparedPlacements, contains('free_gift_ad'));
+
+        await tester.tap(
+          find.byKey(const ValueKey('free-reward-piggy-double-cta')),
+        );
+        await tester.pumpAndSettle();
+        expect(ads.preparedPlacements, contains('piggy_bank_double'));
+
+        // Generic daily bonus remains gated when enabled == false.
+        final bonusBtn = find.byKey(
+          const ValueKey('free-reward-daily-bonus-cta'),
+        );
+        expect(bonusBtn, findsOneWidget);
+        await tester.tap(bonusBtn);
+        await tester.pumpAndSettle();
+        expect(
+          ads.preparedPlacements,
+          isNot(contains('free_rewards_daily_bonus')),
+        );
+        expect(find.text('Ödüllü reklamlar şu anda kapalı.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'DailyWheelDialog blocks back pop while spinning and returns result on back pop after spin',
+      (tester) async {
+        final spinCompleter = Completer<WheelSpinResult>();
+        final gw = _CompleterWheelGateway(spinCompleter);
+        WheelSpinResult? poppedResult;
+        var dialogClosed = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: OrtakSahaTheme.dark,
+            home: MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => ElevatedButton(
+                    onPressed: () async {
+                      poppedResult = await showDailyWheelDialog(
+                        context,
+                        initialState: _buildSnapshot().dailyWheel,
+                        gateway: gw,
+                      );
+                      dialogClosed = true;
+                    },
+                    child: const Text('Çarkı aç'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Çarkı aç'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('wheel-spin-btn')));
+        await tester.pump();
+
+        // Back button while spinning must NOT close the dialog.
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(dialogClosed, isFalse);
+        expect(find.byType(DailyWheelDialog), findsOneWidget);
+
+        final spunSnap = _buildSnapshot(
+          wheelSpun: true,
+          wheelSliceIndex: 6,
+          wheelReward: const FreeRewardPayload(
+            id: 'meta_boost',
+            label: 'Takviye',
+            title: '+1 Meta Takviye',
+            kind: 'meta_boost',
+            coins: 0,
+            metaBoostId: 'meta_double_coin',
+          ),
+        );
+        final expected = WheelSpinResult(
+          granted: true,
+          alreadySpun: false,
+          sliceIndex: 6,
+          reward: spunSnap.dailyWheel.reward!,
+          walletCoins: 100,
+          status: spunSnap,
+        );
+        spinCompleter.complete(expected);
+        await tester.pumpAndSettle();
+
+        // Back button after spin finishes closes the dialog AND preserves the result.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(dialogClosed, isTrue);
+        expect(poppedResult, isNotNull);
+        expect(poppedResult!.sliceIndex, 6);
+        expect(poppedResult!.reward.title, '+1 Meta Takviye');
+      },
+    );
   });
+}
+
+class _CompleterWheelGateway implements FreeRewardsGateway {
+  _CompleterWheelGateway(this.completer);
+  final Completer<WheelSpinResult> completer;
+
+  @override
+  bool get connected => true;
+
+  @override
+  Future<FreeRewardsSnapshot> status() async => _buildSnapshot();
+
+  @override
+  Future<PiggyClaimResult> claimPiggy() => throw UnimplementedError();
+
+  @override
+  Future<WheelSpinResult> spinWheel() => completer.future;
 }

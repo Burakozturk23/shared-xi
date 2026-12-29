@@ -161,7 +161,7 @@ class _JourneyV2PageState extends State<JourneyV2Page> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Hikâyeyi okuyabilir veya doğrudan göreve geçebilirsin. Yanlış cevap hakkını bitirmez. Destek seçeneklerini görev ekranında görebilirsin. Bir aşamayı çözünce açıklaması açılır ve ilerlemen cihazına kaydedilir. Her bölümde ilk iki futbolcu açıktır; her tamamlanan kariyer yeni bir seçenek açar.',
+              'Hikâyeyi okuyabilir veya doğrudan göreve geçebilirsin. Yanlış cevap hakkını bitirmez; ancak art arda 3 yanlış denemede kısa bir bekleme süresi başlar. Destek seçeneklerini görev ekranında görebilirsin. Bir aşamayı çözünce açıklaması açılır ve ilerlemen cihazına kaydedilir. Her bölümde ilk iki futbolcu açıktır; her tamamlanan kariyer yeni bir seçenek açar.',
             ),
             const SizedBox(height: 12),
             const Text(
@@ -248,7 +248,11 @@ class _JourneyV2PageState extends State<JourneyV2Page> {
                         child: LinearProgressIndicator(minHeight: 2),
                       ),
                     _hero(game),
-                    const SizedBox(height: 18),
+                    SizedBox(
+                      height: MediaQuery.textScalerOf(context).scale(16) > 21
+                          ? 12
+                          : 18,
+                    ),
                     if (game.message != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 14),
@@ -303,10 +307,11 @@ class _JourneyV2PageState extends State<JourneyV2Page> {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final gold = dark ? PitchColors.goldBright : hubAmber(context);
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 21;
     return StoryGlassPanel(
       accent: gold,
       highlighted: true,
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(largeText ? 14 : 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -336,7 +341,7 @@ class _JourneyV2PageState extends State<JourneyV2Page> {
                     'countries': <String>[],
                     'position': '',
                   }),
-                  size: 62,
+                  size: largeText ? 48 : 62,
                 ),
               ),
               const SizedBox(width: 14),
@@ -372,16 +377,30 @@ class _JourneyV2PageState extends State<JourneyV2Page> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          StoryArchiveProgress(
-            completed: state.solved,
-            total: 4,
-            label: 'görev',
-            accent: gold,
-          ),
-          const SizedBox(height: 14),
+          SizedBox(height: largeText ? 10 : 16),
+          if (largeText)
+            LinearProgressIndicator(
+              value: state.solved / 4,
+              minHeight: 7,
+              borderRadius: BorderRadius.circular(8),
+              color: gold,
+              backgroundColor: dark
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : p.raised,
+              semanticsLabel: 'görev, ${state.solved} / 4',
+            )
+          else
+            StoryArchiveProgress(
+              completed: state.solved,
+              total: 4,
+              label: 'görev',
+              accent: gold,
+            ),
+          SizedBox(height: largeText ? 10 : 14),
           StoryStageStepper(
-            steps: const ['Aşama 1', 'Aşama 2', 'Aşama 3', 'Aşama 4'],
+            steps: largeText
+                ? const ['1', '2', '3', '4']
+                : const ['Aşama 1', 'Aşama 2', 'Aşama 3', 'Aşama 4'],
             currentIndex: state.index,
             completedCount: state.solved,
             accent: gold,
@@ -400,6 +419,15 @@ class _JourneyV2PageState extends State<JourneyV2Page> {
     if (!mounted) return;
     setState(() => _openedTask = id);
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  Future<void> _submit(JourneyV2Controller game) async {
+    await game.submit();
+    if (mounted &&
+        game.checkpoint?.reviewing == true &&
+        _scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
   }
 
   List<Widget> _intro(JourneyV2Controller game) {
@@ -576,11 +604,11 @@ class _JourneyV2PageState extends State<JourneyV2Page> {
                 ? (dark
                       ? Color.alphaBlend(
                           selectedTone.withValues(alpha: 0.16),
-                          const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                          PitchColors.vipGlass.withValues(alpha: 0.92),
                         )
                       : p.tint)
                 : (dark
-                      ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+                      ? PitchColors.vipGlass.withValues(alpha: 0.86)
                       : p.surface.withValues(alpha: 0.94));
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -661,7 +689,7 @@ class _JourneyV2PageState extends State<JourneyV2Page> {
         icon: Icons.check_rounded,
         onPressed: game.busy || game.selected.length != task.requiredCount
             ? null
-            : game.submit,
+            : () => _submit(game),
       ),
       const SizedBox(height: 14),
       StorySupportPanel(

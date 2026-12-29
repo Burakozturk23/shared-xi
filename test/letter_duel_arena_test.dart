@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_xi/app/bot_game_catalog.dart';
 import 'package:shared_xi/app/game_catalog.dart';
 import 'package:shared_xi/controllers/home_resources_controller.dart';
 import 'package:shared_xi/online/online_mode_catalog.dart';
 import 'package:shared_xi/online/online_mode_route.dart';
+import 'package:shared_xi/online/online_mode_selection_page.dart';
 import 'package:shared_xi/online/pvp_page.dart';
 import 'package:shared_xi/screens/arena_lobby_page.dart';
+import 'package:shared_xi/screens/bot_game_detail_page.dart';
 import 'package:shared_xi/services/pvp_service.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
+import 'package:shared_xi/widgets/arena_je_assets.dart';
 import 'package:shared_xi/widgets/matchday_victory_overlay.dart';
 import 'package:shared_xi/widgets/matchday_victory_stage.dart';
 import 'package:shared_xi/widgets/matchday_vs_banner.dart';
@@ -39,6 +45,9 @@ class _LetterDuelFixture extends PvpService {
   final List<Map<String, dynamic>> sentActions = [];
   Map<String, dynamic>? nextReceipt;
   FirebaseFunctionsException? nextError;
+  Completer<Map<String, dynamic>>? pendingPoll;
+  int pollCount = 0;
+  int? phaseDeadlineOverride;
 
   Map<String, dynamic> get _cosmetics => {
     'alice': {
@@ -142,11 +151,12 @@ class _LetterDuelFixture extends PvpService {
       'opponentLetter': inPick ? null : (opponentLetter ?? 'J'),
       'pair': inPick || status == 'countdown' ? null : [myLetter ?? 'A', opponentLetter ?? 'J'],
       'phaseStartsAt': 6000,
-      'phaseDeadline': phase == 'pick'
-          ? 14000
-          : phase == 'guess'
-          ? 21000
-          : 12500,
+      'phaseDeadline': phaseDeadlineOverride ??
+          (phase == 'pick'
+              ? 14000
+              : phase == 'guess'
+              ? 21000
+              : 12500),
       'phaseTotalMs': phase == 'pick'
           ? 8000
           : phase == 'guess'
@@ -196,9 +206,16 @@ class _LetterDuelFixture extends PvpService {
     String action, [
     Map<String, dynamic> extra = const {},
   ]) async {
-    if (action != 'poll') {
-      sentActions.add({'action': action, ...extra});
+    if (action == 'poll') {
+      pollCount++;
+      if (pendingPoll != null) {
+        final c = pendingPoll!;
+        pendingPoll = null;
+        return c.future;
+      }
+      return {'room': _snapshot(), 'receipt': null};
     }
+    sentActions.add({'action': action, ...extra});
     if (nextError != null && action != 'poll') {
       final err = nextError!;
       nextError = null;
@@ -308,12 +325,17 @@ void main() {
     expect(page, isA<PvpPage>());
     expect((page as PvpPage).mode, OnlinePlayMode.letterDuel);
 
-    expect(GameCatalog.games, contains(GameCatalog.letterDuel));
+    expect(GameCatalog.games, isNot(contains(GameCatalog.letterDuel)));
+    expect(GameCatalog.letterDuel.category, isEmpty);
+    expect(
+      GameCatalog.groupGames('Harf & Kelime'),
+      isNot(contains(GameCatalog.letterDuel)),
+    );
     expect(GameCatalog.letterDuel.title, 'Harf Düellosu');
     expect(GameCatalog.missionRoute('letter_duel'), GameCatalog.letterDuel);
   });
 
-  testWidgets('ArenaLobbyPage displays Harf Düellosu chip and launches it', (t) async {
+  testWidgets('ArenaLobbyPage displays Harf Düellosu in online and friends and hides it in bot pillar', (t) async {
     final res = HomeResourcesController(
       prepare: () async {},
       accounts: () => const Stream.empty(),
@@ -341,8 +363,56 @@ void main() {
     await t.tap(find.byKey(const ValueKey('arena-play-cta')));
     await t.pumpAndSettle();
     expect(opened?.title, 'Harf Düellosu');
+    expect((opened?.page as PvpPage).playKind, 'ranked');
+
+    // Friends pillar keeps Harf Düellosu and opens a friend room.
+    await t.tap(find.text('Arkadaşla'));
+    await t.pumpAndSettle();
+    expect(find.text('Harf Düellosu'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('arena-play-cta')));
+    await t.pumpAndSettle();
+    expect(opened?.title, 'Harf Düellosu');
+    expect((opened?.page as PvpPage).playKind, 'friend');
+
+    // Bot pillar opens the offline solo BotGameDetailPage (no account gate).
+    await t.tap(find.text('Botla Kapış'));
+    await t.pumpAndSettle();
+    expect(find.text('Harf Düellosu'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('arena-play-cta')));
+    await t.pumpAndSettle();
+    expect(opened?.page, isA<BotGameDetailPage>());
+    expect(
+      (opened?.page as BotGameDetailPage).game,
+      same(BotGameCatalog.letterDuel),
+    );
+    expect(opened?.requiresPersistentAccount, isFalse);
     expect(t.takeException(), isNull);
   });
+
+  for (final ranked in [true, false]) {
+    testWidgets('OnlineModeSelectionPage ranked=$ranked lists and opens letter_duel with 3D emblem', (t) async {
+      await _mount(t, OnlineModeSelectionPage(ranked: ranked));
+      final tile = find.byKey(const ValueKey('online-mode-letter_duel'));
+      await t.scrollUntilVisible(
+        tile,
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      final icon = t.widget<ArenaJeModeIcon>(
+        find.descendant(of: tile, matching: find.byType(ArenaJeModeIcon)),
+      );
+      expect(icon.assetPath, kArenaJeModeLetterDuelAsset);
+      await t.tap(tile);
+      await t.pump();
+      await t.pump();
+      final pvp = t.widget<PvpPage>(find.byType(PvpPage));
+      expect(pvp.mode, OnlinePlayMode.letterDuel);
+      expect(pvp.playKind, ranked ? 'ranked' : 'friend');
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+    });
+  }
 
   testWidgets('waiting lobby shows tactical tips for Harf Düellosu', (t) async {
     final fixture = _LetterDuelFixture(status: 'waiting');
@@ -396,6 +466,10 @@ void main() {
     expect(find.text('SENİN HARFİN'), findsOneWidget);
     expect(find.text('RAKİBİN HARFİ'), findsOneWidget);
     expect(find.text('A... J... veya J... A...'), findsOneWidget);
+    expect(
+      find.text('Türkçe harfler temel harfle eşleşir (Ç→C, Ş→S, Ö→O, Ü→U, İ→I, Ğ→G)'),
+      findsOneWidget,
+    );
 
     // Search and submit a wrong guess -> non-eliminating feedback appears.
     fixture.nextReceipt = {'accepted': true, 'correct': false, 'round': 1};
@@ -481,6 +555,49 @@ void main() {
     expect(find.byType(MatchdayVictoryStageCard), findsOneWidget);
     expect(find.byKey(const ValueKey('letter-duel-recap')), findsOneWidget);
     expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('background poll keeps pick tiles interactive and does not overwrite pick', (t) async {
+    final stalePoll = Completer<Map<String, dynamic>>();
+    final fixture = _LetterDuelFixture(phase: 'pick')..pendingPoll = stalePoll;
+    final staleSnapshot = fixture._snapshot();
+    await _mount(
+      t,
+      PvpPage(mode: OnlinePlayMode.letterDuel, playKind: 'ranked', service: fixture),
+    );
+    await t.pump(const Duration(seconds: 3));
+    expect(fixture.pollCount, greaterThanOrEqualTo(1));
+    await t.tap(find.byKey(const ValueKey('letter-tile-A')));
+    await t.pumpAndSettle();
+    expect(fixture.sentActions.last, {'action': 'pick', 'choice': 'A', 'round': 1});
+    expect(find.byKey(const ValueKey('letter-duel-locked-banner')), findsOneWidget);
+    // Completing stale poll must not unlock or revert picked letter.
+    stalePoll.complete({'room': staleSnapshot, 'receipt': null});
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('letter-duel-locked-banner')), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('guess input blocked message updates to expired when isolated clock reaches 0s', (t) async {
+    final fixture = _LetterDuelFixture(
+      phase: 'guess',
+      myPicked: true,
+      myLetter: 'A',
+      opponentReady: true,
+      opponentLetter: 'J',
+    )
+      ..phaseDeadlineOverride = 10400 // 0.4s left from serverNow 10000
+      ..pendingPoll = Completer<Map<String, dynamic>>();
+    await _mount(
+      t,
+      PvpPage(mode: OnlinePlayMode.letterDuel, playKind: 'ranked', service: fixture),
+    );
+    expect(find.text('Bu elin süresi doldu'), findsNothing);
+    // Advance real Stopwatch clock past 0.4s while keeping room snapshot unchanged.
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Bu elin süresi doldu'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

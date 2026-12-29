@@ -127,6 +127,7 @@ void main() {
       isFalse,
     );
     expect(c.submitGuess('No Matching Club'), isFalse);
+    expect(c.wrongLeft, 2);
     expect(c.canAnswer, isTrue);
     expect(c.userScore, 0);
     expect(c.usedPlayerIds, isEmpty);
@@ -137,9 +138,11 @@ void main() {
       isTrue,
     );
     expect(c.userMove!.player!.name, 'Thierry Henry');
-    expect(c.userMove!.score, 5);
-    expect(c.userScore, 5);
-    c.pause();
+    expect(c.userMove!.matchCount, 5);
+    expect(c.userMove!.score, VsBotRandomFiveController.scoreTable[5]);
+    expect(c.userScore, 8);
+    expect(c.phase, FiveMatchPhase.roundResult);
+    expect(c.history.last.bestAnswers, isNotEmpty);
   });
 
   testWidgets(
@@ -161,12 +164,13 @@ void main() {
   );
 
   testWidgets(
-    'User turn locks before listeners, bot shares board and waits for next',
+    'Simultaneous locked bot reveals immediately on user answer and waits for next',
     (tester) async {
       final c = controller();
       addTearDown(c.dispose);
       await start(tester, c);
       final board = c.board;
+      expect(c.botReady, isTrue);
       var reentryAttempted = false;
       c.addListener(() {
         if (c.userMove != null && !reentryAttempted) {
@@ -177,22 +181,20 @@ void main() {
       });
       c.submitGuess('Thierry Henry');
       expect(c.submitGuess('Cristiano Ronaldo'), isFalse);
-      await tester.pump(const Duration(seconds: 2));
       expect(c.phase, FiveMatchPhase.roundResult);
       expect(c.board, same(board));
       expect(c.history.length, 1);
-      expect(c.userScore, 5);
-      expect(c.botScore, 5);
-      expect(c.botMove!.player!.id, isNot(1));
+      expect(c.userScore, 8);
+      expect(c.botScore, c.botMove!.score);
+      expect(c.currentBestAnswers, isNotEmpty);
       await tester.pump(const Duration(minutes: 1));
       expect(c.roundNumber, 1);
       c.nextRound();
       c.nextRound();
       expect(c.roundNumber, 2);
       expect(c.submitGuess('Thierry Henry'), isFalse);
-      expect(c.submitPlayer(c.history.first.bot.player!), isFalse);
       expect(c.canAnswer, isTrue);
-      expect(c.userScore, 5);
+      expect(c.userScore, 8);
     },
   );
 
@@ -203,29 +205,30 @@ void main() {
         final c = controller(difficulty: difficulty);
         addTearDown(c.dispose);
         await start(tester, c);
-        final cap = switch (difficulty) {
+        final maxCap = switch (difficulty) {
           VsBotDifficulty.easy => 2,
-          VsBotDifficulty.medium => 3,
+          VsBotDifficulty.medium => 4,
           VsBotDifficulty.hard => 5,
         };
-        final scores = c.board!.matches.values.map((v) => v.length).toList();
-        final preferred = scores.where((s) => s <= cap);
-        final expected = preferred.isEmpty
-            ? scores.reduce(min)
-            : preferred.reduce(max);
         c.pass();
-        await tester.pump(const Duration(seconds: 2));
-        expect(c.botMove!.score, expected);
-        expect(
-          c.botMove!.score,
-          c.board!.matches[c.botMove!.player!.id]!.length,
-        );
+        expect(c.phase, FiveMatchPhase.roundResult);
+        if (!c.botMove!.passed) {
+          expect(c.botMove!.matchCount, lessThanOrEqualTo(maxCap));
+          expect(
+            c.botMove!.matchCount,
+            c.board!.matches[c.botMove!.player!.id]!.length,
+          );
+          expect(
+            c.botMove!.score,
+            VsBotRandomFiveController.scoreTable[c.botMove!.matchCount],
+          );
+        }
       },
     );
   }
 
   testWidgets(
-    'Five pairs finish once; pass, totals and restart are consistent',
+    'Five pairs finish once; 1/2/4/6/8 totals and restart are consistent',
     (tester) async {
       final c = controller();
       addTearDown(c.dispose);
@@ -239,19 +242,19 @@ void main() {
           final id = c.board!.matches.keys.firstWhere(
             (id) => !c.usedPlayerIds.contains(id),
           );
-          expected += c.board!.matchedClubs(id).length;
+          expected +=
+              VsBotRandomFiveController.scoreTable[c.board!.matchedClubs(id).length];
           expect(c.submitPlayer(c.session!.playersById[id]!), isTrue);
         }
-        await tester.pump(const Duration(seconds: 2));
         expect(c.history.length, round);
         expect(c.userScore, expected);
-        expect(c.userScore, inInclusiveRange(0, 25));
-        expect(c.botScore, inInclusiveRange(0, 25));
+        expect(c.userScore, inInclusiveRange(0, 40));
+        expect(c.botScore, inInclusiveRange(0, 40));
         c.nextRound();
       }
       expect(c.phase, FiveMatchPhase.finished);
       expect(c.history.where((h) => h.user.passed).length, 3);
-      expect(c.usedPlayerIds.length, 7);
+      expect(c.usedPlayerIds.length, 2);
       expect(c.submitGuess('Thierry Henry'), isFalse);
       c.nextRound();
       expect(c.roundNumber, 5);
@@ -265,28 +268,41 @@ void main() {
   );
 
   testWidgets(
-    'Pause freezes the bot; restart and disposal cancel pending turns',
+    'Three wrong guesses auto-pass the round',
+    (tester) async {
+      final c = controller();
+      addTearDown(c.dispose);
+      await start(tester, c);
+      expect(c.wrongLeft, 3);
+      expect(c.submitGuess('No Matching Club'), isFalse);
+      expect(c.wrongLeft, 2);
+      expect(c.phase, FiveMatchPhase.playing);
+      expect(c.submitGuess('No Matching Club'), isFalse);
+      expect(c.wrongLeft, 1);
+      expect(c.phase, FiveMatchPhase.playing);
+      expect(c.submitGuess('No Matching Club'), isFalse);
+      expect(c.phase, FiveMatchPhase.roundResult);
+      expect(c.userMove!.passed, isTrue);
+      expect(c.feedback, contains('pas sayıldı'));
+    },
+  );
+
+  testWidgets(
+    'Pause preserves locked round; restart and disposal stay clean',
     (tester) async {
       final c = controller();
       await start(tester, c);
-      c.pass();
       c.pause();
-      await tester.pump(const Duration(seconds: 10));
-      expect(c.history, isEmpty);
+      expect(c.phase, FiveMatchPhase.paused);
       c.resume();
-      await tester.pump(const Duration(seconds: 2));
-      expect(c.history.length, 1);
-      c.nextRound();
+      expect(c.phase, FiveMatchPhase.playing);
+      expect(c.botReady, isTrue);
       c.pass();
+      expect(c.history.length, 1);
       await tester.runAsync(c.initialize);
-      await tester.pump(const Duration(seconds: 10));
       expect(c.phase, FiveMatchPhase.ready);
       expect(c.history, isEmpty);
-      c.begin();
-      c.pass();
       c.dispose();
-      await tester.pump(const Duration(seconds: 10));
-      expect(c.history, isEmpty);
       expect(tester.takeException(), isNull);
     },
   );

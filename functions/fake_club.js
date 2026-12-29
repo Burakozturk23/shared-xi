@@ -1,5 +1,6 @@
 "use strict";
-const {pinCatalog} = require("./catalog_pin");
+const {economySnapshot, economyDiff} = require("./economy_diff");
+const {pinCompressedCatalog, readPinnedCatalog} = require("./catalog_pin");
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
@@ -19,7 +20,7 @@ const fail = (code, message) => {
   throw new RewardError(code, message);
 };
 const stateOf = (s) => ({sessions: {}, active: {}, starts: {}, records: {}, medals: {}, claims: {},
-  pending: {}, daily: {}, energyCredits: 0, ...s});
+  pending: {}, daily: {}, dailyRuns: {}, energyCredits: 0, ...s});
 const runOf = (r) => r && ({usedPlayers: [], history: [], actions: {}, adReceipts: {}, eliminated: [],
   confirmed: [], ...r});
 const difficulty = (streak) => streak >= 20 ? "legend" : streak >= 12 ? "hard" : streak >= 5 ? "normal" : "easy";
@@ -36,6 +37,7 @@ function view(raw, time) {
     lives: r.lives, streak: r.streak, bestStreak: r.bestStreak, cleanStreak: r.cleanStreak,
     score: r.score, correct: r.correct, answers: r.answers, hintsUsed: r.hintsUsed,
     questionNumber: r.answers + (r.answered ? 0 : 1), ...(r.dailyDay ? {daily: r.dailyDay} : {}),
+    practice: !!r.practice,
     free5050: !r.freeUsed, support: B.view(r), hintMenu: H.view(r, adapter),
     traceRemaining: Math.max(0, 2 - r.traceUsed), adCredits: r.adCredits,
     traceAvailable: !r.traceOnQuestion && q.realClubIds.some((id) => !r.eliminated.includes(id)),
@@ -78,9 +80,10 @@ function setup(r, q, time) {
 function createService({db, normalize, project, grantCoins, grantXp, dailyClaim, isLinked, getRollout,
   getPolicy = async () => ({}), now = Date.now}) {
   async function change(uid, fn) {
-    let error; const time = now();
+    let error; let beforeEcon = null; const time = now();
     const tx = await db.ref("economyState/" + uid).transaction((raw) => {
       error = null; const e = normalize(structuredClone(raw)); e.fakeClub = stateOf(e.fakeClub);
+      beforeEcon = economySnapshot(e);
       e.energy = energy.refreshed(e.energy, time);
       try {
         for (const r of Object.values(e.fakeClub.sessions)) {
@@ -101,12 +104,12 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     if (error) throw error;
     if (!tx.committed) fail("aborted", "Aynı isteği yeniden gönder.");
     const e = normalize(tx.snapshot.val()); e.fakeClub = stateOf(e.fakeClub);
-    await project(db, uid, e); return e;
+    await project(db, uid, e, economyDiff(beforeEcon, e)); return e;
   }
   const read = async (uid) => stateOf((await db.ref(`economyState/${uid}/fakeClub`).get()).val());
   async function pinned(version) {
     if (version === catalog.version) return catalog;
-    const c = (await db.ref(`fakeClubCatalogs/${version}`).get()).val();
+    const c = await readPinnedCatalog(db, `fakeClubCatalogs/${version}`);
     if (!c) fail("unavailable", "Kayıtlı veri sürümü geçici olarak erişilemiyor. Tekrar dene.");
     return c;
   }
@@ -115,11 +118,33 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
       fail("failed-precondition", "Mod verisi güncellendi. Yenile.");
     }
   }
+  function syncRecordBucket(s, r) {
+    if (r.practice || !r.assisted || !(r.cleanRecordedAnswers > 0)) return;
+    const clean = s.records[r.mode];
+    const assisted = (s.records[r.mode + "__assisted"] ||= {bestScore: 0, bestStreak: 0,
+      bestCorrect: 0, answers: 0, hintsUsed: 0, sessions: 0});
+    if (clean) {
+      clean.answers = Math.max(0, (clean.answers || 0) - r.cleanRecordedAnswers);
+      if (r.cleanSnapshot) {
+        clean.bestScore = r.cleanSnapshot.bestScore;
+        clean.bestStreak = r.cleanSnapshot.bestStreak;
+        clean.bestCorrect = r.cleanSnapshot.bestCorrect;
+      }
+    }
+    assisted.answers = (assisted.answers || 0) + r.cleanRecordedAnswers;
+    assisted.bestScore = Math.max(assisted.bestScore || 0, r.score || 0);
+    assisted.bestStreak = Math.max(assisted.bestStreak || 0, r.bestStreak || 0);
+    assisted.bestCorrect = Math.max(assisted.bestCorrect || 0, r.correct || 0);
+    r.cleanRecordedAnswers = 0;
+    delete r.cleanSnapshot;
+  }
   function record(s, r) {
+    syncRecordBucket(s, r);
     return s.records[r.mode + (r.assisted ? "__assisted" : "")] ||= {bestScore: 0, bestStreak: 0,
       bestCorrect: 0, answers: 0, hintsUsed: 0, sessions: 0};
   }
   function award(s, r, tier, time, policy) {
+    if (r.practice) return;
     // Medals are progress and are kept even while rewards are switched off;
     // their coins are paid once the tier is reached again with rewards on.
     s.medals[r.mode] = Math.max(s.medals[r.mode] || 0, tier);
@@ -132,7 +157,7 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     }
   }
   function daily(s, r, time, policy) {
-    if (!policy.rewardsEnabled) return;
+    if (r.practice || !policy.rewardsEnabled) return;
     if (r.mode === "fake_endless" ? r.streak >= 5 : r.correct >= 7) {
       const day = dayKey(time);
       s.daily[day] ||= {at: time, mode: r.mode, status: "pending"};
@@ -141,6 +166,7 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
   function finish(s, r, reason, time, policy) {
     if (r.finished) return;
     r.finished = true; r.reason = reason; r.finishedAt = time;
+    if (r.practice) return;
     const rec = record(s, r); rec.sessions++;
     if (r.mode === "fake_speed" && r.answers === 10) {
       const tier = r.correct === 10 ? 4 : r.correct >= 9 ? 3 : r.correct >= 8 ? 2 : r.correct >= 5 ? 1 : 0;
@@ -162,17 +188,27 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     r.history.push({questionId: r.question.questionId, player: r.question.player,
       selectedId, correct: r.wasCorrect, points: r.points, explanation: explanation(r.question),
       evidence: r.question.evidence, hints: r.questionHints});
-    const rec = record(s, r); rec.answers++; rec.bestScore = Math.max(rec.bestScore, r.score);
-    rec.bestStreak = Math.max(rec.bestStreak, r.bestStreak); rec.bestCorrect = Math.max(rec.bestCorrect, r.correct);
-    if (r.mode === "fake_endless") {
-      award(s, r,
-        !r.assisted && r.cleanStreak >= 30 ? 4 : r.streak >= 20 ? 3 : r.streak >= 10 ? 2 : r.streak >= 5 ?
-          1 : 0, time, policy);
+    if (!r.practice) {
+      const rec = record(s, r);
+      if (!r.assisted) {
+        if (!(r.cleanRecordedAnswers > 0)) {
+          r.cleanSnapshot = {bestScore: rec.bestScore || 0, bestStreak: rec.bestStreak || 0,
+            bestCorrect: rec.bestCorrect || 0};
+        }
+        r.cleanRecordedAnswers = (r.cleanRecordedAnswers || 0) + 1;
+      }
+      rec.answers++; rec.bestScore = Math.max(rec.bestScore, r.score);
+      rec.bestStreak = Math.max(rec.bestStreak, r.bestStreak); rec.bestCorrect = Math.max(rec.bestCorrect, r.correct);
+      if (r.mode === "fake_endless") {
+        award(s, r,
+            !r.assisted && r.cleanStreak >= 30 ? 4 : r.streak >= 20 ? 3 : r.streak >= 10 ? 2 : r.streak >= 5 ?
+              1 : 0, time, policy);
+      }
+      daily(s, r, time, policy);
     }
-    daily(s, r, time, policy);
     if (r.lives <= 0 || r.mode === "fake_speed" && r.answers === 10) {
       finish(s, r,
-        r.lives <= 0 ? "Üç canın bitti." : "10 soruluk Hız Serisi tamamlandı.", time, policy);
+          r.lives <= 0 ? "Üç canın bitti." : "10 soruluk Hız Serisi tamamlandı.", time, policy);
     }
   }
   function refresh(s, e, policy, time) {
@@ -223,9 +259,13 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     const policy = policyOf(await getPolicy());
     await change(uid, (s, e, t) => refresh(s, e, policy, t)); await settle(uid);
     const s = await read(uid); const e = normalize((await db.ref("economyState/" + uid).get()).val());
+    const today = dayKey(now());
     return {version: catalog.version, quality: catalog.quality, linked: await isLinked(uid),
       session: view(s.sessions[s.active[input.mode]], now()), records: s.records,
-      medals: s.medals, daily: s.daily[dayKey(now())] || null, coins: e.balances.coins,
+      cleanRecord: s.records[input.mode] || null,
+      assistedRecord: s.records[input.mode + "__assisted"] || null,
+      dailySpeedPlayed: Boolean(s.dailyRuns?.[today]),
+      medals: s.medals, daily: s.daily[today] || null, coins: e.balances.coins,
       energyCost: await energyCost(uid),
       pendingCoins: Object.values(s.pending).reduce((n, p) => n + p.coins, 0),
       availability: {solo: policy.dataEnabled && policy.soloEnabled, rewards: policy.rewardsEnabled,
@@ -240,7 +280,7 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     if (!policy.dataEnabled || !policy.soloEnabled) {
       fail("failed-precondition", "Sahte Kulüp test aşamasında; henüz açılmadı.");
     }
-    await pinCatalog(db, `fakeClubCatalogs/${catalog.version}`, catalog);
+    await pinCompressedCatalog(db, `fakeClubCatalogs/${catalog.version}`, catalog, catalog.version, now());
     const charge = await energyCost(uid) === 1;
     const e = await change(uid, (s, e, time) => {
       refresh(s, e, policy, time);
@@ -254,22 +294,28 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
       }
       const old = s.sessions[s.active[input.mode]];
       if (old && !old.finished) fail("already-exists", "Kayıtlı oyuna devam et.");
+      const today = dayKey(time);
+      const isFirstDaily = daily && !s.dailyRuns[today];
+      const practice = daily && !isFirstDaily;
+      const shouldCharge = charge && !isFirstDaily;
       const r = {id: input.requestId, mode: input.mode, dataVersion: catalog.version, revision: 0,
         startedAt: time, expiresAt: time + energy.policy.resumeMs, finished: false, answered: false,
         lives: 3, streak: 0, cleanStreak: 0, bestStreak: 0, correct: 0, score: 0, answers: 0,
         hintsUsed: 0, questionHints: 0, freeUsed: false, traceUsed: 0, adCredits: 0, adGranted: 0,
-        energyCharged: charge, earnedCoins: 0, actions: {}, adReceipts: {}, history: [], usedPlayers: [],
-        ...(daily ? {seed: "daily|" + dayKey(time), dailyDay: dayKey(time)} : {})};
+        energyCharged: shouldCharge, earnedCoins: 0, actions: {}, adReceipts: {}, history: [], usedPlayers: [],
+        practice,
+        ...(daily ? {seed: "daily|" + today, dailyDay: today, entry: "daily"} : {})};
       const q = pick(catalog, r, policy);
       if (!q) fail("failed-precondition", "Doğrulanmış soru bulunamadı. Enerji harcanmadı.");
       // Question, session and debit commit together; failures leave no reservation to leak.
-      if (charge) {
+      if (shouldCharge) {
         if (e.energy.balance - energy.held(e.energy) < 1) {
           fail("resource-exhausted", "Yeni oyun için 1 enerji gerekli.");
         }
         if (e.energy.balance === energy.policy.capacity) e.energy.refillAt = time;
         e.energy.balance--;
       }
+      if (isFirstDaily) s.dailyRuns[today] = {sessionId: r.id, at: time};
       H.pinAny(r, boostPolicy, e, time);
       setup(r, q, time); s.sessions[r.id] = r; s.active[r.mode] = r.id;
       s.starts[r.id] = r.mode + (daily ? "__daily" : "");
@@ -279,6 +325,9 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
           delete s.sessions[id];
         }
       }
+      const doneFC = Object.values(s.sessions).filter((x) => x.finished && !Object.values(s.active).includes(x.id))
+          .sort((a, b) => (b.finishedAt || b.startedAt || 0) - (a.finishedAt || a.startedAt || 0));
+      for (const x of doneFC.slice(15)) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
     });
     return {session: view(e.fakeClub.sessions[input.requestId], now())};
   }

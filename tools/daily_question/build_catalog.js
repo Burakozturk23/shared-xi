@@ -96,7 +96,9 @@ for (const fq of fakeClub.questions) {
     explanation: `${fq.player.name}’in gözden geçirilmiş tam A takım kariyerinde ${real.map((o) => o.name).join(" ve ")} vardır; ${fake.name} yoktur.`,
     sources, sourceId: String(fq.playerId), provenance: "fake_club_catalog", review: "inherited"});
 }
-// Remove dependencies on the story's preceding task without revealing its answer.
+// Standalone question bank built from reviewed story/fake-club sources.
+// Annual (52-week) expansion target: grow narrow weekday pools —
+// transfer (15), turkey (29), international (29) — with editor-reviewed entries.
 const standalonePrompts = {
   tn2_c01_t2: "1968–69 Fuar Şehirleri Kupası yarı finalinde Göztepe’nin rakibi hangi Macar kulübüydü?",
   tn2_c02_t2: "Trabzonspor’u 1975–76 sezonundaki ilk lig şampiyonluğuna taşıyan teknik direktör kimdi?",
@@ -106,8 +108,19 @@ const standalonePrompts = {
   tn2_c09_t2: "EURO 2008 çeyrek finalinde Türkiye’nin Hırvatistan karşısındaki uzatma beraberliğini sağlayan kimdi?",
   tn2_c10_t2: "Bursaspor’u 2009–10 sezonunda lig şampiyonluğuna taşıyan teknik direktör kimdi?",
   tn2_c12_t1: "Beşiktaş, 2017–18 Şampiyonlar Ligi grubunu kaç puanla lider bitirdi?",
+  "DER-48": "7 Kasım 2012 tarihli resmî açıklamasında Meksikalı futbolcularla oynama geleneğini vurgulayan Meksika kulübü hangisidir?",
 };
-for (const q of questions) if (standalonePrompts[q.sourceId]) q.prompt = standalonePrompts[q.sourceId];
+const WRONG_MESSI_URL = "https://players.fcbarcelona.com/en/player/2927-robert-lewandowski-robert-lewandowski";
+const VALID_MESSI_URL = "https://en.news.psg.fr/press-releases/first-team/leo-messi-signs-for-paris-saint-germain";
+for (const q of questions) {
+  if (standalonePrompts[q.sourceId]) q.prompt = standalonePrompts[q.sourceId];
+  if (q.id === "q_career_messi_v2_1" || q.id === "q_career_messi_v2_3" || q.id === "q_player_messi") {
+    const seen = new Set();
+    q.sources = q.sources
+        .map((s) => s.url === WRONG_MESSI_URL ? {...s, url: VALID_MESSI_URL} : s)
+        .filter((s) => !seen.has(s.url) && seen.add(s.url));
+  }
+}
 // Keep the correct option in a stable, balanced position. No answers ship in Flutter assets.
 for (const [i, q] of questions.entries()) {
   const pos = i % 3;

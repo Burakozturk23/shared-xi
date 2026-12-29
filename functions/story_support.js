@@ -38,11 +38,12 @@ function content(mode) {
           (s) => !!s.completed?.[t.id], (s) => i === 0 || c.tasks.slice(0, i).every((x) => s.completed?.[x.id])));
     }
   } else {
-    for (const t of catalog.matches || catalog.tasks) {
-      add(t, t.dynastyId || t.episodeId || t.id,
-          (s) => !!s.completed?.[t.id],
-          (s) => !["dynasties", "football_docu"].includes(mode) || t.stage === 1 ||
-          !!s.completed?.[(t.dynastyId || t.episodeId) + "-01"]);
+    const list = catalog.matches || catalog.tasks;
+    for (const t of list) {
+      const section = t.dynastyId || t.episodeId || t.id;
+      const prev = ["dynasties", "football_docu"].includes(mode) ?
+        list.filter((x) => (x.dynastyId || x.episodeId) === section && x.stage < t.stage) : [];
+      add(t, section, (s) => !!s.completed?.[t.id], (s) => prev.every((x) => !!s.completed?.[x.id]));
     }
   }
   const result = {version: String(catalog.version) + ":" + hash(catalog).slice(0, 16), targets,
@@ -94,11 +95,23 @@ function create({db, documentRef, isLinked, premium, now = Date.now}) {
   function syncRun(s, r, c, t) {
     if (Object.values(c.targets).filter((x) => x.section === t.section).every((x) => x.done(s))) r.finished = true;
     r.actions ||= {}; r.reveals ||= {}; r.adReceipts ||= {};
-    if (H.active(r)) {
-      r.hintTarget = t.task.id; return;
-    }
     const owned = s.hints?.[t.task.id];
-    if (owned === true || owned?.coin || owned?.ad) {
+    const hasOwned = owned === true || owned?.coin || owned?.ad;
+    if (H.active(r)) {
+      r.hintTarget = t.task.id;
+      if (hasOwned) {
+        const uses = (r.hintUses ||= {})[t.task.id] ||= {};
+        for (const item of adapter.items(r, {task: t.task})) {
+          if (uses[item.id]) continue;
+          const revealed = adapter.reveal(r, item.id, {task: t.task});
+          uses[item.id] = {itemId: item.id, type: item.type, label: item.label,
+            text: revealed.text, source: "legacy_migration", requestId: null, at: 0};
+          if (typeof revealed.apply === "function") revealed.apply(r);
+        }
+      }
+      return;
+    }
+    if (hasOwned) {
       for (const sku of Object.keys(r.boostPolicy.products)) {
         try {
           r.reveals[t.task.id + ":" + sku] ||= help(t.task, sku);
@@ -164,6 +177,8 @@ function create({db, documentRef, isLinked, premium, now = Date.now}) {
       error = null; const s = raw || {}; const r = s.supportRuns?.[key];
       try {
         if (!(B.paid(r) || H.active(r)) || !e) fail("failed-precondition", "Destek panelini yenile.");
+        const prefix = receiptPrefixes[input.mode];
+        if (prefix && e.purchases?.[prefix + input.targetId]) (s.hints ||= {})[input.targetId] ||= {coin: true};
         syncRun(s, r, c, t);
         if (r.actions[input.requestId]) {
           if (r.actions[input.requestId] !== fingerprint) fail("invalid-argument", "İstek değiştirilemez.");
@@ -204,6 +219,10 @@ function create({db, documentRef, isLinked, premium, now = Date.now}) {
     if (H.active(r)) {
       if (input.sessionId !== r.id || !t.open(s) || t.done(s)) fail("failed-precondition", "Aktif hikâye desteği yok.");
       syncRun(s, r, c, t);
+      if (!adapter.items(r, {task: t.task}).some((i) => i.id === input.itemId)) {
+        fail("failed-precondition", "Bu görev için bu ipucu kullanılamaz.");
+      }
+      if (r.hintUses?.[t.task.id]?.[input.itemId]) fail("already-exists", "İpucu açık.");
       return H.adBenefit(r, input.itemId, {amount: 0, claimKey: "story_support_" + key + "_" + r.adGranted,
         context: {mode: input.mode, targetId: input.targetId, contentVersion: c.version, sessionId: key}});
     }
@@ -224,7 +243,9 @@ function create({db, documentRef, isLinked, premium, now = Date.now}) {
         if (!e) fail("failed-precondition", "Hikâye cüzdan kaydı hazır değil.");
         if (r) syncRun(s, r, c, t);
         if (receipt.context?.hintPolicyVersion === H.VERSION) {
-          if (!H.recoverAd(e, r, receipt, time, !!r && H.active(r) && t.open(s) && !t.done(s))) H.grantAd(r, receipt);
+          const canApply = !!r && H.active(r) && t.open(s) && !t.done(s) &&
+            !r.hintUses?.[t.task.id]?.[receipt.context.itemId];
+          if (!H.recoverAd(e, r, receipt, time, canApply)) H.grantAd(r, receipt);
           return s;
         }
         const canApply = !!r && t.open(s) && !t.done(s) && !r.reveals[t.task.id + ":" + receipt.context.boostId];
@@ -241,10 +262,18 @@ function create({db, documentRef, isLinked, premium, now = Date.now}) {
 }
 function recoverUnused(e, s, time) {
   for (const r of Object.values(s.supportRuns || {})) {
-    if (H.active(r)) {
-      H.recoverUnused(e, r, time); continue;
-    }
     const c = content(r.mode);
+    if (H.active(r)) {
+      for (const [id, credit] of Object.entries(r.hintAdCredits || {})) {
+        if (!(credit?.n > 0)) continue;
+        const itemId = id.split("@")[0];
+        const t = c.targets[credit.board];
+        const usable = c.version === r.version && !r.finished && r.expiresAt > time &&
+          !!t && t.open(s) && !t.done(s) && !r.hintUses?.[credit.board]?.[itemId];
+        if (!usable) H.recoverCredit(e, r, id, time);
+      }
+      continue;
+    }
     B.recoverUnused(e, r, time, (sku, scope) => {
       const t = c.targets[scope.targetId];
       return c.version === r.version && !!t && t.open(s) && !t.done(s) &&

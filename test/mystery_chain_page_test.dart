@@ -16,10 +16,16 @@ class FakeMysteryChain extends CareerTransferService {
     this.mode, {
     this.active = true,
     this.finished = false,
+    this.dailyCompleted = false,
+    this.clubsOverride,
+    this.collectionOverride,
     this.extra = const {},
   });
   final String mode;
   final Map<String, dynamic> extra;
+  final bool dailyCompleted;
+  final List<Map<String, dynamic>>? clubsOverride;
+  final List<Map<String, dynamic>>? collectionOverride;
   bool active, finished;
   Map<String, dynamic>? mutation;
   static const a = {
@@ -64,10 +70,11 @@ class FakeMysteryChain extends CareerTransferService {
     'version': 'test',
     'coins': 120,
     'linked': true,
+    'dailyCompleted': dailyCompleted,
     'energy': {'available': 5, 'enabled': true},
     'pendingCoins': 0,
     'inventory': [],
-    'collection': [],
+    'collection': collectionOverride ?? [],
     'streak': 3,
     'longestStreak': 6,
     'streakRewards': [
@@ -90,7 +97,7 @@ class FakeMysteryChain extends CareerTransferService {
   Future<Map<String, dynamic>> search(Map<String, dynamic> input) async =>
       input['playerId'] != null
       ? {
-          'clubs': [b],
+          'clubs': clubsOverride ?? [b],
         }
       : {
           'results': [
@@ -454,7 +461,7 @@ void main() {
     );
     await mount(t, MysteryChainPage(mode: 'mystery', service: f));
     expect(find.textContaining('2 saat içinde kapanır'), findsOneWidget);
-    expect(find.text('Günün futbolcusu'), findsOneWidget);
+    expect(find.text('Günün gizemli futbolcusu'), findsOneWidget);
     expect(find.text('Oynadığı kulüp: Sporting CP'), findsOneWidget);
     await capture(t, 'mystery_deadline');
     await t.pumpWidget(const SizedBox());
@@ -486,7 +493,7 @@ void main() {
       expect(find.textContaining('Senin cevabın da doğru'), findsOneWidget);
       expect(find.textContaining('Seri ödülü: 5 seri'), findsOneWidget);
       final text = mysteryShare(f.session);
-      expect(text, contains('Günün futbolcusu · 31.10.2026'));
+      expect(text, contains('Günün gizemli futbolcusu · 31.10.2026'));
       expect(text, contains('🟥🟩⬜ Bulundu'));
       expect(text, contains('🔥 5 seri'));
       expect(text, isNot(contains('Ronaldo')));
@@ -561,6 +568,224 @@ void main() {
       expect(text, isNot(contains('Shaqiri')));
       await t.pumpAndSettle();
       await capture(t, 'chain_solution');
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'mystery search and archive show Turkish country and position labels',
+    (t) async {
+      final f = FakeMysteryChain(
+        'mystery',
+        collectionOverride: [
+          {
+            'id': 'arda',
+            'bestMedal': 2,
+            'solvedCount': 1,
+            'firstResult': {'medal': 2},
+            'graphVersion': 'test',
+            'player': {
+              'name': 'Arda Güler',
+              'country': 'Turkey',
+              'position': 'MID',
+            },
+          },
+        ],
+      );
+      await mount(t, MysteryChainPage(mode: 'mystery', service: f));
+      await t.ensureVisible(find.byType(TextField));
+      await t.enterText(find.byType(TextField), 'Ronaldo');
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump();
+      expect(find.text('Portekiz · Forvet'), findsOneWidget);
+      expect(find.text('Portugal · FWD'), findsNothing);
+      await t.tap(find.byTooltip('Oyuncu Dosyaları'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Arda Güler'));
+      await t.pumpAndSettle();
+      expect(find.text('Türkiye · Orta saha'), findsOneWidget);
+      expect(find.text('Turkey · MID'), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'career chain club filter matches Turkish and accented names via SearchService.normalize',
+    (t) async {
+      final f = FakeMysteryChain(
+        'mastermind',
+        clubsOverride: [
+          {'id': 1, 'name': 'Fenerbahçe', 'badgeKey': 'c_1'},
+          {'id': 2, 'name': 'Beşiktaş', 'badgeKey': 'c_2'},
+          {'id': 3, 'name': 'Atlético Madrid', 'badgeKey': 'c_3'},
+          {'id': 4, 'name': 'Bayern München', 'badgeKey': 'c_4'},
+          {'id': 5, 'name': 'Galatasaray', 'badgeKey': 'c_5'},
+        ],
+      );
+      await mount(t, MysteryChainPage(mode: 'mastermind', service: f));
+      await t.ensureVisible(find.byType(TextField));
+      await t.enterText(find.byType(TextField), 'Ronaldo');
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump();
+      await t.ensureVisible(find.text('Cristiano Ronaldo'));
+      await t.tap(find.text('Cristiano Ronaldo'));
+      await t.pumpAndSettle();
+
+      final filter = find.widgetWithText(TextField, 'Kulüplerde ara');
+      await t.enterText(filter, 'fenerbahce');
+      await t.pump();
+      expect(find.widgetWithText(ListTile, 'Fenerbahçe'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Galatasaray'), findsNothing);
+
+      await t.enterText(filter, 'besiktas');
+      await t.pump();
+      expect(find.widgetWithText(ListTile, 'Beşiktaş'), findsOneWidget);
+
+      await t.enterText(filter, 'atletico');
+      await t.pump();
+      expect(find.widgetWithText(ListTile, 'Atlético Madrid'), findsOneWidget);
+
+      await t.enterText(filter, 'munchen');
+      await t.pump();
+      expect(find.widgetWithText(ListTile, 'Bayern München'), findsOneWidget);
+
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'hint v2 renders opened hints once in mystery and career chain',
+    (t) async {
+      const mysteryHint = 'Bir dönemi: Real Madrid, 2009 – 2018';
+      final mystery = FakeMysteryChain(
+        'mystery',
+        extra: {
+          'feedback': mysteryHint,
+          'hints': [
+            {'id': 'period', 'text': mysteryHint},
+          ],
+          'hintMenu': {
+            'version': 2,
+            'board': 'run',
+            'items': [
+              {
+                'id': 'donem',
+                'label': 'Bir dönemi',
+                'type': 'donem',
+                'strong': false,
+                'price': 25,
+                'used': true,
+                'result': mysteryHint,
+                'why': 'Bir kulüpteki yılları.',
+              },
+            ],
+            'suggested': [null, null],
+            'ads': {'allowed': true, 'remaining': 1, 'credits': {}},
+            'assisted': true,
+          },
+        },
+      );
+      await mount(t, MysteryChainPage(mode: 'mystery', service: mystery));
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('hint-entry')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining(mysteryHint), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+
+      const chainHint = 'Sıradaki köprü futbolcusu: Cristiano Ronaldo';
+      final chain = FakeMysteryChain(
+        'mastermind',
+        extra: {
+          'feedback': chainHint,
+          'bridgeHint': {'text': chainHint},
+          'hintMenu': {
+            'version': 2,
+            'board': 'run:',
+            'items': [
+              {
+                'id': 'kopru_ad',
+                'label': 'Köprü oyuncunun adı',
+                'type': 'baglanti',
+                'strong': true,
+                'price': 50,
+                'used': true,
+                'result': chainHint,
+                'why': 'Sıradaki hamleyi gösterir.',
+              },
+            ],
+            'suggested': [null, null],
+            'ads': {'allowed': true, 'remaining': 1, 'credits': {}},
+            'assisted': true,
+          },
+        },
+      );
+      await mount(t, MysteryChainPage(mode: 'mastermind', service: chain));
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('hint-entry')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining(chainHint), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'finished medal 0 shows Çözülemedi instead of Kilitli and daily button reflects dailyCompleted',
+    (t) async {
+      final lost = FakeMysteryChain(
+        'mystery',
+        finished: true,
+        extra: {
+          'found': false,
+          'result': {'medal': 0, 'coins': 0, 'xp': 0},
+        },
+      );
+      await mount(t, MysteryChainPage(mode: 'mystery', service: lost));
+      expect(find.text('Çözülemedi'), findsOneWidget);
+      expect(find.text('Kilitli'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+
+      await mount(
+        t,
+        MysteryChainPage(
+          mode: 'mystery',
+          service: FakeMysteryChain(
+            'mystery',
+            active: false,
+            dailyCompleted: false,
+          ),
+        ),
+      );
+      await t.scrollUntilVisible(
+        find.text('Günün gizemli futbolcusu'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Ücretsiz'), findsOneWidget);
+      expect(find.text('Bugün tamamlandı'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+
+      await mount(
+        t,
+        MysteryChainPage(
+          mode: 'mystery',
+          service: FakeMysteryChain(
+            'mystery',
+            active: false,
+            dailyCompleted: true,
+          ),
+        ),
+      );
+      await t.scrollUntilVisible(
+        find.text('Günün gizemli futbolcusu'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Bugün tamamlandı'), findsOneWidget);
+      expect(find.text('Ücretsiz'), findsNothing);
+      expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     },
   );

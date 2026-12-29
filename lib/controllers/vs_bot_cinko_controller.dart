@@ -14,7 +14,7 @@ enum VsBotCinkoTurn { user, bot, gameOver }
 
 enum CinkoMatchPhase { loading, ready, playing, paused, finished, error }
 
-enum CinkoEndReason { boardCompleted, noMoves }
+enum CinkoEndReason { boardCompleted, noMoves, fourPasses }
 
 class CinkoMove {
   const CinkoMove({
@@ -37,16 +37,23 @@ class VsBotCinkoController extends ChangeNotifier {
     CinkoBotSessionLoader? loadSession,
     Random? random,
     this.difficulty = VsBotDifficulty.medium,
+    this.forceBotFirst,
   }) : assert(gridSize >= 2 && gridSize <= 6),
        _loadSession = loadSession ?? CinkoBotSession.load,
        _random = random ?? Random();
 
   static const int defaultGrid = 5;
   static const int revealMs = 1100;
+  static const int secondStartBonus = 1;
+  static const int maxConsecutivePasses = 4;
   final int gridSize;
   final CinkoBotSessionLoader _loadSession;
   final Random _random;
+  final bool? forceBotFirst;
   VsBotDifficulty difficulty;
+  bool botFirst = false;
+  int _consecutivePasses = 0;
+  int get consecutivePasses => _consecutivePasses;
   CinkoBotSession? session;
   CinkoMatchPhase phase = CinkoMatchPhase.loading;
   CinkoEndReason? endReason;
@@ -89,6 +96,8 @@ class VsBotCinkoController extends ChangeNotifier {
     session = null;
     _state = const CinkoState();
     turn = VsBotCinkoTurn.user;
+    botFirst = false;
+    _consecutivePasses = 0;
     userScore = botScore = 0;
     suggestions = const [];
     _moves.clear();
@@ -123,6 +132,24 @@ class VsBotCinkoController extends ChangeNotifier {
   void begin() {
     if (_disposed || phase != CinkoMatchPhase.ready) return;
     phase = CinkoMatchPhase.playing;
+    botFirst = forceBotFirst ?? _random.nextBool();
+    _consecutivePasses = 0;
+    if (botFirst) {
+      userScore = secondStartBonus;
+      botScore = 0;
+      turn = VsBotCinkoTurn.bot;
+      _state = state.copyWith(
+        score: userScore,
+        feedback: 'Bot önce başladı; +$secondStartBonus avantaj aldın.',
+        feedbackIsSuccess: true,
+      );
+      _scheduleBot();
+    } else {
+      userScore = 0;
+      botScore = secondStartBonus;
+      turn = VsBotCinkoTurn.user;
+      _state = state.copyWith(score: userScore, clearFeedback: true);
+    }
     notifyListeners();
   }
 
@@ -263,12 +290,30 @@ class VsBotCinkoController extends ChangeNotifier {
     if (_disposed || !canPass) return;
     _clearSelection();
     _moves.add(const CinkoMove(byUser: true));
+    _consecutivePasses++;
+    if (_consecutivePasses >= maxConsecutivePasses) {
+      _finishFourPasses();
+      return;
+    }
     turn = VsBotCinkoTurn.bot;
     _state = state.copyWith(
       feedback: 'Pas geçtin. Sıra botta.',
       feedbackIsSuccess: true,
     );
     _scheduleBot();
+    notifyListeners();
+  }
+
+  void _finishFourPasses() {
+    _timer?.cancel();
+    endReason = CinkoEndReason.fourPasses;
+    phase = CinkoMatchPhase.finished;
+    turn = VsBotCinkoTurn.gameOver;
+    _state = state.copyWith(
+      phase: CinkoPhase.gameOver,
+      feedback: 'Dört pas üst üste geldi; maç bitti.',
+      feedbackIsSuccess: true,
+    );
     notifyListeners();
   }
 
@@ -314,6 +359,7 @@ class VsBotCinkoController extends ChangeNotifier {
       wrong: List.unmodifiable(wrong),
     );
     _moves.add(move);
+    _consecutivePasses = 0;
     if (byUser) {
       userScore += move.points;
     } else {
@@ -409,9 +455,14 @@ class VsBotCinkoController extends ChangeNotifier {
       }
     }
     final cap = switch (difficulty) {
-      VsBotDifficulty.easy => 1,
+      VsBotDifficulty.easy => _random.nextDouble() < .5 ? 1 : 2,
       VsBotDifficulty.medium => 3,
       VsBotDifficulty.hard => state.totalCells,
+    };
+    final slip = switch (difficulty) {
+      VsBotDifficulty.easy => .35,
+      VsBotDifficulty.medium => .15,
+      VsBotDifficulty.hard => .05,
     };
     Player? chosen;
     List<int> best = [];
@@ -429,7 +480,39 @@ class VsBotCinkoController extends ChangeNotifier {
         chosen = session!.playersById[entry.key];
       }
     }
-    if (chosen != null) _applySelection(chosen, best, byUser: false);
+    if (chosen != null) {
+      if (_random.nextDouble() < slip) {
+        final chosenSet = best.toSet();
+        final wrongNeighbors = <int>{
+          for (final b in best)
+            for (final n in _neighbors(b))
+              if (_playableCells.contains(n) &&
+                  !chosenSet.contains(n) &&
+                  !_matches(chosen.id, n))
+                n,
+        }.toList();
+        if (wrongNeighbors.isNotEmpty) {
+          best = [
+            ...best,
+            wrongNeighbors[_random.nextInt(wrongNeighbors.length)],
+          ];
+        }
+      }
+      _applySelection(chosen, best, byUser: false);
+    } else {
+      _moves.add(const CinkoMove(byUser: false));
+      _consecutivePasses++;
+      if (_consecutivePasses >= maxConsecutivePasses) {
+        _finishFourPasses();
+        return;
+      }
+      turn = VsBotCinkoTurn.user;
+      _state = state.copyWith(
+        feedback: 'Bot pas geçti. Sıra sende.',
+        feedbackIsSuccess: true,
+      );
+      notifyListeners();
+    }
   }
 
   Iterable<int> _neighbors(int index) sync* {

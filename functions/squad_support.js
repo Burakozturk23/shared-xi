@@ -1,4 +1,5 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
@@ -42,12 +43,13 @@ function recommendation(run, input) {
   if (cost > run.mission.budget) fail("invalid-argument", "Kadro kredisi aşıldı.");
   const others = selected.filter((p, i) => p && i !== slot);
   const otherCountries = new Set(others.flatMap((p) => p.countries));
+  const otherPrimaryCountries = new Set(others.map((p) => p.countries[0]).filter(Boolean));
   const available = run.mission.budget - others.reduce((sum, p) => sum + theme.costs[p.id], 0);
   const candidates = theme.players.map((id) => players.get(id)).filter((p) =>
     p.id !== ids[slot] && S.positionFits(p, formation.slots[slot]) && theme.costs[p.id] <= available &&
     !others.some((x) => x.id === p.id) && (!theme.uniqueCountries || !p.countries.some((c) => otherCountries.has(c))))
       .map((p) => ({id: p.id, name: p.name, cost: theme.costs[p.id],
-        newCountries: p.countries.filter((c) => !otherCountries.has(c)).length,
+        newCountries: p.countries[0] && !otherPrimaryCountries.has(p.countries[0]) ? 1 : 0,
         links: formation.adjacency[slot].filter((i) =>
           selected[i]?.clubIds.some((c) => p.clubIds.includes(c))).length}));
   candidates.sort((a, b) => b.links - a.links || b.newCountries - a.newCountries || a.cost - b.cost || a.id - b.id);
@@ -84,9 +86,10 @@ function publicView(r) {
 }
 function createService({db, normalize, project, isLinked, now = Date.now}) {
   async function change(uid, fn) {
-    const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val(); let result;
+    const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val(); let result; let beforeEcon = null;
     const tx = await ref.transaction((raw) => {
       const e = normalize(structuredClone(raw ?? base)); e.squadChallenge ||= {};
+      beforeEcon = economySnapshot(e);
       recover(e, now()); result = fn(e, e.squadChallenge); recover(e, now());
       if (result?.session) {
         const r = e.squadChallenge.runs?.[result.session.id] ||
@@ -96,7 +99,8 @@ function createService({db, normalize, project, isLinked, now = Date.now}) {
       return e;
     });
     if (!tx.committed) fail("aborted", "Kadro değişti. Yenile.");
-    await project(db, uid, normalize(tx.snapshot.val())); return result;
+    const afterNorm = normalize(tx.snapshot.val());
+    await project(db, uid, afterNorm, economyDiff(beforeEcon, afterNorm)); return result;
   }
   function find(s, input) {
     const r = s.runs?.[input.sessionId] || s.practiceRuns?.[input.sessionId];
@@ -120,9 +124,12 @@ function createService({db, normalize, project, isLinked, now = Date.now}) {
       } else {
         const key = hash([theme.id, formation.id]); s.practiceRuns ||= {}; s.practiceActive ||= {};
         r = s.practiceRuns[s.practiceActive[key]];
-        if (!r || r.status !== "active" || r.expiresAt <= now()) {
-          if (r) {
-            r.status = "expired"; recover(e, now());
+        const resetPractice = input.resetPractice === true;
+        if (!r || r.status !== "active" || r.expiresAt <= now() || resetPractice) {
+          if (r && r.status === "active") {
+            r.status = resetPractice ? "abandoned" : "expired";
+            r.finished = true;
+            recover(e, now());
           }
           if (policy?.readyModes?.squad_challenge !== true) return {legacy: true};
           r = {id: newId, practice: true, status: "active", startedAt: now(),

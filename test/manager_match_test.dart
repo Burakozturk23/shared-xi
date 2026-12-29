@@ -59,6 +59,10 @@ void main() {
             r.events.map((e) => e.minute),
             orderedEquals(r.events.map((e) => e.minute).toList()..sort()),
           );
+          final oppStyleEvent = r.events.singleWhere(
+            (e) => e.text.startsWith('Rakip ') && e.text.endsWith('ile sahaya çıktı.'),
+          );
+          expect(oppStyleEvent.isHome, !home);
         }
       }
     },

@@ -205,6 +205,86 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'ProCrateStatus excludes metaBoosts from contents, shows Turkish Meta Boost chips/receipt and Giy for kit',
+    (t) async {
+      final raw = crateMap();
+      raw['contents'] = <String, dynamic>{
+        ...Map<String, dynamic>.from(raw['contents'] as Map),
+        'metaBoosts': {
+          'meta_streak_shield': 1,
+          'meta_double_coin': 1,
+        },
+      };
+      raw['metaBoostContents'] = {
+        'meta_streak_shield': 1,
+        'meta_double_coin': 1,
+      };
+      final parsed = ProCrateStatus.fromMap(raw);
+      expect(parsed.contents.containsKey('metaBoosts'), isFalse);
+      expect(parsed.metaBoostContents, {
+        'meta_streak_shield': 1,
+        'meta_double_coin': 1,
+      });
+
+      final openedKit = crateMap(opened: true, canOpen: false);
+      openedKit['contents'] = {
+        'hint_milliyet': 12,
+        'hint_isim': 4,
+        'avatarTier': 450,
+      };
+      openedKit['metaBoostContents'] = {'meta_streak_shield': 1};
+      openedKit['receipt'] = {
+        'supports': {'hint_milliyet': 12, 'hint_isim': 4},
+        'overflowCoins': 0,
+        'metaBoosts': {
+          'items': {'meta_streak_shield': 1},
+          'convertedCoins': 60,
+        },
+        'avatar': {
+          'kind': 'kit',
+          'itemId': 'kit_retro',
+          'title': 'Retro Kaptan',
+          'coins': 0,
+        },
+      };
+      final g = _MetaCrateFake(raw, openedKit);
+      await host(t, ProCrateCard(gateway: g));
+      expect(find.textContaining('0 metaBoosts'), findsNothing);
+      expect(find.text('1 Seri Kalkanı'), findsOneWidget);
+      expect(find.text('1 Çifte Link Coin'), findsOneWidget);
+
+      await t.tap(find.text('Kasayı aç'));
+      await t.pumpAndSettle();
+      expect(find.text('12 Milliyet'), findsOneWidget);
+      expect(find.text('1 Seri Kalkanı'), findsOneWidget);
+      expect(find.textContaining('+60 Link Coin eklendi'), findsOneWidget);
+      await t.tap(find.text('Tamam'));
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Giy'));
+      await t.pumpAndSettle();
+      expect(g.equipped, ['kit_retro']);
+      expect(find.text('Kullanılıyor'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+}
+
+class _MetaCrateFake extends ProGateway {
+  _MetaCrateFake(this.preview, this.opened);
+  final Map<String, dynamic> preview;
+  final Map<String, dynamic> opened;
+  final equipped = <String>[];
+  @override
+  bool get connected => true;
+  @override
+  Future<ProCrateStatus> crate() async => ProCrateStatus.fromMap(preview);
+  @override
+  Future<ProCrateStatus> openCrate() async => ProCrateStatus.fromMap(opened);
+  @override
+  Future<void> equip(String itemId) async => equipped.add(itemId);
 }
 
 class _AvatarSeason extends SeasonGateway {

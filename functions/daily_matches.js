@@ -2,10 +2,13 @@
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
-const {adapter} = require("./hints/daily");
+const {adapter, extractSurname} = require("./hints/daily");
+const {countryTr} = require("./countries_tr");
 const {dayKey, RewardError} = require("./rewarded_ads");
 const catalog = require("./config/daily_catalog.json");
 const catalogVersion = crypto.createHash("sha256").update(JSON.stringify(catalog)).digest("hex");
+const normPlayer = (value) => String(value).toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 const fail = (message) => {
   throw new RewardError("failed-precondition", message);
 };
@@ -81,9 +84,10 @@ function createService({db, documentRef, grantCoins, isLinked, recordWin = async
       "hintAdCredits", "hintAdReceipts"]) delete safe[key];
     return {...safe, ...(B.paid(session) ? {support: B.view(session)} : {}),
       ...(H.active(session) ? {hintMenu: H.view(session, adapter)} : {}), total: answers.length,
-      foundPlayers: session.found.map((id) => ({id, ...catalog.players[id]})),
+      foundPlayers: session.found.map((id) => ({id, ...catalog.players[id],
+        country: countryTr(catalog.players[id].country)})),
       remainingPlayers: session.finished ? answers.filter((id) => !session.found.includes(id))
-          .map((id) => ({id, ...catalog.players[id]})) : []};
+          .map((id) => ({id, ...catalog.players[id], country: countryTr(catalog.players[id].country)})) : []};
   }
   async function missedDays(s, today) {
     if (!s.lastWin || s.lastWin === today) return [];
@@ -111,7 +115,7 @@ function createService({db, documentRef, grantCoins, isLinked, recordWin = async
   async function status(uid) {
     await settle(uid);
     const old = (await ref(uid).get()).val();
-    if (Object.values(old?.sessions || {}).some((r) => B.paid(r))) await change(uid, () => {});
+    if (Object.values(old?.sessions || {}).some((r) => B.paid(r) || H.active(r))) await change(uid, () => {});
     const today = dayKey(now());
     const s = initial((await ref(uid).get()).val());
     if (Object.values(s.sessions).some((r) => r.day === today && r.finished)) {
@@ -201,11 +205,13 @@ function createService({db, documentRef, grantCoins, isLinked, recordWin = async
     const id = s.answers.find((p) => !s.found.includes(p));
     if (!id) return "Tüm oyuncuları buldun.";
     const p = catalog.players[id];
-    const surname = p.name.split(" ").at(-1);
+    const surname = extractSurname(p.name);
+    const country = countryTr(p.country);
     const position = {Goalkeeper: "Kaleci", Defender: "Defans", Midfield: "Orta saha",
       Attack: "Hücum"}[p.position] || p.position;
-    return extended ? `${p.country} · ${position} · ${surname.slice(0,
-        3)}…` : `${p.country} · Soyadı ${surname[0]} ile başlıyor`;
+    if (extended) return `${country} · ${position} · ${(surname || p.name.trim()).slice(0, 3)}…`;
+    return surname ? `${country} · Soyadı ${[...surname][0].toLocaleUpperCase("tr")} ile başlıyor` :
+      `${country} · Adı ${[...p.name.trim()][0].toLocaleUpperCase("tr")} ile başlıyor`;
   }
   async function play(uid, input) {
     const linked = input.action === "hint" ? await isLinked(uid) : false;
@@ -255,11 +261,11 @@ function createService({db, documentRef, grantCoins, isLinked, recordWin = async
       }
       if (input.action !== "answer" || typeof input.answer !== "string" ||
           input.answer.length > 100) fail("Geçersiz cevap.");
-      const answer = norm(input.answer);
+      const answer = normPlayer(input.answer);
       if (answer.length < 2) fail("En az iki harf yaz.");
       const hits = round.answers.filter((id) => {
         const p = catalog.players[id];
-        return [p.name, ...p.aliases, p.name.split(" ").at(-1)].some((n) => norm(n) === answer);
+        return [p.name, ...p.aliases, extractSurname(p.name)].filter(Boolean).some((n) => normPlayer(n) === answer);
       });
       if (hits.length > 1) fail("Birden fazla oyuncu var. Tam adını yaz.");
       if (hits.length === 1) {
@@ -270,6 +276,8 @@ function createService({db, documentRef, grantCoins, isLinked, recordWin = async
       } else if (!round.wrong.includes(answer)) {
         round.wrong.push(answer); round.lives -= 1; round.feedback = "Bu cevap eşleşmedi.";
         if (round.lives === 0) finish(state, round, missed);
+      } else {
+        round.feedback = "Bu cevabı zaten denedin.";
       }
     });
     await settle(uid);
@@ -327,4 +335,4 @@ function createService({db, documentRef, grantCoins, isLinked, recordWin = async
   }
   return {status, start, play, prepareReward, settleReward, prepareHint, settleHint};
 }
-module.exports = {createService, resolveFixture, norm, coins, previousDay};
+module.exports = {createService, resolveFixture, norm, normPlayer, coins, previousDay};

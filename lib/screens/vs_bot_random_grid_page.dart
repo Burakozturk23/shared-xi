@@ -1,7 +1,10 @@
 import 'supported_grid_page.dart';
 import 'package:flutter/material.dart';
 
+import 'dart:async';
+
 import '../app/route_appearance.dart';
+import '../controllers/vs_bot_controller.dart';
 import '../controllers/vs_bot_random_grid_controller.dart';
 import '../models/club.dart';
 import '../theme/ortak_saha_theme.dart';
@@ -27,6 +30,8 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
   int? _pendingAnchor;
   Club? _pendingA;
   Club? _pendingB;
+  bool _allowExit = false;
+  bool _exitDialog = false;
 
   @override
   void initState() {
@@ -120,6 +125,40 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
     _c.userPlaceAtAnchor(anchor, rowClub: row, colClub: col);
   }
 
+  Future<void> _requestExit() async {
+    if (_exitDialog) return;
+    _exitDialog = true;
+    final wasInMatch = _c.isInMatch;
+    _c.pause();
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Oyundan çıkılsın mı?'),
+        content: const Text('Bu tahtadaki ilerlemen kaybolur.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Oyuna dön'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Çık'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    _exitDialog = false;
+    if (leave == true) {
+      setState(() => _allowExit = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop();
+      });
+    } else if (wasInMatch) {
+      _c.resume();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_c.isLoading) {
@@ -134,7 +173,12 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
 
     final s = _c.puzzle;
 
-    return Scaffold(
+    return PopScope(
+      canPop: _allowExit || !_c.isInMatch,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_requestExit());
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text('Bot · Rastgele Grid'),
         centerTitle: true,
@@ -166,6 +210,26 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
                       child: _chip('Bot', _c.botScore, PitchColors.of(context).error)),
                 ],
               ),
+              if (_c.canChangeDifficulty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final d in VsBotDifficulty.values)
+                      ChoiceChip(
+                        label: Text(switch (d) {
+                          VsBotDifficulty.easy => 'Kolay',
+                          VsBotDifficulty.medium => 'Orta',
+                          VsBotDifficulty.hard => 'Zor',
+                        }),
+                        selected: _c.difficulty == d,
+                        onSelected: (_) => _c.setDifficulty(d),
+                      ),
+                  ],
+                ),
+              ],
               if (_c.feedback != null)
                 Padding(
                   padding: EdgeInsets.only(top: 6),
@@ -205,6 +269,7 @@ class __LegacyVsBotRandomGridPageState extends State<_LegacyVsBotRandomGridPage>
           ),
         ),
       ),
+    ),
     );
   }
 

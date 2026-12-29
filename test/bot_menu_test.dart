@@ -8,7 +8,9 @@ import 'package:shared_xi/app/game_catalog.dart';
 import 'package:shared_xi/app/route_appearance.dart';
 import 'package:shared_xi/main.dart';
 import 'package:shared_xi/repositories/repository.dart';
+import 'package:shared_xi/models/club.dart';
 import 'package:shared_xi/screens/bot_game_detail_page.dart';
+import 'package:shared_xi/screens/vs_bot_club_selection_page.dart';
 import 'package:shared_xi/screens/vs_bot_grid_mode_selection_page.dart';
 import 'package:shared_xi/screens/vs_bot_mode_selection_page.dart';
 import 'package:shared_xi/theme/app_theme.dart';
@@ -89,24 +91,98 @@ void main() {
       expect(GameCatalog.vsBot.modern, isTrue);
       expect(GameCatalog.vsBot.requiresRepository, isFalse);
       expect(GameCatalog.vsBot.requiresAuth, isFalse);
-      expect(BotGameCatalog.all.length, 7);
+      expect(BotGameCatalog.all.length, 9);
       expect(
         BotGameCatalog.all.map((g) => g.entry.page.runtimeType).toSet().length,
-        7,
+        9,
       );
       for (final game in BotGameCatalog.all) {
-        final migrated = [
-          BotGameCatalog.loto,
-          BotGameCatalog.teamRace,
-          BotGameCatalog.classicGrid,
-          BotGameCatalog.cinko,
-          BotGameCatalog.five,
-        ].contains(game);
-        expect(game.entry.requiresRepository, !migrated);
+        expect(game.entry.requiresRepository, isFalse, reason: game.entry.title);
         expect(game.entry.requiresAuth, isFalse);
         expect(game.entry.requiresPersistentAccount, isFalse);
         expect(game.entry.modern, isTrue);
       }
+      expect(
+        BotGameCatalog.reverseGrid.steps[1].$2,
+        contains('teknik direktör'),
+      );
+    },
+  );
+
+  testWidgets(
+    'VsBotClubSelectionPage handles 1.8x text scale without overflow and shows active match banner',
+    (tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      const sampleClubs = [
+        Club(
+          id: 141,
+          name: 'Galatasaray SK İstanbul',
+          league: 'Süper Lig',
+          country: 'Türkiye',
+        ),
+        Club(
+          id: 36,
+          name: 'Fenerbahçe Spor Kulübü',
+          league: 'Süper Lig',
+          country: 'Türkiye',
+        ),
+        Club(
+          id: 418,
+          name: 'Real Madrid CF',
+          league: 'LaLiga',
+          country: 'İspanya',
+        ),
+        Club(
+          id: 131,
+          name: 'FC Barcelona',
+          league: 'LaLiga',
+          country: 'İspanya',
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.8)),
+            child: VsBotClubSelectionPage(
+              loadClubs: () async => sampleClubs,
+              loadTeamRaceStatus: () async => {
+                'raceClubIds': ['club:141', 'club:36', 'club:418', 'club:131'],
+                'session': {
+                  'id': 'open-race',
+                  'finished': false,
+                  'round': 1,
+                  'userScore': 1,
+                  'botScore': 0,
+                  'club': {'label': 'Galatasaray'},
+                  'opponent': {'label': 'Fenerbahçe'},
+                },
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('race-active-match-banner')),
+        findsOneWidget,
+      );
+      expect(find.text('Devam eden maçın var'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('race-resume-match-btn')),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.text('Galatasaray SK İstanbul'),
+        200,
+        scrollable: _verticalScroll,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
@@ -126,6 +202,8 @@ void main() {
         BotGameCatalog.teamRace,
         BotGameCatalog.cinko,
         BotGameCatalog.five,
+        BotGameCatalog.playerAuction,
+        BotGameCatalog.letterDuel,
       ]) {
         await _openCard(tester, game.entry.title);
         expect(
@@ -265,7 +343,7 @@ void main() {
             expect(find.text('Skor ve kazanma').hitTestable(), findsOneWidget);
           } else {
             final lastTitle = page is VsBotModeSelectionPage
-                ? BotGameCatalog.five.entry.title
+                ? BotGameCatalog.letterDuel.entry.title
                 : BotGameCatalog.randomGrid.entry.title;
             final lastCard = find.widgetWithText(BotModeCard, lastTitle);
             await tester.scrollUntilVisible(

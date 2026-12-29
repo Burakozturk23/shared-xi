@@ -899,11 +899,11 @@ class _WhatIfPlayPageState extends State<WhatIfPlayPage> {
                 ? (dark
                       ? Color.alphaBlend(
                           selectedTone.withValues(alpha: 0.16),
-                          const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                          PitchColors.vipGlass.withValues(alpha: 0.92),
                         )
                       : p.tint)
                 : (dark
-                      ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+                      ? PitchColors.vipGlass.withValues(alpha: 0.86)
                       : p.surface.withValues(alpha: 0.94));
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -1021,8 +1021,8 @@ class _WhatIfPlayPageState extends State<WhatIfPlayPage> {
                 )
               else
                 _Notice(t.hint, accent: hubAmber(context)),
-              if (c.hintUnlocked(s))
-                _Notice(t.strongHint, accent: teal)
+              if (c.hintUnlocked(s) && c.strongHintText(r).isNotEmpty)
+                _Notice(c.strongHintText(r), accent: teal)
               else if (c.freeHintShown(s)) ...[
                 Text(
                   'Daha güçlü destek isteğe bağlı. Ücretsiz oynayabilir ve tekrar deneyebilirsin.',

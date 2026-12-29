@@ -47,7 +47,6 @@
               }
             ],
             "hint": "Güney Amerika’dan gelen hücum oyuncularını düşün.",
-            "strongHint": "Brezilyalı bir hücumcu; iki kulüp arasında 2017’de geçiş yaptı.",
             "id": "messi__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -75,7 +74,6 @@
               }
             ],
             "hint": "Orta sahadaki fizik gücüyle tanınan bir isim.",
-            "strongHint": "Fildişi Sahilli orta saha, İngiltere’ye 2010’da geçti.",
             "id": "messi__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -128,7 +126,6 @@
               }
             ],
             "hint": "Lizbon’un iki büyük kulübünden biri.",
-            "strongHint": "Yeşil-beyaz renkleri düşün.",
             "id": "cristiano__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -156,7 +153,6 @@
               }
             ],
             "hint": "Fransız teknik direktör.",
-            "strongHint": "Kulüpte 1996’da başlayan uzun bir görev dönemi var.",
             "id": "cristiano__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -201,7 +197,6 @@
               }
             ],
             "hint": "Savunmanın merkezinde oynar.",
-            "strongHint": "Alman bir stoper.",
             "id": "lewandowski__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -229,7 +224,6 @@
               }
             ],
             "hint": "1990’ların İngiliz santrforlarından biri.",
-            "strongHint": "1999’daki üç kupalı takımın hücumcularındandı.",
             "id": "lewandowski__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -278,7 +272,6 @@
               }
             ],
             "hint": "İspanyol bir oyun kurucu.",
-            "strongHint": "Sonraki kariyerinde Madrid ve Münih durakları da var.",
             "id": "gerrard__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -306,7 +299,6 @@
               }
             ],
             "hint": "Ceza sahasına yaptığı koşularla tanınır.",
-            "strongHint": "İngiliz milli takımında da oynayan bir orta saha.",
             "id": "gerrard__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -355,7 +347,6 @@
               }
             ],
             "hint": "Güney Amerika’dan Avrupa’ya uzanan çizgiyi izle.",
-            "strongHint": "İspanya dönemi Fransa döneminden önce.",
             "id": "neymar__real",
             "requiredCount": 3,
             "serverValidated": true
@@ -383,7 +374,6 @@
               }
             ],
             "hint": "Kupayı kazandığı kulüp dönemini yerleştir.",
-            "strongHint": "Avrupa zaferi iki transferin arasında.",
             "id": "neymar__alternate",
             "requiredCount": 3,
             "serverValidated": true
@@ -428,7 +418,6 @@
               }
             ],
             "hint": "İtalya’da siyah-beyaz bir forma.",
-            "strongHint": "Torino kentini düşün.",
             "id": "zidane__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -456,7 +445,6 @@
               }
             ],
             "hint": "Ülkenin güneybatısındaki bir kulüp.",
-            "strongHint": "Şarap üretimiyle de tanınan bir kentin takımı.",
             "id": "zidane__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -501,7 +489,6 @@
               }
             ],
             "hint": "Portekizli bir kanat oyuncusu.",
-            "strongHint": "İki kulüp arasındaki geçişi 2000 yılında oldu.",
             "id": "di_stefano__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -529,7 +516,6 @@
               }
             ],
             "hint": "Danimarkalı bir oyun kurucu.",
-            "strongHint": "1990’larda İspanya’da iki farklı büyük takımda oynadı.",
             "id": "di_stefano__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -578,7 +564,6 @@
               }
             ],
             "hint": "Amsterdam’daki kulübü düşün.",
-            "strongHint": "Genç yetenek geliştirmesiyle tanınan kırmızı-beyaz ekip.",
             "id": "zlatan__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -606,7 +591,6 @@
               }
             ],
             "hint": "Kulübün yeni stadından önceki evi.",
-            "strongHint": "2006’ya kadar kullanılan stat.",
             "id": "zlatan__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -651,7 +635,6 @@
               }
             ],
             "hint": "Portekizli bir kanat.",
-            "strongHint": "Sporting geçmişi var.",
             "id": "rooney__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -679,7 +662,6 @@
               }
             ],
             "hint": "Valencia’dan İngiltere’ye geçti.",
-            "strongHint": "Sol ayağıyla oyun kuran hücumcu.",
             "id": "rooney__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -724,7 +706,6 @@
               }
             ],
             "hint": "İtalya’daki siyah-beyaz kulüp.",
-            "strongHint": "Torino’daki iki büyük takımdan biri.",
             "id": "laudrup__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -752,7 +733,6 @@
               }
             ],
             "hint": "Açık mavi formayı düşün.",
-            "strongHint": "Roma kentinin kartal simgeli kulübü.",
             "id": "laudrup__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -797,7 +777,6 @@
               }
             ],
             "hint": "Kuzey Londra’da beyaz forma.",
-            "strongHint": "Kulübün simgesinde bir horoz var.",
             "id": "modric__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -825,7 +804,6 @@
               }
             ],
             "hint": "Başkentteki kulüp.",
-            "strongHint": "Mavi forma ile tanınır.",
             "id": "modric__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -870,7 +848,6 @@
               }
             ],
             "hint": "Aynı kulüpte uzun bir kariyer sürdü.",
-            "strongHint": "Sol bek ve stoper olarak oynadı.",
             "id": "baresi__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -898,7 +875,6 @@
               }
             ],
             "hint": "Aynı aileden bir savunmacı.",
-            "strongHint": "Adı G harfiyle başlar.",
             "id": "baresi__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -951,7 +927,6 @@
               }
             ],
             "hint": "Manchester’daki kırmızı forma.",
-            "strongHint": "1999’da üç kupa kazanan kulüp.",
             "id": "beckham__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -979,7 +954,6 @@
               }
             ],
             "hint": "Los Angeles’ı düşün.",
-            "strongHint": "Kulübün adı gökyüzüyle ilgili.",
             "id": "beckham__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -1024,7 +998,6 @@
               }
             ],
             "hint": "Uzun süre koruyucu başlıkla oynadı.",
-            "strongHint": "Çekyalı bir kaleci.",
             "id": "drogba__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -1052,7 +1025,6 @@
               }
             ],
             "hint": "İngiliz milli takımında oynadı.",
-            "strongHint": "Londra’daki iki kulüp arasında 2006’da geçti.",
             "id": "drogba__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -1101,7 +1073,6 @@
               }
             ],
             "hint": "Milano yılları Torino’dan önce.",
-            "strongHint": "Mavi-siyah forma, kırmızı-siyah formadan önce.",
             "id": "pirlo__real",
             "requiredCount": 3,
             "serverValidated": true
@@ -1129,7 +1100,6 @@
               }
             ],
             "hint": "Avrupa’dan Amerika’ya uzanan yolu düşün.",
-            "strongHint": "Torino dönemi iki şehir arasında.",
             "id": "pirlo__alternate",
             "requiredCount": 3,
             "serverValidated": true
@@ -1174,7 +1144,6 @@
               }
             ],
             "hint": "1994-95 lig şampiyonunu düşün.",
-            "strongHint": "Mavi-beyaz parçalı forma.",
             "id": "shearer__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -1202,7 +1171,6 @@
               }
             ],
             "hint": "İngiltere’nin güney kıyısında.",
-            "strongHint": "Azizler lakabıyla tanınır.",
             "id": "shearer__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -1247,7 +1215,6 @@
               }
             ],
             "hint": "Kulüp değişikliği milli takım zaferinden önce.",
-            "strongHint": "İtalya başlangıcı 1987’ye uzanır.",
             "id": "van_basten__real",
             "requiredCount": 3,
             "serverValidated": true
@@ -1275,7 +1242,6 @@
               }
             ],
             "hint": "Hollanda’dan İtalya’ya giden yolu düşün.",
-            "strongHint": "İtalya dönemi gençlik kulübünden sonra.",
             "id": "van_basten__alternate",
             "requiredCount": 3,
             "serverValidated": true
@@ -1320,7 +1286,6 @@
               }
             ],
             "hint": "Güçlü fiziği ve sol ayağıyla tanınır.",
-            "strongHint": "Bobo lakabını düşün.",
             "id": "ronaldo_nazario__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -1348,7 +1313,6 @@
               }
             ],
             "hint": "Uzun yıllar Inter kaptanlığı yaptı.",
-            "strongHint": "Forma numarası 4’tü.",
             "id": "ronaldo_nazario__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -1393,7 +1357,6 @@
               }
             ],
             "hint": "İngiliz bir stoper.",
-            "strongHint": "Chelsea’nin uzun süreli kaptanlarından.",
             "id": "makelele__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -1421,7 +1384,6 @@
               }
             ],
             "hint": "2001’de İtalya’dan İspanya’ya geçti.",
-            "strongHint": "2002 Avrupa finalindeki volesiyle de hatırlanır.",
             "id": "makelele__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -1470,7 +1432,6 @@
               }
             ],
             "hint": "Atlético Madrid geçmişi var.",
-            "strongHint": "El Niño lakabıyla tanınır.",
             "id": "chelsea_duo__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -1498,7 +1459,6 @@
               }
             ],
             "hint": "Golcü bir orta saha oyuncusu.",
-            "strongHint": "City’de 2014-15 sezonunda oynadı.",
             "id": "chelsea_duo__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -1547,7 +1507,6 @@
               }
             ],
             "hint": "İspanya başkentindeki kırmızı-beyaz ekip.",
-            "strongHint": "Kulüp adında Atlético geçer.",
             "id": "de_gea__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -1575,7 +1534,6 @@
               }
             ],
             "hint": "2014 Dünya Kupası’nda dikkat çekti.",
-            "strongHint": "Levante’den transfer edildi.",
             "id": "de_gea__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -1620,7 +1578,6 @@
               }
             ],
             "hint": "İspanya’dan İtalya’ya, ardından Türkiye’ye.",
-            "strongHint": "Milano dönemi ortada.",
             "id": "sneijder__real",
             "requiredCount": 3,
             "serverValidated": true
@@ -1648,7 +1605,6 @@
               }
             ],
             "hint": "Kulübe katılmadan onunla kupa kazanamaz.",
-            "strongHint": "Türkiye’ye geçiş Avrupa zaferinden sonra.",
             "id": "sneijder__alternate",
             "requiredCount": 3,
             "serverValidated": true
@@ -1693,7 +1649,6 @@
               }
             ],
             "hint": "Manchester’daki kırmızı forma.",
-            "strongHint": "Old Trafford’da oynayan kulüp.",
             "id": "lukaku__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -1721,7 +1676,6 @@
               }
             ],
             "hint": "Mavi formayı düşün.",
-            "strongHint": "Goodison Park ile özdeşleşen kulüp.",
             "id": "lukaku__alternate",
             "requiredCount": 1,
             "serverValidated": true
@@ -1766,7 +1720,6 @@
               }
             ],
             "hint": "Fransa’nın başkentindeki kulüp.",
-            "strongHint": "Kırmızı ve mavi renkler.",
             "id": "ronaldinho__real",
             "requiredCount": 1,
             "serverValidated": true
@@ -1794,7 +1747,6 @@
               }
             ],
             "hint": "Porto Alegre kentini düşün.",
-            "strongHint": "Mavi, siyah ve beyaz renkleri kullanır.",
             "id": "ronaldinho__alternate",
             "requiredCount": 1,
             "serverValidated": true

@@ -795,4 +795,42 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'locked crate shows Önce Hazır Kasayı Aç when another slot is ready',
+    (tester) async {
+      final now = DateTime.utc(2026, 12, 16, 10, 0);
+      final snap = _sampleSnapshot(now);
+      final fake = _FakeMatchCrateGateway(snap);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: OrtakSahaTheme.dark,
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: FilledButton(
+                  onPressed: () => showMatchCrateDetailSheet(
+                    ctx,
+                    initialSnapshot: snap,
+                    slotIndex: 2,
+                    gateway: fake,
+                    adsGateway: _FakeAdsGateway(),
+                    adsPlayer: _FakeAdsPlayer(),
+                    clock: () => now,
+                  ),
+                  child: const Text('open-locked'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open-locked'));
+      await tester.pumpAndSettle();
+      final btn = find.byKey(const ValueKey('crate-sheet-start-unlock-btn'));
+      expect(btn, findsOneWidget);
+      expect(tester.widget<FilledButton>(btn).onPressed, isNull);
+      expect(find.text('Önce Hazır Kasayı Aç'), findsOneWidget);
+    },
+  );
 }

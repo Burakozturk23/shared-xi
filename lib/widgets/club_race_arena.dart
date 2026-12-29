@@ -506,19 +506,17 @@ class ClubRaceScoreCard extends StatelessWidget {
       ),
     );
 
+    final content = keyboardOpen ? miniBar : fullCard;
+    if (disableAnim) return content;
     return AnimatedSize(
-      duration: disableAnim
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(
-        duration: disableAnim
-            ? Duration.zero
-            : const Duration(milliseconds: 160),
+        duration: const Duration(milliseconds: 160),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
-        child: keyboardOpen ? miniBar : fullCard,
+        child: content,
       ),
     );
   }
@@ -637,7 +635,7 @@ class ClubRaceVersus extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: dark
-                          ? const Color(0xFF10202A).withValues(alpha: 0.94)
+                          ? PitchColors.vipGlassRaised.withValues(alpha: 0.94)
                           : p.tint,
                       border: Border.all(
                         color: p.accent.withValues(alpha: dark ? 0.62 : 0.48),
@@ -763,19 +761,17 @@ class ClubRaceVersus extends StatelessWidget {
       ),
     );
 
+    final content = keyboardOpen ? compactCard : fullCard;
+    if (disableAnim) return content;
     return AnimatedSize(
-      duration: disableAnim
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(
-        duration: disableAnim
-            ? Duration.zero
-            : const Duration(milliseconds: 160),
+        duration: const Duration(milliseconds: 160),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
-        child: keyboardOpen ? compactCard : fullCard,
+        child: content,
       ),
     );
   }
@@ -932,6 +928,7 @@ class ClubRaceInputBar extends StatelessWidget {
     this.hint = 'En az 2 harf; öneriye dokun, gitsin',
     this.label = 'Futbolcu ara',
     this.showSend = true,
+    this.searchError,
   });
 
   /// False when a tap on a suggestion is the only way to answer (the bot Grid):
@@ -940,6 +937,9 @@ class ClubRaceInputBar extends StatelessWidget {
 
   /// Why nothing can be sent now ("Rakibin sırası"); null when open.
   final String? blocked;
+
+  /// Non-blocking error from a transient search failure; keeps the board usable.
+  final String? searchError;
   final String hint, label;
   final TextEditingController controller;
   final ValueChanged<String> onChanged, onSubmitted;
@@ -1065,9 +1065,7 @@ class ClubRaceInputBar extends StatelessWidget {
                           opacity: _open ? 1 : .45,
                           child: Material(
                             color: dark
-                                ? const Color(
-                                    0xFF10202A,
-                                  ).withValues(alpha: 0.94)
+                                ? PitchColors.vipGlassRaised.withValues(alpha: 0.94)
                                 : p.surface.withValues(alpha: 0.98),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -1167,6 +1165,12 @@ class ClubRaceInputBar extends StatelessWidget {
                     blockedBanner,
                     color: p.accent,
                     icon: Icons.info_outline_rounded,
+                  )
+                else if (searchError != null)
+                  statusStrip(
+                    searchError!,
+                    color: hubAmber(context),
+                    icon: Icons.wifi_off_rounded,
                   ),
                 if (status != null)
                   Padding(

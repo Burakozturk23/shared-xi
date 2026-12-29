@@ -123,9 +123,7 @@ class _MatchCrateShelfState extends State<MatchCrateShelf> {
                         color: occupied >= 4
                             ? p.goldSoft
                             : (dark
-                                  ? const Color(
-                                      0xFF0E1A22,
-                                    ).withValues(alpha: 0.82)
+                                  ? PitchColors.vipGlass.withValues(alpha: 0.82)
                                   : p.raised),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(

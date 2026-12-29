@@ -43,7 +43,7 @@ class MatchdayPromoDialog extends StatelessWidget {
     final hasBadge = heroAsset != null || heroIcon != null || ribbonLabel != null;
     final badgeTopOffset = hasBadge ? 24.0 : 0.0;
     final modalBackground = dark
-        ? const Color(0xFF131F26).withValues(alpha: 0.94)
+        ? PitchColors.vipGlassSurface.withValues(alpha: 0.94)
         : p.surface.withValues(alpha: 0.98);
 
     return Dialog(

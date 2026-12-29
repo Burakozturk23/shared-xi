@@ -446,7 +446,7 @@ class PlayerAuctionScoreboard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.lg + 2),
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            ? PitchColors.vipGlass.withValues(alpha: 0.90)
             : p.surface.withValues(alpha: 0.96),
         border: Border.all(
           color: urgent
@@ -744,6 +744,7 @@ class PlayerAuctionArena extends StatelessWidget {
           leadingByMe: highBidder != null && highBidder == myUid,
           myPassed: myPassed,
           myFull: mySquad.length >= squadTarget,
+          rivalFull: rivalSquad.length >= squadTarget,
           minBid: minBid,
           maxBid: maxBid,
           canBid: canBid && connected && !busy,
@@ -1239,6 +1240,7 @@ class _BidControlDock extends StatefulWidget {
     required this.leadingByMe,
     required this.myPassed,
     required this.myFull,
+    required this.rivalFull,
     required this.minBid,
     required this.maxBid,
     required this.canBid,
@@ -1254,6 +1256,7 @@ class _BidControlDock extends StatefulWidget {
   final bool leadingByMe;
   final bool myPassed;
   final bool myFull;
+  final bool rivalFull;
   final int minBid;
   final int maxBid;
   final bool canBid;
@@ -1281,18 +1284,23 @@ class _BidControlDockState extends State<_BidControlDock> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.lotIndex != widget.lotIndex ||
         oldWidget.minBid != widget.minBid ||
-        oldWidget.maxBid != widget.maxBid) {
+        oldWidget.maxBid != widget.maxBid ||
+        oldWidget.rivalFull != widget.rivalFull) {
       _selectedBid = _clamped(
-        oldWidget.lotIndex != widget.lotIndex ? widget.minBid : _selectedBid,
+        oldWidget.lotIndex != widget.lotIndex || widget.rivalFull
+            ? widget.minBid
+            : _selectedBid,
       );
     }
   }
 
   int _clamped(int raw) {
-    if (widget.minBid <= 0 || widget.maxBid < widget.minBid) {
-      return widget.minBid.clamp(0, 20);
+    final cap = widget.maxBid > 0 ? widget.maxBid : 0;
+    if (widget.minBid <= 0 || cap < widget.minBid) {
+      return widget.minBid.clamp(0, cap);
     }
-    return raw.clamp(widget.minBid, widget.maxBid);
+    if (widget.rivalFull) return widget.minBid;
+    return raw.clamp(widget.minBid, cap);
   }
 
   @override
@@ -1324,14 +1332,22 @@ class _BidControlDockState extends State<_BidControlDock> {
         _selectedBid >= widget.minBid &&
         _selectedBid <= widget.maxBid &&
         _selectedBid > 0;
-    final canDec = widget.canBid && _selectedBid > widget.minBid;
-    final canInc = widget.canBid && _selectedBid < widget.maxBid;
+    final canDec = widget.canBid && !widget.rivalFull && _selectedBid > widget.minBid;
+    final canInc = widget.canBid && !widget.rivalFull && _selectedBid < widget.maxBid;
 
     final reserveNote = widget.leadingByMe
         ? 'En yüksek teklif sende (${widget.highBid}) · En fazla ${widget.maxBid}'
+        : widget.rivalFull && widget.canBid
+        ? 'Rakip 5/5 dolu · ${widget.minBid} birime hemen alabilirsin'
         : widget.mustBid
         ? 'En fazla ${widget.maxBid} · Kadroyu tamamlamak için pas kapalı'
         : 'En fazla ${widget.maxBid} · Kalan boş slotlar için 1’er birim ayrılır';
+
+    final quickLabel = widget.rivalFull && widget.canBid && widget.minBid > 0
+        ? '${widget.minBid} Birime Al'
+        : widget.highBid == 0 && widget.minBid > 0
+        ? 'Açılış (${widget.minBid})'
+        : '+1 (${widget.minBid > 0 ? widget.minBid : '-'})';
 
     return ArenaCard(
       key: const ValueKey('auction-bid-dock'),
@@ -1351,7 +1367,7 @@ class _BidControlDockState extends State<_BidControlDock> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: p.accent,
                   backgroundColor: dark
-                      ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                      ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                       : p.tint,
                   side: BorderSide(
                     color: p.accent.withValues(alpha: widget.canBid ? 0.72 : 0.25),
@@ -1371,14 +1387,14 @@ class _BidControlDockState extends State<_BidControlDock> {
                     : null,
                 icon: const Icon(Icons.bolt_rounded, size: 17),
                 label: Text(
-                  '+1 (${widget.minBid > 0 ? widget.minBid : '-'})',
+                  quickLabel,
                   style: const TextStyle(fontWeight: FontWeight.w900),
                 ),
               ),
               Container(
                 decoration: BoxDecoration(
                   color: dark
-                      ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                      ? PitchColors.vipGlassRaised.withValues(alpha: 0.92)
                       : p.raised,
                   borderRadius: BorderRadius.circular(AppRadii.sm + 4),
                   border: Border.all(

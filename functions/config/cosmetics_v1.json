@@ -1097,9 +1097,10 @@
       "priceCoins": 180,
       "kind": "tactics",
       "tierWeights": {
-        "rare": 58,
-        "epic": 32,
-        "legendary": 10
+        "common": 14,
+        "rare": 50,
+        "epic": 28,
+        "legendary": 8
       },
       "pool": []
     }

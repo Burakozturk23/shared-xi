@@ -12,6 +12,7 @@ import '../services/daily_words_service.dart';
 import '../services/session_energy_access.dart';
 import '../services/warm_up.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../utils/country_names.dart';
 import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart' show ArenaNote;
 import '../widgets/energy_sheet.dart';
@@ -191,7 +192,7 @@ class _AnagramPageState extends State<AnagramPage> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Doğru tur 100 puan. Her önceki yanlış −10; ülke/mevki ipucu −15; ilk harf −25 puan. Her ipucu turda bir kez kullanılabilir. Karıştırmak ücretsiz. Cevabı açmak veya üç yanlış turu 0 puanla bitirir.',
+              'Doğru tur 100 puan. Her önceki yanlış −10; İpucu v2 modlarında hafif ipuçları (milliyet, mevki, son harf, bir kulübü) −10, ilk harf −25 puan (çevrimdışı pratikte ülke/mevki −15, ilk harf −25). Karıştırmak ücretsiz. Cevabı açmak veya üç yanlış turu 0 puanla bitirir.',
             ),
             const SizedBox(height: 10),
             const Text(
@@ -239,7 +240,7 @@ class _AnagramPageState extends State<AnagramPage> with WidgetsBindingObserver {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.92),
           border: Border.all(
             color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
@@ -612,7 +613,7 @@ class _AnagramPageState extends State<AnagramPage> with WidgetsBindingObserver {
             counterText: '',
             filled: true,
             fillColor: dark
-                ? const Color(0xFF0E1D27).withValues(alpha: 0.92)
+                ? PitchColors.vipGlassDeep.withValues(alpha: 0.92)
                 : p.surface,
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
@@ -681,7 +682,8 @@ class _AnagramPageState extends State<AnagramPage> with WidgetsBindingObserver {
               padding: const EdgeInsets.all(12),
               child: Text(
                 [
-                  if (r.bioHint) '${player.country} · ${player.positionLabel}',
+                  if (r.bioHint)
+                    '${countryNameTr(player.country)} · ${player.positionLabel}',
                   if (r.letterHint) 'İlk harf: ${player.answer[0]}',
                 ].join('\n'),
                 style: Theme.of(
@@ -854,7 +856,7 @@ class _AnagramPageState extends State<AnagramPage> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${player.country} · ${player.positionLabel}',
+                      '${countryNameTr(player.country)} · ${player.positionLabel}',
                       style: Theme.of(
                         context,
                       ).textTheme.bodySmall?.copyWith(color: p.muted),

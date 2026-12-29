@@ -349,14 +349,14 @@ class __LegacyVsBotCinkoPageState extends State<_LegacyVsBotCinkoPage>
         ),
         const SizedBox(height: 8),
         Text(switch (_c.difficulty) {
-          VsBotDifficulty.easy => 'Bot her hamlede 1 kutu kazanır.',
+          VsBotDifficulty.easy => 'Bot en fazla 2 kutu alır ve bazen hata yapar.',
           VsBotDifficulty.medium =>
             'Bot bir hamlede en fazla 3 bağlı kutu kazanır.',
           VsBotDifficulty.hard => 'Bot mümkün olan en uzun bağlantıyı bulur.',
         }),
         const SizedBox(height: 4),
         Text(
-          'Senin bağlantı uzunluğun sınırsız. Süre baskısı yok.',
+          'İlk başlayan rastgele seçilir; ikinci başlayan +1 ile başlar. Üst üste 4 pas maçı bitirir.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
@@ -832,9 +832,12 @@ class __LegacyVsBotCinkoPageState extends State<_LegacyVsBotCinkoPage>
         ),
         const SizedBox(height: 8),
         Text(
-          _c.endReason == CinkoEndReason.boardCompleted
-              ? 'Tüm kutular tamamlandı.'
-              : 'Açık kutular için kullanılmamış oyuncu kalmadı. Maç mevcut puanlarla bitti.',
+          switch (_c.endReason) {
+            CinkoEndReason.boardCompleted => 'Tüm kutular tamamlandı.',
+            CinkoEndReason.fourPasses => 'Üst üste 4 pas geldiği için maç bitti.',
+            _ =>
+              'Açık kutular için kullanılmamış oyuncu kalmadı. Maç mevcut puanlarla bitti.',
+          },
         ),
         const SizedBox(height: 20),
         _scoreStrip(),

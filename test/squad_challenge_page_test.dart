@@ -223,7 +223,9 @@ void main() {
         await tester.tap(find.text('4-3-3'));
         await tester.pumpAndSettle();
         expect(find.byType(BuildXiPage), findsOneWidget);
-        for (var i = 0; i < 11; i++) await select(tester, i, i + 1);
+        for (var i = 0; i < 11; i++) {
+        await select(tester, i, i + 1);
+      }
         await tester.tap(find.text('Kadroyu onayla'));
         await tester.pumpAndSettle();
         expect(find.text('Kadro hazır.'), findsOneWidget);
@@ -393,4 +395,140 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Practice completes locally when supportService throws and sends resetPractice on open',
+    (tester) async {
+      final transport = _FailingSupportTransport();
+      final support = StorySupportService(
+        transport: transport,
+        currentUser: () => 'alice',
+        useCallable: 'useSquadSupport',
+        loadCallable: 'getSquadSupport',
+        watchPlacement: 'squad_support_hint',
+      );
+      final progress = SquadChallengeProgressService();
+      await open(
+        tester,
+        BuildXiPage(
+          catalog: catalog,
+          theme: catalog.themes.values.first,
+          formation: catalog.formations.values.first,
+          progress: progress,
+          supportService: support,
+        ),
+      );
+      expect(transport.calls.first['resetPractice'], isTrue);
+      expect(
+        find.text('Antrenmanı çevrimdışı tamamlayabilirsin.'),
+        findsOneWidget,
+      );
+      for (var i = 0; i < 11; i++) {
+        await select(tester, i, i + 1);
+      }
+      await tester.tap(find.text('Kadroyu onayla'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kadro hazır.'), findsOneWidget);
+      expect((await progress.records())['fixture'], greaterThan(0));
+    },
+  );
+
+  testWidgets(
+    'Daily run shows explicit retry CTA instead of silently locking submit on support error',
+    (tester) async {
+      final gateway = FakeSquadGateway();
+      final started = await gateway.start(
+        catalog.version,
+        squadMission.id,
+        'daily-run',
+      );
+      final drafts = SquadDraftStore();
+      await drafts.save('alice', 'daily-run', List.generate(11, (i) => i + 1));
+      final transport = _FailingSupportTransport();
+      final support = StorySupportService(
+        transport: transport,
+        currentUser: () => 'alice',
+        useCallable: 'useSquadSupport',
+        loadCallable: 'getSquadSupport',
+        watchPlacement: 'squad_support_hint',
+      );
+      await open(
+        tester,
+        BuildXiPage(
+          catalog: catalog,
+          theme: catalog.themes.values.first,
+          formation: catalog.formations.values.first,
+          run: started.run,
+          gateway: gateway,
+          ownerId: 'alice',
+          drafts: drafts,
+          supportService: support,
+        ),
+      );
+      expect(transport.calls.first['resetPractice'], isNull);
+      expect(find.text('Destek işlemini yeniden dene'), findsOneWidget);
+      transport.fail = false;
+      await tester.tap(find.text('Destek işlemini yeniden dene'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kadroyu onayla'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Assisted banner appears when hintMenu.assisted is true', (
+    tester,
+  ) async {
+    final transport = _HintMenuAssistedTransport();
+    final support = StorySupportService(
+      transport: transport,
+      currentUser: () => 'alice',
+      useCallable: 'useSquadSupport',
+      loadCallable: 'getSquadSupport',
+      watchPlacement: 'squad_support_hint',
+    );
+    await open(
+      tester,
+      BuildXiPage(
+        catalog: catalog,
+        theme: catalog.themes.values.first,
+        formation: catalog.formations.values.first,
+        supportService: support,
+      ),
+    );
+    expect(
+      find.text('Yardımlı kadro · 10 puan indirimi · Ayrı rekor'),
+      findsOneWidget,
+    );
+  });
+}
+
+class _FailingSupportTransport extends EnergyService {
+  final calls = <Map<String, dynamic>>[];
+  bool fail = true;
+
+  @override
+  Future<Map<String, dynamic>> call(
+    String name, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    calls.add({'name': name, ...input});
+    if (fail) throw StateError('Ağ hatası');
+    return {'legacy': true};
+  }
+}
+
+class _HintMenuAssistedTransport extends EnergyService {
+  @override
+  Future<Map<String, dynamic>> call(
+    String name, [
+    Map<String, dynamic> input = const {},
+  ]) async => {
+    'legacy': false,
+    'practice': true,
+    'penalty': 10,
+    'session': {
+      'id': 'practice-v2',
+      'revision': 1,
+      'hintMenu': {'version': 2, 'assisted': true, 'items': []},
+    },
+  };
 }

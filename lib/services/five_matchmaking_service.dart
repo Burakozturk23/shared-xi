@@ -46,8 +46,13 @@ class FiveMatchmakingService {
 
   static DatabaseReference get _queueRef => _db.ref('matchmaking/fiveQueue');
   static const int queueTimeoutSeconds = 60;
+  static const int pollIntervalMs = 3000;
+  static const int pollBackoffMs = 4000;
+  static const int queueScanLimit = 10;
+  static int _pollAttempt = 0;
 
   static StreamSubscription<DatabaseEvent>? _selfSub;
+  static StreamSubscription<DatabaseEvent>? _queueSub;
   static Timer? _pollTimer;
   static Timer? _timeoutTimer;
   static bool _claimInFlight = false;
@@ -94,9 +99,27 @@ class FiveMatchmakingService {
       }
     });
 
-    _pollTimer = Timer.periodic(const Duration(milliseconds: 1200), (_) {
-      _tryClaim(uid, name, onUpdate);
-    });
+    _queueSub = _queueRef
+        .orderByChild('status')
+        .equalTo('waiting')
+        .limitToFirst(queueScanLimit)
+        .onChildAdded
+        .listen((event) {
+          if (_matchedHandled || event.snapshot.key == uid) return;
+          _tryClaim(uid, name, onUpdate);
+        }, onError: (_) {});
+
+    _pollAttempt = 0;
+    void scheduleNextPoll() {
+      if (_matchedHandled || _activeUid != uid) return;
+      final delayMs = _pollAttempt < 3 ? pollIntervalMs : pollBackoffMs;
+      _pollTimer = Timer(Duration(milliseconds: delayMs), () async {
+        _pollAttempt++;
+        await _tryClaim(uid, name, onUpdate);
+        scheduleNextPoll();
+      });
+    }
+    scheduleNextPoll();
 
     _timeoutTimer = Timer(const Duration(seconds: queueTimeoutSeconds), () async {
       if (_matchedHandled) return;
@@ -121,7 +144,11 @@ class FiveMatchmakingService {
       final self = Map<String, dynamic>.from(selfSnap.value as Map);
       if (self['status'] == 'matched') return;
 
-      final allSnap = await _queueRef.get();
+      final allSnap = await _queueRef
+          .orderByChild('status')
+          .equalTo('waiting')
+          .limitToFirst(queueScanLimit)
+          .get();
       if (!allSnap.exists || allSnap.value is! Map) return;
       final all = Map<String, dynamic>.from(allSnap.value as Map);
 
@@ -194,6 +221,8 @@ class FiveMatchmakingService {
     _matchedHandled = true;
     _pollTimer?.cancel();
     _timeoutTimer?.cancel();
+    await _queueSub?.cancel();
+    _queueSub = null;
     final uid = _activeUid;
     if (uid != null) {
       try {
@@ -211,6 +240,8 @@ class FiveMatchmakingService {
   static Future<void> cancelSearch({bool silent = false}) async {
     _pollTimer?.cancel();
     _timeoutTimer?.cancel();
+    await _queueSub?.cancel();
+    _queueSub = null;
     await _selfSub?.cancel();
     _selfSub = null;
     _claimInFlight = false;

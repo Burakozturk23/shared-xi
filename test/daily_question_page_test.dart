@@ -9,6 +9,7 @@ import 'package:shared_xi/screens/daily_question_page.dart';
 import 'package:shared_xi/widgets/energy_sheet.dart';
 import 'package:shared_xi/widgets/hub_ui.dart';
 import 'package:shared_xi/widgets/paid_hint_button.dart';
+import 'package:shared_xi/widgets/share_result.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
 
 Map<String, dynamic> sample() => {
@@ -275,6 +276,54 @@ void main() {
       await capture(t, key, 'energy-${light ? "light" : "dark"}');
     });
   }
+  testWidgets('EnergySheet renders Pro depot and enables bonus when balance is full', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: OrtakSahaTheme.dark,
+        home: const Scaffold(
+          body: EnergySheet(
+            initialData: {
+              'enabled': true,
+              'capacity': 6,
+              'balance': 6,
+              'reserved': 0,
+              'depotEnabled': true,
+              'depot': 4,
+              'depotCap': 20,
+              'serverNow': 100000,
+              'nextRefillAt': 100000,
+              'pro': true,
+              'daily': {'ads': 0, 'purchases': 0, 'pro': false},
+              'packages': {
+                'small': {'energy': 2, 'coins': 25, 'fits': false},
+                'large': {'energy': 5, 'coins': 60, 'fits': false},
+              },
+            },
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('6 / 6'), findsOneWidget);
+    expect(find.byKey(const ValueKey('energy-pro-depot')), findsOneWidget);
+    expect(find.text('Pro enerji deposu: 4 / 20'), findsOneWidget);
+    final proBtn = find.widgetWithText(
+      OutlinedButton,
+      'Pro günlük hediyesi · +2 enerji',
+    );
+    expect(t.widget<OutlinedButton>(proBtn).onPressed, isNotNull);
+    expect(
+      t
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, '+2 enerji · 25 Link Coin'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(t.takeException(), isNull);
+  });
   testWidgets('v2 quiz shows the hint panel and sends the item', (t) async {
     final value = {
       ...sample(),
@@ -305,4 +354,89 @@ void main() {
     expect(sent?['paymentSource'], 'stock');
     expect(sent?['questionId'], 'q_test');
   });
+
+  test('dailyQuestionShare prefers playStreak over legacy streak', () {
+    final withPlay = dailyQuestionShare({
+      'question': {'day': '2026-10-14'},
+      'result': {'correct': true},
+      'streak': 1,
+      'playStreak': 9,
+    });
+    expect(withPlay, contains('9 günlük seri'));
+    final fallback = dailyQuestionShare({
+      'question': {'day': '2026-10-14'},
+      'result': {'correct': false},
+      'streak': 4,
+    });
+    expect(fallback, contains('4 günlük seri'));
+  });
+
+  testWidgets(
+    'ownStreakBonus false updates streak copy and action error does not lock HintButton',
+    (t) async {
+      final value = {
+        ...sample(),
+        'ownStreakBonus': false,
+        'playStreak': 5,
+        'session': {
+          'id': 'quiz-run',
+          'revision': 0,
+          'support': null,
+          'hintMenu': {
+            'version': 2,
+            'board': 'quiz-run',
+            'items': [
+              {
+                'id': 'bir_yanlis',
+                'label': 'Bir yanlışı ele',
+                'type': 'ele',
+                'strong': false,
+                'price': 25,
+                'used': false,
+              },
+            ],
+            'suggested': ['bir_yanlis', null],
+            'ads': {'allowed': true, 'remaining': 1},
+            'assisted': false,
+          },
+        },
+      };
+      t.view.physicalSize = const Size(400, 2000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(
+        MaterialApp(
+          home: DailyQuestionPage(
+            initialData: value,
+            request: (name, input) async =>
+                throw StateError('Yeterli Coin yok.'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'Her gün tek soruyla ortak günlük serini sürdür. Yanlış cevap da katılım sayılır.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Her 7 günlük seride +20 Coin ve +30 XP'),
+        findsNothing,
+      );
+      await t
+          .widget<HintButton>(find.byType(HintButton))
+          .onUse('bir_yanlis', 'coins');
+      await t.pumpAndSettle();
+      expect(find.text('Yeterli Coin yok.'), findsOneWidget);
+      expect(t.widget<HintButton>(find.byType(HintButton)).disabled, isFalse);
+      expect(
+        t
+            .widget<FilledButton>(find.byKey(const ValueKey('hint-button')))
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
 }

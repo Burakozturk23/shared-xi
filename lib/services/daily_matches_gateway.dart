@@ -82,7 +82,7 @@ class FirebaseDailyMatchesGateway implements DailyMatchesGateway {
         'Reklam bonusları şu anda kapalı. Reklamsız devam edebilirsin.',
       );
     final pro = status['pro'] == true;
-    if ((status['remaining'] as num? ?? 0) <= 0)
+    if (placement != 'daily_streak' && (status['remaining'] as num? ?? 0) <= 0)
       throw StateError('Günlük 2 bonus hakkını kullandın. Yarın yenilenir.');
     if (!pro &&
         (!player.supported ||

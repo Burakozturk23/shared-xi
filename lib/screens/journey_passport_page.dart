@@ -5,7 +5,6 @@ import '../models/achievement_catalog.dart';
 import '../models/journey_task.dart';
 import '../models/player.dart';
 import '../models/rewarded_ad_models.dart';
-import '../models/story_rewards.dart';
 import '../services/journey_v2_store.dart';
 import '../services/player_journey_progress_service.dart';
 import '../theme/ortak_saha_theme.dart';
@@ -192,7 +191,8 @@ class _JourneyPassportPageState extends State<JourneyPassportPage> {
                           Text(
                             'Her kariyer: 20 Coin + 40 XP\n'
                             'Her bölüm: 80 Coin + 120 XP\n'
-                            'Tüm $journeyCareerCount kariyer: ${storyFinals['player_journey']!.coins} Coin + ${storyFinals['player_journey']!.xp} XP\n'
+                            '${_rewards.expansionFinalEarned ? '✓ ' : ''}$journeyCareerCount kariyer tam finali: '
+                            '+${_rewards.expansionFinalCoins} Coin · +${_rewards.expansionFinalXp} XP\n'
                             'Ödüller ilk tamamlamada bir kez verilir.',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(

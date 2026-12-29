@@ -73,4 +73,26 @@ void main() {
     expect(find.text('A harfi'), findsOneWidget);
     expect(find.text('GÜNÜN HARFİ'), findsOneWidget);
   });
+
+  testWidgets('W lands on W in the reel and unknown letters are appended dynamically', (t) async {
+    expect(LetterSlotReveal.alphabet, contains('W'));
+    await t.pumpWidget(host(const LetterSlotReveal(letter: 'W', difficulty: 'medium')));
+    await t.pump(LetterSlotReveal.spin);
+    await t.pumpAndSettle();
+    expect(find.text('W harfi'), findsOneWidget);
+    expect(find.text('Orta harf'), findsOneWidget);
+    expect(find.text('W'), findsOneWidget);
+
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(
+      host(
+        const LetterSlotReveal(key: ValueKey('unknown-q'), letter: 'Q'),
+        reduceMotion: true,
+      ),
+    );
+    await t.pump();
+    await t.pumpAndSettle();
+    expect(find.text('Q harfi'), findsOneWidget);
+    expect(find.text('Q'), findsOneWidget);
+  });
 }

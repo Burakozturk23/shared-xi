@@ -4,7 +4,9 @@ import 'package:shared_xi/app/game_catalog.dart';
 import 'package:shared_xi/screens/games_catalog_page.dart';
 import 'package:shared_xi/screens/story_mode_selection_page.dart';
 import 'package:shared_xi/theme/app_theme.dart';
+import 'package:shared_xi/widgets/arena_je_assets.dart';
 import 'package:shared_xi/widgets/hub_ui.dart';
+import 'package:shared_xi/widgets/story_archive_ui.dart';
 
 import 'support/qa_capture.dart';
 
@@ -58,10 +60,14 @@ void main() {
         ),
       );
       expect(pill.color, amber);
-      final rowIcon = t.widget<Icon>(
-        find.byIcon(storySubModes.first.icon).first,
+      final firstRow = find.byKey(const ValueKey('story-mode-0'));
+      final entry = t.widget<StoryArchiveEntry>(firstRow);
+      expect(entry.accent, amber);
+      final modeIcon = t.widget<ArenaJeModeIcon>(
+        find.descendant(of: firstRow, matching: find.byType(ArenaJeModeIcon)),
       );
-      expect(rowIcon.color, amber);
+      expect(modeIcon.accent, amber);
+      expect(modeIcon.fallbackIcon, storySubModes.first.icon);
       expect(t.takeException(), isNull);
     });
   }

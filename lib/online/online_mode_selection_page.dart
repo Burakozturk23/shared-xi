@@ -14,12 +14,20 @@ import 'online_mode_catalog.dart';
 import 'online_mode_route.dart';
 
 class OnlineModeSelectionPage extends StatefulWidget {
-  const OnlineModeSelectionPage({super.key, required this.ranked, this.me});
+  const OnlineModeSelectionPage({
+    super.key,
+    required this.ranked,
+    this.me,
+    this.preselectedInviteFriendUid,
+    this.preselectedInviteFriendName,
+  });
   final bool ranked;
 
   /// Own profile for the ELO badge; defaults to the live feed for linked
   /// accounts.
   final Stream<UserProfile?>? me;
+  final String? preselectedInviteFriendUid;
+  final String? preselectedInviteFriendName;
   @override
   State<OnlineModeSelectionPage> createState() =>
       _OnlineModeSelectionPageState();
@@ -28,7 +36,8 @@ class OnlineModeSelectionPage extends StatefulWidget {
 class _OnlineModeSelectionPageState extends State<OnlineModeSelectionPage> {
   final _search = TextEditingController();
   String? _group;
-  late bool _ranked = widget.ranked;
+  late bool _ranked =
+      widget.preselectedInviteFriendUid != null ? false : widget.ranked;
 
   /// The profile feed is single-subscription and the badge comes and goes
   /// with the Online/friends toggle, so the page listens once and keeps the
@@ -63,8 +72,12 @@ class _OnlineModeSelectionPageState extends State<OnlineModeSelectionPage> {
   void _open(OnlinePlayMode mode) => Navigator.of(context).push(
     LinkballRoute(
       modern: true,
-      builder: (_) =>
-          onlineModePage(mode, playKind: _ranked ? 'ranked' : 'friend'),
+      builder: (_) => onlineModePage(
+        mode,
+        playKind: _ranked ? 'ranked' : 'friend',
+        inviteFriendUid: _ranked ? null : widget.preselectedInviteFriendUid,
+        inviteFriendName: _ranked ? null : widget.preselectedInviteFriendName,
+      ),
     ),
   );
 
@@ -112,6 +125,40 @@ class _OnlineModeSelectionPageState extends State<OnlineModeSelectionPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
+            if (widget.preselectedInviteFriendUid != null && !_ranked) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.accent.withValues(alpha: dark ? 0.14 : 0.10),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: colors.accent.withValues(alpha: dark ? 0.45 : 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.sports_esports_rounded,
+                      size: 18,
+                      color: colors.accent,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${widget.preselectedInviteFriendName?.trim().isNotEmpty == true ? widget.preselectedInviteFriendName!.trim() : 'Arkadaşın'} için mod seç; oda açılıp davet otomatik gönderilir.',
+                        style: text.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             Wrap(
               spacing: 8,
               runSpacing: 8,

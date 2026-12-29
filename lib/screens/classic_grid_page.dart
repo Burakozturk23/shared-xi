@@ -260,6 +260,24 @@ class __LegacyClassicGridPageState extends State<_LegacyClassicGridPage>
         ],
         if (ready) ...[
           const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final d in VsBotDifficulty.values)
+                ChoiceChip(
+                  label: Text(switch (d) {
+                    VsBotDifficulty.easy => 'Kolay',
+                    VsBotDifficulty.medium => 'Orta',
+                    VsBotDifficulty.hard => 'Zor',
+                  }),
+                  selected: _c.difficulty == d,
+                  onSelected: (_) => _c.setDifficulty(d),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           PitchAction(
             label: 'Tahtayı başlat',
             icon: Icons.play_arrow_rounded,
@@ -366,23 +384,21 @@ class __LegacyClassicGridPageState extends State<_LegacyClassicGridPage>
               const SizedBox(height: 6),
               for (var row = 0; row < 3; row++)
                 SizedBox(
-                  height: 104 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
+                  height:
+                      104 *
+                      MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
                   child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: rowHeaderWidth,
-                      height: 88,
-                      child: _criterionHeader(rows[row], rowHeader: true),
-                    ),
-                    for (var col = 0; col < 3; col++)
-                      Expanded(
-                        child: SizedBox(
-                          height: 88,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: rowHeaderWidth,
+                        child: _criterionHeader(rows[row], rowHeader: true),
+                      ),
+                      for (var col = 0; col < 3; col++)
+                        Expanded(
                           child: _cell(row * 3 + col, p, enabled: enabled),
                         ),
-                      ),
-                  ],
+                    ],
                   ),
                 ),
             ],

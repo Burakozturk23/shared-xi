@@ -11,7 +11,7 @@ import 'package:shared_xi/screens/journey_v2_page.dart';
 import 'package:shared_xi/services/journey_v2_store.dart';
 import 'package:shared_xi/services/player_journey_progress_service.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
-import 'package:shared_xi/widgets/pitch_ui.dart';
+import 'package:shared_xi/widgets/story_archive_ui.dart';
 import 'journey_v2_test.dart' show journeyTestPack, SourceJourneyGateway;
 import 'journey_v2_page_test.dart' show goTo, snapshot, startTask;
 import 'package:flutter/services.dart';
@@ -20,7 +20,7 @@ Future<void> openJourney(WidgetTester tester, String id) async {
   final row = find.byKey(ValueKey('journey-player-$id'));
   await goTo(tester, ValueKey('journey-player-$id'));
   expect(
-    tester.widget<PitchRow>(row).onTap,
+    tester.widget<StoryArchiveEntry>(row).onTap,
     isNotNull,
     reason: '$id must be unlocked before navigating',
   );

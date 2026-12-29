@@ -6,13 +6,30 @@ import 'auth_service.dart';
 import 'energy_service.dart';
 
 class CareerTransferService {
-  CareerTransferService({EnergyService? transport, this.mysteryChain = false, this.fakeClub = false, String? Function()? currentUser})
-      : transport = transport ?? EnergyService(), currentUser = currentUser ?? (() => AuthService.uid);
+  CareerTransferService({
+    EnergyService? transport,
+    this.mysteryChain = false,
+    this.fakeClub = false,
+    String? Function()? currentUser,
+    Future<String> Function()? ensureUid,
+    bool Function()? isGoogleAccount,
+  })  : transport = transport ?? EnergyService(),
+        currentUser = currentUser ?? (() => AuthService.uid),
+        _ensureUid = ensureUid,
+        _isGoogleAccount = isGoogleAccount;
   final EnergyService transport;
   final String? Function() currentUser;
+  final Future<String> Function()? _ensureUid;
+  final bool Function()? _isGoogleAccount;
   final bool mysteryChain;
   final bool fakeClub;
   String? owner;
+  Future<String> _resolveUid() async {
+    if (_ensureUid != null) return _ensureUid();
+    return (await AuthService.ensureGuestSignedIn()).uid;
+  }
+  bool get _hasGoogleAccount =>
+      _isGoogleAccount != null ? _isGoogleAccount() : AuthService.isGoogleAccount;
   void _checkOwner(String? uid) {
     if (uid == null || currentUser() != uid || owner != null && owner != uid) {
       throw StateError('Hesap değişti. Ekranı yeniden aç.');
@@ -65,14 +82,15 @@ class CareerTransferService {
     return _replay(prefs, key, user.uid);
   }
   Future<Map<String, dynamic>> onlineLoad(String mode) async {
-    final user = await AuthService.ensureGuestSignedIn();
-    _checkOwner(user.uid);
+    final uid = await _resolveUid();
+    _checkOwner(uid);
     final prefs = await SharedPreferences.getInstance();
-    final key = 'career_transfer.pending.${user.uid}.$mode';
-    if (prefs.containsKey(key)) await _replay(prefs, key, user.uid);
+    final key = 'career_transfer.pending.$uid.$mode';
+    if (prefs.containsKey(key)) await _replay(prefs, key, uid);
     final status = await transport.call(mode == 'fake_club_duel' ? 'getFakeClub' : mode == 'mystery_duel' ? 'getMysteryChain' : 'getCareerTransfer',
       {'mode': mode == 'fake_club_duel' ? 'fake_endless' : mode == 'mystery_duel' ? 'mystery' : mode == 'career_race' ? 'career' : 'transfer'});
-    final roomId = prefs.getString('career_transfer.room.${user.uid}.$mode');
+    final roomKey = 'career_transfer.room.$uid.$mode';
+    final roomId = prefs.getString(roomKey);
     if (roomId != null) {
       try {
         final r = await transport.call('actCareerTransferOnline', {'mode': mode, 'version': status['version'],
@@ -80,11 +98,31 @@ class CareerTransferService {
         status['room'] = r['room'];
       } on FirebaseFunctionsException catch (e) {
         if (!['not-found', 'permission-denied'].contains(e.code)) rethrow;
-        _checkOwner(user.uid);
-        await prefs.remove('career_transfer.room.${user.uid}.$mode');
+        _checkOwner(uid);
+        await prefs.remove(roomKey);
+      }
+    } else if (_hasGoogleAccount) {
+      try {
+        final resumed = await transport.call('enterCareerTransferOnline', {
+          'mode': mode,
+          'version': status['version'],
+          'action': 'resume',
+          'requestId': EnergyService.requestId(),
+        });
+        _checkOwner(uid);
+        if (resumed['room'] is Map) {
+          final room = rewardMap(resumed['room']);
+          final resumedId = '${room['id'] ?? ''}';
+          if (resumedId.isNotEmpty) {
+            status['room'] = room;
+            await prefs.setString(roomKey, resumedId);
+          }
+        }
+      } on FirebaseFunctionsException catch (e) {
+        if (!['not-found', 'permission-denied', 'failed-precondition'].contains(e.code)) rethrow;
       }
     }
-    _checkOwner(user.uid);
+    _checkOwner(uid);
     return status;
   }
   Future<Map<String, dynamic>> _read(String call, Map<String, dynamic> input) async {

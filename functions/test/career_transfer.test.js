@@ -416,3 +416,45 @@ test("career: today's career is shared by everyone", async () => {
   assert.equal(privateRun(a, s1).daily, privateRun(a, s1).daily && String(privateRun(a, s1).daily));
   assert.equal(puzzle(a, s1).difficulty, "normal");
 });
+
+test("transfer exposes real active streak and assisted loss resets clean streak", async () => {
+  const h = harness({runtimeConfig: {boosts: {enabled: true, version: 2, betaUids: {alice: true},
+    readyModes: {transfer: true}}}}, {omitEmptyObjects: true});
+  await solve(h, await start(h, "transfer"));
+  await solve(h, await start(h, "transfer"));
+  let s = await start(h, "transfer");
+  assert.equal(s.streak, 2);
+  assert.equal(s.currentStreak, 2);
+  h.seed("economyState/alice/inventory/hint_isim", {itemId: "hint_isim", itemType: "boost", quantity: 1});
+  s = await act(h, s, {action: "hint", itemId: "ilk_harf", paymentSource: "stock"});
+  s = await act(h, s, {action: "skip"});
+  assert.equal(s.streak, 0);
+  const st = await h.call("getCareerTransfer", {mode: "transfer"});
+  assert.equal(st.streak, 0);
+});
+
+test("daily transfer/career is energy-free once and reports dailyCompleted", async () => {
+  const h = harness({runtimeConfig: {energy: {enabled: true, percent: 100,
+    sessionModes: ["career", "transfer"]}}}, {omitEmptyObjects: true});
+  let st = await h.call("getCareerTransfer", {mode: "transfer"});
+  assert.equal(st.dailyCompleted, false);
+  let s = await start(h, "transfer", {daily: true});
+  assert.equal(privateRun(h, s).entry, "daily");
+  assert.equal(s.energyCharged, false);
+  assert.equal(h.read("economyState/alice/energy/balance"), 6);
+  s = await solve(h, s);
+  st = await h.call("getCareerTransfer", {mode: "transfer"});
+  assert.equal(st.dailyCompleted, true);
+});
+
+test("career 3-wrong ordering practice does not pollute bestScore", async () => {
+  const h = harness({}, {omitEmptyObjects: true});
+  let s = await start(h, "career");
+  const p = puzzle(h, s);
+  const wrong = catalog.careers.filter((x) => x.playerId !== p.playerId).slice(0, 3);
+  for (const x of wrong) s = await act(h, s, {action: "guess", playerId: x.playerId});
+  s = await act(h, s, {action: "order", order: cardsOf(p).map((x) => x.id)});
+  assert.equal(s.found, false);
+  const rec = h.read(`economyState/alice/careerTransfer/collection/career__${p.id}`);
+  assert.equal(rec.bestScore || 0, 0);
+});

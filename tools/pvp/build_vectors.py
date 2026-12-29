@@ -8,10 +8,10 @@ _tmp_db = None
 if DB.exists():
     _db_path = DB
 else:
-    _tmp_db = tempfile.NamedTemporaryFile(suffix='.sqlite')
-    _tmp_db.write(gzip.decompress(DB.with_suffix('.sqlite.gz').read_bytes())); _tmp_db.flush()
+    _tmp_db = tempfile.NamedTemporaryFile(suffix='.sqlite', delete=False)
+    _tmp_db.write(gzip.decompress(DB.with_suffix('.sqlite.gz').read_bytes())); _tmp_db.close()
     _db_path = pathlib.Path(_tmp_db.name)
-c = sqlite3.connect(f'file:{_db_path}?mode=ro', uri=True); c.row_factory = sqlite3.Row
+c = sqlite3.connect(f'file:{_db_path.as_posix()}?mode=ro', uri=True); c.row_factory = sqlite3.Row
 source = {str(r['id']):dict(r) for r in c.execute('select p.*,pr.detailed_position from players p left join profiles pr on pr.player_id=p.id')}
 script = '''const E=require('./functions/pvp_engine'),c=E.catalog;const cases=[];
 for(let i=0;i<8;i++) {
@@ -54,4 +54,6 @@ body=json.dumps({'year':catalog['ratingYear'],'version':catalog['version'],'club
 output=ROOT/'tools/pvp/fixtures/parity.json'
 if '--check' in sys.argv: assert output.read_text(encoding='utf-8')==body,'PvP cross-runtime vector drift'
 else: output.parent.mkdir(exist_ok=True);output.write_text(body,encoding='utf-8',newline='\n')
+c.close()
+if _tmp_db is not None: pathlib.Path(_tmp_db.name).unlink(missing_ok=True)
 print(f'{len(players)} real V4 players, {len(cases)} team powers, {len(aliases)} country aliases')

@@ -48,6 +48,8 @@ class SupportedGridPage extends StatefulWidget {
   State<SupportedGridPage> createState() => _SupportedGridPageState();
 }
 
+enum _GridFeedbackKind { success, wrong, hint, info }
+
 class _SupportedGridPageState extends State<SupportedGridPage>
     with WidgetsBindingObserver {
   late final StorySupportService _service;
@@ -56,8 +58,12 @@ class _SupportedGridPageState extends State<SupportedGridPage>
   List<Map<String, dynamic>> _suggestions = [];
   Object? _target;
   bool _busy = false, _legacy = false, _swap = false, _accountChanged = false;
-  bool _polling = false, _searching = false, _noMatch = false;
-  String? _error, _owner;
+  bool _polling = false,
+      _searching = false,
+      _noMatch = false,
+      _loadNetworkError = false;
+  String? _error, _owner, _searchError, _hintBoard;
+  final Map<String, ({String target, String? label})> _hintTargets = {};
   late String _difficulty = widget.difficulty;
 
   /// One quiet load at the server's bot deadline (botAt) instead of a fixed-rate poll.
@@ -160,19 +166,53 @@ class _SupportedGridPageState extends State<SupportedGridPage>
   }
 
   String _message(Object e) => gameErrorMessage(e);
-  Future<void> _work(Future<void> Function() task) async {
+  Future<void> _work(
+    Future<void> Function() task, {
+    bool initialLoad = false,
+  }) async {
     if (_busy || _accountChanged) return;
     setState(() {
       _busy = true;
       _error = null;
+      _loadNetworkError = false;
+      _searchError = null;
+      _searching = false;
+      _noMatch = false;
     });
     try {
       await task();
     } catch (e) {
-      if (mounted && !_accountChanged) setState(() => _error = _message(e));
+      if (mounted && !_accountChanged) {
+        final isAuthError =
+            e is FirebaseFunctionsException &&
+            (e.code == 'unauthenticated' || e.code == 'permission-denied');
+        setState(() {
+          _error = _message(e);
+          _loadNetworkError = initialLoad && _run.isEmpty && !isAuthError;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  _GridFeedbackKind _classifyFeedback(String feedback) {
+    if (feedback.startsWith('Doğru')) return _GridFeedbackKind.success;
+    final lower = feedback.toLowerCase();
+    if (lower.contains('uymuyor') || lower.contains('yanlış')) {
+      return _GridFeedbackKind.wrong;
+    }
+    if (feedback.startsWith('Seçtiğin kutu') ||
+        feedback.startsWith('Üçünü bağlayan') ||
+        feedback.startsWith('Ortak kriterlerden') ||
+        feedback.startsWith('Bu eksenin ortak kriteri değil') ||
+        lower.contains('ipucu') ||
+        lower.contains('milliyeti:') ||
+        lower.contains('mevkisi:') ||
+        lower.contains('ilk harfi:')) {
+      return _GridFeedbackKind.hint;
+    }
+    return _GridFeedbackKind.info;
   }
 
   // Cues follow the server-confirmed session; event IDs stop polls repeating them.
@@ -188,9 +228,12 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       AppFeedback.sfx(Sfx.matchStart, eventId: 'grid:$id:start');
     }
     if (same && action == 'guess') {
-      AppFeedback.sfx(
-        after['feedback'] == 'Doğru.' ? Sfx.answerCorrect : Sfx.answerWrong,
-      );
+      final kind = _classifyFeedback('${after['feedback'] ?? ''}');
+      if (kind == _GridFeedbackKind.success) {
+        AppFeedback.sfx(Sfx.answerCorrect);
+      } else if (kind == _GridFeedbackKind.wrong) {
+        AppFeedback.sfx(Sfx.answerWrong);
+      }
     } else if (same && action == 'place') {
       AppFeedback.sfx(Sfx.slotLock);
     }
@@ -215,6 +258,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       final previous = _run;
       _data = data;
       _legacy = data['legacy'] == true;
+      _loadNetworkError = false;
       _run = rewardMap(data['session']);
       // Follow the match being played (or a new one); after a match the pick stays the player's.
       if (_run['difficulty'] != null &&
@@ -222,15 +266,25 @@ class _SupportedGridPageState extends State<SupportedGridPage>
         _difficulty = '${_run['difficulty']}';
       }
       if (!_legacy) _sounds(previous, _run, action);
+      final board = rewardMap(_run['hintMenu'])['board']?.toString();
+      if (previous['id'] != _run['id'] || board != _hintBoard) {
+        _hintTargets.clear();
+        _hintBoard = board;
+      }
+      final pendingEmpty = rewardMap(_run['pending']).isEmpty;
       if (_run['turn'] != 'user' ||
           _run['finished'] == true ||
           _target is int &&
               (_reverse ? rewardMap(_run['axes']) : rewardMap(_run['cells']))
                   .containsKey('$_target') ||
-          _target == 'pending' && _run['pending'] == null) {
+          _target == 'pending' && pendingEmpty ||
+          _random && _target is int && !_known(_target as int) && pendingEmpty) {
         _target = null;
         _answer.clear();
         _suggestions = [];
+        _searching = false;
+        _noMatch = false;
+        _searchError = null;
         _searchEpoch++;
       }
     });
@@ -254,7 +308,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       sw.elapsedMilliseconds,
       mode: widget.mode,
     );
-  });
+  }, initialLoad: true);
   Future<Map<String, dynamic>> _pool() async {
     if (widget.poolInput != null) return widget.poolInput!();
     final pool = await GridClubPoolStore.load();
@@ -279,33 +333,48 @@ class _SupportedGridPageState extends State<SupportedGridPage>
     return {'clubIds': ids, 'minimumAnswers': pool.minimumAnswers};
   }
 
-  Future<void> _act(String action, [Map<String, dynamic> extra = const {}]) =>
-      _work(() async {
-        final sw = Stopwatch()..start();
-        final pool = action == 'start'
-            ? await _pool()
-            : const <String, dynamic>{};
-        final data = await _service.use({
-          'mode': widget.mode,
-          'targetId': widget.mode,
-          'action': action,
-          'sessionId': _run['id'],
-          'revision': _run['revision'],
-          'version': action == 'start' ? _data['version'] : _run['version'],
-          'difficulty': _difficulty,
-          ...pool,
-          ...extra,
-        });
-        TelemetryService.recordLatency(
-          'move_rtt_ms',
-          sw.elapsedMilliseconds,
-          mode: '${widget.mode}:$action',
+  Future<void> _act(
+    String action, [
+    Map<String, dynamic> extra = const {},
+    String? hintTargetLabel,
+  ]) => _work(() async {
+    final sw = Stopwatch()..start();
+    final pool = action == 'start' ? await _pool() : const <String, dynamic>{};
+    final data = await _service.use({
+      'mode': widget.mode,
+      'targetId': widget.mode,
+      'action': action,
+      'sessionId': _run['id'],
+      'revision': _run['revision'],
+      'version': action == 'start' ? _data['version'] : _run['version'],
+      'difficulty': _difficulty,
+      ...pool,
+      ...extra,
+    });
+    TelemetryService.recordLatency(
+      'move_rtt_ms',
+      sw.elapsedMilliseconds,
+      mode: '${widget.mode}:$action',
+    );
+    _accept(data, action);
+    if (mounted &&
+        action == 'hint' &&
+        extra['itemId'] != null &&
+        extra['target'] != null) {
+      setState(() {
+        _hintTargets['${extra['itemId']}'] = (
+          target: '${extra['target']}',
+          label: hintTargetLabel,
         );
-        _accept(data, action);
-        _searchEpoch++;
-        _suggestions = [];
-        _answer.clear();
       });
+    }
+    _searchEpoch++;
+    _suggestions = [];
+    _searching = false;
+    _noMatch = false;
+    _searchError = null;
+    _answer.clear();
+  });
   Future<void> _watch({String? itemId}) => _work(() async {
     final target = _hintTarget;
     await _service.watch({
@@ -323,6 +392,9 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       _target = target;
       _answer.clear();
       _suggestions = [];
+      _searching = false;
+      _noMatch = false;
+      _searchError = null;
       _searchEpoch++;
     });
   }
@@ -337,6 +409,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
         _suggestions = [];
         _noMatch = false;
         _searching = false;
+        _searchError = null;
       });
       return;
     }
@@ -348,6 +421,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
         _suggestions = cached;
         _searching = false;
         _noMatch = cached.isEmpty;
+        _searchError = null;
       });
       return;
     }
@@ -355,6 +429,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       _suggestions = [];
       _noMatch = false;
       _searching = true;
+      _searchError = null;
     });
     _search = Timer(const Duration(milliseconds: 160), () async {
       final sw = Stopwatch()..start();
@@ -385,12 +460,14 @@ class _SupportedGridPageState extends State<SupportedGridPage>
           _suggestions = items;
           _searching = false;
           _noMatch = _suggestions.isEmpty;
+          _searchError = null;
         });
       } catch (e) {
         if (mounted && epoch == _searchEpoch) {
           setState(() {
             _searching = false;
-            _error = _message(e);
+            _noMatch = false;
+            _searchError = _message(e);
           });
         }
       }
@@ -573,13 +650,62 @@ class _SupportedGridPageState extends State<SupportedGridPage>
                         if (_error != null)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: ArenaNote(
-                              text: _error!,
-                              icon: Icons.error_outline_rounded,
-                              color: _p.error,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ArenaNote(
+                                  text: _error!,
+                                  icon: Icons.error_outline_rounded,
+                                  color: _p.error,
+                                ),
+                                if (_run.isEmpty &&
+                                    _loadNetworkError &&
+                                    !_busy &&
+                                    !_accountChanged &&
+                                    widget.legacy is! SizedBox) ...[
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 10,
+                                    children: [
+                                      OutlinedButton.icon(
+                                        key: const ValueKey(
+                                          'offline-retry-btn',
+                                        ),
+                                        onPressed: _load,
+                                        icon: const Icon(
+                                          Icons.refresh_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Yeniden dene'),
+                                      ),
+                                      FilledButton.icon(
+                                        key: const ValueKey(
+                                          'offline-local-btn',
+                                        ),
+                                        onPressed: () => setState(() {
+                                          _error = null;
+                                          _loadNetworkError = false;
+                                          _legacy = true;
+                                        }),
+                                        icon: const Icon(
+                                          Icons.wifi_off_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text(
+                                          'Çevrimdışı (yerel) oyna',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                        if (_run.isEmpty && !_busy && !_accountChanged)
+                        if (_run.isEmpty &&
+                            !_busy &&
+                            !_accountChanged &&
+                            !_loadNetworkError)
                           ..._intro(),
                         if (_run.isNotEmpty) ...[
                           ..._feedback(),
@@ -711,22 +837,23 @@ class _SupportedGridPageState extends State<SupportedGridPage>
   List<Widget> _feedback() {
     final feedback = _run['feedback']?.toString();
     if (feedback == null) return const [];
-    final ok = feedback == 'Doğru.';
+    final kind = _classifyFeedback(feedback);
+    final (IconData icon, Color? color) = switch (kind) {
+      _GridFeedbackKind.success => (Icons.check_circle_rounded, _p.success),
+      _GridFeedbackKind.wrong =>
+        _active
+            ? (Icons.cancel_rounded, _p.error)
+            : (Icons.info_outline_rounded, null),
+      _GridFeedbackKind.hint => (Icons.lightbulb_outline_rounded, _p.accent),
+      _GridFeedbackKind.info => (Icons.info_outline_rounded, null),
+    };
     return [
       Semantics(
         liveRegion: true,
         child: ArenaNote(
           text: feedback,
-          icon: ok
-              ? Icons.check_circle_rounded
-              : _active
-              ? Icons.cancel_rounded
-              : Icons.info_outline_rounded,
-          color: ok
-              ? _p.success
-              : _active
-              ? _p.error
-              : null,
+          icon: icon,
+          color: color,
         ),
       ),
       const SizedBox(height: 10),
@@ -844,7 +971,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
                   selected: _difficulty == level,
                   showCheckmark: false,
                   backgroundColor: dark
-                      ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                      ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                       : _p.surface,
                   selectedColor: _p.accent.withValues(
                     alpha: dark ? 0.24 : 0.16,
@@ -1220,6 +1347,8 @@ class _SupportedGridPageState extends State<SupportedGridPage>
         myTurn: _canPlay,
         swapAxes: _swap,
         swapKey: const ValueKey('grid-swap'),
+        cancelKey: const ValueKey('grid-cancel-pair'),
+        onCancel: _canPlay ? () => _act('cancel') : null,
         onSwapChanged: _canPlay ? (v) => setState(() => _swap = v) : null,
         canDraw: _canPlay && rounds < 3,
         onDraw: _canPlay ? () => _act('generate') : null,
@@ -1249,6 +1378,15 @@ class _SupportedGridPageState extends State<SupportedGridPage>
         : _reverse
         ? '${(_target as int) < 3 ? 'Satır' : 'Sütun'} ${(_target as int) % 3 + 1} · ortak kriter'
         : _cellCriteria(_target as int);
+    final v2Entry = hintEntry(
+      _run,
+      target: hintTarget,
+      targetLabel: title,
+      openedTargets: _hintTargets,
+      disabled: !_canPlay,
+      send: (p) => _act('hint', {'target': hintTarget, ...p}, title),
+      watch: (id) => _watch(itemId: id),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(
@@ -1315,6 +1453,8 @@ class _SupportedGridPageState extends State<SupportedGridPage>
             children: [
               if (text != null)
                 Text('$text', style: _text.bodyMedium)
+              else if (v2Entry != null)
+                v2Entry
               else ...[
                 Text(
                   _reverse
@@ -1323,22 +1463,15 @@ class _SupportedGridPageState extends State<SupportedGridPage>
                 ),
                 const Text('Kullanılırsa sonuç Yardımlı olarak kaydolur.'),
                 const SizedBox(height: 8),
-                hintEntry(
-                      _run,
-                      target: hintTarget,
-                      disabled: !_canPlay,
-                      send: (p) => _act('hint', {'target': hintTarget, ...p}),
-                      watch: (id) => _watch(itemId: id),
-                    ) ??
-                    PaidHintButton(
-                      session: _run,
-                      sku: 'boost_basic',
-                      label: 'Temel bilgi',
-                      disabled: !_canPlay,
-                      onUse: (payment) =>
-                          _act('hint', {'target': hintTarget, ...payment}),
-                      onWatch: _watch,
-                    ),
+                PaidHintButton(
+                  session: _run,
+                  sku: 'boost_basic',
+                  label: 'Temel bilgi',
+                  disabled: !_canPlay,
+                  onUse: (payment) =>
+                      _act('hint', {'target': hintTarget, ...payment}),
+                  onWatch: _watch,
+                ),
               ],
             ],
           ),
@@ -1389,6 +1522,7 @@ class _SupportedGridPageState extends State<SupportedGridPage>
       selected: _reverse && typed.length >= 2 ? {'name': typed} : null,
       searching: _searching,
       noMatch: !_reverse && _noMatch,
+      searchError: _searchError,
       lockSeconds: 0,
       outOfWrong: false,
       blocked: _blockedReason,
@@ -1426,7 +1560,7 @@ class _CompactGridScoreStrip extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            ? PitchColors.vipGlass.withValues(alpha: 0.90)
             : p.surface.withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
@@ -1539,7 +1673,7 @@ class _GridRuleStripState extends State<_GridRuleStrip> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+            ? PitchColors.vipGlass.withValues(alpha: 0.84)
             : p.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(

@@ -64,20 +64,38 @@ class BuildXiController extends ChangeNotifier {
     String query, {
     bool cheapestFirst = false,
   }) {
-    final list = [
-      for (final id in theme.playerIds)
-        if (canAssign(index, catalog.players[id]!) &&
-            (query.trim().isEmpty ||
-                SearchService.contains(catalog.players[id]!.name, query)))
-          catalog.players[id]!,
-    ];
-    list.sort((a, b) {
+    final trimmed = query.trim();
+    final q = trimmed.isEmpty ? '' : SearchService.normalize(trimmed);
+    final qCompact = q.replaceAll(' ', '');
+    final ranked = <(SquadPlayer, int)>[];
+    for (final id in theme.playerIds) {
+      final p = catalog.players[id]!;
+      if (!canAssign(index, p)) continue;
+      if (q.isEmpty) {
+        ranked.add((p, 0));
+        continue;
+      }
+      if (!SearchService.contains(p.name, trimmed)) continue;
+      final n = SearchService.normalize(p.name);
+      final c = n.replaceAll(' ', '');
+      final tokens = n.split(' ');
+      final rank = (n == q || c == qCompact)
+          ? 0
+          : tokens.any((t) => t == q)
+          ? 1
+          : (n.startsWith(q) || tokens.any((t) => t.startsWith(q)))
+          ? 2
+          : 3;
+      ranked.add((p, rank));
+    }
+    ranked.sort((a, b) {
+      if (a.$2 != b.$2) return a.$2.compareTo(b.$2);
       final price = cheapestFirst
-          ? state.costOf(a).compareTo(state.costOf(b))
-          : state.costOf(b).compareTo(state.costOf(a));
-      return price != 0 ? price : a.name.compareTo(b.name);
+          ? state.costOf(a.$1).compareTo(state.costOf(b.$1))
+          : state.costOf(b.$1).compareTo(state.costOf(a.$1));
+      return price != 0 ? price : a.$1.name.compareTo(b.$1.name);
     });
-    return list.take(80).toList();
+    return ranked.take(80).map((e) => e.$1).toList();
   }
 
   void assignPlayer(int index, SquadPlayer player) {

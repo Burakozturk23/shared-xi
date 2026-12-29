@@ -5,6 +5,7 @@ No API calls, inferred careers, or client-provided scoring evidence. Ratings are
 gameplay ratings (ManagerRatingService), not externally verified player statistics.
 """
 import collections, gzip, hashlib, itertools, json, math, pathlib, random, re, sqlite3, sys, unicodedata
+from decimal import Decimal, ROUND_HALF_UP
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -22,6 +23,8 @@ def key(s):
     s = str(s or '').lower().translate(str.maketrans({'ı':'i','ß':'ss','ø':'o','ł':'l','đ':'d'}))
     return ''.join(x for x in unicodedata.normalize('NFKD', s) if x.isalnum())
 def clamp(v,a,b): return min(b,max(a,v))
+def round_half_up_1(x):
+    return float(Decimal.from_float(float(x)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP))
 # Shown names of league criteria; the value stays the database spelling the
 # engine matches.
 LEAGUE_LABELS = {'premier league': 'Premier League', 'laliga': 'LaLiga', 'la liga': 'LaLiga',
@@ -106,29 +109,35 @@ def build():
         db_path = DB
     else:
         db_bytes = gzip.decompress(db_gz.read_bytes())
-        tmp_db = tempfile.NamedTemporaryFile(suffix='.sqlite')
-        tmp_db.write(db_bytes); tmp_db.flush()
+        tmp_db = tempfile.NamedTemporaryFile(suffix='.sqlite', delete=False)
+        tmp_db.write(db_bytes); tmp_db.close()
         db_path = pathlib.Path(tmp_db.name)
     db_sha256 = hashlib.sha256(db_bytes).hexdigest()
-    c=sqlite3.connect(f'file:{db_path}?mode=ro',uri=True);c.row_factory=sqlite3.Row
+    c=sqlite3.connect(f'file:{db_path.as_posix()}?mode=ro',uri=True);c.row_factory=sqlite3.Row
     clubs={str(r['id']):dict(id=str(r['id']),name=r['name'],league=r['competition'] or '',
       country=r['country'] or '',badgeKey=r['badge_key'] or '',rank=r['popularity_seed'],
       selectable=r['entity_type']=='SENIOR' and bool(r['gameplay_eligible'])) for r in c.execute('select * from clubs')}
-    links=collections.defaultdict(set);countries=collections.defaultdict(list);aliases=collections.defaultdict(list);spells=collections.defaultdict(list)
-    for r in c.execute('select * from player_clubs'): links[r['player_id']].add(str(r['club_id']))
+    links=collections.defaultdict(set);link_sources=collections.defaultdict(dict);countries=collections.defaultdict(list);aliases=collections.defaultdict(list);spells=collections.defaultdict(list)
+    for r in c.execute('select * from player_clubs'):
+        pid_i=r['player_id'];cid_s=str(r['club_id'])
+        links[pid_i].add(cid_s);link_sources[pid_i][cid_s]=r['source'] or ''
     for r in c.execute('select * from player_countries order by player_id,ord'): countries[r['player_id']].append(r['country'])
     for r in c.execute('select * from player_aliases order by player_id,ord'): aliases[r['player_id']].append(r['alias'])
-    dated=collections.defaultdict(list)
+    dated=collections.defaultdict(list);spell_meta=collections.defaultdict(list)
     for r in c.execute('select * from career_spells order by player_id,sequence'):
-        dated[str(r['player_id'])].append((str(r['club_id']),r['start_date'] or '',r['end_date']))
-        start=re.search(r'\d{4}',r['start_date'] or '');end=re.search(r'\d{4}',r['end_date'] or '')
-        if start: spells[r['player_id']].append((str(r['club_id']),int(start[0]),int(end[0]) if end else YEAR))
+        cid_s=str(r['club_id']);sd=r['start_date'] or '';ed=r['end_date'];apps=r['appearances']
+        dated[str(r['player_id'])].append((cid_s,sd,ed))
+        spell_meta[r['player_id']].append((cid_s,sd,ed,apps))
+        start=re.search(r'\d{4}',sd);end=re.search(r'\d{4}',ed or '')
+        if start: spells[r['player_id']].append((cid_s,int(start[0]),int(end[0]) if end else YEAR))
+    raw_peaks={}
     players={}
     for r in c.execute('select p.*,pr.detailed_position from players p left join profiles pr on pr.player_id=p.id order by p.id'):
         if r['id'] in [34601,111961]: continue  # Same canonical shadow remaps as the V4 bridge.
         i=r['id'];ids=sorted(links[i]|{x for x,_,_ in spells[i]})
         ns=list(dict.fromkeys(country(n) for n in (countries[i] or ([r['country']] if r['country'] else [])) if country(n)))
         peak=r['peak_market_value'] or 0
+        raw_peaks[str(i)]=peak
         leagues={clubs[x]['league'].strip().lower() for x in ids if x in clubs and clubs[x]['league'].strip()}
         if spells[i]:
             lig=[(league_score(clubs.get(x,{}).get('league','')),max(1,b-a+1)) for x,a,b in spells[i]]
@@ -144,7 +153,7 @@ def build():
         players[str(i)]={'id':str(i),'name':r['name'],'aliases':sorted(set(aliases[i])), 'clubs':ids,
           'countries':ns,'countryKeys':sorted({key(n) for n in ns}), 'leagues':sorted(leagues),
           'position':position_group(r['position'],r['detailed_position']),
-          'rank':r['selection_rank'] or 999999,'rating':round(rating,1),'cost':18 if rating>=90 else 14 if rating>=80 else 10 if rating>=65 else 6,
+          'rank':r['selection_rank'] or 999999,'rating':round_half_up_1(rating),'cost':18 if rating>=90 else 14 if rating>=80 else 10 if rating>=65 else 6,
           'linkClubs':sorted(all_ids),'linkLeagues':sorted(all_leagues)}
     # Teknik direktor: Wikidata/Wikipedia tenures (tools/pvp/fetch_coach_tenures.py) x dated spells.
     tenure_file=json.loads(COACH_TENURES.read_text(encoding='utf-8'))
@@ -182,6 +191,115 @@ def build():
     primary=tenures.primaries({x:{**v,'links':len(members.get('club:'+x,()))} for x,v in clubs.items()})
     # Reserve and youth sides ("FC Barcelona Atlètic", "Real Madrid Castilla") never count.
     reserve=re.compile(r'\b(B|II|U\d{2})\b|Atl[eè]tic$|Castilla|Primavera|Reserves?\b|Juvenil|Jong ',re.I)
+    for cid, cv in clubs.items():
+        cv['fame'] = fame('club:' + cid)
+        if reserve.search(cv['name']):
+            cv['reserve'] = True
+
+    def is_eligible_senior(cid):
+        return cid in clubs and clubs[cid]['selectable'] and not clubs[cid].get('reserve')
+
+    def is_suspect_open_spell(sd, ed, apps):
+        return sd >= '2026-07-01' and not ed and not (apps and apps > 0)
+
+    # Audit Miami FC (42814) vs Inter Miami CF (69261) and roster:worldcup26:2026-09-29 links.
+    miami_overlap = []
+    wc_sep29_links = 0
+    wc_open_spells = 0
+    for pid_i, p_links in link_sources.items():
+        if '42814' in p_links and '69261' in p_links and str(pid_i) in players:
+            miami_overlap.append((players[str(pid_i)]['rank'], players[str(pid_i)]['name']))
+        wc_sep29_links += sum(1 for src in p_links.values() if src == 'roster:worldcup26:2026-09-29')
+    for pid_i, s_list in spell_meta.items():
+        wc_open_spells += sum(1 for _, sd, ed, apps in s_list if is_suspect_open_spell(sd, ed, apps))
+    miami_overlap.sort()
+
+    # Compute reliable senior primaryClubId and balanced auctionValue (leaving rating/cost untouched).
+    primary_club_coverage = 0
+    for pid_s, p in players.items():
+        pid_i = int(pid_s)
+        p_sources = link_sources.get(pid_i, {})
+        has_both_miami = ('42814' in p['clubs'] and '69261' in p['clubs'])
+        def map_miami(cid):
+            return '69261' if has_both_miami and cid == '42814' else cid
+
+        agg = {}
+        top5_apps = 0
+        for raw_cid, sd, ed, apps in spell_meta.get(pid_i, ()):
+            cid = map_miami(raw_cid)
+            if not is_eligible_senior(cid):
+                continue
+            suspect = (p_sources.get(raw_cid) == 'roster:worldcup26:2026-09-29') or is_suspect_open_spell(sd, ed, apps)
+            a_val = max(0, int(apps or 0))
+            sm = re.search(r'\d{4}', sd or '')
+            em = re.search(r'\d{4}', ed or '')
+            yr_span = max(1, (int(em[0]) if em else YEAR) - int(sm[0]) + 1) if sm else 0
+            end_key = (ed[:10] if ed else SNAPSHOT_DAY)
+            ent = agg.setdefault(cid, {'apps': 0, 'years': 0, 'latest': '', 'clean': False})
+            if not suspect:
+                ent['clean'] = True
+            ent['apps'] += a_val
+            ent['years'] += yr_span
+            if end_key > ent['latest']:
+                ent['latest'] = end_key
+            if not suspect and league_score(clubs[cid]['league']) >= 90:
+                top5_apps += a_val
+
+        # Also count non-suspect clean/suspect filter per club
+        clean_agg = {cid: v for cid, v in agg.items() if v['clean']}
+        chosen_agg = clean_agg if clean_agg else agg
+
+        # Remove suspect-only spells if non-suspect clubs exist for app counting
+        primary_cid = None
+        if chosen_agg:
+            has_apps = any(v['apps'] > 0 for v in chosen_agg.values())
+            def spell_key(item):
+                cid, v = item
+                cf = clubs[cid]['fame']
+                ls = league_score(clubs[cid]['league'])
+                if has_apps:
+                    score = v['apps'] * (1.0 + 0.002 * ls) + min(v['years'], 12) * 4 + min(cf, 400) * 0.05
+                    return (score, v['apps'], v['years'], cf, v['latest'], -int(cid))
+                score = v['years'] * (ls / 50.0) + min(cf, 400) * 0.08
+                return (score, cf, ls, v['years'], v['latest'], -int(cid))
+            primary_cid = max(chosen_agg.items(), key=spell_key)[0]
+        else:
+            eligible_links = list(dict.fromkeys(map_miami(x) for x in p['clubs'] if is_eligible_senior(map_miami(x))))
+            clean_links = [x for x in eligible_links if p_sources.get(x) != 'roster:worldcup26:2026-09-29']
+            pool_links = clean_links if clean_links else eligible_links
+            if pool_links:
+                primary_cid = max(
+                    pool_links,
+                    key=lambda cid: (clubs[cid]['fame'], league_score(clubs[cid]['league']), -int(cid)),
+                )
+        if primary_cid is not None:
+            p['primaryClubId'] = primary_cid
+            primary_club_coverage += 1
+
+        peak = raw_peaks.get(pid_s, 0)
+        peak_m = int(round(peak / 1e6))
+        if peak_m >= 20:
+            p['peakM'] = peak_m
+        max_lg = max((league_score(clubs[x]['league']) for x in p['clubs'] if x in clubs and is_eligible_senior(x)), default=0)
+        if peak >= 180e6:
+            peak_floor = 92 + round(min(3, (peak - 180e6) / 20e6 * 1.5 + (1 if max_lg >= 90 else 0)))
+        elif peak >= 130e6:
+            peak_floor = 88 + round((peak - 130e6) / 50e6 * 3)
+        elif peak >= 90e6:
+            peak_floor = 85 + round((peak - 90e6) / 40e6 * 3)
+        elif peak >= 60e6:
+            peak_floor = 81 + round((peak - 60e6) / 30e6 * 3)
+        elif peak >= 35e6:
+            peak_floor = 78 + round((peak - 35e6) / 25e6 * 2)
+        else:
+            peak_floor = 0
+        primary_fame = clubs[primary_cid]['fame'] if primary_cid is not None else 0
+        if peak == 0 and top5_apps >= 100 and p['rank'] <= 2500:
+            apps_floor = clamp(round(78 + min(10, (top5_apps - 100) / 22) + (1 if primary_fame >= 150 else 0)), 78, 89)
+        else:
+            apps_floor = 0
+        p['auctionValue'] = int(clamp(round(max(p['rating'], peak_floor, apps_floor)), 55, 97))
+
     club_keys=sorted((k for k in criteria if k.startswith('club:') and len(members[k])>=20 and
         primary.get(k[5:],k[5:])==k[5:] and not reserve.search(clubs[k[5:]]['name'])),
         key=lambda k:(-fame(k),k))[:CLUB_OPTIONS]
@@ -316,9 +434,16 @@ def build():
         for t in ['easy','medium','hard']},
       'relationPolicy':'Same player_clubs/countries as V4 solo bridge, no inferred negative careers',
       'trustCounts':dict(c.execute('select trust,count(*) from player_clubs group by trust').fetchall()),
+      'clubMatchingAudit':{
+        'primaryClubCoverage':primary_club_coverage,
+        'miamiFcOverlapCount':len(miami_overlap),
+        'miamiFcOverlapSample':[n for _,n in miami_overlap[:10]],
+        'worldcup26Sep29Links':wc_sep29_links,
+        'worldcup26OpenSpells':wc_open_spells,
+      },
       'sourceReview':'Canonical snapshot parity is not an independent external source audit.'}
     c.close()
-    if tmp_db is not None: tmp_db.close()
+    if tmp_db is not None: pathlib.Path(tmp_db.name).unlink(missing_ok=True)
     audit=ROOT/'docs/pvp/data-audit.json';report_text=json.dumps(report,ensure_ascii=False,indent=2)+'\n'
     if '--check' in sys.argv:
         assert gzip.decompress(output.read_bytes())==body,'PvP catalog drift'

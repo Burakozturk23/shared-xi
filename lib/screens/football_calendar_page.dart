@@ -34,6 +34,9 @@ class _FootballCalendarPageState extends State<FootballCalendarPage>
       _bonus['enabled'] == true &&
       (_bonus['pro'] == true || _bonus['testingOnly'] != true) &&
       number(_bonus, 'remaining') > 0;
+  bool get _streakRepairAdReady =>
+      _bonus['enabled'] == true &&
+      (_bonus['pro'] == true || _bonus['testingOnly'] != true);
   String bonusLabel(String text) =>
       '${_bonus['pro'] == true ? 'Pro bonusu' : 'Reklam izle'} · $text';
   List<Map<String, dynamic>> get _matches =>
@@ -606,7 +609,7 @@ class _FootballCalendarPageState extends State<FootballCalendarPage>
                 PitchAction(
                   label: bonusLabel('Serimi koru'),
                   icon: Icons.shield_outlined,
-                  onPressed: _busy || !_bonusReady
+                  onPressed: _busy || !_streakRepairAdReady
                       ? null
                       : () => _run(() => _watch('daily_streak')),
                 ),
@@ -665,8 +668,9 @@ class _FootballCalendarPageState extends State<FootballCalendarPage>
                 'Maç hakkı başlatınca kullanılır; yarım bıraktığın maça aynı gün dönebilirsin.\n\n'
                 'İpucu koşulları oyun içindeki destek panelinde görünür. Yardımlı sonuç ustalık/yardımsız seriye eklenmez. '
                 '2x ödül ve seri koruması için mevcut bonus hakların korunur.\n\n'
-                'Maç olmayan günler seriyi etkilemez. Oynanabilir günü kaçırırsan seri sıfırlanır; '
-                '31 günü aşan aralarda yeni seri başlar.',
+                'Günün 6 oyunundan herhangi birini tamamladığın her gün ortak günlük serin sürer; '
+                'her 7. günde bonus kazanırsın. Bir günü kaçırırsan haftada bir kez reklam izleyerek '
+                'serini koruyabilirsin.',
               ),
             ],
           ),
@@ -747,13 +751,13 @@ class _FootballCalendarPageState extends State<FootballCalendarPage>
                 semanticsLabel: '${r['feedback']}',
               ),
             ),
-          if (r['hint'] != null)
+          if (r['hint'] != null && r['hintMenu'] == null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: PitchPanel(child: Text('İpucu: ${r['hint']}')),
             ),
           const SizedBox(height: 12),
-          if (hintEntry(r, disabled: _busy || _message != null, send: (p) => _run(() async {
+          if (hintEntry(r, disabled: _busy, send: (p) => _run(() async {
             final data = await _gateway.call('play', {'key': r['key'], 'action': 'hint', 'revision': r['revision'],
               ...p});
             if (mounted) setState(() => _round = rewardMap(data['session']));
@@ -767,7 +771,7 @@ class _FootballCalendarPageState extends State<FootballCalendarPage>
               session: r,
               sku: 'boost_basic',
               label: 'Ortak oyuncu ipucu',
-              disabled: _busy || _message != null || r['hintUsed'] == true,
+              disabled: _busy || r['hintUsed'] == true,
               onUse: (payment) => _run(() async {
                 final data = await _gateway.call('play', {
                   'key': r['key'],

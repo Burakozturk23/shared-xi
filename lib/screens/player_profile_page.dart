@@ -13,9 +13,12 @@ import '../models/progression_models.dart';
 import '../models/ranked_tier.dart';
 import '../models/season_pass.dart';
 import '../models/solo_profile_summary.dart';
+import '../models/user_avatar_catalog.dart';
+import '../services/experience/season_gateway.dart';
 import '../services/progression_service.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/season_rules_sheet.dart';
+import '../widgets/user_avatar_badge.dart';
 
 import '../widgets/profile_kit.dart';
 import '../models/store_collection.dart';
@@ -55,6 +58,9 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
   Stream<UserProfile?>? _profileStream;
   Future<ProgressionProfile>? _progression;
   Future<SoloProfileSummary>? _soloSummary;
+  Future<SeasonPass?>? _seasonPass;
+  UserProfile? _latestProfile;
+  SeasonPass? _latestSeasonPass;
 
   @override
   void initState() {
@@ -74,6 +80,7 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
       if (AuthService.isGoogleAccount) {
         _premiumStream = PremiumService.watchStatus();
         _progression = _loadProgression();
+        _seasonPass = _loadSeasonPass();
       }
     } catch (error) {
       debugPrint('Profile bootstrap: $error');
@@ -87,6 +94,17 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
   /// Level is decoration on the hero; a failure simply hides the bar.
   Future<ProgressionProfile> _loadProgression() =>
       ProgressionService.fetch()..ignore();
+
+  Future<SeasonPass?> _loadSeasonPass() async {
+    if (!AuthService.isGoogleAccount) return null;
+    try {
+      final pass = await const SeasonGateway().load();
+      _latestSeasonPass = pass;
+      return pass;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _editNickname(UserProfile profile) async {
     final changed = await showDialog<bool>(
@@ -108,6 +126,13 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
   }
 
   Future<void> _openAvatarPicker(UserProfile profile) async {
+    if (!profile.isPersistent) {
+      await showGuestAvatarPickerSheet(
+        context,
+        selectedAvatarId: profile.avatarId,
+      );
+      return;
+    }
     await Navigator.push<void>(
       context,
       LinkballRoute(
@@ -130,6 +155,9 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
         setState(() {
           _premiumStream = PremiumService.watchStatus();
           _profileStream = ProfileService.watchMyProfile();
+          _progression = _loadProgression();
+          _soloSummary = SoloProfileSummary.loadLive(fetchServerStreak: true);
+          _seasonPass = _loadSeasonPass();
         });
       }
     }
@@ -167,7 +195,12 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
                 IconButton(
                   key: const ValueKey('profile-appbar-season-rules-btn'),
                   tooltip: 'Sezon nasıl işler?',
-                  onPressed: () => showSeasonRulesSheet(context),
+                  onPressed: () => showSeasonRulesSheet(
+                    context,
+                    currentElo: _latestProfile?.elo,
+                    seasonPass: _latestSeasonPass,
+                    badges: _latestProfile?.seasonBadges ?? const <SeasonBadge>[],
+                  ),
                   icon: const Icon(Icons.info_outline_rounded),
                 ),
               ],
@@ -207,6 +240,7 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
                 if (profile == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
+                _latestProfile = profile;
 
                 return StreamBuilder<PremiumEntitlement>(
                   stream: profile.isPersistent
@@ -228,6 +262,7 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
                             if (AuthService.isGoogleAccount) {
                               _premiumStream = PremiumService.watchStatus();
                               _progression = _loadProgression();
+                              _seasonPass = _loadSeasonPass();
                             }
                           });
                         }
@@ -237,22 +272,35 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
                         builder: (context, progression) =>
                             FutureBuilder<SoloProfileSummary>(
                               future: _soloSummary,
-                              builder: (context, soloSnap) => PlayerProfileBody(
-                                profile: profile,
-                                premium: premium,
-                                level: progression.data?.level,
-                                soloSummary: soloSnap.data,
-                                onEditNickname: () => _editNickname(profile),
-                                onEditAvatar: () => _openAvatarPicker(profile),
-                                onLinkAccount: _upgradeToGoogle,
-                                onOpen: (page) => Navigator.of(
-                                  context,
-                                ).push(LinkballRoute(builder: (_) => page)),
-                                badgePreview: profile.isPersistent
-                                    ? const AchievementProfilePreviewCard()
-                                    : null,
-                                onSignOut: _signOut,
-                              ),
+                              builder: (context, soloSnap) =>
+                                  FutureBuilder<SeasonPass?>(
+                                    future: _seasonPass,
+                                    builder: (context, seasonSnap) =>
+                                        PlayerProfileBody(
+                                          profile: profile,
+                                          premium: premium,
+                                          level: progression.data?.level,
+                                          soloSummary: soloSnap.data,
+                                          seasonPass:
+                                              seasonSnap.data ??
+                                              _latestSeasonPass,
+                                          onEditNickname: () =>
+                                              _editNickname(profile),
+                                          onEditAvatar: () =>
+                                              _openAvatarPicker(profile),
+                                          onLinkAccount: _upgradeToGoogle,
+                                          onOpen: (page) =>
+                                              Navigator.of(context).push(
+                                                LinkballRoute(
+                                                  builder: (_) => page,
+                                                ),
+                                              ),
+                                          badgePreview: profile.isPersistent
+                                              ? const AchievementProfilePreviewCard()
+                                              : null,
+                                          onSignOut: _signOut,
+                                        ),
+                                  ),
                             ),
                       ),
                     );
@@ -437,30 +485,6 @@ class PlayerProfileBody extends StatelessWidget {
           highlight: true,
           onTap: () => onOpen(const ProgressionCenterPage()),
         ),
-        const SizedBox(height: 12),
-        PitchPanel(
-          padding: EdgeInsets.zero,
-          child: ExpansionTile(
-            key: const PageStorageKey('profile-performance'),
-            shape: const Border(),
-            collapsedShape: const Border(),
-            leading: HubIconBox(Icons.history_rounded, color: p.muted),
-            title: const Text('Maç geçmişim'),
-            subtitle: Text(
-              '${profile.played} dereceli maç · ${profile.wins} galibiyet',
-            ),
-            childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            children: [
-              _RecentMatchesCard(profile: profile),
-              if (premium.active)
-                _ProInsightsCard(
-                  profile: profile,
-                  entitlement: premium,
-                  onUpgrade: () => onOpen(const PremiumPage()),
-                ),
-            ],
-          ),
-        ),
         const HubSectionHeader('Başarılar & Koleksiyonlar'),
         if (badgePreview != null) ...[
           badgePreview!,
@@ -490,8 +514,8 @@ class PlayerProfileBody extends StatelessWidget {
           const SizedBox(height: 12),
           PitchRow(
             title: mode == 'pyramid'
-                ? 'Pyramid rekorları'
-                : 'Matching rekorları',
+                ? 'Piramit rekorları'
+                : 'Eşleştirme rekorları',
             icon: Icons.leaderboard_outlined,
             onTap: () => onOpen(ArcadePage(mode: mode, recordsInitially: true)),
           ),
@@ -518,12 +542,13 @@ class PlayerProfileBody extends StatelessWidget {
                   Icons.shopping_bag_outlined,
                   const StorePage(),
                 ),
-                (
-                  'Dolabım (Koleksiyon)',
-                  'Çerçeve, maç kartı, avatar ve formalarını düzenle',
-                  Icons.style_outlined,
-                  const StorePage(initialMode: 'dolabim'),
-                ),
+                if (profile.isPersistent)
+                  (
+                    'Dolabım (Koleksiyon)',
+                    'Çerçeve, maç kartı, avatar ve formalarını düzenle',
+                    Icons.style_outlined,
+                    const StorePage(initialMode: 'dolabim'),
+                  ),
                 if (profile.isPersistent)
                   (
                     'Arkadaşlar',
@@ -540,7 +565,7 @@ class PlayerProfileBody extends StatelessWidget {
                 if (profile.isPersistent)
                   (
                     'Güvenlik & Raporlar',
-                    'Bildirimlerini ve güvenlik araçlarını yönet',
+                    'Oyuncu raporlarını ve engellerini yönet',
                     Icons.verified_user_outlined,
                     const SocialSafetyCenterPage(),
                   ),
@@ -662,7 +687,7 @@ class _ProfileHero extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: dark
-              ? const Color(0xFF131F26).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
@@ -999,7 +1024,7 @@ class _CareerTile extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: dark
-              ? const Color(0xFF131F26).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
@@ -1191,7 +1216,7 @@ class _ProInsightsCard extends StatelessWidget {
                     ),
                     _ProInsightTile(
                       width: width,
-                      label: 'Gol farkı',
+                      label: 'Skor farkı',
                       value: goalDiff == null
                           ? '—'
                           : (goalDiff >= 0 ? '+$goalDiff' : '$goalDiff'),
@@ -1465,7 +1490,7 @@ class _ActiveSeasonCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: Material(
         color: dark
-            ? const Color(0xFF131F26).withValues(alpha: 0.84)
+            ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
             : p.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
@@ -1726,7 +1751,7 @@ class _GoogleUpgradeCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: dark
-              ? const Color(0xFF131F26).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: amber.withValues(alpha: 0.48)),
@@ -1832,6 +1857,182 @@ class _ErrorState extends StatelessWidget {
               label: const Text('Tekrar dene'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lightweight starter avatar picker for guest profiles so guests can switch
+/// among the 4 starter avatars without hitting the Google-only Store wall.
+Future<void> showGuestAvatarPickerSheet(
+  BuildContext context, {
+  required String selectedAvatarId,
+  Future<void> Function(String avatarId)? onSelect,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    showDragHandle: false,
+    builder: (sheetCtx) => _GuestAvatarPickerSheet(
+      selectedAvatarId: selectedAvatarId,
+      onSelect: onSelect ?? ProfileService.setAvatarId,
+    ),
+  );
+}
+
+class _GuestAvatarPickerSheet extends StatefulWidget {
+  const _GuestAvatarPickerSheet({
+    required this.selectedAvatarId,
+    required this.onSelect,
+  });
+
+  final String selectedAvatarId;
+  final Future<void> Function(String avatarId) onSelect;
+
+  @override
+  State<_GuestAvatarPickerSheet> createState() =>
+      _GuestAvatarPickerSheetState();
+}
+
+class _GuestAvatarPickerSheetState extends State<_GuestAvatarPickerSheet> {
+  late String _selectedId = widget.selectedAvatarId;
+  bool _saving = false;
+
+  Future<void> _pick(UserAvatarDefinition avatar) async {
+    if (_saving || avatar.id == _selectedId) return;
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await widget.onSelect(avatar.id);
+      if (!mounted) return;
+      setState(() => _selectedId = avatar.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${avatar.title} avatarı seçildi.')),
+      );
+      navigator.pop();
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Avatar seçilemedi. Tekrar dene.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final starters = UserAvatarCatalog.all
+        .where((a) => a.isStarter)
+        .toList(growable: false);
+
+    return MatchdaySheetFrame(
+      accentColor: p.accent,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Başlangıç avatarını seç',
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Kapat',
+                    onPressed: _saving ? null : () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              if (_saving) ...[
+                const SizedBox(height: 6),
+                const LinearProgressIndicator(minHeight: 2),
+              ],
+              const SizedBox(height: 12),
+              for (final (i, avatar) in starters.indexed) ...[
+                if (i > 0) const SizedBox(height: 10),
+                Builder(
+                  builder: (context) {
+                    final selected = avatar.id == _selectedId;
+                    return Material(
+                      color: selected ? p.tint : p.raised.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        key: ValueKey('guest-avatar-${avatar.id}'),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: _saving ? null : () => _pick(avatar),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected ? p.accent : p.border,
+                              width: selected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              UserAvatarBadge(avatarId: avatar.id, radius: 22),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      avatar.title,
+                                      style: text.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    Text(
+                                      avatar.subtitle,
+                                      style: text.bodySmall?.copyWith(
+                                        color: p.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (selected)
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  color: p.accent,
+                                  size: 22,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+              const SizedBox(height: 14),
+              Text(
+                'Daha fazla avatar için Google hesabını bağla',
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(color: p.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );

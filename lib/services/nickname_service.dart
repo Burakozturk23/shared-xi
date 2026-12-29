@@ -66,6 +66,10 @@ class NicknameService {
     'playstore',
   };
 
+  static String sanitizeSearchQuery(String value) {
+    return value.trim().replaceFirst(RegExp(r'^@+'), '').trim();
+  }
+
   static String normalize(String value) {
     var text = value.trim();
 

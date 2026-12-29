@@ -12,6 +12,7 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import re
 import sqlite3
 import sys
 
@@ -23,6 +24,17 @@ OUT = HERE / 'passaparola_generated.json'
 REVIEWED_AT = '2026-10-29'
 POSITION = {'Attack': 'Forvet', 'Midfield': 'Orta saha', 'Defender': 'Defans', 'Goalkeeper': 'Kaleci'}
 PARTICLES = {'de', 'van', 'di', 'ben', 'el', 'ter', 'dos', 'da', 'von', 'le', 'la', 'del'}
+FORBIDDEN_PARTICLES = {'VAN', 'DE', 'DA', 'DI', 'DO', 'DOS', 'DAS', 'DEL', 'DELLA', 'VON',
+                       'DEN', 'DER', 'TEN', 'TER', 'EL', 'AL', 'LA', 'LE', 'LES', 'BEN',
+                       'BIN', 'IBN', 'ST', 'SAINT', 'MAC', 'MC', 'O'}
+
+
+def has_word_leak(prompt, answer):
+    ans = normalize(answer)
+    if len(ans) < 3:
+        return False
+    words = [normalize(w) for w in re.findall(r'[^\W\d_]+', prompt, flags=re.UNICODE)]
+    return ans in words
 SUFFIXES = {'junior', 'jr', 'jr.', 'filho', 'neto', 'sr', 'sr.', 'ii', 'iii', 'senior'}
 TURKISH_KEYS = {'Türkiye', 'Turkey'}
 PER_TIER = 14          # questions kept per (letter, difficulty)
@@ -126,12 +138,28 @@ def build():
         if fam == 'A':
             prompt = f"Ülke: {label}. Mevki: {pos}. Adının devamı '{family}' olan futbolcunun tam adı?"
             answer = p['name']
+            given_token = normalize(given)
+            rule = 'contains' if letter == 'Ğ' else 'start_with'
+            obeys_given = ('ğ' in given.lower()) if rule == 'contains' else given_token.startswith(normalize(letter))
+            accepted = sorted(
+                a for a in {normalize(answer), given_token}
+                if len(a) >= 2 and a not in FORBIDDEN_PARTICLES and (
+                    (normalize(letter) in a) if rule == 'contains' else a.startswith(normalize(letter))
+                )
+            )
+            if not obeys_given or given_token in FORBIDDEN_PARTICLES:
+                accepted = [normalize(answer)]
         else:
             prompt = f"Ülke: {label}. Mevki: {pos}. '{given} …' adlı futbolcunun eksik isim parçası?"
             answer = family
+            accepted = [normalize(answer)]
+        if normalize(answer) in FORBIDDEN_PARTICLES or has_word_leak(prompt, answer):
+            taken.discard(pid)
+            count[letter, tier] -= 1
+            continue
         chosen.append(dict(id=f"pa-g{pid}-{fam}", revision=1, letter=letter,
             rule='contains' if letter == 'Ğ' else 'start_with', category='player', prompt=prompt, answer=answer,
-            acceptedAnswers=[normalize(answer)], difficulty=tier,
+            acceptedAnswers=accepted, difficulty=tier,
             proof=dict(kind='v4_identity', playerId=pid, name=p['name'], country=p['country'], source=p['source'],
                 reviewedAt=REVIEWED_AT),
             explanation=f"{p['name']} · {label}. Bu soruda istenen cevap: {answer}."))
@@ -152,9 +180,9 @@ if __name__ == '__main__':
     data = build()
     text = json.dumps(data, ensure_ascii=False, indent=1) + '\n'
     if args.check:
-        assert OUT.read_text() == text, f'Generated Passaparola drift: {OUT}'
+        assert OUT.read_text(encoding='utf-8') == text, f'Generated Passaparola drift: {OUT}'
     else:
-        OUT.write_text(text)
+        OUT.write_text(text, encoding='utf-8', newline='\n')
     c = Counter((q['letter'], q['difficulty']) for q in data['questions'])
     print(len(data['questions']), 'questions; min per letter',
           min(sum(c[l, t] for t in (1, 2, 3)) for l in ALPHABET))

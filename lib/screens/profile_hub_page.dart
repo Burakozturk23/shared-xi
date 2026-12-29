@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/route_appearance.dart';
-import '../models/ranked_tier.dart';
 import '../models/solo_profile_summary.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/hub_ui.dart';
@@ -93,7 +92,7 @@ class _ProfileHubPageState extends State<ProfileHubPage> {
             key: const ValueKey('guest-progress-risk-card'),
             decoration: BoxDecoration(
               color: dark
-                  ? const Color(0xFF131F26).withValues(alpha: 0.84)
+                  ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
                   : p.surface.withValues(alpha: 0.94),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
@@ -154,7 +153,7 @@ class _ProfileHubPageState extends State<ProfileHubPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'KONUK PROFİL',
+                                  'KONUK PROFİL · YEREL ÖZET',
                                   style: text.labelSmall?.copyWith(
                                     color: amber,
                                     fontWeight: FontWeight.w800,
@@ -175,7 +174,7 @@ class _ProfileHubPageState extends State<ProfileHubPage> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Hesabını bağlamazsan uygulamayı sildiğinde veya cihaz değiştirdiğinde rütben, seviyen ve rekorların kaybolur.',
+                        'Hesabını bağlamazsan uygulamayı sildiğinde veya cihaz değiştirdiğinde bu yerel ilerlemen ve rekorların kaybolur.',
                         style: text.bodySmall?.copyWith(
                           color: p.muted,
                           height: 1.4,
@@ -263,24 +262,25 @@ class _GuestRiskMetricsRow extends StatelessWidget {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
+    final s = snapshot.solo;
     final items = <(String, String, String, Widget?)>[
       (
-        'KÜME',
-        snapshot.tier.label,
-        '${groupedNumber(snapshot.elo)} Elo',
-        RankedTierEmblem(tier: snapshot.tier, size: 14),
-      ),
-      (
-        'SEVİYE',
-        'Seviye ${snapshot.level}',
-        '${groupedNumber(snapshot.totalXp)} XP',
-        null,
-      ),
-      (
-        'SOLO / KUPA',
-        '${snapshot.completedSoloCount}',
+        'KARİYER',
+        '${s.completedJourneys} / ${s.totalJourneys}',
         'Tamamlanan',
-        null,
+        Icon(Icons.auto_stories_outlined, size: 14, color: p.accent),
+      ),
+      (
+        'KADRO',
+        '${s.completedSquadThemes}',
+        'Kadro teması',
+        Icon(Icons.grid_view_rounded, size: 14, color: p.accent),
+      ),
+      (
+        'MENAJER',
+        '${s.managerWins}',
+        'Galibiyet',
+        Icon(Icons.emoji_events_outlined, size: 14, color: p.accent),
       ),
     ];
 

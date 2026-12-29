@@ -4,6 +4,7 @@ import '../app/app_copy.dart';
 import '../app/app_feedback.dart';
 import '../models/achievement_catalog.dart';
 import '../models/achievement_models.dart';
+import '../services/achievement_presentation_store.dart';
 import '../services/experience/badges_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/achievement_badge_emblem.dart';
@@ -58,6 +59,15 @@ class _AchievementsPageState extends State<AchievementsPage> {
     try {
       final data = await widget.gateway.load();
       if (mounted) setState(() => _data = data);
+      final unlockedIds = data.progress.values
+          .where((item) => item.unlocked)
+          .map((item) => item.id)
+          .toList(growable: false);
+      if (unlockedIds.isNotEmpty) {
+        try {
+          await AchievementPresentationStore.markAllSeen(unlockedIds);
+        } catch (_) {}
+      }
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
@@ -74,7 +84,8 @@ class _AchievementsPageState extends State<AchievementsPage> {
         0,
   );
   Future<void> _claim(AchievementDefinition d) async {
-    if (_claiming.contains(d.id) ||
+    if (_claimingAll ||
+        _claiming.contains(d.id) ||
         _claimed(d.id) ||
         _loading ||
         _data!.progress[d.id]?.unlocked != true ||
@@ -161,6 +172,11 @@ class _AchievementsPageState extends State<AchievementsPage> {
               ? c(
                   '+$total Link Coin alındı; bazı ödüller alınamadı, yeniden dene.',
                   '+$total Link Coin claimed; some rewards failed, retry.',
+                )
+              : total == 0
+              ? c(
+                  'Tüm hazır ödüller zaten alınmış.',
+                  'All ready rewards are already claimed.',
                 )
               : '+$total Link Coin',
         ),

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
+import '../models/story_rewards.dart';
 import '../models/turkish_nostalgia_state.dart';
 import '../services/game_error.dart';
 import '../services/nostalgia_service.dart';
@@ -19,7 +20,12 @@ class TurkishNostalgiaController extends ChangeNotifier {
   final NostalgiaStore store;
   final NostalgiaGateway gateway;
   final Set<String> solved = {}, confirmed = {}, hints = {};
-  Map<String, dynamic> drafts = {}, pending = {}, rewards = {}, results = {};
+  Map<String, dynamic> drafts = {}, pending = {}, rewards = {}, results = {}, hintTexts = {};
+  Map<String, dynamic> expansionFinal = {};
+  static const _domainCodes = {'resource-exhausted', 'failed-precondition', 'permission-denied', 'invalid-argument'};
+  bool get expansionFinalEarned => expansionFinal['earned'] == true || rewards.containsKey('expansion_final');
+  int get expansionFinalCoins => (expansionFinal['coins'] as num?)?.toInt() ?? storyFinals['turkish_nostalgia']!.coins;
+  int get expansionFinalXp => (expansionFinal['xp'] as num?)?.toInt() ?? storyFinals['turkish_nostalgia']!.xp;
   String? activeId;
   int taskIndex = 0;
   String phase = 'archive', message = '';
@@ -62,7 +68,8 @@ class TurkishNostalgiaController extends ChangeNotifier {
           'hints': hints.toList(),
           'drafts': drafts,
           'pending': pending,
-          'rewards': rewards, 'results': results,
+          'rewards': rewards, 'results': results, 'hintTexts': hintTexts,
+          'expansionFinal': expansionFinal,
           'activeId': activeId,
           'taskIndex': taskIndex,
           'phase': phase,
@@ -118,6 +125,8 @@ class TurkishNostalgiaController extends ChangeNotifier {
     }
     rewards = nostalgiaMap(s['rewards']);
     results = nostalgiaMap(s['results']);
+    hintTexts = nostalgiaMap(s['hintTexts']);
+    expansionFinal = nostalgiaMap(s['expansionFinal']);
     if (catalog.chapters.any((c) => c.id == s['activeId'])) {
       activeId = s['activeId'] as String;
       taskIndex = s['taskIndex'] == 1 && solved.contains(active!.tasks.first.id)
@@ -242,7 +251,15 @@ class TurkishNostalgiaController extends ChangeNotifier {
           AppFeedback.answer(correct: false);
         }
       }
-      catch (_) { message = 'Seçim kaydedilemedi. Yeniden dene.'; }
+      catch (e) {
+        if (e is FirebaseFunctionsException && _domainCodes.contains(e.code)) {
+          pending.remove(task!.id);
+          await _save().catchError((Object _) {});
+          message = _error(e);
+        } else {
+          message = 'Seçim kaydedilemedi. Yeniden dene.';
+        }
+      }
       finally { busy = false; _notify(); }
       return;
     }
@@ -283,16 +300,17 @@ class TurkishNostalgiaController extends ChangeNotifier {
     );
     solved.addAll(confirmed);
     results.addAll(nostalgiaMap(response['results']));
+    hintTexts.addAll(nostalgiaMap(response['hintTexts']));
     hints.addAll(nostalgiaMap(response['hints']).keys.where(ids.contains));
     rewards = nostalgiaMap(response['rewards']);
+    expansionFinal = nostalgiaMap(response['expansionFinal']);
     pro = response['pro'] == true;
     rewardEligible = response['rewardEligible'] == true;
   }
 
   String _error(Object e) {
     if (e is StateError) return e.message;
-    if (e is FirebaseFunctionsException &&
-        ['failed-precondition', 'permission-denied'].contains(e.code)) {
+    if (e is FirebaseFunctionsException && _domainCodes.contains(e.code)) {
       return gameErrorMessage(e);
     }
     return 'Çevrimdışı devam edebilirsin. İlerlemen cihazda; ödüller bağlantı gelince Eşitle ile doğrulanır.';
@@ -309,11 +327,20 @@ class TurkishNostalgiaController extends ChangeNotifier {
       _merge(status);
       for (final t in catalog.tasks) {
         if (!pending.containsKey(t.id)) continue;
-        final reply = await gateway.call('submit', {
-          'version': catalog.version,
-          'taskId': t.id,
-          'answers': pending[t.id],
-        });
+        final Map<String, dynamic> reply;
+        try {
+          reply = await gateway.call('submit', {
+            'version': catalog.version,
+            'taskId': t.id,
+            'answers': pending[t.id],
+          });
+        } on FirebaseFunctionsException catch (e) {
+          if (_domainCodes.contains(e.code)) {
+            pending.remove(t.id);
+            await _save().catchError((Object _) {});
+          }
+          rethrow;
+        }
         if (_disposed) return;
         if (reply['correct'] != true) {
           if (t.serverValidated) {
@@ -337,6 +364,11 @@ class TurkishNostalgiaController extends ChangeNotifier {
       syncing = false;
       _notify();
     }
+  }
+
+  String strongHintText(NostalgiaTask t) {
+    final bundled = t.text('strongHint');
+    return bundled.isNotEmpty ? bundled : (hintTexts[t.id]?.toString() ?? '');
   }
 
   Future<void> strongHint() async {

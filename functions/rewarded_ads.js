@@ -153,12 +153,17 @@ function createService({db, getConfig, units, grantCoins, isLinked, isPro, now =
               .includes(t.placement) &&
           (t.status === "verified" || t.status === "pending" && t.expiresAt > time))
         .sort((a, b) => b.createdAt - a.createdAt)[0];
+    const freeRewardsPending = Object.values(state.tickets)
+        .filter((t) => FREE_REWARDS.includes(t.placement) &&
+          (t.status === "verified" || (t.status === "pending" && t.expiresAt > time)))
+        .sort((a, b) => b.createdAt - a.createdAt)[0];
     return {ok: true, dayKey: key, resetTimeZone: "Europe/Istanbul", pro,
       enabled: policy.enabled, testingOnly: !policy.unitId,
       amount: policy.amount, dailyLimit: policy.limit,
       remaining: Math.max(0, policy.limit - day(state, key).earned - reserved(state, key, time)),
       pendingCoins: Object.values(state.pending).reduce((sum, p) => sum + p.amount, 0),
-      ticket: publicTicket(ticket)};
+      ticket: publicTicket(ticket),
+      freeRewardsPendingTicket: publicTicket(freeRewardsPending)};
   }
   async function prepare(uid, platform, placement, requestId, context) {
     if (!PLACEMENTS.has(placement) || !["android", "ios"].includes(platform) ||

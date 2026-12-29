@@ -16,6 +16,7 @@ class FakePuzzle extends CareerTransferService {
     this.mode, {
     this.phase = 'guess',
     this.active = true,
+    this.dailyCompleted = false,
     this.extra = const {},
     this.question,
     this.revealAnswer,
@@ -25,12 +26,14 @@ class FakePuzzle extends CareerTransferService {
   /// The revealed answer and the rival's (an order round reveals a list).
   final Object? revealAnswer, rivalAnswer;
   final String mode;
+  final bool dailyCompleted;
   final Map<String, dynamic> extra;
 
   /// Overrides the online round's question (Career Race order / mystery).
   final Map<String, dynamic>? question;
   String phase;
   bool active;
+  int mutateCount = 0;
   Map<String, dynamic>? mutation;
   final stops = [
     {
@@ -79,6 +82,7 @@ class FakePuzzle extends CareerTransferService {
     'version': 'test',
     'coins': 120,
     'linked': true,
+    'dailyCompleted': dailyCompleted,
     'energy': {'available': 5, 'enabled': true},
     'inventory': [],
     'collection': [],
@@ -90,6 +94,7 @@ class FakePuzzle extends CareerTransferService {
     String call,
     Map<String, dynamic> input,
   ) async {
+    mutateCount++;
     mutation = input;
     active = true;
     if (input['action'] == 'guess') phase = 'order';
@@ -240,7 +245,7 @@ void main() {
     expect(find.text('ZORLUK'), findsOneWidget);
     // Rules are visible notes, not hidden in a collapsed tile.
     expect(
-      find.textContaining('1 ücretsiz + 2 reklamlı ipucu'),
+      find.textContaining('İpucu menüsünden Çanta, Joker, reklam veya Link Coin'),
       findsOneWidget,
     );
     await t.ensureVisible(find.text('Zor\nzorlu kariyer'));
@@ -258,7 +263,7 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is HubSegmented), findsOneWidget);
     expect(find.text('Karışık'), findsOneWidget);
     expect(
-      find.textContaining('1 ücretsiz + 2 reklamlı ipucu'),
+      find.textContaining('İpucu menüsünden Çanta, Joker, reklam veya Link Coin'),
       findsOneWidget,
     );
     expect(
@@ -539,7 +544,7 @@ void main() {
       expect(find.text('Mevki · 19 sn sonra açılır · −15'), findsOneWidget);
       // Answer now: 100 − 15 (one hint open) + speed bonus (20 s of 30 left).
       expect(find.text('Şimdi doğru bilirsen +118 puan'), findsOneWidget);
-      expect(find.textContaining('taban puanını 15 düşürür'), findsOneWidget);
+      expect(find.textContaining('taban puanını 12 düşürür'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       await mount(
         t,
@@ -833,4 +838,152 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'career reorder is local without network calls until Kontrol et',
+    (t) async {
+      final f = FakePuzzle(
+        'career',
+        phase: 'order',
+        extra: {
+          'correctness': [true, false, false],
+        },
+      );
+      await mount(t, CareerTransferPage(mode: 'career', service: f));
+      expect(find.text('Doğru pozisyon'), findsOneWidget);
+      expect(find.text('Yerini değiştir'), findsNWidgets(2));
+      final moveDown = find.byTooltip('Aşağı taşı').first;
+      await t.ensureVisible(moveDown);
+      await t.tap(moveDown);
+      await t.pump();
+      expect(f.mutateCount, 0);
+      expect(f.mutation, isNull);
+      expect(find.text('Doğru pozisyon'), findsNothing);
+      expect(find.text('Yerini değiştir'), findsNothing);
+      expect(
+        t.getTopLeft(find.byKey(const ValueKey('period_b'))).dy,
+        lessThan(t.getTopLeft(find.byKey(const ValueKey('period_a'))).dy),
+      );
+      await t.scrollUntilVisible(
+        find.text('Kontrol et · 1. hak'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(find.text('Kontrol et · 1. hak'));
+      await t.pump();
+      expect(f.mutateCount, 1);
+      expect(f.mutation!['action'], 'order');
+      expect(f.mutation!['order'], ['period_b', 'period_a', 'period_c']);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets('search results show Turkish country and position labels', (
+    t,
+  ) async {
+    final f = FakePuzzle('career');
+    await mount(t, CareerTransferPage(mode: 'career', service: f));
+    await t.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.enterText(find.byType(TextField), 'Ronaldo');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(find.text('Portekiz · Forvet'), findsOneWidget);
+    expect(find.text('Portugal · FWD'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets(
+    'hint v2 renders opened hint once without duplicating in feedback or hintEntry',
+    (t) async {
+      final f = FakePuzzle(
+        'transfer',
+        extra: {
+          'feedback': 'Portekiz',
+          'hints': [
+            {'kind': 'milliyet', 'text': 'Portekiz'},
+          ],
+          'hintMenu': {
+            'version': 2,
+            'board': 'run',
+            'items': [
+              {
+                'id': 'milliyet',
+                'label': 'Milliyet',
+                'type': 'milliyet',
+                'strong': false,
+                'price': 25,
+                'used': true,
+                'result': 'Portekiz',
+                'why': 'Aday listesini daraltır.',
+              },
+            ],
+            'suggested': [null, null],
+            'ads': {'allowed': true, 'remaining': 1, 'credits': {}},
+            'assisted': true,
+          },
+        },
+      );
+      await mount(t, CareerTransferPage(mode: 'transfer', service: f));
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('hint-entry')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining('Portekiz'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'daily button reflects dailyCompleted and active transfer shows alsoPlayerIds note',
+    (t) async {
+      await mount(
+        t,
+        CareerTransferPage(
+          mode: 'transfer',
+          service: FakePuzzle('transfer', active: false, dailyCompleted: false),
+        ),
+      );
+      await t.scrollUntilVisible(
+        find.text('Günün transferi'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Ücretsiz'), findsOneWidget);
+      expect(find.text('Bugün tamamlandı'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+
+      await mount(
+        t,
+        CareerTransferPage(
+          mode: 'transfer',
+          service: FakePuzzle('transfer', active: false, dailyCompleted: true),
+        ),
+      );
+      await t.scrollUntilVisible(
+        find.text('Günün transferi'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Bugün tamamlandı'), findsOneWidget);
+      expect(find.text('Ücretsiz'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+
+      await mount(
+        t,
+        CareerTransferPage(mode: 'transfer', service: FakePuzzle('transfer')),
+      );
+      expect(
+        find.text(
+          'Aynı yıl aynı transferi birden fazla futbolcu yaptıysa hepsi doğru kabul edilir.',
+        ),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
 }

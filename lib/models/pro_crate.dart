@@ -84,22 +84,30 @@ class ProCrateStatus {
     required this.canOpen,
     required this.openableAtMs,
     required this.contents,
+    this.metaBoostContents = const {},
     required this.avatarTier,
     required this.odds,
     this.supports = const {},
+    this.metaBoosts = const {},
     this.overflowCoins = 0,
+    this.metaBoostOverflowCoins = 0,
     this.avatar,
   });
   final bool enabled, pro, remind, opened, canOpen;
   final String month, endsOn;
   final int daysLeft, openableAtMs, avatarTier, overflowCoins;
+  final int metaBoostOverflowCoins;
 
   /// Support items and counts the Kasa holds (12 Temel, 4 Güçlü…).
   final Map<String, int> contents;
+
+  /// Meta Boost items and counts the Kasa holds (1 Seri Kalkanı, 1 Çifte Coin…).
+  final Map<String, int> metaBoostContents;
   final DrawOdds odds;
 
-  /// After opening: supports actually added and the avatar drawn.
+  /// After opening: supports actually added, meta boosts added, and the avatar drawn.
   final Map<String, int> supports;
+  final Map<String, int> metaBoosts;
   final DrawResult? avatar;
 
   factory ProCrateStatus.fromMap(Map<String, dynamic> m) {
@@ -109,6 +117,15 @@ class ProCrateStatus {
     final receipt = m['receipt'] is Map
         ? Map<String, dynamic>.from(m['receipt'] as Map)
         : const <String, dynamic>{};
+    final rawMetaContents = m['metaBoostContents'] is Map
+        ? m['metaBoostContents'] as Map
+        : (raw['metaBoosts'] is Map ? raw['metaBoosts'] as Map : const {});
+    final rawReceiptMeta = receipt['metaBoosts'] is Map
+        ? Map<String, dynamic>.from(receipt['metaBoosts'] as Map)
+        : const <String, dynamic>{};
+    final rawReceiptMetaItems = rawReceiptMeta['items'] is Map
+        ? rawReceiptMeta['items'] as Map
+        : const {};
     return ProCrateStatus(
       enabled: m['enabled'] == true,
       pro: m['pro'] == true,
@@ -122,7 +139,16 @@ class ProCrateStatus {
       avatarTier: _int(raw['avatarTier'], fallback: 450),
       contents: {
         for (final e in raw.entries)
-          if (e.key != 'avatarTier') e.key: _int(e.value),
+          if (e.key != 'avatarTier' &&
+              e.key != 'metaBoosts' &&
+              e.value is! Map &&
+              e.value is! List &&
+              _int(e.value) > 0)
+            e.key: _int(e.value),
+      },
+      metaBoostContents: {
+        for (final e in rawMetaContents.entries)
+          if (_int(e.value) > 0) e.key.toString(): _int(e.value),
       },
       odds: DrawOdds.from(m['odds']),
       supports: receipt['supports'] is Map
@@ -131,7 +157,12 @@ class ProCrateStatus {
                 e.key.toString(): _int(e.value),
             }
           : const {},
+      metaBoosts: {
+        for (final e in rawReceiptMetaItems.entries)
+          if (_int(e.value) > 0) e.key.toString(): _int(e.value),
+      },
       overflowCoins: _int(receipt['overflowCoins']),
+      metaBoostOverflowCoins: _int(rawReceiptMeta['convertedCoins']),
       avatar: DrawResult.from(receipt['avatar']),
     );
   }

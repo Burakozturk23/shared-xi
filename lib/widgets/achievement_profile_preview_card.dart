@@ -6,10 +6,20 @@ import '../models/achievement_models.dart';
 import '../screens/achievements_page.dart';
 import '../services/achievement_service.dart';
 import '../services/achievement_presentation_store.dart';
+import '../services/auth_service.dart';
 import 'achievement_badge_emblem.dart';
 
 class AchievementProfilePreviewCard extends StatefulWidget {
-  const AchievementProfilePreviewCard({super.key});
+  const AchievementProfilePreviewCard({
+    super.key,
+    this.progressStream,
+    this.syncOnInit = true,
+    this.achievementsPageBuilder,
+  });
+
+  final Stream<Map<String, AchievementProgress>>? progressStream;
+  final bool syncOnInit;
+  final WidgetBuilder? achievementsPageBuilder;
 
   @override
   State<AchievementProfilePreviewCard> createState() =>
@@ -19,12 +29,22 @@ class AchievementProfilePreviewCard extends StatefulWidget {
 class _AchievementProfilePreviewCardState
     extends State<AchievementProfilePreviewCard> {
   late Future<Set<String>> _seenFuture;
+  late final Stream<Map<String, AchievementProgress>> _progressStream;
 
   @override
   void initState() {
     super.initState();
     _seenFuture = AchievementPresentationStore.loadSeenIds();
-    AchievementService.syncMyAchievements().catchError((_) => 0);
+    _progressStream =
+        widget.progressStream ??
+        (AuthService.isGoogleAccount
+            ? AchievementService.watchProgress()
+            : Stream<Map<String, AchievementProgress>>.value(
+                const <String, AchievementProgress>{},
+              ));
+    if (widget.syncOnInit && AuthService.isGoogleAccount) {
+      AchievementService.syncMyAchievements().catchError((_) => 0);
+    }
   }
 
   void _refreshSeen() {
@@ -37,7 +57,7 @@ class _AchievementProfilePreviewCardState
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<Map<String, AchievementProgress>>(
-      stream: AchievementService.watchProgress(),
+      stream: _progressStream,
       builder: (context, snapshot) {
         final progress = snapshot.data ?? const <String, AchievementProgress>{};
 
@@ -65,7 +85,9 @@ class _AchievementProfilePreviewCardState
                     context,
                     LinkballRoute(
                       modern: true,
-                      builder: (_) => const AchievementsPage(),
+                      builder:
+                          widget.achievementsPageBuilder ??
+                          (_) => const AchievementsPage(),
                     ),
                   );
                   _refreshSeen();

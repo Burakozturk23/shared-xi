@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/journey_rewards_controller.dart';
 import '../models/rewarded_ad_models.dart';
+import '../services/journey_v2_store.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'hub_ui.dart';
 import 'manager_ui.dart';
@@ -192,6 +193,46 @@ class JourneyRewardCard extends StatelessWidget {
               ).textTheme.bodySmall?.copyWith(color: p.muted, height: 1.45),
             ),
           ],
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: ManagerAppBarHairline(),
+          ),
+          Row(
+            key: const ValueKey('journey-expansion-final'),
+            children: [
+              Icon(
+                rewards.expansionFinalEarned
+                    ? Icons.verified_rounded
+                    : Icons.flag_outlined,
+                color: rewards.expansionFinalEarned ? gold : p.muted,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${rewards.expansionFinalEarned ? '✓ ' : ''}$journeyCareerCount kariyer tam finali: '
+                      '+${rewards.expansionFinalCoins} Coin · +${rewards.expansionFinalXp} XP',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: rewards.expansionFinalEarned ? gold : null,
+                      ),
+                    ),
+                    Text(
+                      rewards.expansionFinalEarned
+                          ? 'Ödül hesabına işlendi.'
+                          : 'Tüm $journeyCareerCount kariyer tamamlanınca bir kez verilir.',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: p.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
           if (rewards.message != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),

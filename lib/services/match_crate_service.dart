@@ -179,15 +179,24 @@ class MatchCrateService extends ChangeNotifier {
   static final MatchCrateService instance = MatchCrateService._();
 
   MatchCratesSnapshot? _snapshot;
+  DateTime? _lastUpdatedAt;
 
   MatchCratesSnapshot? get snapshot => _snapshot;
 
-  void applySnapshot(MatchCratesSnapshot value) {
+  bool isFresh(Duration maxAge, {DateTime? now}) {
+    final updated = _lastUpdatedAt;
+    if (_snapshot == null || updated == null) return false;
+    return (now ?? DateTime.now()).difference(updated) < maxAge;
+  }
+
+  void applySnapshot(MatchCratesSnapshot value, {DateTime? at}) {
     _snapshot = value;
+    _lastUpdatedAt = at ?? DateTime.now();
     notifyListeners();
   }
 
   void clear() {
+    _lastUpdatedAt = null;
     if (_snapshot == null) return;
     _snapshot = null;
     notifyListeners();

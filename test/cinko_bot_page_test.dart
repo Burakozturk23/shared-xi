@@ -52,7 +52,10 @@ Future<VsBotCinkoController> open(
         },
     },
   );
-  final c = VsBotCinkoController(loadSession: (_) async => session);
+  final c = VsBotCinkoController(
+    loadSession: (_) async => session,
+    forceBotFirst: false,
+  );
   final page = VsBotCinkoPage(controllerFactory: () => c);
   await tester.pumpWidget(
     RepaintBoundary(

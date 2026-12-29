@@ -132,7 +132,9 @@ class ClubManagerFormationPage extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final group in ['GK', 'DEF', 'MID', 'ATT'])
-                ManagerTag('$group ${f.countGroup(group)}'),
+                ManagerTag(
+                  '${ManagerFormation.groupShortLabel(group)} ${f.countGroup(group)}',
+                ),
             ],
           ),
           const SizedBox(height: 12),

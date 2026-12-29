@@ -87,6 +87,8 @@ function createService({db, documentRef, grantCoins, grantXp, chargeHint, isPro,
     if (eligible) await settle(uid);
     const s = await get(uid);
     return {version: catalog.version, completed: s.completed, hints: s.hints, rewards: s.rewards,
+      hintTexts: Object.fromEntries(Object.keys(s.hints).filter((id) => tasks[id]?.strongHint)
+          .map((id) => [id, tasks[id].strongHint])),
       expansionFinal: Finals.view("turkish_nostalgia", s.rewards),
       // The app asset has no answers: every solved task's answer and story come from here.
       results: Object.fromEntries(Object.keys(s.completed).filter((id) => tasks[id])

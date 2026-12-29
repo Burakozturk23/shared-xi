@@ -246,7 +246,7 @@ class LetterDuelScoreboard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.lg + 2),
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            ? PitchColors.vipGlass.withValues(alpha: 0.90)
             : p.surface.withValues(alpha: 0.96),
         border: Border.all(
           color: urgent
@@ -487,21 +487,20 @@ class LetterDuelScoreboard extends StatelessWidget {
       ),
     );
 
+    final content = keyboardOpen ? miniBoard : fullBoard;
     return KeyedSubtree(
       key: const ValueKey('letter-duel-scoreboard'),
-      child: AnimatedSize(
-        duration: disableMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
-        child: AnimatedSwitcher(
-          duration: disableMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 160),
-          child: keyboardOpen ? miniBoard : fullBoard,
-        ),
-      ),
+      child: disableMotion
+          ? content
+          : AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 160),
+                child: content,
+              ),
+            ),
     );
   }
 }
@@ -824,13 +823,13 @@ class _TacticalLetterTile extends StatelessWidget {
             color: selected
                 ? (dark
                       ? Color.lerp(
-                          const Color(0xFF10202A),
+                          PitchColors.vipGlassRaised,
                           PitchColors.lime,
                           0.22,
                         )!.withValues(alpha: 0.94)
                       : p.limeTint)
                 : (dark
-                      ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                      ? PitchColors.vipGlassRaised.withValues(alpha: 0.92)
                       : p.raised.withValues(alpha: 0.96)),
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -1135,6 +1134,12 @@ class _GuessIntersectionCard extends StatelessWidget {
                       'Ad ve soyad baş harfi · İlk geçerli futbolcuyu gönderen eli alır',
                       textAlign: TextAlign.center,
                       style: text.bodySmall?.copyWith(color: p.muted),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Türkçe harfler temel harfle eşleşir (Ç→C, Ş→S, Ö→O, Ü→U, İ→I, Ğ→G)',
+                      textAlign: TextAlign.center,
+                      style: text.labelSmall?.copyWith(color: p.muted),
                     ),
                   ],
                 ),

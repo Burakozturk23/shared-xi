@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -208,4 +209,86 @@ void main() {
       expect(c.answers, isEmpty);
     },
   );
+  test(
+    'resource-exhausted errors show exact message and clear pending so sync does not replay',
+    () async {
+      for (final msg in [
+        'Art arda yanlış denemeler: 30 sn sonra yeniden dene.',
+        'Bu oyun için 1 enerji gerekli.',
+      ]) {
+        final gw = _ThrowingUclGateway(
+          FirebaseFunctionsException(code: 'resource-exhausted', message: msg),
+        );
+        final c = UclMomentsController(
+          catalog: uclPack(),
+          store: MemoryUclStore(),
+          gateway: gw,
+        );
+        addTearDown(c.dispose);
+        await c.load();
+        final m = c.catalog.matches.firstWhere((x) => x.type != 'timeline');
+        c.open(m.id);
+        c.start();
+        c.choose(m.optionIds.first);
+        await c.submit();
+        expect(c.message, msg);
+        expect(c.pending, isEmpty);
+        gw.submitCalls = 0;
+        await c.sync();
+        expect(gw.submitCalls, 0);
+      }
+    },
+  );
+  test('expansionFinal persists from server status across reload', () async {
+    final store = MemoryUclStore();
+    final gw = _FinalUclGateway();
+    final c = UclMomentsController(
+      catalog: uclPack(),
+      store: store,
+      gateway: gw,
+    );
+    addTearDown(c.dispose);
+    await c.load();
+    expect(c.expansionFinalEarned, isTrue);
+    expect(c.expansionFinalCoins, 20);
+    expect(c.expansionFinalXp, 50);
+    final restored = UclMomentsController(
+      catalog: uclPack(),
+      store: store,
+      gateway: FakeUclGateway()..offline = true,
+    );
+    addTearDown(restored.dispose);
+    await restored.load();
+    expect(restored.expansionFinalEarned, isTrue);
+    expect(restored.expansionFinalCoins, 20);
+    expect(restored.expansionFinalXp, 50);
+  });
+}
+
+class _ThrowingUclGateway extends FakeUclGateway {
+  _ThrowingUclGateway(this.error);
+  final FirebaseFunctionsException error;
+  int submitCalls = 0;
+  @override
+  Future<Map<String, dynamic>> call(
+    String action, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    if (action == 'submit') {
+      submitCalls++;
+      throw error;
+    }
+    return super.call(action, input);
+  }
+}
+
+class _FinalUclGateway extends FakeUclGateway {
+  @override
+  Future<Map<String, dynamic>> call(
+    String action, [
+    Map<String, dynamic> input = const {},
+  ]) async => {
+    ...await super.call(action, input),
+    'expansionFinal': {'coins': 20, 'xp': 50, 'earned': true},
+  };
 }

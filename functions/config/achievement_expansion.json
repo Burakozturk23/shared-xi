@@ -332,7 +332,7 @@
   {
     "id": "journey_legend",
     "title": "Linkball Kariyer Efsanesi",
-    "description": "Player Journey’deki 32 kariyeri tamamla.",
+    "description": "Player Journey’de 32 kariyer tamamla.",
     "signal": "journey_total",
     "target": 32,
     "category": "mastery",
@@ -638,6 +638,72 @@
     "reward": 80
   },
   {
+    "id": "letter_duel_wins_1",
+    "title": "İlk Kesişim",
+    "description": "Harf Düellosu modunda ilk dereceli galibiyetini al.",
+    "signal": "ranked_letter_duel_wins",
+    "target": 1,
+    "category": "mastery",
+    "tier": "bronze",
+    "iconKey": "letter_duel_wins",
+    "reward": 20
+  },
+  {
+    "id": "letter_duel_wins_10",
+    "title": "Harf Avcısı",
+    "description": "Harf Düellosu modunda 10 dereceli galibiyet kazan.",
+    "signal": "ranked_letter_duel_wins",
+    "target": 10,
+    "category": "mastery",
+    "tier": "silver",
+    "iconKey": "letter_duel_wins",
+    "reward": 50
+  },
+  {
+    "id": "letter_duel_wins_50",
+    "title": "Alfabe Ustası",
+    "description": "Harf Düellosu modunda 50 dereceli galibiyet kazan.",
+    "signal": "ranked_letter_duel_wins",
+    "target": 50,
+    "category": "mastery",
+    "tier": "gold",
+    "iconKey": "letter_duel_wins",
+    "reward": 80
+  },
+  {
+    "id": "player_auction_wins_1",
+    "title": "İlk Teklif",
+    "description": "Açık Artırma modunda ilk dereceli galibiyetini al.",
+    "signal": "ranked_player_auction_wins",
+    "target": 1,
+    "category": "mastery",
+    "tier": "bronze",
+    "iconKey": "player_auction_wins",
+    "reward": 20
+  },
+  {
+    "id": "player_auction_wins_10",
+    "title": "Transfer Dehası",
+    "description": "Açık Artırma modunda 10 dereceli galibiyet kazan.",
+    "signal": "ranked_player_auction_wins",
+    "target": 10,
+    "category": "mastery",
+    "tier": "silver",
+    "iconKey": "player_auction_wins",
+    "reward": 50
+  },
+  {
+    "id": "player_auction_wins_50",
+    "title": "Müzayede Kralı",
+    "description": "Açık Artırma modunda 50 dereceli galibiyet kazan.",
+    "signal": "ranked_player_auction_wins",
+    "target": 50,
+    "category": "mastery",
+    "tier": "gold",
+    "iconKey": "player_auction_wins",
+    "reward": 80
+  },
+  {
     "id": "all_rounder_5",
     "title": "Çok Yönlü",
     "description": "5 farklı dereceli modda en az bir galibiyet al.",
@@ -651,7 +717,7 @@
   {
     "id": "all_rounder_11",
     "title": "Komple Futbolcu",
-    "description": "Dereceli 11 mod ailesinin hepsinde en az bir galibiyet al.",
+    "description": "En az 11 farklı dereceli mod ailesinde birer galibiyet al.",
     "signal": "ranked_modes_won",
     "target": 11,
     "category": "mastery",

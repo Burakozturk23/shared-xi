@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/economy_models.dart';
 import 'auth_service.dart';
@@ -80,8 +83,8 @@ class EconomyService {
     final callable = _functions.httpsCallable('purchaseEconomyOffer');
     final response = await callable.call(<String, dynamic>{
       'offerId': normalized,
-      if (requestId != null) 'requestId': requestId,
-      if (expectedPriceCoins != null) 'expectedPriceCoins': expectedPriceCoins,
+      'requestId': ?requestId,
+      'expectedPriceCoins': ?expectedPriceCoins,
     });
     final data = _map(response.data);
     final rawItem = data['item'];
@@ -116,44 +119,143 @@ class EconomyService {
     );
   }
 
+  static String? _walletUid;
+  static StreamSubscription<DatabaseEvent>? _walletSub;
+  static StreamController<EconomyWallet>? _walletController;
+  static int _walletListeners = 0;
+  static final ValueNotifier<EconomyWallet> walletNotifier =
+      ValueNotifier<EconomyWallet>(EconomyWallet.empty);
+
+  static const Duration claimsCacheTtl = Duration(minutes: 3);
+  static String? _claimsUid;
+  static int _claimsLimit = 0;
+  static DateTime? _claimsExpiresAt;
+  static Map<String, EconomyRewardClaim>? _claimsCache;
+
+  static void resetWalletCache() {
+    unawaited(_walletSub?.cancel());
+    _walletSub = null;
+    _walletUid = null;
+    _walletListeners = 0;
+    walletNotifier.value = EconomyWallet.empty;
+    final ctrl = _walletController;
+    _walletController = null;
+    if (ctrl != null && !ctrl.isClosed) unawaited(ctrl.close());
+    _claimsUid = null;
+    _claimsCache = null;
+    _claimsExpiresAt = null;
+  }
+
+  static void _ensureWalletSubscription(String uid) {
+    if (_walletUid != uid) {
+      unawaited(_walletSub?.cancel());
+      _walletSub = null;
+      _walletUid = uid;
+      walletNotifier.value = EconomyWallet.empty;
+    }
+    if (_walletSub != null) return;
+    _walletSub = _db.ref('walletBalances/$uid').onValue.listen(
+      (event) {
+        final value = event.snapshot.value;
+        final wallet = value is! Map
+            ? EconomyWallet.empty
+            : EconomyWallet.fromMap(Map<String, dynamic>.from(value));
+        walletNotifier.value = wallet;
+        final ctrl = _walletController;
+        if (ctrl != null && !ctrl.isClosed && ctrl.hasListener) {
+          ctrl.add(wallet);
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        final ctrl = _walletController;
+        if (ctrl != null && !ctrl.isClosed && ctrl.hasListener) {
+          ctrl.addError(error, stack);
+        }
+      },
+    );
+  }
+
   static Stream<EconomyWallet> watchWallet() {
     final uid = _requireUid();
-
-    return _db.ref('walletBalances/$uid').onValue.map((event) {
-      final value = event.snapshot.value;
-
-      if (value is! Map) {
-        return EconomyWallet.empty;
-      }
-
-      return EconomyWallet.fromMap(Map<String, dynamic>.from(value));
+    if (_walletUid != uid) {
+      resetWalletCache();
+      _walletUid = uid;
+    }
+    return Stream<EconomyWallet>.multi((multi) {
+      _walletListeners++;
+      _ensureWalletSubscription(uid);
+      _walletController ??= StreamController<EconomyWallet>.broadcast();
+      multi.add(walletNotifier.value);
+      final sub = _walletController!.stream.listen(
+        multi.add,
+        onError: multi.addError,
+      );
+      multi.onCancel = () async {
+        await sub.cancel();
+        _walletListeners = _walletListeners > 0 ? _walletListeners - 1 : 0;
+        if (_walletListeners == 0) {
+          await _walletSub?.cancel();
+          _walletSub = null;
+        }
+      };
     });
   }
 
-  static Stream<Map<String, EconomyRewardClaim>> watchRewardClaims() {
+  static Map<String, EconomyRewardClaim> _decodeClaims(Object? value) {
+    if (value is! Map) {
+      return const <String, EconomyRewardClaim>{};
+    }
+    final rows = <String, EconomyRewardClaim>{};
+    for (final entry in value.entries) {
+      if (entry.value is! Map) continue;
+      final claimId = entry.key.toString();
+      rows[claimId] = EconomyRewardClaim.fromMap(
+        claimId,
+        Map<String, dynamic>.from(entry.value as Map),
+      );
+    }
+    return Map<String, EconomyRewardClaim>.unmodifiable(rows);
+  }
+
+  static Future<Map<String, EconomyRewardClaim>> fetchRewardClaims({
+    int limit = 50,
+    bool forceRefresh = false,
+  }) async {
     final uid = _requireUid();
+    final safeLimit = limit < 1 ? 1 : (limit > 100 ? 100 : limit);
+    if (!forceRefresh &&
+        _claimsUid == uid &&
+        _claimsLimit == safeLimit &&
+        _claimsCache != null &&
+        _claimsExpiresAt != null &&
+        DateTime.now().isBefore(_claimsExpiresAt!)) {
+      return _claimsCache!;
+    }
+    final snap = await _db
+        .ref('rewardClaims/$uid')
+        .orderByKey()
+        .limitToLast(safeLimit)
+        .get();
+    final decoded = _decodeClaims(snap.value);
+    _claimsUid = uid;
+    _claimsLimit = safeLimit;
+    _claimsCache = decoded;
+    _claimsExpiresAt = DateTime.now().add(claimsCacheTtl);
+    return decoded;
+  }
 
-    return _db.ref('rewardClaims/$uid').onValue.map((event) {
-      final value = event.snapshot.value;
+  static Stream<Map<String, EconomyRewardClaim>> watchRewardClaims({
+    int limit = 50,
+  }) {
+    final uid = _requireUid();
+    final safeLimit = limit < 1 ? 1 : (limit > 100 ? 100 : limit);
 
-      if (value is! Map) {
-        return const <String, EconomyRewardClaim>{};
-      }
-
-      final rows = <String, EconomyRewardClaim>{};
-
-      for (final entry in value.entries) {
-        if (entry.value is! Map) continue;
-
-        final claimId = entry.key.toString();
-        rows[claimId] = EconomyRewardClaim.fromMap(
-          claimId,
-          Map<String, dynamic>.from(entry.value as Map),
-        );
-      }
-
-      return Map<String, EconomyRewardClaim>.unmodifiable(rows);
-    });
+    return _db
+        .ref('rewardClaims/$uid')
+        .orderByKey()
+        .limitToLast(safeLimit)
+        .onValue
+        .map((event) => _decodeClaims(event.snapshot.value));
   }
 
   static Stream<List<EconomyLedgerEntry>> watchLedger({int limit = 50}) {

@@ -123,6 +123,33 @@ void main() {
     expect(find.text('Reklam izle · +1 (2 reklam gerekir)'), findsOneWidget);
   });
 
+  testWidgets('daily strong item with 1 ad remaining hides watch button and explains why', (t) async {
+    await open(t, session(remaining: 1));
+    await t.tap(find.byKey(const ValueKey('hint-suggest-ilk_harf')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Reklam izle'), findsNothing);
+    expect(
+      find.text(
+        'Günlük oyunda güçlü ipucu için reklam hakkı yetmez; Çanta, Joker veya Coin kullanabilirsin.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('hint-pay-coins')), findsOneWidget);
+
+    await t.pumpWidget(const SizedBox());
+    await open(t, session(remaining: 1, credits: {'ilk_harf': 1}));
+    await t.tap(find.byKey(const ValueKey('hint-suggest-ilk_harf')));
+    await t.pumpAndSettle();
+    expect(find.text('Reklam izle · +1 (2 reklam gerekir)'), findsOneWidget);
+
+    await t.pumpWidget(const SizedBox());
+    await open(t, session(remaining: 0, credits: {'ilk_harf': 1}));
+    await t.tap(find.byKey(const ValueKey('hint-suggest-ilk_harf')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Reklam izle'), findsNothing);
+    expect(find.byKey(const ValueKey('hint-pay-coins')), findsOneWidget);
+  });
+
   testWidgets('verified ad credits pay with the ad source', (t) async {
     final used = await open(t, session(credits: {'ilk_harf': 2}));
     await t.tap(find.byKey(const ValueKey('hint-suggest-ilk_harf')));
@@ -146,5 +173,98 @@ void main() {
     await t.tap(find.byKey(const ValueKey('hint-pay-joker')));
     await t.pumpAndSettle();
     expect(used, [('baska_kulup', 'joker')]);
+  });
+
+  testWidgets('HintButton disables when all items for selected target are used', (t) async {
+    final s = {
+      'id': 'run',
+      'hintMenu': {
+        'version': 2,
+        'board': 'b1',
+        'items': [
+          {'id': 'milliyet', 'label': 'Milliyet', 'type': 'milliyet', 'strong': false, 'price': 25,
+            'used': true, 'result': 'Fransa'},
+          {'id': 'baska_kulup', 'label': 'Başka bir kulübü', 'type': 'kulup', 'strong': false, 'price': 25,
+            'used': false, 'result': null},
+        ],
+        'suggested': ['baska_kulup', null],
+        'ads': {'allowed': true, 'remaining': 1, 'credits': {}},
+        'assisted': true,
+        'byTarget': {'0': ['milliyet'], '1': ['milliyet', 'baska_kulup']},
+      },
+    };
+    final menu = HintMenu.fromSession(s)!;
+    await t.pumpWidget(MaterialApp(
+      theme: OrtakSahaTheme.dark,
+      home: Scaffold(
+        body: HintButton(
+          menu: menu,
+          target: 0,
+          loadBag: () async => const {},
+          onUse: (_, _) async {},
+        ),
+      ),
+    ));
+    expect(find.text('İpuçları açıldı'), findsOneWidget);
+    expect(t.widget<FilledButton>(find.byKey(const ValueKey('hint-button'))).onPressed, isNull);
+  });
+
+  testWidgets('hintEntry scopes opened hints by target and qualifies untargeted hints', (t) async {
+    final s = session(usedA: true);
+    await t.pumpWidget(MaterialApp(
+      theme: OrtakSahaTheme.dark,
+      home: Scaffold(
+        body: hintEntry(
+          s,
+          target: 1,
+          openedTargets: {'milliyet': (target: '0', label: 'Hücre 1')},
+          send: (_) async {},
+        ),
+      ),
+    ));
+    // Hint opened for target 0 must NOT appear when target 1 is selected.
+    expect(find.textContaining('Fransa'), findsNothing);
+
+    await t.pumpWidget(MaterialApp(
+      theme: OrtakSahaTheme.dark,
+      home: Scaffold(
+        body: hintEntry(
+          s,
+          target: 0,
+          openedTargets: {'milliyet': (target: '0', label: 'Hücre 1')},
+          send: (_) async {},
+        ),
+      ),
+    ));
+    expect(find.text('Milliyet: Fransa'), findsOneWidget);
+
+    await t.pumpWidget(MaterialApp(
+      theme: OrtakSahaTheme.dark,
+      home: Scaffold(
+        body: hintEntry(
+          s,
+          target: 1,
+          send: (_) async {},
+        ),
+      ),
+    ));
+    // Untargeted cold-loaded hint must be explicitly qualified as board-wide.
+    expect(find.text('Tahtada açılan · Milliyet: Fransa'), findsOneWidget);
+  });
+
+  testWidgets('hintEntry hides opened rows when showOpened is false', (t) async {
+    final s = session(usedA: true);
+    await t.pumpWidget(MaterialApp(
+      theme: OrtakSahaTheme.dark,
+      home: Scaffold(
+        body: hintEntry(
+          s,
+          showOpened: false,
+          send: (_) async {},
+        ),
+      ),
+    ));
+    expect(find.byKey(const ValueKey('hint-button')), findsOneWidget);
+    expect(find.textContaining('Fransa'), findsNothing);
   });
 }

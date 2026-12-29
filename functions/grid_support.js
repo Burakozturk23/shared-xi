@@ -1,19 +1,18 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const crypto = require("node:crypto");
 const P = require("./pvp_engine");
 const B = require("./boosts");
 const H = require("./hints");
 const {RewardError} = require("./rewarded_ads");
-const catalog = {...P.catalog, version: P.catalog.version + "-grid-v1", criteria: {...P.catalog.criteria,
+const {getPlayerSearchIndex, searchPlayers, countryKey, countryListTr, countrySearchTerms,
+  localizeCriteria} = require("./support_helpers");
+const catalog = {...P.catalog, version: P.catalog.version + "-grid-v1", criteria: {
+  ...localizeCriteria(P.catalog.criteria),
   ...Object.fromEntries(Object.entries({GK: "Kaleci", DEF: "Defans", MID: "Orta Saha", ATT: "Forvet"})
       .map(([v, label]) =>
-        ["position:" + v, {id: "position:" + v, type: "position", value: v, label}]))}};
-const playerSearchIndex = Object.values(catalog.players).map((p) => ({
-  id: p.id, name: p.name, normNames: [p.name, ...(p.aliases || [])].map(P.norm),
-}));
-const reverseCriteriaIndex = Object.values(catalog.criteria)
-    .filter((k) => ["club", "country", "position", "coach"].includes(k.type))
-    .map((k) => ({id: k.id, label: k.label, type: k.type, normLabel: P.norm(k.label)}));
+        ["position:" + v, {id: "position:" + v, type: "position", value: v, label}])),
+}};
 const MODES = ["solo_grid_classic", "solo_grid_reverse", "solo_grid_random",
   "bot_grid_classic", "bot_grid_reverse", "bot_grid_random"];
 const fail = (code, message) => {
@@ -43,6 +42,16 @@ for (const p of Object.values(catalog.players)) {
     criterionPlayers.get(id).add(p.id);
   }
 }
+const reverseCriteriaIndex = Object.values(catalog.criteria)
+    .filter((k) => ["club", "country", "position", "coach"].includes(k.type))
+    .map((k) => {
+      const normLabels = k.type === "country" ?
+        [...new Set([P.norm(k.label), ...countrySearchTerms(k.id.slice(8))])] :
+        [P.norm(k.label)];
+      return {id: k.id, label: k.label, type: k.type, normLabels,
+        canonical: k.type === "country" ? countryKey(k.id.slice(8)) : k.id,
+        pop: criterionPlayers.get(k.id)?.size || 0};
+    });
 function matches(p, id) {
   return criterionPlayers.get(id)?.has(p.id) === true;
 }
@@ -150,12 +159,6 @@ function makePuzzle(r) {
   }
   fail("failed-precondition", "Bu kulüp seçiminde çözülebilir tahta yok. Havuzu genişlet.");
 }
-function countryKey(value) {
-  const key = P.norm(value);
-  return ({turkiye: "turkey", czechia: "czechrepublic", unitedstates: "usa", unitedstatesofamerica: "usa",
-    korearepublic: "southkorea", koreasouth: "southkorea", ivorycoast: "cotedivoire",
-    bosniaherzegovina: "bosniaandherzegovina", holland: "netherlands", thenetherlands: "netherlands"})[key] || key;
-}
 // Club labels are short ("Galatasaray", "PSG"); "Galatasaray SK" or "FC Porto" still match.
 const AFFIXES = new Set(["fc", "sk", "cf", "ac", "afc", "sc", "cd", "fk", "jk", "if", "bk", "club", "futbol",
   "kulubu", "spor", "as", "ssc", "sv", "vfb", "vfl", "rc", "ca", "se", "the"]);
@@ -237,7 +240,7 @@ function hint(r, target) {
   }
   const ids = answers(r, target).sort((a, b) => catalog.players[a].rank - catalog.players[b].rank);
   const p = catalog.players[ids[0]];
-  return {key, text: `Geçerli bir adayın milliyeti ${p.countries.join(" / ")}; ` +
+  return {key, text: `Geçerli bir adayın milliyeti ${countryListTr(p.countries)}; ` +
       `mevki grubu ${pos[p.position]}.`};
 }
 // İpucu v2 menus (hints/grid.js).
@@ -392,6 +395,26 @@ function completing(r, cells, owner) {
   return cells.filter((i) => lines.some((l) => l.includes(i) &&
     l.filter((j) => j !== i).every((j) => r.cells[j]?.owner === owner)));
 }
+function claimAnchor(r, targetAnchors, time) {
+  try {
+    if (r.pending && !answers(r, "pending").length) r.pending = null;
+    if (!r.pending) makePair(r);
+    const pid = pick(r, answers(r, "pending"), "pending");
+    if (!pid) {
+      r.pending = null;
+      return false;
+    }
+    r.pending.playerId = pid;
+    const a = pick(r, targetAnchors, "anchor");
+    place(r, a, random(r, "swap") > .5, 2, time);
+    r.botNote = `Bot oynadı: ${catalog.players[pid].name}`;
+    return true;
+  } catch (e) {
+    if (!(e instanceof RewardError)) throw e;
+    r.pending = null;
+    return false;
+  }
+}
 function botMove(r, time) {
   if (r.turn !== "bot" || r.botAt > time || r.finished) return;
   r.turn = "user"; r.botNote = null;
@@ -401,32 +424,67 @@ function botMove(r, time) {
     // Rules 2: the reverse bot misses by difficulty like the classic one.
     if (k && (r.rules < 2 || hit)) {
       r.axes[i] = {owner: 2, criterionId: k.id, label: k.label}; r.botScore++;
+      r.botNote = `Bot çözdü: ${i < 3 ? "Satır" : "Sütun"} ${i % 3 + 1} · ${k.label}`;
     } else if (k) r.botNote = `Bot ${i < 3 ? "satır" : "sütun"} ${i % 3 + 1} için yanlış kriter söyledi.`;
   } else if (kind(r) === "classic") {
     if (hit) {
       const i = aim(r, open(r).filter((i) => answers(r, i).length), "cell");
-      if (i !== undefined) claim(r, i, pick(r, answers(r, i), "player"), 2, time);
-      else if (r.rules >= 3) r.botNote = "Bot doldurabileceği kutu bulamadı; pas geçti.";
+      if (i !== undefined) {
+        const pid = pick(r, answers(r, i), "player");
+        claim(r, i, pid, 2, time);
+        r.botNote = `Bot oynadı: ${catalog.players[pid].name}`;
+      } else if (r.rules >= 3) r.botNote = "Bot doldurabileceği kutu bulamadı; pas geçti.";
     } else if (r.rules >= 2) r.botNote = "Bot bu turda doğru oyuncuyu bulamadı.";
   } else if (r.rules >= 3 && !hit) {
     r.botNote = "Bot bu turda doğru oyuncuyu bulamadı.";
+  } else if (r.rules >= 3) {
+    const cells = open(r).filter((i) => answers(r, i).length);
+    const anchors = r.roundsUsed < 3 ?
+      [2, 4, 6].filter((i) => !r.cells[i] && !r.rows[i / 3 | 0] && !r.cols[i % 3]) : [];
+    const winAnchors = completing(r, anchors, 2);
+    const winCells = completing(r, cells, 2);
+    const block = random(r, "block") < BOT_BLOCK[r.difficulty];
+    const blockAnchors = block ? completing(r, anchors, 1) : [];
+    const blockCells = block ? completing(r, cells, 1) : [];
+    let moved = false;
+    if (winAnchors.length) moved = claimAnchor(r, winAnchors, time);
+    if (!moved && winCells.length) {
+      const i = pick(r, winCells, "cell");
+      const pid = pick(r, answers(r, i), "player");
+      claim(r, i, pid, 2, time);
+      r.botNote = `Bot oynadı: ${catalog.players[pid].name}`;
+      moved = true;
+    }
+    if (!moved && blockAnchors.length) moved = claimAnchor(r, blockAnchors, time);
+    if (!moved && blockCells.length) {
+      const i = pick(r, blockCells, "cell");
+      const pid = pick(r, answers(r, i), "player");
+      claim(r, i, pid, 2, time);
+      r.botNote = `Bot oynadı: ${catalog.players[pid].name}`;
+      moved = true;
+    }
+    if (!moved && cells.length) {
+      const i = pick(r, cells, "cell");
+      const pid = pick(r, answers(r, i), "player");
+      claim(r, i, pid, 2, time);
+      r.botNote = `Bot oynadı: ${catalog.players[pid].name}`;
+      moved = true;
+    }
+    if (!moved && anchors.length) {
+      moved = claimAnchor(r, anchors, time);
+      if (!moved) r.botNote = "Bot yeni kulüp çifti kuramadı; pas geçti.";
+    } else if (!moved) r.botNote = "Bot doldurabileceği kutu bulamadı; pas geçti.";
   } else {
     const cells = open(r).filter((i) => answers(r, i).length);
-    // Rules 3: the random bot aims like the classic one; older sessions keep the first free cell.
-    const i = r.rules >= 3 ? aim(r, cells, "cell") : cells[0];
-    if (i !== undefined) claim(r, i, pick(r, answers(r, i), "player"), 2, time);
-    else if (r.roundsUsed < 3) {
-      try {
-        if (!r.pending) makePair(r);
-        r.pending.playerId = pick(r, answers(r, "pending"), "pending");
-        const anchors = [2, 4, 6].filter((i) => !r.cells[i]);
-        const a = r.rules >= 3 ? aim(r, anchors, "anchor") : pick(r, anchors, "anchor");
-        place(r, a, random(r, "swap") > .5, 2, time);
-      } catch (e) {
-        if (!(e instanceof RewardError)) throw e; r.pending = null;
-        if (r.rules >= 3) r.botNote = "Bot yeni kulüp çifti kuramadı; pas geçti.";
-      }
-    } else if (r.rules >= 3) r.botNote = "Bot doldurabileceği kutu bulamadı; pas geçti.";
+    const i = cells[0];
+    if (i !== undefined) {
+      const pid = pick(r, answers(r, i), "player");
+      claim(r, i, pid, 2, time);
+      r.botNote = `Bot oynadı: ${catalog.players[pid].name}`;
+    } else if (r.roundsUsed < 3) {
+      const anchors = [2, 4, 6].filter((a) => !r.cells[a]);
+      claimAnchor(r, anchors, time);
+    }
   }
   r.revision++; check(r, time);
 }
@@ -457,6 +515,9 @@ function reconcile(s, e, time) {
       delete s.sessions[id];
     }
   }
+  const doneGrid = Object.values(s.sessions).filter((x) => x && x.finished && s.active[x.mode] !== x.id)
+      .sort((a, b) => (b.finishedAt || b.createdAt || 0) - (a.finishedAt || a.createdAt || 0));
+  for (const x of doneGrid.slice(10)) if (!x.adCredits && !H.pending(x)) delete s.sessions[x.id];
 }
 function view(r) {
   if (!r) return null;
@@ -487,18 +548,19 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
   const econKey = (e) => JSON.stringify([e.balances, e.claims, e.purchases, e.inventory, e.storeUses]);
   async function change(uid, fn, forceProject = false) {
     const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val();
-    let econChanged = false;
+    let econChanged = false; let beforeEcon = null;
     const tx = await ref.transaction((raw) => {
       const e = normalize(structuredClone(raw ?? base));
-      const beforeEcon = forceProject ? "" : econKey(e);
+      beforeEcon = economySnapshot(e);
+      const beforeEconKey = forceProject ? "" : econKey(e);
       const s = restored(e.gridSupport);
       reconcile(s, e, now()); fn(s, e); reconcile(s, e, now()); e.gridSupport = s;
-      if (!forceProject) econChanged = econKey(e) !== beforeEcon;
+      if (!forceProject) econChanged = econKey(e) !== beforeEconKey;
       return e;
     });
     if (!tx.committed) fail("aborted", "Oyunu yenile.");
     const latest = normalize(tx.snapshot.val());
-    if (forceProject || econChanged) await project(db, uid, latest);
+    if (forceProject || econChanged) await project(db, uid, latest, economyDiff(beforeEcon, latest));
     return restored(latest.gridSupport);
   }
   const response = (s, m, enabled) => ({legacy: !enabled && !s.active[m], availability: enabled,
@@ -518,26 +580,42 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
     if (typeof input.query !== "string" || input.query.length > 80) fail("invalid-argument", "Arama geçersiz.");
     const q = P.norm(input.query); if (q.length < 2) return {players: []};
     if (kind(r) === "reverse") {
-      // Reverse: clubs, countries and positions whose name contains the query, whatever the axis.
+      // Reverse: clubs, countries (Turkish & English) and positions whose name matches the query.
       const hits = [];
       for (const k of reverseCriteriaIndex) {
-        const idx = k.normLabel.indexOf(q);
-        if (idx !== -1) hits.push({k, idx});
+        let bestTier = 99;
+        let bestIdx = 9999;
+        for (const n of k.normLabels) {
+          if (n === q) {
+            bestTier = 0; bestIdx = 0; break;
+          }
+          if (n.startsWith(q)) {
+            if (bestTier > 1) {
+              bestTier = 1; bestIdx = 0;
+            }
+          } else {
+            const idx = n.indexOf(q);
+            if (idx !== -1 && (bestTier > 2 || bestTier === 2 && idx < bestIdx)) {
+              bestTier = 2; bestIdx = idx;
+            }
+          }
+        }
+        if (bestTier < 99) hits.push({k, tier: bestTier, idx: bestIdx});
       }
-      hits.sort((a, b) => a.idx - b.idx || a.k.label.length - b.k.label.length);
-      return {players: [], criteria: hits.slice(0, 12)
-          .map(({k}) => ({id: k.id, label: k.label, type: k.type}))};
+      hits.sort((a, b) => a.tier - b.tier || a.idx - b.idx || b.k.pop - a.k.pop ||
+        a.k.label.length - b.k.label.length);
+      const seen = new Set();
+      const criteria = [];
+      for (const {k} of hits) {
+        if (seen.has(k.canonical)) continue;
+        seen.add(k.canonical);
+        criteria.push({id: k.id, label: k.label, type: k.type});
+        if (criteria.length >= 12) break;
+      }
+      return {players: [], criteria};
     }
     // Search is deliberately independent of the selected cell: it is not a free answer oracle.
-    const players = [];
-    for (const p of playerSearchIndex) {
-      if (r.used?.[p.id]) continue;
-      if (p.normNames.some((n) => n.includes(q))) {
-        players.push({id: p.id, name: p.name});
-        if (players.length >= 20) break;
-      }
-    }
-    return {players};
+    return {players: searchPlayers(getPlayerSearchIndex(catalog.players), input.query, r.used || {}, 20)};
   }
   async function act(uid, input) {
     const m = mode(input);
@@ -572,10 +650,10 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
         if (kind(r) !== "random") {
           r.puzzle = makePuzzle(r);
           r.rows = {...r.puzzle.rows}; r.cols = {...r.puzzle.cols};
-          // Against the bot the first move goes to either side.
-          if (bot(r) && random(r, "first") < .5) {
-            r.botFirst = true; schedule(r, now());
-          }
+        }
+        // Against the bot the first move goes to either side (including random Grid).
+        if (bot(r) && random(r, "first") < .5) {
+          r.botFirst = true; schedule(r, now());
         }
         H.pinAny(r, policy, e, now()); s.sessions[id] = r; s.active[m] = id; return;
       }
@@ -678,5 +756,5 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
   return {status, search, act, prepareHint, settleHint};
 }
 module.exports = {createService, MODES, catalog, hint, common, answers, view, makePuzzle, perfect, labelKey, botMove,
-  makePair, answerCriterion, COACHES, stuck,
+  makePair, answerCriterion, countryKey, COACHES, stuck,
   RULES, POPULAR_RANK, WRONG_COST, BOT_ACCURACY, BOT_BLOCK};

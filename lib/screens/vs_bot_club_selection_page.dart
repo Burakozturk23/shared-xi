@@ -6,6 +6,7 @@ import '../app/app_feedback.dart';
 import '../app/route_appearance.dart';
 import '../controllers/vs_bot_controller.dart';
 import '../models/club.dart';
+import '../models/rewarded_ad_models.dart';
 import '../services/auth_service.dart';
 import '../services/runtime_v4/game_data_v4_query_service.dart';
 import '../services/story_support_service.dart';
@@ -15,14 +16,30 @@ import '../widgets/club_badge.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/stadium_backdrop.dart';
+import 'supported_bot_page.dart';
 import 'team_race_page.dart';
 
 /// V4-backed setup for Botla Oyna > Takım Yarışı.
 class VsBotClubSelectionPage extends StatefulWidget {
-  const VsBotClubSelectionPage({super.key, this.loadRaceClubIds});
+  const VsBotClubSelectionPage({
+    super.key,
+    this.loadRaceClubIds,
+    this.loadClubs,
+    this.loadTeamRaceStatus,
+    this.supportService,
+  });
 
   /// The clubs a match can start with (server list); null keeps every club.
   final Future<Set<String>?> Function()? loadRaceClubIds;
+
+  /// Optional override for loading the club catalog (used in tests).
+  final Future<List<Club>> Function()? loadClubs;
+
+  /// Optional override for loading full `bot_team_race` status (active match + club IDs).
+  final Future<Map<String, dynamic>?> Function()? loadTeamRaceStatus;
+
+  /// Optional support service passed through when resuming an active Team Race.
+  final StorySupportService? supportService;
 
   @override
   State<VsBotClubSelectionPage> createState() => _VsBotClubSelectionPageState();
@@ -34,6 +51,7 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
   List<Club> _clubs = const <Club>[];
   Club? _selected;
   VsBotDifficulty _difficulty = VsBotDifficulty.medium;
+  Map<String, dynamic>? _activeSession;
   String? _error;
   bool _loading = true;
 
@@ -57,11 +75,27 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
       });
     }
     try {
-      final (clubs, playable) = await (
-        GameDataV4QueryService.instance.sharedXiClubCatalog(),
-        (widget.loadRaceClubIds ?? _serverRaceClubIds)(),
+      final Future<Map<String, dynamic>?> statusFuture;
+      if (widget.loadTeamRaceStatus != null) {
+        statusFuture = widget.loadTeamRaceStatus!();
+      } else if (widget.loadRaceClubIds != null) {
+        statusFuture = widget.loadRaceClubIds!().then(
+          (ids) => ids == null ? null : {'raceClubIds': ids.toList()},
+        );
+      } else {
+        statusFuture = _serverTeamRaceStatus(widget.supportService);
+      }
+      final (clubs, status) = await (
+        (widget.loadClubs ??
+            GameDataV4QueryService.instance.sharedXiClubCatalog)(),
+        statusFuture,
       ).wait;
       if (!mounted) return;
+      final idsRaw = status?['raceClubIds'];
+      final playable = idsRaw is List ? {for (final id in idsRaw) '$id'} : null;
+      final session = rewardMap(status?['session']);
+      final activeSession =
+          session.isNotEmpty && session['finished'] != true ? session : null;
       setState(() {
         // A club with no rival sharing enough players cannot start a match: leave it out.
         _clubs = playable == null || playable.isEmpty
@@ -69,6 +103,7 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
             : clubs
                   .where((c) => playable.contains('club:${c.id}'))
                   .toList(growable: false);
+        _activeSession = activeSession;
         _loading = false;
       });
     } catch (error) {
@@ -81,33 +116,59 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
     }
   }
 
-  // The server lists playable clubs with its setup answer; any failure keeps the full list
+  // The server returns playable clubs and any unfinished match; any failure keeps the full list
   // (the server still refuses a club without a rival).
-  static Future<Set<String>?> _serverRaceClubIds() async {
+  static Future<Map<String, dynamic>?> _serverTeamRaceStatus(
+    StorySupportService? customService,
+  ) async {
     try {
-      await AuthService.ensureGuestSignedIn();
-      final data = await StorySupportService(
-        useCallable: 'actBotSupport',
-        loadCallable: 'getBotSupport',
-        watchPlacement: 'bot_support_hint',
-      ).load('bot_team_race', 'bot_team_race');
-      final ids = data['raceClubIds'];
-      return ids is List ? {for (final id in ids) '$id'} : null;
+      if (customService == null) await AuthService.ensureGuestSignedIn();
+      final service =
+          customService ??
+          StorySupportService(
+            useCallable: 'actBotSupport',
+            loadCallable: 'getBotSupport',
+            watchPlacement: 'bot_support_hint',
+          );
+      return await service.load('bot_team_race', 'bot_team_race');
     } catch (_) {
       return null;
     }
+  }
+
+  void _resumeActiveMatch() {
+    AppFeedback.selection();
+    Navigator.of(context)
+        .push(
+          LinkballRoute(
+            modern: true,
+            builder: (_) => SupportedBotPage(
+              mode: 'bot_team_race',
+              legacy: const SizedBox.shrink(),
+              service: widget.supportService,
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) unawaited(_loadClubs());
+        });
   }
 
   void _start() {
     final club = _selected;
     if (club == null) return;
     AppFeedback.selection();
-    Navigator.of(context).push(
-      LinkballRoute(
-        modern: true,
-        builder: (_) => TeamRacePage(userClub: club, difficulty: _difficulty),
-      ),
-    );
+    Navigator.of(context)
+        .push(
+          LinkballRoute(
+            modern: true,
+            builder: (_) =>
+                TeamRacePage(userClub: club, difficulty: _difficulty),
+          ),
+        )
+        .then((_) {
+          if (mounted) unawaited(_loadClubs());
+        });
   }
 
   @override
@@ -131,23 +192,7 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
           elevation: 0,
           scrolledUnderElevation: 0,
           title: const Text('Takım Yarışı'),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(
-              height: 1,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    PitchColors.goldBright.withValues(
-                      alpha: dark ? 0.55 : 0.34,
-                    ),
-                    p.border.withValues(alpha: dark ? 0.65 : 0.85),
-                    p.accent.withValues(alpha: dark ? 0.55 : 0.34),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          bottom: const MatchdayAppBarHairline.edgeToEdge(),
         ),
         body: SafeArea(
           bottom: false,
@@ -183,9 +228,16 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
                           childCount: filtered.length,
                         ),
                         gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                            SliverGridDelegateWithMaxCrossAxisExtent(
                               maxCrossAxisExtent: 190,
-                              mainAxisExtent: 150,
+                              mainAxisExtent:
+                                  (150 *
+                                          (MediaQuery.textScalerOf(
+                                                    context,
+                                                  ).scale(14) /
+                                                  14)
+                                              .clamp(1.0, 1.6))
+                                      .ceilToDouble(),
                               crossAxisSpacing: 12,
                               mainAxisSpacing: 12,
                             ),
@@ -252,9 +304,63 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final activeTone = dark ? PitchColors.lime : p.limeInk;
+    final activeSession = _activeSession;
+    final activeClub = rewardMap(activeSession?['club'])['label']?.toString();
+    final activeOpp = rewardMap(
+      activeSession?['opponent'],
+    )['label']?.toString();
+    final activeRound = ((activeSession?['round'] as num?)?.toInt() ?? 0) + 1;
+    final activeUserScore = (activeSession?['userScore'] as num?)?.toInt() ?? 0;
+    final activeBotScore = (activeSession?['botScore'] as num?)?.toInt() ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (activeSession != null) ...[
+          MatchdayVipPanel(
+            key: const ValueKey('race-active-match-banner'),
+            accentColor: activeTone,
+            borderRadius: 18,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.sports_soccer_rounded,
+                      color: activeTone,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Devam eden maçın var',
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  activeClub != null && activeOpp != null
+                      ? '$activeClub × $activeOpp · Tur $activeRound ($activeUserScore–$activeBotScore)'
+                      : 'Açık Takım Yarışı oturumuna kaldığın yerden devam edebilirsin.',
+                  style: text.bodySmall?.copyWith(color: p.muted),
+                ),
+                const SizedBox(height: 10),
+                PitchAction(
+                  key: const ValueKey('race-resume-match-btn'),
+                  label: 'Maça dön',
+                  icon: Icons.play_arrow_rounded,
+                  onPressed: _resumeActiveMatch,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         Text('Takımını seç', style: text.headlineSmall),
         const SizedBox(height: 6),
         Text(
@@ -326,11 +432,11 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
                       label: Text(_difficultyLabel(difficulty)),
                       selected: _difficulty == difficulty,
                       backgroundColor: dark
-                          ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                          ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                           : p.surface,
                       selectedColor: dark
                           ? Color.lerp(
-                              const Color(0xFF10202A),
+                              PitchColors.vipGlassRaised,
                               PitchColors.lime,
                               0.22,
                             )!.withValues(alpha: 0.94)
@@ -425,13 +531,13 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
           color: selected
               ? (dark
                     ? Color.lerp(
-                        const Color(0xFF0E1A22),
+                        PitchColors.vipGlass,
                         activeTone,
                         0.18,
                       )!.withValues(alpha: 0.94)
                     : p.tint)
               : (dark
-                    ? const Color(0xFF0E1A22).withValues(alpha: 0.88)
+                    ? PitchColors.vipGlass.withValues(alpha: 0.88)
                     : p.surface.withValues(alpha: 0.96)),
           border: Border.all(
             color: selected
@@ -477,6 +583,7 @@ class _VsBotClubSelectionPageState extends State<VsBotClubSelectionPage> {
                       vertical: 10,
                     ),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         ClubBadge(club: club, size: 48),

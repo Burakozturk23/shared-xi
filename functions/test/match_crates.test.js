@@ -326,3 +326,80 @@ test("match_tactics guarantees a Meta Boost and an in-match support on open", as
   assert.ok(res.reward.metaBoost && res.reward.metaBoost.granted === true);
   assert.ok(res.reward.support && res.reward.support.itemId);
 });
+
+test("match_tactics returns v2 hint itemId and Turkish title on hintsVersion 2 wallets", async () => {
+  const hints = require("../hints");
+  const h = harness({economyState: {alice: {balances: {coins: 200}, hintsVersion: 2}}});
+  const t0 = Date.parse("2026-12-10T10:00:00Z");
+  h.setTime(t0);
+  const svc = h.context.lbMatchCratesService();
+
+  await svc.grantMatchCrate("alice", "tac_v2_1", "pvp_win", "mtv2", {preferredCrateId: "match_tactics"});
+  const res = await h.call("instantOpenMatchCrate", {
+    slotIndex: 0,
+    expectedPriceCoins: MC.calcInstantOpenCoins(3 * HOUR),
+    requestId: "tac_v2_instant_01",
+  });
+  assert.equal(res.ok, true);
+  assert.ok(res.reward.support.itemId.startsWith("hint_"), res.reward.support.itemId);
+  const typeId = res.reward.support.itemId.slice(5);
+  assert.equal(res.reward.support.title, hints.TYPES[typeId].title);
+});
+
+test("instantOpenMatchCrate accepts cheaper price across 30m boundary and charges actual lower price", async () => {
+  const h = harness({economyState: {alice: {balances: {coins: 100}}}});
+  const t0 = Date.parse("2026-12-10T10:00:00Z");
+  h.setTime(t0);
+  const svc = h.context.lbMatchCratesService();
+
+  // match_stadium = 2h (60 coins). Start unlock, pass 61 min -> 59 min left (30 coins).
+  await svc.grantMatchCrate("alice", "drop_price_1", "pvp_win", "mdp1", {preferredCrateId: "match_stadium"});
+  await h.call("startMatchCrateUnlock", {slotIndex: 0});
+  h.setTime(t0 + 61 * 60 * 1000);
+
+  // Lower quote than actual (15 < 30) still rejects without spending.
+  await assert.rejects(
+      () => h.call("instantOpenMatchCrate", {
+        slotIndex: 0,
+        expectedPriceCoins: 15,
+        requestId: "drop_price_too_low",
+      }),
+      {code: "failed-precondition"},
+  );
+  assert.equal(h.read("economyState/alice/balances/coins"), 100);
+
+  // Higher stale quote (60 > 30) succeeds and charges only 30 coins.
+  const opened = await h.call("instantOpenMatchCrate", {
+    slotIndex: 0,
+    expectedPriceCoins: 60,
+    requestId: "drop_price_ok_01",
+  });
+  assert.equal(opened.ok, true);
+  assert.equal(opened.priceCoins, 30);
+  const expectedBal = 100 - 30 + opened.reward.totalCoinsAwarded;
+  assert.equal(h.read("economyState/alice/balances/coins"), expectedBal);
+});
+
+test("startMatchCrateUnlock reports ready crate message when another slot is ready to open", async () => {
+  const h = harness({economyState: {alice: {balances: {coins: 0}}}});
+  const t0 = Date.parse("2026-12-10T10:00:00Z");
+  h.setTime(t0);
+  const svc = h.context.lbMatchCratesService();
+
+  await svc.grantMatchCrate("alice", "ready_msg_1", "pvp_win", "rm1", {preferredCrateId: "match_training"});
+  await svc.grantMatchCrate("alice", "ready_msg_2", "pvp_win", "rm2", {preferredCrateId: "match_stadium"});
+
+  await h.call("startMatchCrateUnlock", {slotIndex: 0});
+  // While slot 0 is still counting down, generic busy message applies.
+  await assert.rejects(
+      () => h.call("startMatchCrateUnlock", {slotIndex: 1}),
+      (err) => err.code === "failed-precondition" && err.message === "Aynı anda yalnızca 1 kasa açılabilir.",
+  );
+
+  // After slot 0 becomes ready, message directs player to open the ready crate first.
+  h.setTime(t0 + 2 * HOUR);
+  await assert.rejects(
+      () => h.call("startMatchCrateUnlock", {slotIndex: 1}),
+      (err) => err.code === "failed-precondition" && err.message === "Önce açılmaya hazır olan kasayı aç.",
+  );
+});

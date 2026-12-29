@@ -319,21 +319,41 @@ function unownedCrateItems(state, crate) {
   return rows;
 }
 
+function resolveSupportTitle(itemId, boostsCfg) {
+  if (typeof itemId === "string" && itemId.startsWith("hint_")) {
+    const hintType = require("./hints").TYPES[itemId.slice(5)];
+    if (hintType?.title) return hintType.title;
+  }
+  return boostsCfg.products?.[itemId]?.title || itemId;
+}
+
 function crateOdds(state, crateId) {
   const crate = CRATE_BY_ID[crateId];
   if (!crate) return null;
   if (crate.kind === "tactics") {
     const MB = require("./meta_boosts");
-    const countsByRarity = {};
-    for (const item of MB.CATALOG) {
-      countsByRarity[item.rarity] = (countsByRarity[item.rarity] || 0) + 1;
+    const byRarity = {};
+    let weightSum = 0;
+    for (const entry of MB.TACTICS_CRATE_POOL_WEIGHTS || []) {
+      const weight = Number(entry?.weight);
+      if (!(weight > 0)) continue;
+      const def = MB.BY_ID[entry.id];
+      const rarity = def?.rarity;
+      if (!rarity) continue;
+      if (!byRarity[rarity]) byRarity[rarity] = {count: 0, weight: 0};
+      byRarity[rarity].count += 1;
+      byRarity[rarity].weight += weight;
+      weightSum += weight;
     }
-    const entries = Object.entries(crate.tierWeights || {}).filter(([, w]) => w > 0);
-    const weightSum = entries.reduce((sum, [, w]) => sum + w, 0);
-    const tiers = entries.map(([tier, weight]) => ({
+    const order = ["common", "rare", "epic", "legendary"];
+    const orderedRarities = [
+      ...order.filter((tier) => byRarity[tier]),
+      ...Object.keys(byRarity).filter((tier) => !order.includes(tier)),
+    ];
+    const tiers = orderedRarities.map((tier) => ({
       rarity: tier,
-      count: countsByRarity[tier] || 1,
-      chance: weightSum > 0 ? Math.round((weight / weightSum) * 10000) / 10000 : 0,
+      count: byRarity[tier].count,
+      chance: weightSum > 0 ? Math.round((byRarity[tier].weight / weightSum) * 10000) / 10000 : 0,
     }));
     return {
       crateId: crate.crateId,
@@ -454,7 +474,7 @@ function validKey(key) {
   return typeof key === "string" && /^[a-zA-Z0-9_-]{16,80}$/.test(key);
 }
 
-function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.now}) {
+function createCosmeticsStore({db, normalize, project, HttpsError, hintsLive = null, now = Date.now}) {
   function error(code, message) {
     throw new HttpsError(code, message);
   }
@@ -482,7 +502,7 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
       const state = normalize(raw);
       if (state.purchases[key]) return state;
       if (isOwned(state, item.itemId)) return state;
-      if (price !== data.expectedPriceCoins || state.balances.coins < price) return state;
+      if (price > data.expectedPriceCoins || state.balances.coins < price) return state;
       const balanceBefore = state.balances.coins;
       state.balances.coins -= price;
       state.lifetimeSpent += price;
@@ -516,10 +536,10 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
     const ownedItem = state.inventory[item.itemId];
     if (receipt && receipt.itemId !== item.itemId) error("invalid-argument", "Request ID already used.");
     if (!receipt && !isOwned(state, item.itemId)) {
-      if (price !== data.expectedPriceCoins) error("failed-precondition", "Fiyat güncellendi; Coin harcanmadı.");
+      if (price > data.expectedPriceCoins) error("failed-precondition", "Fiyat güncellendi; Coin harcanmadı.");
       error("failed-precondition", "Yeterli Link Coin yok.");
     }
-    await project(db, uid, state);
+    await project(db, uid, state, {purchaseIds: [key], itemIds: [item.itemId]});
     return {
       ok: true,
       purchased: receipt?.nonce === nonce,
@@ -592,7 +612,7 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
       }
       error("failed-precondition", "Yeterli Link Coin yok.");
     }
-    await project(db, uid, state);
+    await project(db, uid, state, {purchaseIds: [key], itemIds: receipt?.grantedItemIds || []});
     return {
       ok: true,
       purchased: receipt?.nonce === nonce,
@@ -619,6 +639,7 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
     const key = "crate__" + data.requestId;
     const nonce = crypto.randomUUID();
     const stamp = now();
+    const liveHints = crate.kind === "tactics" && hintsLive ? await hintsLive(uid) : false;
 
     const tx = await db.ref("economyState/" + uid).transaction((raw) => {
       const state = normalize(raw);
@@ -628,6 +649,7 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
         const MB = require("./meta_boosts");
         const {grantSupport} = require("./daily_return");
         const boostsCfg = require("./boosts");
+        if (liveHints) require("./hints").markWallet(state, true);
         const balanceBefore = state.balances.coins;
         state.balances.coins -= crate.priceCoins;
         state.lifetimeSpent += crate.priceCoins;
@@ -663,10 +685,10 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
             crateId,
             stamp,
         );
-        const supportDef = boostsCfg.products?.[supportId];
+        const grantedSupportId = supportRes?.receipt?.itemId || supportId;
         const supportReward = {
-          itemId: supportId,
-          title: supportDef?.title || supportId,
+          itemId: grantedSupportId,
+          title: resolveSupportTitle(grantedSupportId, boostsCfg),
           overflowCoins: supportRes?.receipt?.coins || 0,
           full: supportRes?.receipt?.full === true,
         };
@@ -801,7 +823,11 @@ function createCosmeticsStore({db, normalize, project, HttpsError, now = Date.no
       }
       error("failed-precondition", "Yeterli Link Coin yok.");
     }
-    await project(db, uid, state);
+    await project(db, uid, state, {
+      purchaseIds: [key],
+      itemIds: receipt.reward?.itemId ? [receipt.reward.itemId] : [],
+      claimIds: ["tactics_crate_fallback__" + key],
+    });
     return {
       ok: true,
       opened: receipt.nonce === nonce,

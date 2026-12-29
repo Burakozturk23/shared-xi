@@ -94,3 +94,71 @@ test("expired training, wrong price and foreign account preserve wallet", async 
   assert.equal((await h.call("getChoice", {mode: r.mode})).session.finished, true);
   assert.equal(h.read(root + "/balances/coins"), 1000);
 });
+
+test("higher/lower clue uses quantile bands with proper EUR, unit, year and ratio formatting", () => {
+  const mkRun = (idKey, value, scope = "all") => ({
+    mode: "higher_lower",
+    training: true,
+    finished: false,
+    phase: "active",
+    metricId: idKey,
+    scope,
+    boostPolicy: {version: 1, products: ["boost_basic"]},
+    question: {id: "q1", knownSide: 0, leftValue: 1, rightValue: value},
+    placements: [],
+    orderedCandidateIds: [],
+    trainingHints: {},
+  });
+  // EUR: peak_market_value distribution must not collapse into a >30% mega-band.
+  const mvRows = E.list(E.catalog.metrics.peak_market_value.groups.all);
+  const mvBins = new Map();
+  for (const row of mvRows) {
+    const info = clue(mkRun("peak_market_value", row.value));
+    assert.ok(info.low <= row.value && row.value <= info.high);
+    assert.ok(info.low < info.high);
+    assert.match(info.text, /^Gizli değer €\d+(,\d)?M–€\d+(,\d)?M aralığında\.$/);
+    const k = `${info.low}-${info.high}`;
+    mvBins.set(k, (mvBins.get(k) || 0) + 1);
+  }
+  assert.ok(Math.max(...mvBins.values()) / mvRows.length <= 0.30,
+      `largest EUR band: ${Math.max(...mvBins.values()) / mvRows.length}`);
+  // Skewed goals: laliga_goals and ucl_goals.
+  for (const key of ["laliga_goals", "ucl_goals"]) {
+    const rows = E.list(E.catalog.metrics[key].groups.all);
+    const bins = new Map();
+    for (const row of rows) {
+      const info = clue(mkRun(key, row.value));
+      assert.ok(info.low <= row.value && row.value <= info.high);
+      assert.ok(info.low < info.high);
+      assert.match(info.text, /^Gizli değer [\d.]+–[\d.]+ gol aralığında\.$/);
+      const k = `${info.low}-${info.high}`;
+      bins.set(k, (bins.get(k) || 0) + 1);
+    }
+    if (key === "laliga_goals") {
+      assert.ok(Math.max(...bins.values()) / rows.length <= 0.35,
+          `largest laliga band: ${Math.max(...bins.values()) / rows.length}`);
+    }
+  }
+  // Height and birth_year.
+  const hInfo = clue(mkRun("height_cm", 183));
+  assert.match(hInfo.text, /^Gizli değer \d+–\d+ cm aralığında\.$/);
+  const yInfo = clue(mkRun("birth_year", 1994));
+  assert.match(yInfo.text, /^Gizli değer \d{4}–\d{4} aralığında\.$/);
+  // Ratio metric (goals per match): comma two-decimal formatting.
+  const ratioCat = structuredClone(E.catalog);
+  ratioCat.metrics.gpg = {id: "gpg", unit: "gol/maç", gatePassed: true,
+    groups: {all: Array.from({length: 120}, (_, i) => ({id: "p" + i, value: (i + 1) / 100}))}};
+  const rInfo = clue(mkRun("gpg", 0.55), ratioCat);
+  assert.match(rInfo.text, /^Gizli değer \d+,\d{2}–\d+,\d{2} gol\/maç aralığında\.$/);
+});
+
+test("blind ranking v1 blocks hint on the last forced empty slot", async () => {
+  const h = setup();
+  let r = await start(h, "blind_ranking");
+  for (let slot = 0; slot < 4; slot++) {
+    r = await act(h, r, {action: "place", candidateId: r.current.id, slot});
+  }
+  assert.throws(() => clue(raw(h, r)), {code: "failed-precondition"});
+  await assert.rejects(act(h, r, help(r)), {code: "failed-precondition"});
+  assert.equal(h.read(root + "/balances/coins"), 1000);
+});

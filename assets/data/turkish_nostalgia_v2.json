@@ -36,7 +36,6 @@
             }
           ],
           "hint": "Altmışlı yılların sonundaki yolculuğu düşün.",
-          "strongHint": "On yıl değişmeden önce tamamlanan son sezonu ara.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -82,7 +81,6 @@
             }
           ],
           "hint": "Aranan takım Budapeşte’den.",
-          "strongHint": "Kulübün dönem adında Dózsa bulunur.",
           "role": "",
           "slots": [
             "Yarı final"
@@ -143,7 +141,6 @@
             }
           ],
           "hint": "İlk kupayı, onu izleyen şampiyonluklardan ayır.",
-          "strongHint": "Yetmişli yılların ortasında başlayan sezon.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -189,7 +186,6 @@
             }
           ],
           "hint": "Aranan isim sahadaki oyuncu değil, takımın teknik sorumlusu.",
-          "strongHint": "Kulübe dört birinci lig şampiyonluğu kazandıran teknik adam.",
           "role": "Teknik direktör",
           "slots": [],
           "contentVersion": 2,
@@ -247,7 +243,6 @@
             }
           ],
           "hint": "Lig toplamını, tüm kupalardaki toplamdan ayır.",
-          "strongHint": "Toplam, yüzün biraz üzerinde.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -288,7 +283,6 @@
             }
           ],
           "hint": "İleri uçtaki bitirici ismi düşün.",
-          "strongHint": "Sakaryaspor’dan gelen ve ileride teknik direktörlük de yapan isim.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -341,7 +335,6 @@
             }
           ],
           "hint": "Üçlünün adını tribünlerden hatırla.",
-          "strongHint": "Soyadı bir hareket fiilini çağrıştırır.",
           "role": "Hücum üçlüsü",
           "slots": [],
           "contentVersion": 2,
@@ -387,7 +380,6 @@
             }
           ],
           "hint": "Puan tablosunun mağlubiyet sütununu düşün.",
-          "strongHint": "Bu sütunda herhangi bir yenilgi kaydı oluşmadı.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -440,7 +432,6 @@
             }
           ],
           "hint": "Eşitlik golüyle galibiyet golünü birbirinden ayır.",
-          "strongHint": "Seksenli yılların sonunda sarı-lacivertli formayı giymeye başlayan forvet.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -486,7 +477,6 @@
             }
           ],
           "hint": "Tek bir maçın liderini değil, sezon sonunu düşün.",
-          "strongHint": "Şampiyon İstanbul’dan çıktı; bordo-mavili ekip ikinci kaldı.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -539,7 +529,6 @@
             }
           ],
           "hint": "İki rakip de İngiltere’den.",
-          "strongHint": "Yorkshire ekibi, Londra ekibinden önce gelir.",
           "role": "",
           "slots": [
             "Yarı final",
@@ -580,7 +569,6 @@
             }
           ],
           "hint": "İlk başarı sonraki karşılaşmaya katılma hakkı verdi.",
-          "strongHint": "Avrupa kupalarının kazananlarını buluşturan organizasyon daha sonra oynandı.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -638,7 +626,6 @@
             }
           ],
           "hint": "Sonradan oyuna giren forveti hatırla.",
-          "strongHint": "Beşiktaş forması giyen hücum oyuncusu.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -675,7 +662,6 @@
             }
           ],
           "hint": "Grup maçlarını bu sıralamaya katma.",
-          "strongHint": "Afrika temsilcisinden sonra Güney Amerika temsilcisi; en sonda ev sahiplerinden biri.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -728,7 +714,6 @@
             }
           ],
           "hint": "Futbolculuk kariyeriyle de tanınan bir teknik adam.",
-          "strongHint": "Brezilyalı bir futbol efsanesi.",
           "role": "Teknik direktör",
           "slots": [],
           "contentVersion": 2,
@@ -774,7 +759,6 @@
             }
           ],
           "hint": "Grup aşaması rakiplerini eleme turlarından ayır.",
-          "strongHint": "Önce İspanya, ardından İngiltere temsilcisi.",
           "role": "",
           "slots": [
             "Son 16",
@@ -831,7 +815,6 @@
             }
           ],
           "hint": "Son grup maçı, çeyrek final ve yarı final sırasını izle.",
-          "strongHint": "Orta Avrupa temsilcisiyle başlayan yol Balkanlar üzerinden yarı finale gider.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -872,7 +855,6 @@
             }
           ],
           "hint": "Oyuna sonradan giren hücum oyuncusunu düşün.",
-          "strongHint": "O sezon ligde gol krallığı yaşayan sarı-lacivertli forvet.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -926,7 +908,6 @@
             }
           ],
           "hint": "Şampiyonluk tarihinde yeni bir kulüp adı belirdi.",
-          "strongHint": "Marmara Bölgesi’nden bir ekip.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -967,7 +948,6 @@
             }
           ],
           "hint": "Bu görevde sahadaki kaptanı değil kulübedeki sorumluyu seç.",
-          "strongHint": "Futbolculuk döneminde Samsunspor ve Beşiktaş formalarını giydi.",
           "role": "Teknik direktör",
           "slots": [],
           "contentVersion": 2,
@@ -1020,7 +1000,6 @@
             }
           ],
           "hint": "Almanya ve İspanya temsilcilerini düşün.",
-          "strongHint": "Gelsenkirchen’den sonra Madrid durağı gelir.",
           "role": "",
           "slots": [
             "Son 16",
@@ -1074,7 +1053,6 @@
             }
           ],
           "hint": "Orta sahadaki oyun kurucuyu düşün.",
-          "strongHint": "İtalya’dan transfer edilen Hollandalı.",
           "role": "Oyun kurucu",
           "slots": [],
           "contentVersion": 2,
@@ -1127,7 +1105,6 @@
             }
           ],
           "hint": "Altı grup maçının puan toplamını düşün.",
-          "strongHint": "Dört galibiyet ve iki beraberliğin toplamını hesapla.",
           "role": "",
           "slots": [],
           "contentVersion": 2,
@@ -1168,7 +1145,6 @@
             }
           ],
           "hint": "Takımın o dönemdeki santrforunu düşün.",
-          "strongHint": "Daha sonra Everton’a transfer olan forvet.",
           "role": "",
           "slots": [],
           "contentVersion": 2,

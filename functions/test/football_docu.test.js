@@ -129,6 +129,19 @@ test("Docu true/false claims never sell an answer as extra help", async () => {
   const t = catalog.tasks.find((t) => t.interaction === "boolean" && t.stage === 1);
   await assert.rejects(h.call("buyFootballDocuHint", {...proof(t), maxPrice: 6}));
   assert.equal(h.read("economyState/alice/balances/coins"), 50);
+  // Under İpucu v2, boolean tasks also offer zero paid hints and reject spend/ad.
+  const h2 = harness({runtimeConfig: {boosts: {enabled: true, version: 2, betaUids: {alice: true},
+    readyModes: {football_docu: true}}},
+  economyState: {alice: {balances: {coins: 100}, inventory: {hint_ele: {itemId: "hint_ele",
+    itemType: "boost", quantity: 1}}}}});
+  const v = await h2.call("getStorySupport", {mode: "football_docu", targetId: t.id});
+  assert.deepEqual(v.session.hintMenu.items, []);
+  await assert.rejects(h2.call("useStorySupport", {mode: "football_docu", targetId: t.id,
+    contentVersion: v.contentVersion, sessionId: v.session.id, revision: v.session.revision,
+    requestId: "f".repeat(32), itemId: "bir_yanlis", paymentSource: "stock"}), {code: "failed-precondition"});
+  await assert.rejects(h2.context.lbStorySupportService().prepareHint("alice", "story_support_hint",
+      {mode: "football_docu", targetId: t.id, contentVersion: v.contentVersion,
+        sessionId: v.session.id, itemId: "bir_yanlis"}), {code: "failed-precondition"});
 });
 test("Docu server state is private, App Check enforced and deleted with account", () => {
   const fs = require("node:fs");

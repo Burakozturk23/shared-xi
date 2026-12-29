@@ -124,19 +124,33 @@ function listed(run, adapter, ctx) {
   const board = String(adapter.board(run) ?? "");
   const uses = run.hintUses?.[board] || {};
   const items = [...(adapter.items(run, ctx) || [])];
-  for (const [id, u] of Object.entries(uses)) {
-    if (!items.some((i) => i.id === id)) items.push({id, label: u.label, type: u.type, why: null});
+  for (const [key, u] of Object.entries(uses)) {
+    const itemId = u.itemId || key;
+    if (!items.some((i) => i.id === itemId)) items.push({id: itemId, label: u.label, type: u.type, why: null});
   }
   return {board, uses, items};
+}
+
+function latestUse(uses, itemId) {
+  let latest = null;
+  for (const [key, u] of Object.entries(uses)) {
+    if ((u.itemId || key) !== itemId) continue;
+    if (!latest || (u.at ?? 0) >= (latest.at ?? 0)) latest = u;
+  }
+  return latest;
 }
 
 /** The session's hint menu (no bag: the client reads the wallet). */
 function view(run, adapter = adapterOf(run), ctx = {}) {
   if (!active(run) || !adapter) return null;
   const {board, uses, items} = listed(run, adapter, ctx);
-  const rows = items.map((i) => ({id: i.id, label: i.label, type: i.type, strong: TYPES[i.type].strong,
-    price: priceOf(i.type, run.hintPolicy.prices).single, used: !!uses[i.id], result: uses[i.id]?.text ?? null,
-    why: i.why ?? null}));
+  const rows = items.map((i) => {
+    const latest = latestUse(uses, i.id);
+    const used = typeof adapter.itemUsed === "function" ? adapter.itemUsed(run, i.id, uses, ctx) : !!uses[i.id];
+    return {id: i.id, label: i.label, type: i.type, strong: TYPES[i.type].strong,
+      price: priceOf(i.type, run.hintPolicy.prices).single, used, result: latest?.text ?? null,
+      why: i.why ?? null};
+  });
   const open = rows.filter((r) => !r.used);
   return {version: VERSION, board, items: rows,
     suggested: [open.find((r) => !r.strong)?.id ?? null, open.find((r) => r.strong)?.id ?? null],
@@ -160,7 +174,9 @@ function use(e, run, adapter, input, time, ctx = {}) {
   if (run.finished || run.expiresAt <= time) fail("failed-precondition", "Aktif oyun bulunamadı; ipucu harcanmadı.");
   const {board, uses, items} = listed(run, adapter, ctx);
   const id = input.itemId;
-  if (uses[id]) fail("already-exists", "Bu ipucu bu tahtada zaten açık.");
+  const uKey = typeof adapter.useKey === "function" ? adapter.useKey(run, id, ctx, uses) : id;
+  if (!uKey) fail("failed-precondition", "Doğrulanmış ipucu üretilemedi; ipucu harcanmadı.");
+  if (uses[uKey]) fail("already-exists", "Bu ipucu bu tahtada zaten açık.");
   const item = items.find((i) => i.id === id);
   if (!item || !TYPES[item.type] || item.type === "joker") {
     fail("failed-precondition", "Bu ipucu bu tahtada yok; ipucu harcanmadı.");
@@ -177,7 +193,7 @@ function use(e, run, adapter, input, time, ctx = {}) {
     fail("failed-precondition", "Doğrulanmış ipucu üretilemedi; ipucu harcanmadı.");
   }
   const source = input.paymentSource;
-  const key = digest([run.id, run.version || run.dataVersion || run.graphVersion || null, board, id]);
+  const key = digest([run.id, run.version || run.dataVersion || run.graphVersion || null, board, uKey]);
   const price = priceOf(item.type, run.hintPolicy.prices).single;
   const stockKey = source === "joker" ? TYPES.joker.key : type.key;
   if (source === "stock" || source === "joker") {
@@ -206,8 +222,8 @@ function use(e, run, adapter, input, time, ctx = {}) {
       priceCoins: price, balanceBefore: before, balanceAfter: e.balances.coins, purchasedAt: time,
       economyConfigId: "hints-v2", consumed: true};
   }
-  ((run.hintUses ||= {})[board] ||= {})[id] = {type: item.type, label: item.label, text: result.text, source,
-    requestId: input.requestId ?? null, at: time};
+  ((run.hintUses ||= {})[board] ||= {})[uKey] = {itemId: id, type: item.type, label: item.label, text: result.text,
+    source, requestId: input.requestId ?? null, at: time, ...(Number.isInteger(ctx.slot) ? {slot: ctx.slot} : {})};
   e.storeUses["hint__" + key] = {runId: run.id, modeId: run.hintPolicy.modeId, board, itemId: id, type: item.type,
     source, requestId: input.requestId ?? null, resultHash: digest(result.text), assistedImpact: true,
     createdAt: time, policyVersion: VERSION};
@@ -288,6 +304,50 @@ function recoverUnused(e, run, time) {
   }
 }
 
+/** Recovers one ad credit (banking odd strong halves into hint_half__<type>). */
+function recoverCredit(e, run, id, time) {
+  const c = run?.hintAdCredits?.[id];
+  if (!active(run) || !(c?.n > 0) || !TYPES[c.type]) return false;
+  const type = TYPES[c.type];
+  if (type.strong) {
+    const whole = Math.floor(c.n / 2);
+    if (whole > 0) {
+      const take = addStock(e, c.type, whole, "verified_ad", run.id, time);
+      if (take > 0) {
+        c.n -= take * 2;
+        e.storeUses["hint_unused_ad__" + digest([run.id, id, c.board, time, take])] = {itemId: type.key,
+          units: take, source: "verified_unused_ad_recovery", runId: run.id, usedAt: time};
+      }
+    }
+    if (c.n === 1) {
+      const half = "hint_half__" + c.type;
+      const n = (e.storeUses[half]?.n || 0) + 1;
+      if (n >= 2) {
+        const take = addStock(e, c.type, 1, "verified_ad", run.id, time);
+        if (!take) return false;
+        e.storeUses[half] = {n: 0, usedAt: time};
+        c.n = 0;
+        e.storeUses["hint_unused_ad__" + digest([run.id, id, c.board, time, "half"])] = {itemId: type.key,
+          units: take, source: "verified_unused_ad_recovery", runId: run.id, usedAt: time};
+      } else {
+        e.storeUses[half] = {n, usedAt: time};
+        c.n = 0;
+        e.storeUses["hint_unused_ad__" + digest([run.id, id, c.board, time, "bank"])] = {itemId: type.key,
+          half: 1, source: "verified_unused_ad_recovery", runId: run.id, usedAt: time};
+      }
+    }
+  } else {
+    const take = addStock(e, c.type, c.n, "verified_ad", run.id, time);
+    if (take > 0) {
+      c.n -= take;
+      e.storeUses["hint_unused_ad__" + digest([run.id, id, c.board, time])] = {itemId: type.key, units: take,
+        source: "verified_unused_ad_recovery", runId: run.id, usedAt: time};
+    }
+  }
+  if (!c.n) delete run.hintAdCredits[id];
+  return true;
+}
+
 module.exports = {VERSION, MAX_STOCK, TYPES, DEFAULT_PRICES, LEGACY, priceOf, register, active, pin, pinAny, view, use,
-  paymentFingerprint, adBenefit, grantAd, recoverAd, recoverUnused, convertLegacy, modeOf, v1Open, pending,
-  markWallet};
+  paymentFingerprint, adBenefit, grantAd, recoverAd, recoverUnused, recoverCredit, convertLegacy, modeOf, v1Open,
+  pending, markWallet};

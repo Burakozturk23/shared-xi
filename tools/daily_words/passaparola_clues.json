@@ -9685,11 +9685,11 @@
   },
   {
    "id": "pa-c282076",
-   "revision": 1,
+   "revision": 2,
    "letter": "H",
    "rule": "start_with",
    "category": "player",
-   "prompt": "Romanya milli takımından orta saha (1998). En uzun süre oynadığı kulüpler: Rangers FC, Academia Hagi. Soyadı?",
+   "prompt": "Romanya milli takımından orta saha (1998). Forma giydiği başlıca kulüpler: Rangers FC, FCV Farul Constanta, ACF Fiorentina. Soyadı?",
    "answer": "Hagi",
    "acceptedAnswers": [
     "HAGI"
@@ -24004,11 +24004,11 @@
   },
   {
    "id": "pa-c816585",
-   "revision": 1,
+   "revision": 2,
    "letter": "U",
    "rule": "start_with",
    "category": "player",
-   "prompt": "Türk orta saha (2005). En uzun süre oynadığı kulüpler: Eintracht Frankfurt, 1.FC Nuremberg. Soyadı?",
+   "prompt": "Türk orta saha (2005). Forma giydiği başlıca kulüpler: Eintracht Frankfurt, 1.FC Nuremberg. Soyadı?",
    "answer": "Uzun",
    "acceptedAnswers": [
     "UZUN"

@@ -4,6 +4,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
 const {catalog, players, cardsOf} = require("../career_transfer");
+const {countryTr} = require("../countries_tr");
 const clubs = new Map(require("../config/three_modes_catalog.json").clubs.map((c) => [c.id, c]));
 const version = catalog.version;
 let n = 0;
@@ -51,7 +52,7 @@ test("transfer: each item reveals text from catalog data", async () => {
   s = await hint(h, s, "kulup_sayisi");
   s = await hint(h, s, "isim_sekli");
   const r = Object.fromEntries(s.hintMenu.items.map((i) => [i.id, i.result]));
-  assert.equal(r.milliyet, player.country);
+  assert.equal(r.milliyet, countryTr(player.country));
   assert.ok(r.mevki_yas.includes(`transferde ${p.age} yaşında`) || !p.age);
   assert.equal(r.kulup_sayisi, `Kariyerinde ${player.clubs.length} kulüp`);
   const letters = [...player.name].filter((c) => /\p{L}/u.test(c));
@@ -129,4 +130,12 @@ test("v1 policy keeps today's supports", async () => {
   const s = await start(h, "transfer");
   assert.equal(s.hintMenu, null);
   assert.equal(s.support.version, 1);
+});
+
+test("daily transfer pins entry daily with 1 ad limit", async () => {
+  const h = setup();
+  const s = (await h.call("startCareerTransfer", {mode: "transfer", version,
+    difficulty: "normal", daily: true, requestId: id()})).session;
+  assert.equal(s.hintMenu.ads.remaining, 1);
+  assert.equal(raw(h, s).entry, "daily");
 });

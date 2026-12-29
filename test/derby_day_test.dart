@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_xi/controllers/derby_day_controller.dart';
@@ -286,4 +287,50 @@ void main() {
       '{broken',
     );
   });
+  test(
+    'resource-exhausted cooldown and 0-energy errors display exact message and clear pending',
+    () async {
+      for (final msg in [
+        'Art arda yanlış denemeler: 30 sn sonra yeniden dene.',
+        'Bu oyun için 1 enerji gerekli.',
+      ]) {
+        final gw = _ThrowingDerbyGateway(
+          FirebaseFunctionsException(code: 'resource-exhausted', message: msg),
+        );
+        final c = DerbyDayController(
+          catalog: derbyPack(),
+          store: MemoryDerbyDayStore(),
+          gateway: gw,
+        );
+        addTearDown(c.dispose);
+        await c.load();
+        c.open('DER-01');
+        c.start();
+        solve(c);
+        await c.submit();
+        expect(c.message, msg);
+        expect(c.pending, isEmpty);
+        gw.submitCalls = 0;
+        await c.sync();
+        expect(gw.submitCalls, 0);
+      }
+    },
+  );
+}
+
+class _ThrowingDerbyGateway extends FakeDerbyDayGateway {
+  _ThrowingDerbyGateway(this.error);
+  final FirebaseFunctionsException error;
+  int submitCalls = 0;
+  @override
+  Future<Map<String, dynamic>> call(
+    String action, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    if (action == 'submit') {
+      submitCalls++;
+      throw error;
+    }
+    return super.call(action, input);
+  }
 }

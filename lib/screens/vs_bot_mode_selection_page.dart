@@ -46,7 +46,7 @@ class VsBotModeSelectionPage extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final glassPillBg = dark
-        ? const Color(0xFF10202A).withValues(alpha: 0.88)
+        ? PitchColors.vipGlassRaised.withValues(alpha: 0.88)
         : p.raised;
     return StadiumBackdrop(
       variant: StadiumBackdropVariant.hub,
@@ -58,23 +58,7 @@ class VsBotModeSelectionPage extends StatelessWidget {
           elevation: 0,
           scrolledUnderElevation: 0,
           title: const Text('Botla oyna'),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(
-              height: 1,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    PitchColors.goldBright.withValues(
-                      alpha: dark ? 0.55 : 0.34,
-                    ),
-                    p.border.withValues(alpha: dark ? 0.65 : 0.85),
-                    p.accent.withValues(alpha: dark ? 0.55 : 0.34),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          bottom: const MatchdayAppBarHairline.edgeToEdge(),
         ),
         body: SafeArea(
           child: ListView(
@@ -110,9 +94,7 @@ class VsBotModeSelectionPage extends StatelessWidget {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(16),
                             color: dark
-                                ? const Color(
-                                    0xFF10202A,
-                                  ).withValues(alpha: 0.92)
+                                ? PitchColors.vipGlassRaised.withValues(alpha: 0.92)
                                 : p.tint,
                             gradient: RadialGradient(
                               center: const Alignment(0, -0.3),
@@ -240,6 +222,19 @@ class VsBotModeSelectionPage extends StatelessWidget {
                     BotGameCatalog.five,
                     badge: 'KULÜP',
                     assetPath: kArenaJeHudCrestAsset,
+                    accentFooter: false,
+                  ),
+                  _card(
+                    context,
+                    BotGameCatalog.playerAuction,
+                    badge: 'TRANSFER',
+                    assetPath: kArenaJeModePlayerAuctionAsset,
+                  ),
+                  _card(
+                    context,
+                    BotGameCatalog.letterDuel,
+                    badge: 'HARF',
+                    assetPath: kArenaJeModeLetterDuelAsset,
                     accentFooter: false,
                   ),
                 ],

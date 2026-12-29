@@ -1,10 +1,12 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const crypto = require("node:crypto");
 const W = require("./daily_words");
 const B = require("./boosts");
 const H = require("./hints");
 const energy = require("./energy");
 const {RewardError, dayKey} = require("./rewarded_ads");
+const {countryTr} = require("./countries_tr");
 const catalog = require("./config/anagram_practice_catalog.json");
 const hash = (v) => crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const version = hash(catalog);
@@ -41,6 +43,9 @@ function reconcile(s, e, time) {
     if (id !== s.active && r.finished && r.startedAt < time - 2 * 86400000 && !(r.adCredits > 0) &&
         !H.pending(r)) delete s.sessions[id];
   }
+  const doneAP = Object.values(s.sessions).filter((x) => x && x.finished && x.id !== s.active)
+      .sort((a, b) => (b.finishedAt || b.startedAt || 0) - (a.finishedAt || a.startedAt || 0));
+  for (const x of doneAP.slice(10)) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
 }
 function makePack(requestId, time) {
   const seed = crypto.randomBytes(32).toString("hex");
@@ -52,21 +57,24 @@ function makePack(requestId, time) {
       for (let n = 1; scrambled === p.answer && n < p.answer.length; n++) {
         scrambled = p.answer.slice(n) + p.answer.slice(0, n);
       }
-      return {...p, countryLabel: p.country, questionId: hash([requestId, i, p.id]), scrambled,
+      return {...p, countryLabel: countryTr(p.country), questionId: hash([requestId, i, p.id]), scrambled,
         aliases: [...new Set([p.answer, p.name, ...p.aliases].map(W.normalize))]};
     })};
 }
 function createService({db, normalize, project, isLinked, getRollout = async () => ({}), now = Date.now}) {
   const read = async (uid) => restored((await db.ref("economyState/" + uid + "/anagramPractice").get()).val());
   async function change(uid, fn) {
-    const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val();
+    const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val(); let beforeEcon = null;
     const tx = await ref.transaction((raw) => {
       const e = normalize(structuredClone(raw ?? base)); const s = restored(e.anagramPractice);
+      beforeEcon = economySnapshot(e);
       e.energy = energy.refreshed(e.energy, now()); reconcile(s, e, now()); fn(s, e, now()); reconcile(s, e, now());
       e.anagramPractice = s; return e;
     });
     if (!tx.committed) fail("aborted", "Aynı isteği yeniden dene.");
-    await project(db, uid, normalize(tx.snapshot.val())); return restored(tx.snapshot.val().anagramPractice);
+    const afterNorm = normalize(tx.snapshot.val());
+    await project(db, uid, afterNorm, economyDiff(beforeEcon, afterNorm));
+    return restored(tx.snapshot.val().anagramPractice);
   }
   async function cost(uid) {
     const p = {...energy.policy.rollout, ...await getRollout()};

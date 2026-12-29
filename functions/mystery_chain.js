@@ -1,5 +1,6 @@
 "use strict";
-const {pinCatalog} = require("./catalog_pin");
+const {economySnapshot, economyDiff} = require("./economy_diff");
+const {pinCompressedCatalog, readPinnedCatalog} = require("./catalog_pin");
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
@@ -72,15 +73,22 @@ function view(raw, time) {
 function createService({db, normalize, project, grantCoins, grantXp, isLinked, getRollout,
   getPolicy = async () => ({}), now = Date.now, random = () => crypto.randomBytes(16).toString("hex")}) {
   async function change(uid, fn) {
-    let error; const time = now();
+    let error; let beforeEcon = null; const time = now();
     const tx = await db.ref("economyState/" + uid).transaction((raw) => {
       error = null; const e = normalize(structuredClone(raw)); e.mysteryChain = stateOf(e.mysteryChain);
+      beforeEcon = economySnapshot(e);
       e.energy = energy.refreshed(e.energy, time);
       try {
-        for (const r of Object.values(e.mysteryChain.sessions)) B.recoverUnused(e, r, time);
-        for (const r of Object.values(e.mysteryChain.sessions)) H.recoverUnused(e, runOf(r), time);
+        for (const r of Object.values(e.mysteryChain.sessions)) {
+          B.recoverUnused(e, r, time);
+          H.recoverUnused(e, r, time);
+        }
         fn(e.mysteryChain, e, time);
-        for (const r of Object.values(e.mysteryChain.sessions)) B.recoverUnused(e, r, time); return e;
+        for (const r of Object.values(e.mysteryChain.sessions)) {
+          H.recoverUnused(e, r, time);
+          B.recoverUnused(e, r, time);
+        }
+        return e;
       } catch (err) {
         error = err; return raw;
       }
@@ -88,12 +96,12 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     if (error) throw error;
     if (!tx.committed) fail("aborted", "Aynı isteği yeniden gönder.");
     const e = normalize(tx.snapshot.val()); e.mysteryChain = stateOf(e.mysteryChain);
-    await project(db, uid, e); return e;
+    await project(db, uid, e, economyDiff(beforeEcon, e)); return e;
   }
   const read = async (uid) => stateOf((await db.ref(`economyState/${uid}/mysteryChain`).get()).val());
   async function pinned(version) {
     if (version === catalog.version) return catalog;
-    const old = (await db.ref(`mysteryChainCatalogs/${version}`).get()).val();
+    const old = await readPinnedCatalog(db, `mysteryChainCatalogs/${version}`);
     if (!old) fail("unavailable", "Bu oyunun kayıtlı veri sürümüne erişilemiyor. Tekrar dene.");
     return old;
   }
@@ -174,15 +182,23 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
         record.bestMoves = r.path.length; record.route = r.path;
       }
       // Only first plays count: archive replays know the answer, and a file
-      // that ran out of time is not a wrong answer.
-      if (!r.assisted && r.mode === "mystery" && r.first && !r.expired) {
-        s.streak = r.found ? s.streak + 1 : 0;
-        s.longestStreak = Math.max(s.longestStreak || 0, s.streak);
-        for (const b of STREAK_REWARDS) {
-          if (s.longestStreak >= b.at && !s.claims[`mc__mystery__${b.id}`]) {
-            award(s, r, `mc__mystery__${b.id}`, b.coins, time); r.badge = b.id;
+      // that ran out of time is not a wrong answer. A lost/skipped official file
+      // resets the clean streak even if assisted, so hints cannot protect it.
+      if (r.mode === "mystery" && r.first && !r.expired) {
+        if (!r.found) {
+          s.streak = 0;
+        } else if (!r.assisted) {
+          s.streak = (s.streak || 0) + 1;
+          s.longestStreak = Math.max(s.longestStreak || 0, s.streak);
+          for (const b of STREAK_REWARDS) {
+            if (s.longestStreak >= b.at && !s.claims[`mc__mystery__${b.id}`]) {
+              award(s, r, `mc__mystery__${b.id}`, b.coins, time); r.badge = b.id;
+            }
           }
         }
+        r.streak = !r.assisted && r.found ? s.streak : 0;
+      } else if (r.mode === "mystery") {
+        r.streak = 0;
       }
     }
     r.result = {medal, coins: r.earned, xp: r.earned * 2, practice: r.mode !== "blitz" && !r.first, score: r.score,
@@ -235,7 +251,7 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
   // Next sprint pair: hashed among pairs not yet played in this sprint, so a
   // pass never lands on the same easy pair.
   function nextSprint(r, c, policy, salt) {
-    const valid = c.sprint.filter((p) => !(policy.disabledFiles || []).includes(fileKey("blitz", p)));
+    const valid = (c.sprint || []).filter((p) => !(policy.disabledFiles || []).includes(fileKey("blitz", p)));
     const fresh = valid.filter((p) => !r.routes.some((x) => x.pair === p.id) && p.id !== r.puzzle.id);
     const choices = fresh.length ? fresh : valid;
     return choices.length ? choices[parseInt(hash(r.id + salt).slice(0, 8), 16) % choices.length] : null;
@@ -264,7 +280,7 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     const boostPolicy = await B.policyFor(db, uid, await isLinked(uid));
     check(input); if (!validId(input.requestId)) fail("invalid-argument", "Geçersiz istek.");
     // Immutable version archive keeps active paths, PAR and hints stable after deploy.
-    await pinCatalog(db, `mysteryChainCatalogs/${catalog.version}`, catalog);
+    await pinCompressedCatalog(db, `mysteryChainCatalogs/${catalog.version}`, catalog, catalog.version, now());
     const policy = await getPolicy();
     const seed = random(); const daily = ["mystery", "mastermind"].includes(input.mode) && input.daily === true;
     const level = input.mode === "mystery" && LEVELS.includes(input.difficulty) ? input.difficulty : null;
@@ -333,6 +349,9 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
           delete s.sessions[id];
         }
       }
+      const doneMC = Object.values(s.sessions).filter((x) => x.finished && !Object.values(s.active).includes(x.id))
+          .sort((a, b) => (b.finishedAt || b.startedAt || 0) - (a.finishedAt || a.startedAt || 0));
+      for (const x of doneMC.slice(15)) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
     });
     await settle(uid);
     return {version: catalog.version, session: view(e.mysteryChain.sessions[input.requestId], now())};
@@ -380,15 +399,24 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
         // Anyone matching nationality, position and the three shown clubs is right too.
         if (answersOf(r.puzzle).includes(p.id)) {
           r.found = true; r.answerId = p.id; r.score = Math.max(0, 100 - r.wrong * 20 - r.optionalHints * 10);
-          r.streak = r.first ? s.streak + 1 : 0; finish(s, r, time);
+          finish(s, r, time);
         } else {
-          r.wrong++; r.feedback = "Yanlış futbolcu; yeni bilgi açıldı.";
-          // v2 hints may already have shown that clue: the next unseen one opens instead.
+          r.wrong++;
+          // v2 hints may already have shown a clue: scan all clues after index 0
+          // so `period` (index 1) is never skipped, and never end before 3 wrongs.
           const seen = new Set([r.puzzle.hints[0]?.id, ...r.hints.map((h) => h.id)]);
-          const auto = H.active(r) ? r.puzzle.hints.slice(r.wrong).find((h) => !seen.has(h.id)) :
-            r.puzzle.hints[r.wrong];
-          if (r.wrong < 3 && auto) r.hints.push({...auto, automatic: true});
-          else finish(s, r, time);
+          const auto = r.puzzle.hints.slice(1).find((h) => !seen.has(h.id));
+          if (r.wrong < 3) {
+            if (auto) {
+              r.hints.push({...auto, automatic: true});
+              r.feedback = "Yanlış futbolcu; yeni bilgi açıldı.";
+            } else {
+              r.feedback = "Yanlış futbolcu. Açılacak başka ipucu kalmadı.";
+            }
+          } else {
+            r.feedback = "Yanlış futbolcu; üç tahmin hakkın doldu.";
+            finish(s, r, time);
+          }
         }
       } else if (input.action === "move" && r.mode !== "mystery") {
         if (r.path.length >= r.maxMoves) fail("failed-precondition", "Hamle sınırı doldu. Geri al veya bitir.");
@@ -410,7 +438,11 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
             r.endAt = Math.min(r.endAt + 5000, time + 75000, r.hardEndAt);
             const next = nextSprint(r, c, policy, String(r.chains));
             if (!next) {
-              finish(s, r, time); s.sessions[r.id] = r; return;
+              finish(s, r, time);
+              r.actions[input.requestId] = fingerprint;
+              r.revision++;
+              s.sessions[r.id] = r;
+              return;
             }
             setupChain(r, next, c); r.feedback = "Zincir tamamlandı · +5 saniye";
           }
@@ -464,12 +496,21 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     return {session: view(e.mysteryChain.sessions[input.sessionId], now()), coins: wallet.balances.coins,
       inventory: boosts.map((id) => ({id, quantity: wallet.inventory[id]?.quantity || 0}))};
   }
+  function searchRank(p, q) {
+    const name = norm(p.name);
+    if (name === q || (p.aliases || []).some((a) => norm(a) === q)) return 0;
+    const words = name.split(" ");
+    if (words.includes(q)) return 1;
+    if (name.startsWith(q) || words.some((w) => w.startsWith(q)) ||
+      (p.search || "").split(" ").some((w) => w.startsWith(q))) return 2;
+    return 3;
+  }
   async function search(uid, input) {
     check(input); const q = norm(input.query).slice(0, 80);
     if (q.length < 2 && !input.playerId) return {results: []};
     if (input.mode === "mystery") {
       return {results: [...players.values()].filter((p) => q.split(" ").every((t) => p.search.includes(t)))
-          .sort((a, b) => Number(norm(b.name) === q) - Number(norm(a.name) === q) || a.rank - b.rank)
+          .sort((a, b) => searchRank(a, q) - searchRank(b, q) || a.rank - b.rank)
           .slice(0, 30).map(playerView)};
     }
     const r = runOf((await read(uid)).sessions[input.sessionId]);
@@ -480,7 +521,8 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     return {results: (graph.byClub.get(current) || []).filter((id) => !r.path.some((x) => x.playerId === id))
         .map((id) => c.graph.find((p) => p.id === id).player)
         .filter((p) => q.split(" ").every((t) => p.search.includes(t)))
-        .sort((a, b) => a.rank - b.rank).slice(0, 30).map(playerView)};
+        .sort((a, b) => searchRank(a, q) - searchRank(b, q) || a.rank - b.rank)
+        .slice(0, 30).map(playerView)};
   }
   async function prepareHint(uid, placement, context) {
     const r = runOf((await read(uid)).sessions[context?.sessionId]);

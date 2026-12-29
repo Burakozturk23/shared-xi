@@ -20,6 +20,7 @@ def main():
                 pairs['-'.join(map(str,sorted([a,b])))]=[r[0] for r in rows]
                 for pid,name,country,position in rows:
                     aliases=[r[0] for r in c.execute('SELECT alias FROM player_aliases WHERE player_id=?',(pid,))]
+                    country='Türkiye' if country=='Turkey' else country
                     players[str(pid)]=dict(name=name,country=country,position=position,aliases=aliases)
     result=dict(version=1,clubs=clubs,pairs=pairs,players=players)
     (ROOT/'functions/config/daily_catalog.json').write_text(json.dumps(result,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n')

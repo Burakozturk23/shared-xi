@@ -58,13 +58,42 @@ class LeaderboardGateway {
     return LeaderboardService.fetchOwnEntry(scope, id, date: date);
   }
 
+  Future<LeaderboardSnapshot> fetch(
+    LeaderboardScope scope,
+    DateTime date, {
+    bool forceRefresh = false,
+  }) {
+    if (runtimeType != LeaderboardGateway) {
+      return watch(scope, date).first;
+    }
+    return switch (scope) {
+      LeaderboardScope.daily => LeaderboardService.fetchDaily(
+        date: date,
+        limit: 100,
+        forceRefresh: forceRefresh,
+      ),
+      LeaderboardScope.weekly => LeaderboardService.fetchWeekly(
+        weekKey: LeaderboardPeriodKeys.isoWeek(date),
+        limit: 100,
+        forceRefresh: forceRefresh,
+      ),
+      LeaderboardScope.global => LeaderboardService.fetchGlobal(
+        limit: 100,
+        forceRefresh: forceRefresh,
+      ),
+    };
+  }
+
   Stream<LeaderboardSnapshot> watch(LeaderboardScope scope, DateTime date) =>
       switch (scope) {
         LeaderboardScope.daily => LeaderboardService.watchDaily(
           date: date,
           limit: 100,
         ),
-        LeaderboardScope.weekly => LeaderboardService.watchWeekly(limit: 100),
+        LeaderboardScope.weekly => LeaderboardService.watchWeekly(
+          weekKey: LeaderboardPeriodKeys.isoWeek(date),
+          limit: 100,
+        ),
         LeaderboardScope.global => LeaderboardService.watchGlobal(limit: 100),
       };
 }

@@ -11,6 +11,7 @@ const loadCatalog = () => loaded ||=
 const MODES = ["club_club", "club_country", "grid_classic", "grid_random", "grid_reverse",
   "random_five", "cinko", "loto", "club_manager", "letter_duel", "player_auction"];
 const RULE = "PVP_RULES_V1";
+const READY_TIMEOUT_MS = 30000;
 const terminal = (r) => ["finished", "cancelled", "forfeit", "expired"].includes(r.status);
 const fail = (code, message) => {
   throw new RewardError(code, message);
@@ -482,6 +483,10 @@ function revealRounds(r, time) {
 }
 function advance(r, time) {
   if (terminal(r)) return;
+  if (r.status === "ready" && r.playKind === "ranked" &&
+      time >= (r.readyAt || r.createdAt) + READY_TIMEOUT_MS) {
+    finish(r, "cancelled", "Hazır olma süresi doldu; eşleşme iptal edildi.", time, null); return;
+  }
   if (["waiting", "ready"].includes(r.status) && time >= r.createdAt + 300000) {
     finish(r, "expired", "Odanın bekleme süresi doldu.", time, null); return;
   }
@@ -1047,11 +1052,73 @@ const LETTER_PICK_MS = 8000;
 const LETTER_GUESS_MS = 15000;
 const LETTER_REVEAL_MS = 2500;
 const LETTER_WRONG_THROTTLE_MS = 600;
+const RESERVE_CLUB_RE = /\b(B|II|U\d{2})\b|Atl[eè]tic$|Castilla|Primavera|Reserves?\b|Juvenil|Jong /i;
+function primaryClubOf(c, p) {
+  if (!p) return null;
+  if (p.primaryClubId && c.clubs?.[p.primaryClubId]) return c.clubs[p.primaryClubId];
+  const ids = [...(p.clubs || [])].filter((cid) => c.clubs?.[cid]);
+  if (!ids.length) return null;
+  const senior = ids.filter((cid) => c.clubs[cid].selectable !== false &&
+    !c.clubs[cid].reserve && !RESERVE_CLUB_RE.test(c.clubs[cid].name || ""));
+  const pool = senior.length ? senior : ids;
+  const bestId = pool.sort((a, b) => (c.clubs[b].fame || 0) - (c.clubs[a].fame || 0) || a.localeCompare(b))[0];
+  return bestId ? c.clubs[bestId] : null;
+}
+const SURNAME_PARTICLES = new Set([
+  "de", "van", "von", "di", "da", "del", "della", "el", "al", "ben", "bin", "ter", "ten", "la", "le", "lo", "st", "san",
+]);
 const letterIndexes = new WeakMap();
 function letterInitials(fullName) {
   const words = String(fullName || "").trim().split(/\s+/).map(norm).filter((w) => w && /^[a-z]/.test(w));
   if (words.length < 2) return null;
   return [words[0][0].toUpperCase(), words[words.length - 1][0].toUpperCase()];
+}
+/**
+ * Returns all accepted unordered initial-pair keys for a full name.
+ * - First + last word (always for 2+ word names).
+ * - Hyphenated surnames (e.g. En-Nesyri, Oxlade-Chamberlain): also accepts the
+ *   letter after the last hyphen.
+ * - Surname particles (de, van, di, el, ben, ter, etc. in 3+ word names): also
+ *   accepts the particle's first letter as the surname initial.
+ */
+function letterInitialPairs(fullName) {
+  const tokens = String(fullName || "").trim().split(/\s+/).filter((t) => /^[a-z]/.test(norm(t)));
+  const out = new Set();
+  if (tokens.length < 2) return out;
+  const first = norm(tokens[0])[0].toUpperCase();
+  const rawLast = tokens[tokens.length - 1];
+  const last = norm(rawLast)[0].toUpperCase();
+  out.add(letterPairKey(first, last));
+  if (rawLast.includes("-")) {
+    const parts = rawLast.split("-").map(norm).filter((w) => w && /^[a-z]/.test(w));
+    if (parts.length >= 2) out.add(letterPairKey(first, parts[parts.length - 1][0].toUpperCase()));
+  }
+  if (tokens.length >= 3) {
+    let particleStart = -1;
+    for (let k = tokens.length - 2; k >= 1; k--) {
+      if (SURNAME_PARTICLES.has(norm(tokens[k]))) particleStart = k;
+      else break;
+    }
+    if (particleStart >= 1) {
+      out.add(letterPairKey(first, norm(tokens[particleStart])[0].toUpperCase()));
+    }
+  }
+  return out;
+}
+/**
+ * Returns accepted initial-pair keys for a catalog player.
+ * Single-word canonical names (e.g. Alisson, Rodri, Neymar, Casemiro) fall back
+ * to their verified 2+ word aliases.
+ */
+function letterPlayerPairs(p) {
+  if (!p) return new Set();
+  const primary = letterInitialPairs(p.name);
+  if (primary.size > 0) return primary;
+  const out = new Set();
+  for (const alias of p.aliases || []) {
+    for (const k of letterInitialPairs(alias)) out.add(k);
+  }
+  return out;
 }
 const letterPairKey = (a, b) => a < b ? a + b : b + a;
 function letterIndex(c) {
@@ -1125,9 +1192,7 @@ function letterCandidates(c, a, b, usedMap = {}) {
 function letterPlayerCard(c, id) {
   const p = c.players[String(id)];
   if (!p) return null;
-  const bestClubId = [...(p.clubs || [])].filter((cid) => c.clubs?.[cid])
-      .sort((a, b) => (c.clubs[b].rank || 0) - (c.clubs[a].rank || 0) || a.localeCompare(b))[0];
-  const club = bestClubId ? c.clubs[bestClubId] : null;
+  const club = primaryClubOf(c, p);
   return {
     ...player(c, id),
     ...(club ? {club: {id: club.id, name: club.name, badgeKey: club.badgeKey || ""}} : {}),
@@ -1243,11 +1308,11 @@ function letterMove(c, r, uid, input, time) {
     st.lastMoveAt = time;
     const hL = cur.picks[r.host].letter;
     const gL = cur.picks[r.guest].letter;
-    const init = letterInitials(p.name);
-    const correct = Boolean(init && letterPairKey(init[0], init[1]) === letterPairKey(hL, gL));
+    const pairs = letterPlayerPairs(p);
+    const correct = pairs.has(letterPairKey(hL, gL));
     if (!correct) {
       st.wrong = (st.wrong || 0) + 1;
-      return {accepted: true, correct: false, round: i, singleName: !init};
+      return {accepted: true, correct: false, round: i, singleName: pairs.size === 0};
     }
     const elapsedMs = Math.max(0, time - cur.guessStartsAt);
     r.used[id] = {uid, round: i, playerId: id, at: time, elapsedMs};
@@ -1286,11 +1351,13 @@ function auctionCandidates(c) {
   const elite = []; const strong = []; const mid = []; const fallback = [];
   for (const p of Object.values(c.players)) {
     if (p.shadow) continue;
-    if (!(p.clubs || []).some((cid) => c.clubs?.[cid])) continue;
-    if (p.rating >= 85 && p.rank <= 3000) elite.push(p.id);
-    else if (p.rating >= 78 && p.rating < 85 && p.rank <= 3500) strong.push(p.id);
-    else if (p.rating >= 68 && p.rating < 78 && p.rank <= 4500) mid.push(p.id);
-    if (p.rank <= 6000 && p.rating >= 65) fallback.push(p.id);
+    if (!primaryClubOf(c, p)) continue;
+    const val = Math.round(p.auctionValue ?? p.rating);
+    const peakM = p.peakM || 0;
+    if (val >= 85 && (p.rank <= 3000 || peakM >= 50)) elite.push(p.id);
+    else if (val >= 78 && val < 85 && (p.rank <= 3500 || peakM >= 35)) strong.push(p.id);
+    else if (val >= 68 && val < 78 && (p.rank <= 4500 || peakM >= 20)) mid.push(p.id);
+    if ((p.rank <= 6000 || peakM >= 20) && val >= 65) fallback.push(p.id);
   }
   buckets = {elite, strong, mid, fallback};
   auctionPoolCache.set(c, buckets);
@@ -1299,13 +1366,11 @@ function auctionCandidates(c) {
 function auctionCardMeta(c, id) {
   const p = c.players[String(id)];
   if (!p) return null;
-  const bestClubId = [...(p.clubs || [])].filter((cid) => c.clubs?.[cid])
-      .sort((a, b) => (c.clubs[b].rank || 0) - (c.clubs[a].rank || 0) || a.localeCompare(b))[0];
-  const club = bestClubId ? c.clubs[bestClubId] : null;
+  const club = primaryClubOf(c, p);
   return {
     ...player(c, id),
     ...(club ? {club: {id: club.id, name: club.name, badgeKey: club.badgeKey || ""}} : {}),
-    value: Math.round(p.rating),
+    value: Math.round(p.auctionValue ?? p.rating),
   };
 }
 function auctionPool(c, seed) {
@@ -1365,6 +1430,8 @@ function auctionCanPass(r, uid) {
   const a = r.auction;
   if (!a || a.phase !== "bid") return false;
   if (a.passed?.[uid] || auctionRemainingSlots(r, uid) <= 0 || a.highBidder === uid) return false;
+  const minBid = Math.max(1, (a.highBid || 0) + 1);
+  if (minBid > auctionMaxBid(r, uid)) return true;
   return !auctionMustBid(r, uid);
 }
 function auctionTieBreak(r) {
@@ -1506,7 +1573,7 @@ function auctionMove(c, r, uid, input, time) {
   }
   if (input.action === "pass") {
     if (a.highBidder === uid) fail("failed-precondition", "En yüksek teklif sendeyken pas geçemezsin.");
-    if (auctionMustBid(r, uid)) {
+    if (!auctionCanPass(r, uid)) {
       fail("failed-precondition", "Kadronu tamamlamak için bu tur pas geçemezsin; en az 1 teklif ver.");
     }
     a.passed[uid] = true;
@@ -1663,6 +1730,8 @@ function view(c, r, uid, time) {
     host: r.host, guest: r.guest || null, names: r.names, cosmetics: r.cosmetics || {}, myUid: uid, serverNow: time,
     ...r.lastEmote ? {lastEmote: r.lastEmote} : {},
     ready: r.ready, choices: r.status === "ready" || done ? r.choices : {}, scores: r.scores,
+    ...(r.status === "ready" && r.playKind === "ranked" ?
+      {readyDeadline: (r.readyAt || r.createdAt) + READY_TIMEOUT_MS} : {}),
     startsAt: r.startsAt || null, endsAt: r.endsAt || null, turnUid: r.turnUid || null,
     turnDeadline: r.turnDeadline || null, owners: namedOwners(c, r.owners),
     used: r.mode === "grid_random" || r.fiveRules === 3 ? {} : r.used, otherLastSeen: r.presence[other] || null,
@@ -1771,8 +1840,8 @@ function view(c, r, uid, time) {
         Math.max(1, (a.highBid || 0) + 1);
       const canBid = !done && !inCountdown && a.phase === "bid" && !a.passed[uid] && a.highBidder !== uid &&
         minBid > 0 && minBid <= maxBid;
-      const mustBid = !done && !inCountdown && a.phase === "bid" && auctionMustBid(r, uid);
       const canPass = !done && !inCountdown && a.phase === "bid" && auctionCanPass(r, uid);
+      const mustBid = !done && !inCountdown && a.phase === "bid" && auctionMustBid(r, uid) && canBid;
       Object.assign(v, {
         auctionRules: 1,
         phase: inCountdown ? "countdown" : done ? "finished" : a.phase,
@@ -2003,7 +2072,7 @@ function view(c, r, uid, time) {
   }
   return v;
 }
-module.exports = {MODES, RULE, terminal, fail, hash, norm, list, shuffle, matches, player,
+module.exports = {MODES, RULE, READY_TIMEOUT_MS, terminal, fail, hash, norm, list, shuffle, matches, player,
   PENALTY, MIN_GAP_MS, FIVE_POINTS, FIVE_ROUNDS, FIVE_ANSWER_MS, FIVE_REVEAL_MS, GRID_RARE_BONUS,
   LOTO_LINE_BONUS, LOTO_CALLS, LOTO_CALL_MS, LOTO_REVEAL_MS, gridTieBreak,
   PAIR_MIN_ANSWERS, POPULAR_RANK, raceTieBreak, pairOptions, autoChoice, acceptedFor,
@@ -2011,9 +2080,10 @@ module.exports = {MODES, RULE, terminal, fail, hash, norm, list, shuffle, matche
   draftPool, legalPicks, formationOf, chemistry, managerPlay, DRAFT_BASE, DRAFT_PER_POWER,
   LETTER_WIN_SCORE, LETTER_MAX_ROUNDS, LETTER_BOARD_SIZE, LETTER_MIN_POPULAR, LETTER_PREGEN_POPULAR,
   LETTER_PICK_MS, LETTER_GUESS_MS, LETTER_REVEAL_MS, LETTER_WRONG_THROTTLE_MS,
-  letterInitials, letterPairKey, letterIndex, letterBoards, letterCandidates, letterPlayerCard, letterTieBreak,
+  letterInitials, letterInitialPairs, letterPlayerPairs, letterPairKey, letterIndex, letterBoards, letterCandidates,
+  letterPlayerCard, letterTieBreak, primaryClubOf,
   AUCTION_BUDGET, AUCTION_SQUAD_SIZE, AUCTION_DECK_SIZE, AUCTION_OPEN_MS, AUCTION_MIN_EXTENSION_MS, AUCTION_SOLD_MS,
-  auctionPool, auctionMaxBid, auctionMustBid, auctionCanPass, auctionTieBreak,
+  auctionCandidates, auctionCardMeta, auctionPool, auctionMaxBid, auctionMustBid, auctionCanPass, auctionTieBreak,
   puzzle, hydrate, start, finish, seriesClose, advance, move, view, validateXi, power, simulate,
   // For the ranked fallback bot (pvp_bot.js).
   answersOf, cinkoOpen, crossing, ANCHORS};

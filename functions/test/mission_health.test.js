@@ -63,6 +63,15 @@ test("service outage replaces an unfinished ranked slot with solo without changi
 });
 test("disabled mission rollout does not run the scheduled network probes", async () => {
   const h = harness({runtimeConfig: {missionsV3: {enabled: false, readyModes: {online: true}}}});
-  await h.context.exports.refreshMissionServiceHealth();
+  assert.equal(h.context.exports.refreshMissionServiceHealth, undefined);
+  const refresh = require("node:vm").runInContext("lbRefreshMissionServiceHealth", h.context);
+  await refresh(h.db, time);
   assert.equal(h.read("runtimeConfig/missionsV3/serviceHealth"), null);
+});
+test("hourly health throttle skips probes when a fresh check exists", async () => {
+  const h = harness({runtimeConfig: {missionsV3: {enabled: true, readyModes: {online: true},
+    serviceHealth: {version: 1, checkedAt: time - 10 * 60 * 1000, endpoints: {}}}}});
+  const refresh = require("node:vm").runInContext("lbRefreshMissionServiceHealth", h.context);
+  await refresh(h.db, time);
+  assert.equal(h.read("runtimeConfig/missionsV3/serviceHealth/checkedAt"), time - 10 * 60 * 1000);
 });

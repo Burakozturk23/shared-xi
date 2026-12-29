@@ -78,10 +78,38 @@ def fix_database(database, manifest_path):
     return result
 
 
+def normalize_countries(countries):
+    """Fix comma-split Korea labels while preserving order and deduplicating."""
+    out = []
+    i = 0
+    while i < len(countries):
+        cur = str(countries[i]).strip()
+        nxt = str(countries[i + 1]).strip() if i + 1 < len(countries) else ''
+        if cur == 'Korea' and nxt == 'South':
+            label = 'South Korea'
+            i += 2
+        elif cur == 'Korea' and nxt == 'North':
+            label = 'North Korea'
+            i += 2
+        elif cur in ('Korea, South', 'Korea'):
+            label = 'South Korea'
+            i += 1
+        elif cur == 'Korea, North':
+            label = 'North Korea'
+            i += 1
+        else:
+            label = cur
+            i += 1
+        if label and label not in out:
+            out.append(label)
+    return out
+
+
 def fix_squad_catalog(path, database=ROOT / 'assets/runtime/linkball_game_data_v4.sqlite'):
     catalog = json.loads(Path(path).read_text(encoding='utf-8'))
     for player in catalog['players']:
         player['clubIds'] = [c for c in player['clubIds'] if c not in PLACEHOLDER_CLUBS]
+        player['countries'] = normalize_countries(player.get('countries') or [])
     # Club names let the game say which club a link runs through and which
     # club has already credited its maximum.
     used = sorted({c for p in catalog['players'] for c in p['clubIds']})

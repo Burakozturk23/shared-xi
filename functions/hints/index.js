@@ -8,7 +8,7 @@ const parts = [require("./career_transfer").CATALOG, require("./mystery_chain").
 const MENUS = Object.freeze(Object.assign({}, ...parts));
 const EXAMPLES = {milliyet: "Ör. Transfer Dedektifi'nde futbolcunun ülkesi.",
   mevki: "Ör. Grid'de bir adayın mevkisi.", kulup: "Ör. Gizemli Futbolcu'da bir başka kulübü.",
-  donem: "Ör. Hikâyelerde görevin kendi ipucu.", harf: "Ör. Lingo'da bir harfin yeri.",
+  donem: "Ör. Higher or Lower'da gizli değer aralığı.", harf: "Ör. Lingo'da bir harfin yeri.",
   ele: "Ör. Günün Sorusu'nda bir yanlış şık.", isim: "Ör. Transfer Dedektifi'nde ilk harf.",
   baglanti: "Ör. Kariyer Zinciri'nde köprü futbolcusu.", aday: "Ör. Kadro Mücadelesi'nde tek aday."};
 

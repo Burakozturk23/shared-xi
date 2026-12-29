@@ -11,6 +11,18 @@ Future<void> Function(String text) shareResultText = (text) async {
   await SharePlus.instance.share(ShareParams(text: text));
 };
 
+/// Opens the system share sheet for a PNG image. Tests swap it to observe calls.
+Future<void> Function(Uint8List bytes, {String filename}) shareResultPng =
+    (bytes, {String filename = 'linkball-result.png'}) async {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(bytes, mimeType: 'image/png', name: filename),
+          ],
+        ),
+      );
+    };
+
 /// Günün Futbolcusu without the answer: one row per guess, one cell per
 /// compared trait (🟩 same, ⬛ different, ⬆️/⬇️ the target is higher/lower).
 String dailyFootballerShare(DailyFootballerRound round) {
@@ -37,7 +49,7 @@ String dailyQuestionShare(Map<String, dynamic> data) {
   final question = Map<String, dynamic>.from(data['question'] as Map? ?? {});
   final result = Map<String, dynamic>.from(data['result'] as Map? ?? {});
   final correct = result['correct'] == true;
-  final streak = (data['streak'] as num? ?? 0).toInt();
+  final streak = ((data['playStreak'] ?? data['streak']) as num? ?? 0).toInt();
   return 'Linkball · Günün Sorusu\n${question['day'] ?? ''}\n'
       '${correct ? '✅ Doğru' : '❌ Yanlış'}${streak > 0 ? ' · $streak günlük seri' : ''}'
       '${result['assisted'] == true ? '\n🧩 Yardımlı' : ''}';

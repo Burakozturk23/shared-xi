@@ -197,13 +197,14 @@ for r in rows:
 pack=dict(version=1,chapters=chapters,scenarios=rows)
 assert len(rows)==24
 def public(full):
- """App asset without answers, explanations or endings (9 endings name the
- answer): the server checks the answer and returns them afterwards."""
+ """App asset without answers, explanations, endings or paid strong hints:
+ the server checks the answer and returns them afterwards."""
  out=json.loads(json.dumps(full))
  for s in out['scenarios']:
   for r in s['routes']:
    r.pop('ending'); t=r['task']
-   t['requiredCount']=len(t.pop('answerKeys')); t.pop('explanation'); t['serverValidated']=True
+   t['requiredCount']=len(t.pop('answerKeys')); t.pop('explanation')
+   t.pop('strongHint', None); t['serverValidated']=True
  return out
 for target,data in [('functions/config/what_if_catalog.json',pack),('assets/data/what_if_v2.json',public(pack))]:
  (ROOT/target).write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

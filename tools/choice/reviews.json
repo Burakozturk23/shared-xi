@@ -118,5 +118,36 @@
   }
  },
  "candidates": {},
- "formats": {}
+ "formats": {
+  "position_rivalry_64:16": {
+   "databaseSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
+   "approved": true,
+   "note": "Tüm adaylar V4 veritabanında doğrulandı; sezon iddiası içermeyen rol eşleşmesi."
+  },
+  "position_rivalry_64:32": {
+   "databaseSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
+   "approved": true,
+   "note": "Tüm adaylar V4 veritabanında doğrulandı; sezon iddiası içermeyen rol eşleşmesi."
+  },
+  "position_rivalry_64:64": {
+   "databaseSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
+   "approved": true,
+   "note": "Tüm adaylar V4 veritabanında doğrulandı; sezon iddiası içermeyen rol eşleşmesi."
+  },
+  "position_rivalry_64:128": {
+   "databaseSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
+   "approved": true,
+   "note": "Tüm adaylar V4 veritabanında doğrulandı; sezon iddiası içermeyen rol eşleşmesi."
+  },
+  "era_clash_64:16": {
+   "databaseSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
+   "approved": true,
+   "note": "Tüm adaylar V4 veritabanında doğrulandı; sezon iddiası içermeyen dönem eşleşmesi."
+  },
+  "era_clash_64:32": {
+   "databaseSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
+   "approved": true,
+   "note": "Tüm adaylar V4 veritabanında doğrulandı; sezon iddiası içermeyen dönem eşleşmesi."
+  }
+ }
 }

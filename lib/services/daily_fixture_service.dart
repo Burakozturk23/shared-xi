@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 
+import 'auth_service.dart';
 import 'daily_challenge_service.dart';
 
 /// RTDB: daily_fixtures/{yyyy-MM-dd}
@@ -74,6 +75,9 @@ class DailyFixtureService {
   static Future<DailyFixtureDay?> fetchDay(DateTime date) async {
     final key = DailyChallengeService.dateKeyFor(date);
     try {
+      if (AuthService.currentUser == null) {
+        await AuthService.ensureGuestSignedIn();
+      }
       final snap = await _db.ref('daily_fixtures/$key').get();
       if (!snap.exists || snap.value is! Map) return null;
 

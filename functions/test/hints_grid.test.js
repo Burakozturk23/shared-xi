@@ -4,6 +4,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
 const G = require("../grid_support");
+const {countryListTr} = require("../support_helpers");
 let seq = 51000;
 const id = () => (++seq).toString(16).padStart(32, "0");
 const root = "economyState/alice/gridSupport";
@@ -50,7 +51,7 @@ test("classic: each item describes one valid candidate of the selected cell", as
   const answers = G.answers(raw(h, r), cell).map((x) => G.catalog.players[x]);
   for (const item of offered) r = await hint(h, r, item, cell);
   if (offered.includes("milliyet")) {
-    assert.ok(answers.some((p) => result(r, "milliyet").includes(p.countries.join(" / "))));
+    assert.ok(answers.some((p) => result(r, "milliyet").includes(countryListTr(p.countries))));
   }
   if (offered.includes("mevki")) assert.ok(/Kaleci|Defans|Orta saha|Forvet/.test(result(r, "mevki")));
   assert.ok(answers.some((p) => p.clubs.some((c) => result(r, "baska_kulup").includes(G.catalog.clubs[c].name))));
@@ -130,4 +131,41 @@ test("v1 policy keeps today's supports", async () => {
   const r = await start(h, "solo_grid_classic");
   assert.equal(r.hintMenu, null);
   assert.equal(r.support.version, 1);
+});
+
+test("Grid v2 hints emit Turkish country names and Turkish first letter (İngiltere -> İ)", () => {
+  const makeHg = (commonList) => require("../hints/grid").make({
+    catalog: {
+      players: {
+        p1: {id: "p1", name: "Harry Kane", rank: 10, countries: ["England"], position: "ATT", clubs: ["1"]},
+        p2: {id: "p2", name: "Jude Bellingham", rank: 11, countries: ["England"], position: "MID", clubs: ["1"]},
+        p3: {id: "p3", name: "Bukayo Saka", rank: 12, countries: ["England"], position: "ATT", clubs: ["1"]},
+        p4: {id: "p4", name: "Pedri", rank: 13, countries: ["Spain"], position: "MID", clubs: ["2"]},
+      },
+      clubs: {
+        1: {name: "Tottenham", league: "Premier League", rank: 1},
+        2: {name: "Barcelona", league: "LaLiga", rank: 2},
+      },
+      criteria: {
+        "country:england": {id: "country:england", type: "country", value: "england", label: "England"},
+        "country:spain": {id: "country:spain", type: "country", value: "spain", label: "Spain"},
+      },
+    },
+    kind: (r) => r.kind,
+    answers: () => ["p1"],
+    common: () => commonList,
+    axisIds: () => ["p1", "p2", "p4"],
+    matches: (p, id) => (id === "country:spain" ? p.countries.includes("Spain") : p.countries.includes("England")),
+    targetKey: () => "t",
+  });
+  const eng = {id: "country:england", type: "country", value: "england", label: "England"};
+  const club = {id: "club:1", type: "club", value: "1", label: "Tottenham"};
+  const hgEng = makeHg([eng]);
+  const mil = hgEng.reveal({kind: "classic", rows: {0: "club:1"}, cols: {0: "club:2"}}, "milliyet", {target: 0});
+  assert.equal(mil.text, "Seçtiğin kutu için bir adayın milliyeti: İngiltere");
+  const letter = hgEng.reveal({kind: "reverse"}, "kriter_harf", {target: 0});
+  assert.equal(letter.text, "Ortak kriterlerden birinin ilk harfi: İ");
+  const hgClub = makeHg([club]);
+  const near = hgClub.reveal({kind: "reverse"}, "yanlis_kriter", {target: 0});
+  assert.equal(near.text, "Bu eksenin ortak kriteri değil: İngiltere");
 });

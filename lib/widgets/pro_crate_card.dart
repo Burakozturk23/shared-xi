@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../app/app_feedback.dart';
 import '../app/game_audio.dart';
+import '../models/hint_menu.dart';
+import '../models/meta_boost_models.dart';
 import '../models/pro_crate.dart';
 import '../models/progression_models.dart';
 import '../models/store_models.dart';
@@ -59,8 +61,13 @@ String crateOddsText(DrawOdds odds, int tier) {
 /// "Ayın Pro Kasası": contents, odds, the open button and what came out.
 /// Hidden while the feature is off or the status cannot be read.
 class ProCrateCard extends StatefulWidget {
-  const ProCrateCard({super.key, this.gateway = const ProGateway()});
+  const ProCrateCard({
+    super.key,
+    this.gateway = const ProGateway(),
+    this.refreshVersion = 0,
+  });
   final ProGateway gateway;
+  final int refreshVersion;
   @override
   State<ProCrateCard> createState() => _ProCrateCardState();
 }
@@ -68,6 +75,20 @@ class ProCrateCard extends StatefulWidget {
 class _ProCrateCardState extends State<ProCrateCard> {
   ProCrateStatus? _status;
   bool _busy = false, _equipped = false;
+
+  String _supportLabel(String itemId) {
+    if (itemId.startsWith('hint_')) {
+      return hintTypeTitles[itemId.substring(5)] ?? itemId;
+    }
+    return supportNames[itemId]?.$1 ?? itemId;
+  }
+
+  String _metaBoostLabel(String boostId) {
+    for (final def in defaultMetaBoostCatalog) {
+      if (def.id == boostId) return def.title;
+    }
+    return boostId;
+  }
 
   @override
   void initState() {
@@ -78,7 +99,10 @@ class _ProCrateCardState extends State<ProCrateCard> {
   @override
   void didUpdateWidget(ProCrateCard old) {
     super.didUpdateWidget(old);
-    if (old.gateway != widget.gateway) _load();
+    if (old.gateway != widget.gateway ||
+        old.refreshVersion != widget.refreshVersion) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -178,7 +202,24 @@ class _ProCrateCardState extends State<ProCrateCard> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${e.value} ${supportNames[e.key]?.$1 ?? e.key}',
+                      '${e.value} ${_supportLabel(e.key)}',
+                      style: text.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        for (final e in s.metaBoosts.entries)
+          if (e.value > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Icon(Icons.bolt_rounded, size: 18, color: PitchColors.of(ctx).accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${e.value} ${_metaBoostLabel(e.key)}',
                       style: text.bodyMedium,
                     ),
                   ),
@@ -193,13 +234,21 @@ class _ProCrateCardState extends State<ProCrateCard> {
             textAlign: TextAlign.center,
           ),
         ],
+        if (s.metaBoostOverflowCoins > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Takviye stoğu dolu olduğu için +${s.metaBoostOverflowCoins} Link Coin eklendi.',
+            style: text.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }
 
   Widget _chip(BuildContext ctx, String itemId, int count) {
     final gold = hubAmber(ctx);
-    final name = supportNames[itemId]?.$1 ?? itemId;
+    final name = _supportLabel(itemId);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -211,6 +260,27 @@ class _ProCrateCardState extends State<ProCrateCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(storeBoostIcon(itemId), size: 16, color: gold),
+          const SizedBox(width: 6),
+          Text('$count $name', style: Theme.of(ctx).textTheme.labelMedium),
+        ],
+      ),
+    );
+  }
+
+  Widget _metaBoostChip(BuildContext ctx, String boostId, int count) {
+    final p = PitchColors.of(ctx);
+    final name = _metaBoostLabel(boostId);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: p.tint,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: p.accent.withValues(alpha: .42)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.bolt_rounded, size: 16, color: p.accent),
           const SizedBox(width: 6),
           Text('$count $name', style: Theme.of(ctx).textTheme.labelMedium),
         ],
@@ -330,7 +400,9 @@ class _ProCrateCardState extends State<ProCrateCard> {
                 runSpacing: 6,
                 children: [
                   for (final e in s.contents.entries)
-                    _chip(context, e.key, e.value),
+                    if (e.value > 0) _chip(context, e.key, e.value),
+                  for (final e in s.metaBoostContents.entries)
+                    if (e.value > 0) _metaBoostChip(context, e.key, e.value),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -403,10 +475,14 @@ class _ProCrateCardState extends State<ProCrateCard> {
             ],
           ),
         ),
-        if (a.kind == 'avatar')
+        if (a.kind == 'avatar' || a.kind == 'kit')
           TextButton(
             onPressed: _busy || _equipped ? null : () => _equip(a.itemId),
-            child: Text(_equipped ? 'Kullanılıyor' : 'Kullan'),
+            child: Text(
+              _equipped
+                  ? 'Kullanılıyor'
+                  : (a.kind == 'kit' ? 'Giy' : 'Kullan'),
+            ),
           ),
       ],
     );

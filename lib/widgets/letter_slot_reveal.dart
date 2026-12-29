@@ -31,7 +31,7 @@ class LetterSlotReveal extends StatefulWidget {
 
   static const alphabet = [
     'A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'Ğ', 'H', 'I', 'İ', 'J', 'K', 'L',
-    'M', 'N', 'O', 'Ö', 'P', 'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'Y', 'Z',
+    'M', 'N', 'O', 'Ö', 'P', 'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'W', 'Y', 'Z',
   ];
   static const spin = Duration(milliseconds: 2600);
   static const rowHeight = 80.0;
@@ -84,16 +84,27 @@ class _LetterSlotRevealState extends State<LetterSlotReveal>
   DateTime _lastTick = DateTime.fromMillisecondsSinceEpoch(0);
   bool _started = false;
 
-  static const _letters = LetterSlotReveal.alphabet;
+  late final List<String> _letters;
   int get _n => _letters.length;
 
   @override
   void initState() {
     super.initState();
-    final i = _letters.indexOf(widget.letter.toUpperCase());
-    _target = i < 0 ? 0 : i;
+    final raw = widget.letter.trim();
+    final targetLetter = raw.isEmpty ? 'A' : raw;
+    var i = LetterSlotReveal.alphabet.indexOf(targetLetter);
+    if (i < 0) {
+      i = LetterSlotReveal.alphabet.indexOf(targetLetter.toUpperCase());
+    }
+    if (i < 0) {
+      _letters = [...LetterSlotReveal.alphabet, targetLetter.toUpperCase()];
+      _target = _letters.length - 1;
+    } else {
+      _letters = LetterSlotReveal.alphabet;
+      _target = i;
+    }
     // Three full turns and a different start each time, ending on the target.
-    final start = (_target + 7 + widget.letter.codeUnitAt(0) % 11) % _n;
+    final start = (_target + 7 + (targetLetter.codeUnitAt(0) % 11)) % _n;
     final end = (3 * _n + _target - start).toDouble() + start;
     _position = TweenSequence<double>([
       // Fast roll, slowing down, a quarter letter past the target...

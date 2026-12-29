@@ -27,7 +27,7 @@ class PitchPanel extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: radius,
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+            ? PitchColors.vipGlass.withValues(alpha: 0.84)
             : p.surface.withValues(alpha: 0.95),
         border: Border.all(color: borderColor, width: 1.05),
         boxShadow: [

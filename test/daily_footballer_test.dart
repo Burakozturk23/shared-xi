@@ -344,4 +344,74 @@ void main() {
     await pending;
     expect(store.value, saved);
   });
+  test('offline compare shows Turkish country names', () {
+    final norway = DailyFootballer(
+      id: 'n1',
+      name: 'Erling Haaland',
+      aliases: const [],
+      country: 'Norway',
+      clubId: 'c1',
+      club: 'Manchester City',
+      leagueId: 'epl',
+      league: 'Premier League',
+      position: 'F',
+      birthDate: DateTime.utc(2000, 7, 21),
+      shirtNumber: 9,
+    );
+    final france = DailyFootballer(
+      id: 'f1',
+      name: 'Kylian Mbappé',
+      aliases: const [],
+      country: 'France',
+      clubId: 'c2',
+      club: 'Real Madrid',
+      leagueId: 'll',
+      league: 'La Liga',
+      position: 'F',
+      birthDate: DateTime.utc(1998, 12, 20),
+      shirtNumber: 9,
+    );
+    final round = DailyFootballerRound(
+      dayKey: '2026-10-06',
+      catalogVersion: 'v1',
+      asOf: '2026-10-06',
+      target: norway,
+    );
+    expect(round.compare(france).first.value, 'Fransa');
+    expect(round.compare(norway).first.value, 'Norveç');
+  });
+  test('search ranks exact, word, and prefix matches ahead of substrings', () {
+    DailyFootballer p(String id, String name) => DailyFootballer(
+      id: id,
+      name: name,
+      aliases: const [],
+      country: 'England',
+      clubId: 'c1',
+      club: 'Club',
+      leagueId: 'l1',
+      league: 'League',
+      position: 'F',
+      birthDate: DateTime.utc(1998, 1, 1),
+      shirtNumber: 10,
+    );
+    final catalog = DailyFootballerCatalog(
+      version: 'rank-v1',
+      asOf: '2026-10-06',
+      players: [
+        for (var i = 0; i < 15; i++)
+          p('sub_$i', 'Aaron ${String.fromCharCode(65 + i)}derson'),
+        p('prefix', 'Sonny Boy'),
+        p('word', 'Heung-min Son'),
+        p('exact', 'Son'),
+      ],
+    );
+    final round = DailyFootballerRound(
+      dayKey: '2026-10-06',
+      catalogVersion: catalog.version,
+      asOf: catalog.asOf,
+      target: catalog.players.first,
+    );
+    final results = catalog.search('son', round).map((x) => x.id).toList();
+    expect(results.take(3).toList(), ['exact', 'word', 'prefix']);
+  });
 }

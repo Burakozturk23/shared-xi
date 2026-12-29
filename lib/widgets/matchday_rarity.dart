@@ -239,7 +239,7 @@ class MatchdayRarityCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: radius,
         color: dark
-            ? const Color(0xFF131F26).withValues(alpha: 0.86)
+            ? PitchColors.vipGlassSurface.withValues(alpha: 0.86)
             : p.surface.withValues(alpha: 0.95),
         border: Border.all(
           color: style.borderColor.withValues(alpha: borderAlpha),

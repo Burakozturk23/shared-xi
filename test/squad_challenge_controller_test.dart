@@ -277,4 +277,56 @@ void main() {
       }
     },
   );
+
+  test('eligiblePlayersFor prioritizes exact and word-prefix matches over cost', () {
+    final players = <int, SquadPlayer>{
+      for (var i = 1; i <= 85; i++)
+        i: SquadPlayer(
+          id: i,
+          name: 'Anderson $i',
+          position: 'Attack',
+          detailedPosition: 'Centre-Forward',
+          countries: const ['Brazil'],
+          clubs: const [],
+        ),
+      99: const SquadPlayer(
+        id: 99,
+        name: 'Heung-min Son',
+        position: 'Attack',
+        detailedPosition: 'Centre-Forward',
+        countries: ['South Korea'],
+        clubs: [],
+      ),
+    };
+    final costs = {
+      for (var i = 1; i <= 85; i++) i: 20,
+      99: 5,
+    };
+    final data = SquadCatalog(
+      version: 'search-v1',
+      players: players,
+      themes: {
+        't': SquadTheme(
+          id: 't',
+          name: 'T',
+          description: '',
+          category: '',
+          playerIds: players.keys.toList(),
+          costs: costs,
+          uniqueCountries: false,
+        ),
+      },
+      formations: catalog.formations,
+      continents: const {},
+    );
+    final c = BuildXiController(
+      catalog: data,
+      theme: data.themes['t']!,
+      formation: data.formations.values.first,
+    );
+    addTearDown(c.dispose);
+    final results = c.eligiblePlayersFor(9, 'Son');
+    expect(results.length, 80);
+    expect(results.first.name, 'Heung-min Son');
+  });
 }

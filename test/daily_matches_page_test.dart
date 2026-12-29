@@ -8,8 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_xi/screens/football_calendar_page.dart';
 import 'package:shared_xi/services/daily_matches_gateway.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
+import 'package:shared_xi/widgets/hint_panel.dart';
 import 'package:shared_xi/widgets/hub_ui.dart';
 import 'package:shared_xi/widgets/paid_hint_button.dart';
+import 'package:shared_xi/widgets/pitch_ui.dart';
 
 class FakeDailyGateway implements DailyMatchesGateway {
   bool empty = false, failed = false;
@@ -455,4 +457,121 @@ void main() {
     expect(FirebaseDailyMatchesGateway.supportRoute('play', {'boostId': 'boost_basic'}), isTrue);
     expect(FirebaseDailyMatchesGateway.supportRoute('play', {'action': 'guess'}), isFalse);
   });
+
+  testWidgets(
+    'Serimi koru stays enabled when bonus remaining is 0 and calls daily_streak',
+    (tester) async {
+      final gw = _RepairMatchGateway();
+      await open(tester, gw);
+      final action = find.widgetWithText(PitchAction, 'Reklam izle · Serimi koru');
+      expect(action, findsOneWidget);
+      expect(tester.widget<PitchAction>(action).onPressed, isNotNull);
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(gw.lastPlacement, 'daily_streak');
+    },
+  );
+
+  testWidgets(
+    'v2 match renders hint once without legacy PitchPanel and stays unlocked after error message',
+    (tester) async {
+      final gw = _V2HintMatchGateway();
+      await open(tester, gw);
+      await tester.ensureVisible(find.text('Mücadeleye başla'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mücadeleye başla'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('İpucu:'), findsNothing);
+      expect(find.text('Milliyet: Türkiye'), findsOneWidget);
+      // Trigger a failed action to populate _message; HintButton must stay enabled.
+      gw.failPlay = true;
+      await tester.enterText(find.byType(TextField), 'Yanlış');
+      await tester.ensureVisible(find.text('Cevabı kontrol et'));
+      await tester.tap(find.text('Cevabı kontrol et'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<HintButton>(find.byType(HintButton)).disabled,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('hint-button')))
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
+}
+
+class _RepairMatchGateway extends FakeDailyGateway {
+  @override
+  Future<Map<String, dynamic>> call(
+    String action, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    final result = await super.call(action, input);
+    if (action != 'status') return result;
+    return {
+      ...result,
+      'repairStreak': 5,
+      'bonus': {
+        'enabled': true,
+        'testingOnly': false,
+        'remaining': 0,
+        'pro': false,
+      },
+    };
+  }
+}
+
+class _V2HintMatchGateway extends FakeDailyGateway {
+  bool failPlay = false;
+  @override
+  Future<Map<String, dynamic>> call(
+    String action, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    if (action == 'play' && failPlay) {
+      throw StateError('Geçici doğrulama hatası');
+    }
+    final result = await super.call(action, input);
+    if (action == 'start') {
+      return {
+        'session': {
+          ...round,
+          'hint': 'Eski mükerrer metin',
+          'revision': 1,
+          'hintMenu': {
+            'version': 2,
+            'board': round['key'],
+            'items': [
+              {
+                'id': 'milliyet',
+                'label': 'Milliyet',
+                'type': 'milliyet',
+                'strong': false,
+                'price': 25,
+                'used': true,
+                'result': 'Türkiye',
+              },
+              {
+                'id': 'mevki',
+                'label': 'Mevki',
+                'type': 'mevki',
+                'strong': false,
+                'price': 25,
+                'used': false,
+                'result': null,
+              },
+            ],
+            'suggested': ['mevki', null],
+            'ads': {'allowed': true, 'remaining': 1, 'credits': {}},
+            'assisted': true,
+          },
+        },
+      };
+    }
+    return result;
+  }
 }

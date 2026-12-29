@@ -32,11 +32,10 @@ class StoryGlassPanel extends StatelessWidget {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final resolvedAccent = accent ?? p.accent;
-    final radius = BorderRadius.circular(borderRadius);
     final fill = dark
         ? (highlighted
-              ? const Color(0xFF12232D).withValues(alpha: 0.92)
-              : const Color(0xFF0E1A22).withValues(alpha: 0.88))
+              ? PitchColors.vipGlassHighlight.withValues(alpha: 0.92)
+              : PitchColors.vipGlass.withValues(alpha: 0.88))
         : (highlighted
               ? Color.alphaBlend(
                   resolvedAccent.withValues(alpha: 0.06),
@@ -51,90 +50,35 @@ class StoryGlassPanel extends StatelessWidget {
                     ? Colors.white.withValues(alpha: 0.10)
                     : p.border));
 
-    final content = Stack(
-      children: [
-        if (highlighted || accent != null)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(-0.85, -1.05),
-                    radius: 1.35,
-                    colors: [
-                      resolvedAccent.withValues(
-                        alpha: dark
-                            ? (highlighted ? 0.18 : 0.09)
-                            : (highlighted ? 0.10 : 0.05),
-                      ),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        if (showSpecular)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: 1.5,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.transparent,
-                      PitchColors.goldBright.withValues(
-                        alpha: dark ? (highlighted ? 0.68 : 0.38) : 0.34,
-                      ),
-                      resolvedAccent.withValues(
-                        alpha: dark ? (highlighted ? 0.78 : 0.48) : 0.40,
-                      ),
-                      Colors.transparent,
-                    ],
-                    stops: const [0.0, 0.28, 0.72, 1.0],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        Padding(padding: padding, child: child),
+    return MatchdayVipPanel(
+      padding: padding,
+      borderRadius: borderRadius,
+      accentColor: resolvedAccent,
+      highlighted: highlighted,
+      showSpecular: showSpecular,
+      fillColor: fill,
+      borderColor: borderColor,
+      borderWidth: highlighted ? 1.3 : 1.0,
+      showRadialGlow: highlighted || accent != null,
+      radialCenter: const Alignment(-0.85, -1.05),
+      radialRadius: 1.35,
+      radialAlpha: dark
+          ? (highlighted ? 0.18 : 0.09)
+          : (highlighted ? 0.10 : 0.05),
+      topHighlightColors: [
+        Colors.transparent,
+        PitchColors.goldBright.withValues(
+          alpha: dark ? (highlighted ? 0.68 : 0.38) : 0.34,
+        ),
+        resolvedAccent.withValues(
+          alpha: dark ? (highlighted ? 0.78 : 0.48) : 0.40,
+        ),
+        Colors.transparent,
       ],
-    );
-
-    return Container(
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: radius,
-        border: Border.all(
-          color: borderColor,
-          width: highlighted ? 1.3 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
-            blurRadius: dark ? 16 : 10,
-            offset: const Offset(0, 5),
-          ),
-          if (highlighted && dark)
-            BoxShadow(
-              color: resolvedAccent.withValues(alpha: 0.14),
-              blurRadius: 18,
-              offset: const Offset(0, 4),
-            ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Material(
-          type: MaterialType.transparency,
-          child: onTap != null
-              ? InkWell(onTap: onTap, borderRadius: radius, child: content)
-              : content,
-        ),
-      ),
+      topHighlightStops: const [0.0, 0.28, 0.72, 1.0],
+      glowShadow: highlighted,
+      onTap: onTap,
+      child: child,
     );
   }
 }
@@ -355,7 +299,7 @@ class StoryArchiveStats extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: dark
-                  ? const Color(0xFF0E1A22).withValues(alpha: 0.80)
+                  ? PitchColors.vipGlass.withValues(alpha: 0.80)
                   : p.raised,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
@@ -604,18 +548,18 @@ class StoryStageStepper extends StatelessWidget {
                   ? (dark
                         ? Color.alphaBlend(
                             doneTone.withValues(alpha: 0.16),
-                            const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                            PitchColors.vipGlass.withValues(alpha: 0.90),
                           )
                         : p.limeTint)
                   : active
                   ? (dark
                         ? Color.alphaBlend(
                             activeTone.withValues(alpha: 0.18),
-                            const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                            PitchColors.vipGlass.withValues(alpha: 0.92),
                           )
                         : activeTone.withValues(alpha: 0.12))
                   : (dark
-                        ? const Color(0xFF0E1A22).withValues(alpha: 0.68)
+                        ? PitchColors.vipGlass.withValues(alpha: 0.68)
                         : p.raised);
               return Container(
                 padding: const EdgeInsets.symmetric(

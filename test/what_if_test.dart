@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_xi/controllers/what_if_controller.dart';
 import 'package:shared_xi/models/what_if.dart';
@@ -338,4 +339,50 @@ void main() {
       expect(c.ending(s.route('real')), answer.ending);
     },
   );
+  test(
+    'What If preserves resource-exhausted cooldown and 0-energy messages and aligns guest sync text',
+    () async {
+      final app = whatIfAppPack();
+      final guest = WhatIfController(catalog: app, store: MemoryWhatIfStore());
+      addTearDown(guest.dispose);
+      await guest.initialize();
+      await guest.sync();
+      expect(guest.message, contains('Google hesabına bağlan'));
+      expect(guest.message, isNot(contains('Misafir oyunu cihazda saklanır')));
+      for (final msg in [
+        'Art arda yanlış denemeler: 30 sn sonra yeniden dene.',
+        'Bu oyun için 1 enerji gerekli.',
+      ]) {
+        final gw = _ThrowingWhatIfGateway(
+          FirebaseFunctionsException(code: 'resource-exhausted', message: msg),
+        );
+        final c = WhatIfController(
+          catalog: app,
+          store: MemoryWhatIfStore(),
+          gateway: gw,
+          userId: 'alice',
+        );
+        addTearDown(c.dispose);
+        await c.initialize();
+        final s = app.scenarios.first;
+        await c.selectRoute(s, 'real');
+        await c.choose(s, s.route('real').task.options.keys.first);
+        await c.submit(s);
+        expect(c.feedback, msg);
+      }
+    },
+  );
+}
+
+class _ThrowingWhatIfGateway extends FakeWhatIfGateway {
+  _ThrowingWhatIfGateway(this.error);
+  final FirebaseFunctionsException error;
+  @override
+  Future<Map<String, dynamic>> call(
+    String action, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    if (action == 'submit') throw error;
+    return super.call(action, input);
+  }
 }

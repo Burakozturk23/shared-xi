@@ -1,8 +1,11 @@
 "use strict";
 // İpucu v2 menus: Günün Sorusu, Günün Maçları, Günün Futbolcusu (spec §4.3). All three are daily runs (1 ad).
 // Günün Sorusu has three options: eliminating two would give the answer away, so only one is offered.
+const crypto = require("node:crypto");
 const matchCatalog = require("../config/daily_catalog.json");
+const {countryTr} = require("../countries_tr");
 const item = (id, label, type, why) => ({id, label, type, why});
+const NAME_SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
 const MENUS = {
   daily_question: [item("bir_yanlis", "Bir yanlışı ele", "ele", "Üç şıktan birini eler.")],
   daily_match: [item("milliyet", "Milliyet", "milliyet", "Bulunmamış bir ortak oyuncunun ülkesi."),
@@ -19,29 +22,52 @@ const age = (p, day) => {
 };
 const MATCH_POS = {Goalkeeper: "Kaleci", Defender: "Defans", Midfield: "Orta saha", Attack: "Hücum"};
 
+function pickEliminated(day, questionId, salt, answer) {
+  const wrong = [0, 1, 2].filter((i) => i !== answer);
+  const byte = crypto.createHash("sha256").update(`${day}:${questionId}:${salt || ""}`).digest()[0];
+  return wrong[byte & 1];
+}
+
+function extractSurname(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  while (parts.length > 1 && NAME_SUFFIXES.has(parts.at(-1).replace(/\./g, "").toLowerCase())) {
+    parts.pop();
+  }
+  return parts.length > 1 ? parts.at(-1) : null;
+}
+
+function surnameHint(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return null;
+  const surname = extractSurname(name);
+  if (!surname) {
+    return `Ortak bir oyuncunun adı ${[...parts[0]][0].toLocaleUpperCase("tr")} ile başlıyor`;
+  }
+  return `Ortak bir oyuncunun soyadı ${[...surname][0].toLocaleUpperCase("tr")} ile başlıyor`;
+}
+
 function make() {
   function question(r, ctx) {
     const q = ctx.q;
     if (!q || r.questionId !== q.id || ctx.answered || ctx.eliminated != null) return null;
-    const eliminated = (q.answer + 1) % 3;
+    const eliminated = pickEliminated(r.day || q.day, q.id, ctx.uid || r.id, q.answer);
     return {text: `Elenen şık: ${q.options[eliminated]}`, eliminated};
   }
   function match(r, id) {
     const pid = (r.answers || []).find((x) => !(r.found || []).includes(x)); const p = pid && matchCatalog.players[pid];
     if (!p || r.finished) return null;
-    if (id === "milliyet") return `Bulunmamış bir ortak oyuncunun ülkesi: ${p.country}`;
+    if (id === "milliyet") return `Bulunmamış bir ortak oyuncunun ülkesi: ${countryTr(p.country)}`;
     if (id === "mevki") return `Bulunmamış bir ortak oyuncunun mevkisi: ${MATCH_POS[p.position] || p.position}`;
-    const surname = p.name.split(" ").at(-1);
-    return `Ortak bir oyuncunun soyadı ${surname[0]} ile başlıyor`;
+    return surnameHint(p.name);
   }
   function footballer(r, id) {
     const t = r.target; if (!t || r.finished) return null;
-    if (id === "milliyet") return t.country && `Ülkesi: ${t.country}`;
+    if (id === "milliyet") return t.country && `Ülkesi: ${countryTr(t.country)}`;
     if (id === "lig") return t.league && `Ligi: ${t.league}`;
     if (id === "yas") return t.birthDate && `Yaşı: ${age(t, r.day)}`;
     const words = t.name.trim().split(/\s+/);
-    return `Adı ${words[0][0].toUpperCase()} harfiyle başlıyor` +
-      (words.length > 1 ? `, son kelimesinin ilk harfi ${words.at(-1)[0].toUpperCase()}.` : ".");
+    return `Adı ${[...words[0]][0].toLocaleUpperCase("tr")} harfiyle başlıyor` +
+      (words.length > 1 ? `, son kelimesinin ilk harfi ${[...words.at(-1)][0].toLocaleUpperCase("tr")}.` : ".");
   }
   function reveal(r, id, ctx = {}) {
     if (!MENUS[r.mode]?.some((x) => x.id === id)) throw new Error("not in this mode");
@@ -54,7 +80,7 @@ function make() {
     return {text, apply: (run) => {
       if (run.mode === "daily_footballer" && id === "isim_ipucu") {
         run.hintUsed = true; run.hint = text;
-      } else if (run.mode === "daily_match") run.hint = run.hint ? `${run.hint} · ${text}` : text;
+      }
     }};
   }
   return {
@@ -75,4 +101,4 @@ function make() {
 }
 
 const adapter = require("../hints").register(make());
-module.exports = {make, adapter, CATALOG: MENUS};
+module.exports = {make, adapter, CATALOG: MENUS, pickEliminated, extractSurname, surnameHint};

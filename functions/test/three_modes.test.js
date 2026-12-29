@@ -325,6 +325,8 @@ test("Kadro Kasası variants differ: three formations, at most three shared play
 test("Harf 11 letter rule: the server reads the same letters the catalog was built with", () => {
   const {letterWord} = require("../three_modes");
   const alphabet = catalog.letters.map((l) => l.letter);
+  assert.equal(alphabet.includes("I"), false);
+  assert.equal(alphabet.includes("İ"), true);
   for (const p of catalog.players) {
     for (const letter of alphabet) {
       assert.equal(!!letterWord(p, letter), p.letters.includes(letter), `${p.name} ${letter}`);
@@ -332,10 +334,75 @@ test("Harf 11 letter rule: the server reads the same letters the catalog was bui
   }
   const byName = (n) => catalog.players.find((p) => p.name === n);
   assert.deepEqual(byName("Virgil van Dijk").letters, ["D", "V"]);
-  assert.ok(byName("Kevin De Bruyne").letters.includes("D"));
-  assert.ok(byName("Selcuk Inan").letters.includes("İ"));
+  assert.deepEqual(byName("Kevin De Bruyne").letters, ["B", "K"]);
+  assert.equal(byName("Ben Davies").letters.includes("B"), true);
+  for (const name of ["Zlatan Ibrahimović", "Mauro Icardi", "Iker Casillas", "Selcuk Inan", "İlkay Gündoğan"]) {
+    const p = byName(name);
+    if (p) assert.ok(p.letters.includes("İ"), name);
+  }
   assert.ok(alphabet.includes("W"));
 });
+
+test("Kadro Kasası Turkish aliases rank #1 and corrupted leagues are removed", async () => {
+  const h = harness();
+  const find = async (query) =>
+    (await h.call("searchThreeMode", {version, mode: "squad_vault", query})).results.map((c) => c.name);
+  assert.equal((await find("gs"))[0], "Galatasaray");
+  assert.equal((await find("fb"))[0], "Fenerbahçe");
+  assert.equal((await find("ts"))[0], "Trabzonspor");
+  assert.equal((await find("bjk"))[0], "Beşiktaş");
+  const bogota = catalog.clubs.find((c) => c.id === 17425);
+  assert.equal(bogota.league, "");
+  assert.equal(bogota.searchable, false);
+});
+
+test("assisted finishes keep clean best separate, expose bestDisplay/badges and count toward passport/archive",
+    async () => {
+      const h = harness({runtimeConfig: {boosts: {enabled: true, version: 2, betaUids: {alice: true},
+        readyModes: {squad_vault: true, letter11: true}}}, economyState: {alice: {
+        balances: {coins: 1000}, inventory: {hint_milliyet: {itemId: "hint_milliyet", itemType: "boost",
+          quantity: 10}}}}}, {omitEmptyObjects: true});
+      // Assisted letter11: 4 already completed + 1 assisted 11/11 -> passport 5 unlocks!
+      const done = catalog.letters.slice(0, 4);
+      for (const l of done) {
+        h.seed(`economyState/alice/threeModes/collection/letter11__${l.id}`, {best: 11, solved: true});
+      }
+      const fifth = catalog.letters.find((l) => l.difficulty === "easy" && !done.includes(l));
+      let ls = (await start(h, "letter11", {entry: "archive", target: fifth.id})).session;
+      ls = (await act(h, ls, {action: "hint", itemId: "milliyet", slot: 0, paymentSource: "stock"})).session;
+      ls = await fill(h, ls);
+      ls = (await act(h, ls, {action: "finish"})).session;
+      assert.equal(ls.result.assisted, true);
+      assert.equal(ls.result.mastery, false);
+      assert.equal(ls.result.passport, 5);
+      const lStatus = await h.call("getThreeMode", {mode: "letter11"});
+      const lRec = lStatus.entries.find((e) => e.id === fifth.id).record;
+      assert.equal(lRec.best, 0);
+      assert.equal(lRec.bestAssisted, 11);
+      assert.equal(lRec.bestDisplay, 11);
+      assert.equal(lRec.bestFormation, null);
+      assert.equal(lRec.bestAssistedFormation, ls.formation);
+      assert.equal(lRec.earnedMedal, "gold");
+
+      // Assisted vault: 4 already solved + 1 assisted win -> archiveBonus unlocks!
+      for (const cid of catalog.vaultClubs.slice(0, 4)) {
+        h.seed(`economyState/alice/threeModes/collection/squad_vault__${cid}`, {best: 3, solved: true});
+      }
+      let vs = (await start(h, "squad_vault")).session;
+      const vTarget = Number(h.read(`economyState/alice/threeModes/sessions/${vs.id}/target`));
+      vs = (await act(h, vs, {action: "hint", itemId: "bayrak", paymentSource: "stock"})).session;
+      vs = (await act(h, vs, {action: "guess", clubId: vTarget})).session;
+      assert.equal(vs.result.assisted, true);
+      assert.equal(vs.result.coins, catalog.policy.vault.reduce((n, t) => n + t.coins, 0) - 10 +
+        catalog.policy.archiveBonus.coins);
+      const vStatus = await h.call("getThreeMode", {mode: "squad_vault"});
+      const vRec = vStatus.entries.find((e) => e.id === String(vTarget)).record;
+      assert.equal(vRec.best, 0);
+      assert.equal(vRec.bestAssisted, 4);
+      assert.equal(vRec.bestDisplay, 4);
+      assert.equal(vRec.bestFormation, null);
+      assert.equal(vRec.earnedStars, 4);
+    });
 
 test("Harf 11 says whether the letter or the position was wrong, and why a pick fits", async () => {
   const h = harness();

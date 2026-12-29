@@ -1,5 +1,6 @@
 import 'game_audio.dart';
 import '../screens/daily_words_page.dart';
+import '../screens/arcade_page.dart';
 import '../online/online_friends_mode_page.dart';
 import '../online/online_mode_catalog.dart';
 import '../online/online_ranked_mode_page.dart';
@@ -129,6 +130,18 @@ class GameCatalog {
         requiresRepository: false,
         modern: true,
       );
+    if (key == 'burst_survival') {
+      return const GameEntry(
+        title: 'Burst',
+        subtitle: 'Dayanıklılık · 12 tur serisi',
+        icon: Icons.bolt_outlined,
+        page: ArcadePage(mode: 'burst', initialStyle: 'survival'),
+        requiresRepository: false,
+        modern: true,
+        music: MusicTrack.rush,
+        category: 'Hız & Eşleştirme',
+      );
+    }
     const titles = <String, String>{
       'vault': 'Kadro Kasası',
       'letter11': 'Harf 11',
@@ -139,7 +152,6 @@ class GameCatalog {
       'fake_endless': 'Sahte Kulüp',
       'matching': 'Matching',
       'pyramid': 'Pyramid',
-      'burst_survival': 'Burst',
       'this_or_that': 'O mu Bu mu?',
       'higher_lower': 'Higher or Lower',
       'blind_ranking': 'Blind Ranking',
@@ -293,7 +305,8 @@ class GameCatalog {
   static const vsBotLabel = 'Botla oyna';
   static const vsBot = GameEntry(
     title: 'Vs Bot',
-    subtitle: 'Loto · Takım Yarışı · Grid · Çinko · Beşler',
+    subtitle:
+        'Loto · Takım Yarışı · Grid · Çinko · Beşler · Açık Artırma · Harf Düellosu',
     icon: Icons.smart_toy_outlined,
     page: VsBotModeSelectionPage(),
     requiresRepository: false,
@@ -305,7 +318,7 @@ class GameCatalog {
     subtitle: 'Gizli harfini seç, kesişen baş harflerle ilk futbolcuyu sen bul',
     icon: Icons.spellcheck_rounded,
     page: PvpPage(mode: OnlinePlayMode.letterDuel, playKind: 'ranked'),
-    category: 'Harf & Kelime',
+    category: '',
     requiresPersistentAccount: true,
     requiresRepository: false,
     modern: true,
@@ -316,7 +329,7 @@ class GameCatalog {
     subtitle: '20 bütçeyle 14 futbolcudan en değerli 5’liyi kur',
     icon: Icons.sell_outlined,
     page: PvpPage(mode: OnlinePlayMode.playerAuction, playKind: 'ranked'),
-    category: 'Kadro & Yönetim',
+    category: '',
     requiresPersistentAccount: true,
     requiresRepository: false,
     modern: true,
@@ -362,7 +375,6 @@ class GameCatalog {
       requiresRepository: false,
       modern: true,
     ),
-    playerAuction,
     GameEntry(
       title: 'Career Puzzle',
       subtitle: 'Kariyer rotasını doğru sırala',
@@ -435,7 +447,6 @@ class GameCatalog {
       requiresRepository: false,
       modern: true,
     ),
-    letterDuel,
     GameEntry(
       title: 'Burst',
       subtitle: 'Hızlı futbol bilgisi oyunları',

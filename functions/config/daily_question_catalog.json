@@ -22,7 +22,7 @@
           "url": "https://es.intermiamicf.com/noticias/inter-miami-cf-ficha-al-siete-veces-ganador-del-balon-de-oro-y-campeon-de-la-cop"
         },
         {
-          "url": "https://players.fcbarcelona.com/en/player/2927-robert-lewandowski-robert-lewandowski"
+          "url": "https://en.news.psg.fr/press-releases/first-team/leo-messi-signs-for-paris-saint-germain"
         }
       ],
       "sourceId": "messi_v2_1",
@@ -49,7 +49,7 @@
           "url": "https://es.intermiamicf.com/noticias/inter-miami-cf-ficha-al-siete-veces-ganador-del-balon-de-oro-y-campeon-de-la-cop"
         },
         {
-          "url": "https://players.fcbarcelona.com/en/player/2927-robert-lewandowski-robert-lewandowski"
+          "url": "https://en.news.psg.fr/press-releases/first-team/leo-messi-signs-for-paris-saint-germain"
         }
       ],
       "sourceId": "messi_v2_3",
@@ -76,7 +76,7 @@
           "url": "https://es.intermiamicf.com/noticias/inter-miami-cf-ficha-al-siete-veces-ganador-del-balon-de-oro-y-campeon-de-la-cop"
         },
         {
-          "url": "https://players.fcbarcelona.com/en/player/2927-robert-lewandowski-robert-lewandowski"
+          "url": "https://en.news.psg.fr/press-releases/first-team/leo-messi-signs-for-paris-saint-germain"
         }
       ],
       "sourceId": "messi_v2_4",
@@ -5677,7 +5677,7 @@
     {
       "id": "q_derby_DER-48",
       "category": "derby",
-      "prompt": "Club América – Chivas · 7 Kasım 2012 tarihli resmî açıklamasında Meksikalı futbolcularla oynama geleneğini vurgulayan kulüp hangisidir?",
+      "prompt": "7 Kasım 2012 tarihli resmî açıklamasında Meksikalı futbolcularla oynama geleneğini vurgulayan Meksika kulübü hangisidir?",
       "options": [
         "Pumas UNAM",
         "Chivas",

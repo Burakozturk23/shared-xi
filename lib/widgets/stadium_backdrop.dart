@@ -579,7 +579,7 @@ class MatchdayGlassCard extends StatelessWidget {
     final effectiveBg =
         backgroundColor ??
         (dark
-            ? const Color(0xFF131F26).withValues(alpha: 0.86)
+            ? PitchColors.vipGlassSurface.withValues(alpha: 0.86)
             : p.surface.withValues(alpha: 0.94));
 
     final shadows = <BoxShadow>[
@@ -839,4 +839,81 @@ class _MatchdayActionButtonState extends State<MatchdayActionButton> {
       child: opacityWrapped,
     );
   }
+}
+
+/// Thin gold-to-cyan VIP specular hairline divider for transparent AppBars.
+class MatchdayAppBarHairline extends StatelessWidget
+    implements PreferredSizeWidget {
+  const MatchdayAppBarHairline({super.key}) : _edgeToEdge = false;
+
+  /// Full-width 1px gold/border/cyan divider used on bot menu AppBars.
+  const MatchdayAppBarHairline.edgeToEdge({super.key}) : _edgeToEdge = true;
+
+  final bool _edgeToEdge;
+
+  @override
+  Size get preferredSize => Size.fromHeight(_edgeToEdge ? 1.0 : 1.2);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (_edgeToEdge) {
+      return Container(
+        height: 1,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              PitchColors.goldBright.withValues(alpha: dark ? 0.55 : 0.34),
+              p.border.withValues(alpha: dark ? 0.65 : 0.85),
+              p.accent.withValues(alpha: dark ? 0.55 : 0.34),
+            ],
+          ),
+        ),
+      );
+    }
+    return Container(
+      height: 1.2,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Colors.transparent,
+            PitchColors.goldBright.withValues(alpha: dark ? 0.50 : 0.32),
+            p.accent.withValues(alpha: dark ? 0.60 : 0.36),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.25, 0.75, 1.0],
+        ),
+      ),
+    );
+  }
+}
+
+/// Wraps a screen in Option D's VIP stadium tunnel backdrop with a transparent
+/// Scaffold so the stadium atmosphere flows edge to edge.
+class MatchdayVipScaffold extends StatelessWidget {
+  const MatchdayVipScaffold({
+    super.key,
+    required this.body,
+    this.appBar,
+    this.bottomNavigationBar,
+    this.variant = StadiumBackdropVariant.hub,
+  });
+
+  final PreferredSizeWidget? appBar;
+  final Widget body;
+  final Widget? bottomNavigationBar;
+  final StadiumBackdropVariant variant;
+
+  @override
+  Widget build(BuildContext context) => StadiumBackdrop(
+    variant: variant,
+    showPitchLines: false,
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: appBar,
+      body: body,
+      bottomNavigationBar: bottomNavigationBar,
+    ),
+  );
 }

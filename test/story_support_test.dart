@@ -254,4 +254,61 @@ void main() {
     expect(input['targetId'], 'task-1');
     expect(input['mode'], 'derby_day');
   });
+  testWidgets(
+    'v2 story panel shows real resource-exhausted error without locking HintButton and shows knownBasic',
+    (t) async {
+      final wire = _ErrorTransport(
+        FirebaseFunctionsException(
+          code: 'resource-exhausted',
+          message: 'Yeterli Coin yok; oyununa devam edebilirsin.',
+        ),
+      );
+      final service = StorySupportService(
+        transport: wire,
+        currentUser: () => 'alice',
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StorySupportPanel(
+              mode: 'derby_day',
+              targetId: 'task-1',
+              knownBasic: 'Yerel ücretsiz ipucu',
+              legacy: const Text('Eski'),
+              service: service,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Yerel ücretsiz ipucu'), findsOneWidget);
+      await t
+          .widget<HintButton>(find.byType(HintButton))
+          .onUse('bir_yanlis', 'coins');
+      await t.pumpAndSettle();
+      expect(
+        find.text('Yeterli Coin yok; oyununa devam edebilirsin.'),
+        findsOneWidget,
+      );
+      expect(t.widget<HintButton>(find.byType(HintButton)).disabled, isFalse);
+      expect(
+        t.widget<FilledButton>(find.byKey(const ValueKey('hint-button')))
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
+}
+
+class _ErrorTransport extends EnergyService {
+  _ErrorTransport(this.error);
+  final FirebaseFunctionsException error;
+  @override
+  Future<Map<String, dynamic>> call(
+    String name, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    if (name == 'useStorySupport') throw error;
+    return v2Support();
+  }
 }

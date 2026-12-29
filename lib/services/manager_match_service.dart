@@ -86,9 +86,10 @@ class ManagerMatchService {
     final diff = homePower - awayPower;
     double xgH = 1.1 + diff * 0.045 + _rng.nextDouble() * 0.6;
     double xgA = 1.1 - diff * 0.045 + _rng.nextDouble() * 0.6;
-    // Taktik: yüksek press biraz daha şut/xG, alçak blok rakip xG düşürür
-    xgH += (tactics.press - 0.5) * 0.25 + (tactics.tempo - 0.5) * 0.2;
-    xgA += (0.5 - tactics.press) * 0.15;
+    // Taktik: yüksek press ve tempo hücumda daha fazla şut/xG üretirken arkada rakibe de alan/xG verir;
+    // alçak blok ve kontrollü tempo rakip xG'sini gerçekten düşürür.
+    xgH += (tactics.press - 0.5) * 0.25 + (tactics.tempo - 0.5) * 0.20;
+    xgA += (tactics.press - 0.5) * 0.18 + (tactics.tempo - 0.5) * 0.10;
     xgH = xgH.clamp(0.3, 4.5);
     xgA = xgA.clamp(0.3, 4.2);
 
@@ -326,17 +327,17 @@ class ManagerMatchService {
     }
 
     // Taktik / tarzdan renkli dolgu
-    final styleLines = <String>[
-      'Rakip ${style.label.toLowerCase()} ile sahaya çıktı.',
-      'Senin plan: ${tactics.pressLabel}, ${tactics.tempoLabel}.',
-      if (tactics.press > 0.65) 'Yüksek press ile ikinci toplar alındı.',
-      if (tactics.press < 0.35) 'Alçak blokta hatlar sıkı tutuldu.',
-      if (tactics.width > 0.65) 'Kanatlar geniş kullanıldı.',
-      if (tactics.width < 0.35) 'Dar alanda kısa pas denemeleri.',
+    final styleLines = <(String, bool)>[
+      ('Rakip ${style.label.toLowerCase()} ile sahaya çıktı.', false),
+      ('Senin plan: ${tactics.pressLabel}, ${tactics.tempoLabel}.', true),
+      if (tactics.press > 0.65) ('Yüksek press ile ikinci toplar alındı.', true),
+      if (tactics.press < 0.35) ('Alçak blokta hatlar sıkı tutuldu.', true),
+      if (tactics.width > 0.65) ('Kanatlar geniş kullanıldı.', true),
+      if (tactics.width < 0.35) ('Dar alanda kısa pas denemeleri.', true),
     ];
-    for (final line in styleLines) {
+    for (final (line, home) in styleLines) {
       events.add(
-        ManagerMatchEvent(minute: uniqueMinute(2, 90), text: line, isHome: true),
+        ManagerMatchEvent(minute: uniqueMinute(2, 90), text: line, isHome: home),
       );
     }
 

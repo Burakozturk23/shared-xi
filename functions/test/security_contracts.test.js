@@ -269,10 +269,9 @@ test("achievement unlocks are server-owned and source-derived", () => {
       "// LINKBALL_16_5B_ACHIEVEMENTS_FOUNDATION_END",
   );
 
-  assert.ok(block.includes("exports.syncRankedAchievements"));
-  assert.ok(block.includes("exports.syncDailyAchievements"));
-  assert.ok(block.includes("exports.syncWeeklyAchievements"));
-  assert.ok(block.includes("exports.syncFriendAchievements"));
+  assert.ok(block.includes("lbApplyRankedSideEffects"));
+  assert.ok(block.includes("lbApplyDailyScoreSideEffects"));
+  assert.ok(block.includes("lbApplyFriendAchievement"));
   assert.ok(block.includes("exports.syncMyAchievements"));
   assert.ok(block.includes("\"achievementState/\" + uid"));
   assert.ok(block.includes("\"achievementProgress/\" + uid"));
@@ -283,7 +282,7 @@ test("achievement unlocks are server-owned and source-derived", () => {
 test("achievement ranked signals come from trusted ranked profiles", () => {
   const block = sliceBetween(
       "const LB_ACHIEVEMENT_MODE_FAMILIES",
-      "exports.syncRankedAchievements",
+      "const LB_USER_SETTLEMENT_CAP",
   );
 
   assert.ok(block.includes("lbRankedProfile(profile)"));
@@ -320,7 +319,7 @@ test("letter_duel enforces server-authoritative secret pick projection and mode 
   );
   const familiesBlock = sliceBetween(
       "const LB_ACHIEVEMENT_MODE_FAMILIES",
-      "exports.syncRankedAchievements",
+      "const LB_USER_SETTLEMENT_CAP",
   );
   assert.ok(inviteBlock.includes("\"letter_duel\""));
   assert.ok(familiesBlock.includes("letter_duel: [\"letter_duel\"]"));
@@ -340,7 +339,7 @@ test("player_auction enforces server-authoritative value/deck masking and bid/pa
   );
   const familiesBlock = sliceBetween(
       "const LB_ACHIEVEMENT_MODE_FAMILIES",
-      "exports.syncRankedAchievements",
+      "const LB_USER_SETTLEMENT_CAP",
   );
   assert.ok(inviteBlock.includes("\"player_auction\""));
   assert.ok(familiesBlock.includes("player_auction: [\"player_auction\"]"));

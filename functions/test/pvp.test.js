@@ -706,14 +706,18 @@ test("EC05/07: earlier ranked generation consumes shared caps and interrupted pa
       serverValidated: true, settledAt: h.now, player1Uid: "alice", player2Uid: "old" + i,
       rewardEligible: {alice: true}, player1Result: "win", participants: {alice: true},
     });
+    h.seed(`rankedState/userSettlements/alice/old${i}`, {
+      mode: "career_race", result: "win", eloAfter: 1000, settledAt: h.now,
+      participated: true, forfeit: false, coins: 3, xp: 8,
+    });
   }
   let r = await pair(h, "club_club", true);
   await assert.rejects(finishRanked(h, r, "bob", {losePayment: true}), /Simulated interrupted write/);
   assert.equal(h.read(`rankedState/pvpDaily/alice/${day}/xp`), 2);
-  await h.call("reconcilePvp");
+  await h.call("reconcileOnlineMatches");
   r = await act(h, "alice", r);
   assert.equal(r.reward.coins, 3); assert.equal(r.reward.xp, 2);
-  await h.call("reconcilePvp");
+  await h.call("reconcileOnlineMatches");
   assert.equal(h.read("economyState/alice/balances/coins"), 3);
   assert.equal(h.read("progressionState/alice/lifetimeXp"), 2);
 });
@@ -1701,7 +1705,88 @@ test("PLAYER_AUCTION: mandatory slot guard prevents missing squads and tie-break
   assert.equal(E.auctionTieBreak({host: "a", guest: "b", auction: {budgets: {a: 5, b: 5}}}), null);
 });
 
-test("reconcilePvp: prunes finished rooms after 7 days, keeps unsettled ranked rooms, and skips idle reads/writes",
+test("PLAYER_AUCTION & LETTER_DUEL: primaryClubId accuracy, balanced young stars, and reserve pass fix", () => {
+  // Iconic senior club mapping (never youth/reserve or broken popularity_seed).
+  const expectedClubs = [
+    ["148455", "Liverpool FC"], // Mohamed Salah
+    ["88755", "Manchester City"], // Kevin De Bruyne
+    ["418560", "Manchester City"], // Erling Haaland
+    ["412363", "Real Madrid"], // Rodrygo
+    ["91845", "Tottenham Hotspur"], // Heung-min Son
+    ["176553", "Athletic Bilbao"], // Aymeric Laporte
+    ["28003", "FC Barcelona"], // Lionel Messi
+  ];
+  for (const [pid, clubName] of expectedClubs) {
+    assert.equal(E.auctionCardMeta(c, pid).club.name, clubName, `auction club for ${pid}`);
+    assert.equal(E.letterPlayerCard(c, pid).club.name, clubName, `letter club for ${pid}`);
+  }
+  // Young superstars enter elite/strong buckets with balanced values.
+  const buckets = E.auctionCandidates(c);
+  for (const [pid, minVal] of [
+    ["937958", 90], // Lamine Yamal
+    ["3000250787", 83], // Phil Foden
+    ["412363", 85], // Rodrygo
+    ["861410", 85], // Arda Güler
+    ["342229", 92], // Kylian Mbappé
+    ["418560", 92], // Erling Haaland
+  ]) {
+    assert.ok(buckets.elite.includes(pid) || buckets.strong.includes(pid), `bucket for ${pid}`);
+    assert.ok(E.auctionCardMeta(c, pid).value >= minVal, `value for ${pid}`);
+  }
+  // No reserve/youth clubs in 30 generated auction pools.
+  const reserveRe = /\b(B|II|U\d{2})\b|Atl[eè]tic$|Castilla|Primavera|Reserves?\b|Juvenil|Jong /i;
+  for (let i = 0; i < 30; i++) {
+    const q = E.puzzle(c, "player_auction", "pa-clean-club-" + i);
+    for (const id of q.deck) {
+      const club = q.cards[id].club;
+      assert.ok(club && !reserveRe.test(club.name), `reserve club leaked: ${club?.name}`);
+    }
+  }
+  // auctionCanPass allows passing whenever minBid > maxBid even on a tight lot.
+  const tight = E.hydrate({mode: "player_auction", host: "a", guest: "b", seed: "pa-tight", dataRevision: c.version});
+  E.start(tight, c, 0);
+  tight.status = "playing";
+  tight.auction.index = 13; // last lot, remainingSlots = 1
+  tight.auction.squads = {a: [{playerId: "1"}, {playerId: "2"}, {playerId: "3"}, {playerId: "4"}], b: []};
+  tight.auction.budgets = {a: 2, b: 10};
+  tight.auction.highBid = 3; // minBid 4 > maxBid 2 for a
+  tight.auction.highBidder = "b";
+  assert.equal(E.auctionMustBid(tight, "a"), true);
+  assert.equal(E.auctionCanPass(tight, "a"), true);
+  const vA = E.view(c, tight, "a", tight.startsAt + 100);
+  assert.equal(vA.canBid, false);
+  assert.equal(vA.canPass, true);
+  assert.equal(vA.mustBid, false);
+  const passRes = E.move(c, tight, "a", {action: "pass", round: 13}, tight.startsAt + 200);
+  assert.equal(passRes.accepted, true);
+});
+
+test("LETTER_DUEL: accepts single-word aliases, surname particles, hyphenated names, and filters search", async () => {
+  // Single-word canonical names with verified 2+ word aliases.
+  assert.ok(E.letterPlayerPairs(c.players["105470"]).has(E.letterPairKey("A", "B"))); // Alisson -> Alisson Becker
+  assert.ok(E.letterPlayerPairs(c.players["357565"]).has(E.letterPairKey("R", "H"))); // Rodri -> Rodri Hernández
+  assert.ok(E.letterPlayerPairs(c.players["68290"]).has(E.letterPairKey("N", "J"))); // Neymar -> Neymar Jr
+  // Surname particles (De / van / ter / Di / Ben).
+  assert.ok(E.letterInitialPairs("Kevin De Bruyne").has(E.letterPairKey("K", "D")));
+  assert.ok(E.letterInitialPairs("Kevin De Bruyne").has(E.letterPairKey("K", "B")));
+  assert.ok(E.letterInitialPairs("Virgil van Dijk").has(E.letterPairKey("V", "V")));
+  assert.ok(E.letterInitialPairs("Virgil van Dijk").has(E.letterPairKey("V", "D")));
+  assert.ok(E.letterInitialPairs("Marc-André ter Stegen").has(E.letterPairKey("M", "T")));
+  assert.ok(E.letterInitialPairs("Marc-André ter Stegen").has(E.letterPairKey("M", "S")));
+  assert.ok(E.letterInitialPairs("Wissam Ben Yedder").has(E.letterPairKey("W", "B")));
+  assert.ok(E.letterInitialPairs("Wissam Ben Yedder").has(E.letterPairKey("W", "Y")));
+  // Hyphenated surnames.
+  assert.ok(E.letterInitialPairs("Youssef En-Nesyri").has(E.letterPairKey("Y", "E")));
+  assert.ok(E.letterInitialPairs("Youssef En-Nesyri").has(E.letterPairKey("Y", "N")));
+  assert.ok(E.letterInitialPairs("Alex Oxlade-Chamberlain").has(E.letterPairKey("A", "O")));
+  assert.ok(E.letterInitialPairs("Alex Oxlade-Chamberlain").has(E.letterPairKey("A", "C")));
+  // Search in letter_duel omits unplayable single-word-only players (e.g. Aílton id 516).
+  const h = boot();
+  const res = await h.call("searchPvp", {...base("letter_duel"), query: "Ailton"}, auth("alice"));
+  assert.ok(!res.players.some((p) => p.id === "516"), "unplayable single-word player filtered from letter_duel search");
+});
+
+test("reconcileOnlineMatches: prunes finished rooms after 7 days, keeps unsettled ranked rooms, and skips idle reads",
     async () => {
       const h = boot();
       let r = await pair(h, "club_country");
@@ -1728,7 +1813,7 @@ test("reconcilePvp: prunes finished rooms after 7 days, keeps unsettled ranked r
 
       // First housekeeping pass: recent finished room is retained without rewriting the node.
       h.setTime(h.now + 60000);
-      await h.call("reconcilePvp");
+      await h.call("reconcileOnlineMatches");
       assert.equal(txCalls, 0);
       assert.ok(raw(h, r));
 
@@ -1736,13 +1821,13 @@ test("reconcilePvp: prunes finished rooms after 7 days, keeps unsettled ranked r
       txCalls = 0;
       roomReads = 0;
       h.setTime(h.now + 60000);
-      await h.call("reconcilePvp");
+      await h.call("reconcileOnlineMatches");
       assert.equal(txCalls, 0);
       assert.equal(roomReads, 0);
 
       // Past 7 days: housekeeping drops the room, its active pointers, receipts, and stale rate entries.
       h.setTime(h.now + 7 * 86400000 + 60000);
-      await h.call("reconcilePvp");
+      await h.call("reconcileOnlineMatches");
       assert.equal(raw(h, r), null);
       assert.equal(h.read("pvpV1/club_country/active/alice"), null);
       assert.equal(h.read("pvpV1/club_country/active/bob"), null);
@@ -1757,22 +1842,104 @@ test("reconcilePvp: prunes finished rooms after 7 days, keeps unsettled ranked r
       assert.equal(h2.read(`pvpV1/club_club/open/${r2.id}`), true);
       h2.setTime(h2.now + 8 * 86400000);
       h2.failNext("economyState/alice");
-      await assert.rejects(h2.call("reconcilePvp"), /Simulated interrupted write/);
+      await assert.rejects(h2.call("reconcileOnlineMatches"), /Simulated interrupted write/);
       assert.ok(raw(h2, r2));
-      await h2.call("reconcilePvp");
+      await h2.call("reconcileOnlineMatches");
       assert.ok(raw(h2, r2).settlement);
       assert.equal(h2.read(`pvpV1/club_club/open/${r2.id}`), null);
     });
 
-test("reconcilePvp: advances an active open room on a non-housekeeping minute", async () => {
+test("reconcileOnlineMatches: advances an active open room on a non-housekeeping minute", async () => {
   const h = boot({botEnabled: false});
-  await h.call("reconcilePvp");
+  await h.call("reconcileOnlineMatches");
   const r = await enter(h, "alice", "cinko", "search", {playKind: "ranked"});
   assert.equal(h.read(`pvpV1/cinko/open/${r.id}`), true);
   h.setTime(h.now + 31000);
-  await h.call("reconcilePvp");
+  await h.call("reconcileOnlineMatches");
   assert.equal(raw(h, r).status, "expired");
   assert.equal(h.read("pvpV1/cinko/queue/alice"), null);
   assert.ok(raw(h, r).settlement);
   assert.equal(h.read(`pvpV1/cinko/open/${r.id}`), null);
+});
+
+test("ranked PvP forfeit settles winner ELO/coins/XP/crate and leaver ELO loss without reward", async () => {
+  const h = boot();
+  let r = await pair(h, "club_club", true);
+  r = await act(h, "bob", r, "leave");
+  assert.equal(r.status, "forfeit");
+  assert.equal(r.winnerUid, "alice");
+  const settlement = h.read(`rankedState/settlements/club_club/${r.id}`);
+  assert.ok(settlement);
+  assert.equal(settlement.forfeit, true);
+  assert.equal(settlement.participants.alice, true);
+  assert.equal(settlement.participants.bob, false);
+  assert.ok(settlement.rewards.alice.eloDelta > 0);
+  assert.equal(settlement.rewards.alice.coins, 3);
+  assert.equal(settlement.rewards.alice.xp, 6);
+  assert.ok(settlement.rewards.bob.eloDelta < 0);
+  assert.equal(settlement.rewards.bob.coins, 0);
+  assert.equal(settlement.rewards.bob.xp, 0);
+  assert.equal(h.read("economyState/alice/balances/coins"), 3);
+  assert.equal(h.read("progressionState/alice/lifetimeXp"), 6);
+  assert.equal(h.read("economyState/bob/balances/coins"), null);
+  assert.ok(h.read("matchCrateState/alice/slots/0"));
+  assert.equal(h.read("matchCrateState/bob/slots/0"), null);
+  const stored = raw(h, r);
+  assert.equal(stored.settlement.alice.awardedCrate?.granted, true);
+  assert.equal(stored.settlement.bob.awardedCrate, undefined);
+});
+
+test("ranked player_auction win with only bid actions marks participant, grants crate and advances missions",
+    async () => {
+      const h = boot();
+      const room = {
+        id: "AUCBID01", mode: "player_auction", playKind: "ranked", rankedEligible: true,
+        host: "alice", guest: "bob", status: "finished", winnerUid: "alice",
+        ruleVersion: E.RULE, dataRevision: c.version, resultHash: "hash_auc_bid_01",
+        finishedAt: h.now, names: {alice: "Alice", bob: "Bob"}, scores: {alice: 5, bob: 3},
+        rewardPolicy: {rewardsEnabled: true, eloEnabled: true},
+        audit: {
+          1: {uid: "alice", input: {action: "bid", amount: 2}},
+          2: {uid: "bob", input: {action: "bid", amount: 1}},
+        },
+      };
+      const enriched = await h.context.lbSettlePvp(room, {rankedEnabled: true, rewardsEnabled: true, eloEnabled: true});
+      const settlement = h.read("rankedState/settlements/player_auction/AUCBID01");
+      assert.equal(settlement.participants.alice, true);
+      assert.equal(settlement.participants.bob, true);
+      assert.equal(enriched.alice.awardedCrate?.granted, true);
+      assert.ok(h.read("matchCrateState/alice/slots/0"));
+      const day = require("../rewarded_ads").dayKey(h.now);
+      assert.equal((await h.context.lbReadDailyRankedCounters(h.db, "alice", day)).count, 1);
+      assert.deepEqual(h.read("missionState/alice/daily/counters"),
+          {rankedPlayed: 1, rankedWins: 1, dailyChallenge: 0, online__player_auction: 1});
+    });
+
+test("getPvp clears terminal active room and ranked ready times out after 30 s", async () => {
+  const h = boot();
+  let r = await pair(h, "club_country", false);
+  r = await act(h, "alice", r, "leave");
+  assert.equal(r.status, "forfeit");
+  assert.equal(h.read("pvpV1/club_country/active/alice"), r.id);
+  const st = await h.call("getPvp", base("club_country"), auth("alice"));
+  assert.equal(st.activeId, null);
+  assert.equal(st.activePlayKind, null);
+  assert.equal(h.read("pvpV1/club_country/active/alice"), null);
+
+  // Ranked ready timeout at 30 s cancels the room and frees the ready player.
+  const h2 = boot({botEnabled: false});
+  await enter(h2, "alice", "cinko", "search", {playKind: "ranked"});
+  let rr = await enter(h2, "bob", "cinko", "search", {playKind: "ranked"});
+  assert.equal(rr.status, "ready");
+  assert.equal(rr.readyDeadline, h2.now + E.READY_TIMEOUT_MS);
+  rr = await act(h2, "alice", rr, "ready");
+  h2.setTime(h2.now + E.READY_TIMEOUT_MS - 1);
+  assert.equal((await act(h2, "alice", rr, "poll")).status, "ready");
+  h2.setTime(h2.now + 2);
+  const st2 = await h2.call("getPvp", base("cinko"), auth("alice"));
+  assert.equal(st2.activeId, null);
+  assert.equal(raw(h2, rr).status, "cancelled");
+  assert.equal(h2.read("pvpV1/cinko/active/alice"), null);
+  assert.equal(h2.read("pvpV1/cinko/active/bob"), null);
+  assert.equal(h2.read("rankedState"), null);
 });

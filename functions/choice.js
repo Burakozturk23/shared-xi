@@ -1,5 +1,6 @@
 "use strict";
-const {pinCatalog} = require("./catalog_pin");
+const {economySnapshot, economyDiff} = require("./economy_diff");
+const {pinCompressedCatalog, readPinnedCatalog} = require("./catalog_pin");
 const E = require("./choice_engine");
 const B = require("./boosts");
 const H = require("./hints");
@@ -104,13 +105,14 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
   const read = async (uid) => state((await db.ref(`economyState/${uid}/choice`).get()).val());
   async function pinned(version) {
     if (version === catalog.version) return catalog;
-    const c = (await db.ref(`choiceCatalogs/${version}`).get()).val();
+    const c = await readPinnedCatalog(db, `choiceCatalogs/${version}`);
     if (!c) fail("unavailable", "Kayıtlı veri sürümü yüklenemedi. Kaydın korunuyor."); return c;
   }
   async function change(uid, fn) {
-    let error; const time = now();
+    let error; let beforeEcon = null; const time = now();
     const tx = await db.ref(`economyState/${uid}`).transaction((raw) => {
       error = null; const e = normalize(structuredClone(raw)); e.choice = state(e.choice);
+      beforeEcon = economySnapshot(e);
       e.energy = energy.refreshed(e.energy, time);
       try {
         fn(e.choice, e, time);
@@ -131,7 +133,8 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     });
     if (error) throw error;
     if (!tx.committed) fail("aborted", "İsteği aynı kimlikle yeniden dene.");
-    await project(db, uid, normalize(tx.snapshot.val()));
+    const afterNorm = normalize(tx.snapshot.val());
+    await project(db, uid, afterNorm, economyDiff(beforeEcon, afterNorm));
   }
   async function cost(uid, mode) {
     if (!await isLinked(uid)) return 0;
@@ -177,7 +180,12 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     if (!v?.total) return null;
     const share = (id) => Math.round(100 * (v.champions?.[id] || 0) / v.total);
     const top = Object.entries(v.champions || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3)
-        .filter(([id]) => c.candidates[id]).map(([id]) => ({id, name: c.candidates[id].name, share: share(id)}));
+        .filter(([id]) => c.candidates[id]).map(([id]) => ({
+          id,
+          name: c.candidates[id].name,
+          seasonKey: c.candidates[id].seasonKey || null,
+          share: share(id),
+        }));
     return {total: v.total, championShare: share(r.championId), top};
   }
   async function result(uid, input) {
@@ -235,7 +243,7 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
     if (charge && (!Number.isSafeInteger(input.clientVersion) || input.clientVersion < rollout.minClientVersion)) {
       fail("failed-precondition", "Uygulamayı güncelle.");
     }
-    await pinCatalog(db, `choiceCatalogs/${catalog.version}`, catalog);
+    await pinCompressedCatalog(db, `choiceCatalogs/${catalog.version}`, catalog, catalog.version, now());
     await change(uid, (s, e, t) => {
       const existing = s.sessions[draft.id];
       if (existing) {
@@ -258,10 +266,10 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
           status: "reserved", createdAt: t, expiresAt: draft.preparedUntil};
       }
       s.sessions[draft.id] = draft; s.active[draft.mode] = draft.id;
-      // Finished runs are archived; keep only the newest 30 full sessions.
+      // Finished runs are archived; keep only the newest 15 full sessions.
       const done = Object.values(s.sessions).filter((x) => x.finished && !Object.values(s.active).includes(x.id))
           .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt));
-      for (const x of done.slice(30)) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
+      for (const x of done.slice(15)) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
     });
     return result(uid, input);
   }
@@ -349,6 +357,9 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
       if (placement !== "choice_training_hint" || !await isLinked(uid) || r.expiresAt <= now()) {
         fail("permission-denied", "Aktif antrenman gerekli.");
       }
+      if (r.mode === "blind_ranking" && r.placements.length >= r.size - 1) {
+        fail("failed-precondition", "Son boş sıra için destek gerekmez.");
+      }
       return H.adBenefit(r, input.itemId, {amount: 0, claimKey: "choice_hint_" + r.id + "_" + r.adGranted,
         context: {sessionId: r.id, mode: r.mode}});
     }
@@ -378,6 +389,70 @@ function createService({db, normalize, project, grantCoins, grantXp, dailyClaim,
   }
   return {status, prepare, act, replay, prepareHint, settleHint};
 }
+function formatEur(v) {
+  const millions = v / 1000000;
+  const shown = Math.abs(millions - Math.round(millions)) < 1e-6 ?
+    String(Math.round(millions)) : millions.toFixed(1).replace(".", ",");
+  return `€${shown}M`;
+}
+function formatClueRange(low, high, metric) {
+  if (metric?.unit === "EUR") return `${formatEur(low)}–${formatEur(high)}`;
+  const unit = metric?.unit ? ` ${metric.unit}` : "";
+  if (E.isRatio(metric)) {
+    const fmt = (v) => v.toFixed(2).replace(".", ",");
+    return `${fmt(low)}–${fmt(high)}${unit}`;
+  }
+  if (metric?.id === "birth_year") return `${Math.round(low)}–${Math.round(high)}`;
+  const fmtInt = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${fmtInt(low)}–${fmtInt(high)}${unit}`;
+}
+function clueBand(values, value, metric) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const ratio = E.isRatio(metric);
+  const eur = metric?.unit === "EUR";
+  const minWidth = ratio ? 0.05 :
+    eur ? (value < 10000000 ? 2000000 : 5000000) :
+    metric?.id === "height_cm" ? 4 :
+    metric?.id === "birth_year" ? 3 :
+    Math.max(metric?.minGap || 2, 2);
+  const edges = [sorted[0]];
+  for (const q of [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 0.95, 1]) {
+    const v = sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * q))];
+    if (v - edges[edges.length - 1] >= minWidth) edges.push(v);
+  }
+  const maxVal = sorted[sorted.length - 1];
+  if (edges.length < 2) edges.push(Math.max(edges[0] + minWidth, maxVal));
+  else if (edges[edges.length - 1] < maxVal) edges.push(maxVal);
+  let idx = edges.length - 2;
+  for (let i = 0; i < edges.length - 1; i++) {
+    if (value < edges[i + 1]) {
+      idx = i;
+      break;
+    }
+  }
+  let low = edges[idx];
+  let high = edges[idx + 1];
+  if (high - low > Math.max(minWidth * 3, Math.abs(value) * 0.6)) {
+    const rawStep = Math.max(minWidth, Math.abs(value || minWidth) * 0.35);
+    const step = eur ? (rawStep < 5000000 ? Math.ceil(rawStep / 1000000) * 1000000 :
+      Math.ceil(rawStep / 5000000) * 5000000) :
+      ratio ? Math.ceil(rawStep * 20) / 20 :
+      rawStep >= 10 ? Math.ceil(rawStep / 5) * 5 : Math.ceil(rawStep);
+    let subLow = Math.max(low, Math.floor(value / step) * step);
+    let subHigh = Math.min(high, subLow + step);
+    if (subHigh - subLow < minWidth) {
+      subLow = Math.max(low, subHigh - minWidth);
+      if (subHigh - subLow < minWidth) subHigh = Math.min(high, subLow + minWidth);
+    }
+    low = subLow;
+    high = subHigh;
+  }
+  if (ratio) {
+    low = Math.round(low * 100) / 100;
+    high = Math.round(high * 100) / 100;
+  }
+  return {low, high};
+}
 function clue(r, c = catalog) {
   r = hydrate(r);
   if (!r?.training || r.finished || r.phase !== "active" || !B.paid(r) && !H.active(r)) {
@@ -390,18 +465,15 @@ function clue(r, c = catalog) {
   }
   if (r.mode === "higher_lower") {
     const value = r.question.knownSide === 0 ? r.question.rightValue : r.question.leftValue;
-    const rows = E.list(c.metrics[r.metricId]?.groups?.[r.scope]);
+    const metric = c.metrics[r.metricId];
+    const rows = E.list(metric?.groups?.[r.scope]);
     const values = rows.map((x) => x.value);
     if (!values.length || !Number.isFinite(value)) fail("failed-precondition", "Doğrulanmış aralık bulunamadı.");
-    const spread = Math.max(...values) - Math.min(...values);
-    // Ratios (goals per match) get a two-decimal band; counts a whole-number one.
-    const ratio = E.isRatio(c.metrics[r.metricId]);
-    const step = ratio ? Math.max(0.01, Math.ceil(spread / 5 * 100) / 100) : Math.max(1, Math.ceil(spread / 5));
-    const low = Math.floor(value / step) * step; const high = low + step;
-    const fmt = (v) => ratio ? v.toFixed(2).replace(".", ",") : String(v);
-    return {target, low, high, text: `Gizli değer ${fmt(low)}–${fmt(high)} aralığında.`};
+    const {low, high} = clueBand(values, value, metric);
+    return {target, low, high, text: `Gizli değer ${formatClueRange(low, high, metric)} aralığında.`};
   }
   if (r.mode !== "blind_ranking" || r.type !== "objective") fail("permission-denied", "Bu listede destek yok.");
+  if (r.placements.length >= r.size - 1) fail("failed-precondition", "Son boş sıra için destek gerekmez.");
   const value = r.values?.[target]; const values = Object.values(r.values || {});
   if (!Number.isFinite(value) || values.length !== r.size) fail("failed-precondition", "Doğrulanmış sıra yok.");
   // Only the half of the list, so the hint guides without solving the blind order.

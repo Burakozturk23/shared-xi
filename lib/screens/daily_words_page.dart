@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/app_feedback.dart';
 import '../app/route_appearance.dart';
@@ -24,6 +26,41 @@ import '../widgets/stadium_backdrop.dart';
 
 List<Map<String, dynamic>> _rows(dynamic raw) =>
     (raw is List ? raw : const []).map((r) => rewardMap(r)).toList();
+
+const _anagramHintLabels = {
+  'milliyet': 'Milliyet',
+  'mevki': 'Mevki',
+  'son_harf': 'Son harf',
+  'bir_kulup': 'Bir kulübü',
+  'ilk_harf': 'İlk harf',
+};
+
+class _LingoWordFormatter extends TextInputFormatter {
+  const _LingoWordFormatter(this.maxLength);
+  final int maxLength;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final normalized = dailyWordKey(newValue.text);
+    final clipped = normalized.length > maxLength
+        ? normalized.substring(0, maxLength)
+        : normalized;
+    final rawOffset = newValue.selection.baseOffset.clamp(
+      0,
+      newValue.text.length,
+    );
+    final mappedOffset = dailyWordKey(
+      newValue.text.substring(0, rawOffset),
+    ).length.clamp(0, clipped.length);
+    return TextEditingValue(
+      text: clipped,
+      selection: TextSelection.collapsed(offset: mappedOffset),
+    );
+  }
+}
 
 class DailyWordsPage extends StatefulWidget {
   const DailyWordsPage({super.key, required this.mode, this.service});
@@ -49,9 +86,10 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       _records = false,
       _archive = false,
       _resumed = true;
-  String? _error, _owner, _lettersKey;
+  String? _fatalError, _actionError, _owner, _lettersKey;
   List<String> _letters = [];
-  final List<int> _chosen = [];
+  final _rng = Random();
+  int _mutationSeq = 0;
   bool get _weekly => widget.mode == 'passa_weekly';
   bool get _lingo => widget.mode == 'daily_lingo';
   bool get _practice => widget.mode == 'anagram_practice';
@@ -67,7 +105,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       .clamp(0, 240);
   bool get _locked =>
       _busy ||
-      _error != null ||
+      _fatalError != null ||
       _changedAccount ||
       _offline ||
       _archive ||
@@ -98,8 +136,8 @@ class _DailyWordsPageState extends State<DailyWordsPage>
           _session = {};
           _answer.clear();
           _letters = [];
-          _chosen.clear();
-          _error = 'Hesap değişti. Ekranı yeniden aç.';
+          _fatalError = 'Hesap değişti. Ekranı yeniden aç.';
+          _actionError = null;
         });
       }
       _owner ??= u?.uid;
@@ -118,7 +156,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       if (_weekly) setState(() {});
       if (!_busy &&
           !_offline &&
-          _error == null &&
+          _fatalError == null &&
           (_weekly && _seconds == 0 ||
               !_weekly &&
                   _now >= (_session['closesAt'] as num? ?? double.infinity))) {
@@ -183,94 +221,125 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       if (_lettersKey != key) {
         _lettersKey = key;
         _letters = '${_round['scrambledLetters'] ?? ''}'.split('');
-        _chosen.clear();
       }
     }
   }
 
-  Future<void> _run(Future<void> Function() body) async {
+  Future<void> _run(
+    Future<void> Function() body, {
+    bool fatal = false,
+  }) async {
     if (!mounted || _changedAccount || _busy) return;
     setState(() {
       _busy = true;
-      _error = null;
+      _actionError = null;
+      if (fatal) _fatalError = null;
     });
     try {
       await body();
     } catch (e) {
       if (mounted && !_changedAccount) {
-        setState(() => _error = _errorMessage(e));
+        setState(() {
+          if (fatal || _status.isEmpty) {
+            _fatalError = _errorMessage(e);
+          } else {
+            _actionError = _errorMessage(e);
+          }
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _load() => _run(() async {
-    final firstLoad = _status.isEmpty;
-    final status = await _service
-        .load(widget.mode)
-        .timeout(const Duration(seconds: 30));
-    if (status['availability'] is! bool) {
-      throw StateError('Günlük içerik alınamadı. Yeniden bağlanmayı dene.');
-    }
-    if (mounted && !_changedAccount) {
-      setState(() {
-        _accept(status);
-        _archive = false;
-      });
-      if (firstLoad && _scroll.hasClients) _scroll.jumpTo(0);
-    }
-  });
-
-  Future<void> _act(String action, [Map<String, dynamic> payment = const {}]) =>
-      _run(() async {
-        final response = await _service
-            .mutate({
-              'mode': widget.mode,
-              'period': _session['period'] ?? _status['period'],
-              'packId': _session['packId'] ?? _status['packId'],
-              'contentVersion':
-                  _session['contentVersion'] ?? _status['contentVersion'],
-              'revision': _session['revision'],
-              'questionId': _session['questionId'],
-              'action': action,
-              if (_practice && action == 'start')
-                'expectedEnergyCost': _status['energyCost'],
-              if (action == 'guess') 'answer': _answer.text,
-              ...payment,
-            })
-            .timeout(const Duration(seconds: 30));
-        if (!mounted || _changedAccount) return;
-        final before = _session;
+  Future<void> _load() {
+    _mutationSeq++;
+    return _run(() async {
+      final firstLoad = _status.isEmpty;
+      final status = await _service
+          .load(widget.mode)
+          .timeout(const Duration(seconds: 30));
+      if (status['availability'] is! bool) {
+        throw StateError('Günlük içerik alınamadı. Yeniden bağlanmayı dene.');
+      }
+      if (mounted && !_changedAccount) {
         setState(() {
-          _setSession(rewardMap(response['session']));
-          if (response['playStreak'] != null) {
-            _status = {..._status, 'playStreak': response['playStreak']};
-          }
-          _clock
-            ..reset()
-            ..start();
-          _answer.clear();
-          _chosen.clear();
+          _accept(status);
+          _archive = false;
         });
-        if (action == 'guess' || action == 'pass') {
-          AppFeedback.answerFrom(
-            _answerCounts(before),
-            _answerCounts(_session),
-          );
-        }
-        if (_scroll.hasClients && ['next', 'start'].contains(action)) {
-          _scroll.jumpTo(0);
-        }
-        unawaited(_refreshStatus());
-      });
+        if (firstLoad && _scroll.hasClients) _scroll.jumpTo(0);
+      }
+    }, fatal: true);
+  }
 
-  Future<void> _refreshStatus() async {
+  Future<void> _act(String action, [Map<String, dynamic> payment = const {}]) {
+    final seq = ++_mutationSeq;
+    return _run(() async {
+      final response = await _service
+          .mutate({
+            'mode': widget.mode,
+            'period': _session['period'] ?? _status['period'],
+            'packId': _session['packId'] ?? _status['packId'],
+            'contentVersion':
+                _session['contentVersion'] ?? _status['contentVersion'],
+            'revision': _session['revision'],
+            'questionId': _session['questionId'],
+            'action': action,
+            if (_practice && action == 'start')
+              'expectedEnergyCost': _status['energyCost'],
+            if (action == 'guess') 'answer': _answer.text,
+            ...payment,
+          })
+          .timeout(const Duration(seconds: 30));
+      if (!mounted || _changedAccount) return;
+      final before = _session;
+      setState(() {
+        _setSession(rewardMap(response['session']));
+        if (response['playStreak'] != null ||
+            response['records'] != null ||
+            response['assistedRecords'] != null) {
+          _status = {
+            ..._status,
+            if (response['playStreak'] != null)
+              'playStreak': response['playStreak'],
+            if (response['records'] != null) 'records': response['records'],
+            if (response['assistedRecords'] != null)
+              'assistedRecords': response['assistedRecords'],
+          };
+        }
+        _clock
+          ..reset()
+          ..start();
+        _answer.clear();
+      });
+      if (action == 'guess' || action == 'pass') {
+        AppFeedback.answerFrom(_answerCounts(before), _answerCounts(_session));
+      }
+      if (_scroll.hasClients && ['next', 'start'].contains(action)) {
+        _scroll.jumpTo(0);
+      }
+      unawaited(_refreshStatus(seq));
+    });
+  }
+
+  Future<void> _refreshStatus(int seq) async {
     try {
       final status = await _service
           .load(widget.mode)
           .timeout(const Duration(seconds: 30));
-      if (!mounted || _changedAccount || _busy) return;
+      if (!mounted || _changedAccount || _busy || seq != _mutationSeq) return;
+      final incoming = rewardMap(status['session']);
+      final currentRev = _session['revision'] as num?;
+      final incomingRev = incoming['revision'] as num?;
+      if (_session.isNotEmpty &&
+          incoming.isNotEmpty &&
+          incoming['packId'] == _session['packId'] &&
+          incoming['period'] == _session['period'] &&
+          currentRev != null &&
+          incomingRev != null &&
+          incomingRev < currentRev) {
+        return;
+      }
       setState(() => _accept(status));
     } catch (_) {
       // A failed background refresh changes nothing; the next move or Yenile retries.
@@ -288,25 +357,98 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     label: label,
     disabled: _locked || disabled,
     onUse: (payment) => _act(action, payment),
-    onWatch: () => _run(() async {
-      await _service.watchHint(_session, sku);
-      final status = await _service.load(widget.mode);
-      if (mounted && !_changedAccount) setState(() => _accept(status));
-    }),
+    onWatch: () {
+      _mutationSeq++;
+      return _run(() async {
+        await _service.watchHint(_session, sku);
+        final status = await _service.load(widget.mode);
+        if (mounted && !_changedAccount) setState(() => _accept(status));
+      });
+    },
   );
 
-  Future<void> _history(String period) => _run(() async {
-    final value = await _service
-        .history(widget.mode, period)
-        .timeout(const Duration(seconds: 30));
-    if (!mounted || _changedAccount) return;
+  Future<void> _history(String period) {
+    _mutationSeq++;
+    return _run(() async {
+      final value = await _service
+          .history(widget.mode, period)
+          .timeout(const Duration(seconds: 30));
+      if (!mounted || _changedAccount) return;
+      setState(() {
+        _archive = true;
+        _records = false;
+        _setSession(rewardMap(value['session']));
+      });
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    }, fatal: true);
+  }
+
+  void _shuffleLettersLocally() {
+    if (_locked || _letters.isEmpty) return;
+    final current = _letters.join();
+    final answer = '${_round['answer'] ?? ''}';
+    final next = [..._letters];
+    if (next.toSet().length > 1) {
+      for (var attempt = 0; attempt < 8; attempt++) {
+        next.shuffle(_rng);
+        final candidate = next.join();
+        if (candidate != current && candidate != answer) break;
+      }
+      if (next.join() == current || next.join() == answer) {
+        next.add(next.removeAt(0));
+      }
+    }
     setState(() {
-      _archive = true;
-      _records = false;
-      _setSession(rewardMap(value['session']));
+      _letters = next;
+      _actionError = null;
     });
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-  });
+  }
+
+  Future<void> _confirmReveal() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Bu cevabı açalım mı?'),
+        content: const Text(
+          'Bu futbolcu 0 puanla kapanır ve sonraki tura geçersin.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cevabı aç'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted && !_locked) await _act('reveal');
+  }
+
+  Future<void> _confirmPassaSkip() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Soruyu boş bırak?'),
+        content: const Text(
+          'Bu harf yanlış sayılır ve bir sonraki soruya geçilir.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Boş bırak'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted && !_locked) await _act('skip');
+  }
 
   Future<void> _giveup() async {
     final yes = await showDialog<bool>(
@@ -348,7 +490,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.92),
           border: Border.all(
             color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
@@ -438,7 +580,14 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                 ),
                 const SizedBox(height: 10),
               ],
-              if (_error != null) _errorPanel(),
+              if (_fatalError != null) _errorPanel(),
+              if (_actionError != null &&
+                  (_session.isEmpty ||
+                      _finished ||
+                      _records ||
+                      _archive ||
+                      (_anagram && _round['status'] != 'pending')))
+                _actionErrorBanner(),
               if (_status['notice'] != null) _notice('${_status['notice']}'),
               if (_status.isNotEmpty) ...[
                 _facts(),
@@ -503,7 +652,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                             _busy ||
                                 _offline ||
                                 _changedAccount ||
-                                _error != null
+                                _fatalError != null
                             ? null
                             : () => _act('start'),
                         child: Text(
@@ -572,7 +721,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: dark
-              ? const Color(0xFF0E1A22).withValues(alpha: 0.88)
+              ? PitchColors.vipGlass.withValues(alpha: 0.88)
               : p.surface.withValues(alpha: 0.96),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
@@ -793,7 +942,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: dark
-                            ? const Color(0xFF0E1D27).withValues(alpha: 0.90)
+                            ? PitchColors.vipGlassDeep.withValues(alpha: 0.90)
                             : p.background.withValues(alpha: .5),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
@@ -885,41 +1034,54 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   Widget _welcome() {
     final p = PitchColors.of(context);
     final accent = _lingo ? p.accent : p.gold;
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 21;
+    final badge = ArenaJeEmblemBadge(
+      assetPath: _modeAsset,
+      size: largeText ? 44 : 56,
+      accent: accent,
+      fallback: HubIconBox(
+        _introIcon,
+        size: largeText ? 40 : 50,
+        color: accent,
+      ),
+    );
+    final title = Text(
+      _introTitle,
+      style: Theme.of(
+        context,
+      ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+    );
+    final message = Text(
+      _introMessage,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.muted),
+    );
     return HubHeroCard(
       accent: accent,
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ArenaJeEmblemBadge(
-            assetPath: _modeAsset,
-            size: 56,
-            accent: accent,
-            fallback: HubIconBox(_introIcon, size: 50, color: accent),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
+      padding: EdgeInsets.all(largeText ? 14 : 18),
+      child: largeText
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _introTitle,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+                badge,
+                const SizedBox(height: 10),
+                title,
                 const SizedBox(height: 6),
-                Text(
-                  _introMessage,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: p.muted),
+                message,
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                badge,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, const SizedBox(height: 6), message],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -959,10 +1121,97 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   );
 
   Widget _errorPanel() => GameErrorPanel(
-    message: _error!,
+    message: _fatalError!,
     accountChanged: _changedAccount,
     onRetry: _busy ? null : _load,
   );
+
+  Widget _actionErrorBanner() {
+    final p = PitchColors.of(context);
+    return Padding(
+      key: const ValueKey('daily-words-action-error'),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Semantics(
+        liveRegion: true,
+        child: MatchdayVipPanel(
+          accentColor: p.error,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          borderRadius: 14,
+          child: Row(
+            children: [
+              Icon(Icons.error_outline_rounded, size: 18, color: p.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _actionError!,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Uyarıyı kapat',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: () => setState(() => _actionError = null),
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget? _practiceRecordsCard() {
+    if (!_practice) return null;
+    final clean = rewardMap(_status['records']);
+    final assisted = rewardMap(_status['assistedRecords']);
+    final best = (clean['best'] as num? ?? 0).toInt();
+    final completed = (clean['completed'] as num? ?? 0).toInt();
+    final aBest = (assisted['best'] as num? ?? 0).toInt();
+    final aCompleted = (assisted['completed'] as num? ?? 0).toInt();
+    if (best <= 0 && completed <= 0 && aBest <= 0 && aCompleted <= 0) {
+      return null;
+    }
+    final p = PitchColors.of(context);
+    return Padding(
+      key: const ValueKey('practice-records-card'),
+      padding: const EdgeInsets.only(top: 12),
+      child: MatchdayVipPanel(
+        accentColor: PitchColors.goldBright,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Kişisel rekorlar',
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Temiz rekor: $best / 800 · $completed seri',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: p.accent),
+            ),
+            if (aBest > 0 || aCompleted > 0) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Yardımlı rekor: $aBest / 800 · $aCompleted seri',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: hubAmber(context)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _notice(String text) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -982,6 +1231,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
         ]
       : [
           _welcome(),
+          if (_practiceRecordsCard() case final recordsCard?) recordsCard,
           if (_practice) ...[
             const SizedBox(height: 16),
             PitchAction(
@@ -1153,13 +1403,18 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             onPressed: _locked
                 ? null
                 : () {
-                    if (_answer.text.isNotEmpty) {
-                      setState(
-                        () => _answer.text = _answer.text.substring(
-                          0,
-                          _answer.text.length - 1,
-                        ),
-                      );
+                    final current = dailyWordKey(_answer.text);
+                    if (current.isNotEmpty) {
+                      final next = current.substring(0, current.length - 1);
+                      setState(() {
+                        _answer.value = TextEditingValue(
+                          text: next,
+                          selection: TextSelection.collapsed(
+                            offset: next.length,
+                          ),
+                        );
+                        _actionError = null;
+                      });
                     }
                   },
             icon: const Icon(Icons.backspace_outlined),
@@ -1170,13 +1425,16 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               _session,
               disabled: _locked,
               send: (p) => _act('hint', p),
-              watch: (id) => _run(() async {
-                await _service.watchHint(_session, 'boost_basic', itemId: id);
-                final status = await _service.load(widget.mode);
-                if (mounted && !_changedAccount) {
-                  setState(() => _accept(status));
-                }
-              }),
+              watch: (id) {
+                _mutationSeq++;
+                return _run(() async {
+                  await _service.watchHint(_session, 'boost_basic', itemId: id);
+                  final status = await _service.load(widget.mode);
+                  if (mounted && !_changedAccount) {
+                    setState(() => _accept(status));
+                  }
+                });
+              },
             )
             case final w?)
           w
@@ -1199,7 +1457,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
           ),
         const SizedBox(height: 6),
         Text(
-          'Ç/Ğ/İ/Ö/Ş/Ü ve aksanlar A–Z biçimine çevrilir. Boşluk ve noktalama sayılmaz.',
+          'Türkçe harfler (Ç/Ğ/İ/Ö/Ş/Ü) ve aksanlar otomatik olarak A–Z biçimine çevrilir; boşluk ve harf dışı karakterler sayılmaz.',
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: p.muted),
@@ -1232,7 +1490,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
       final bg = mark != null
           ? _markColor(mark)
           : (dark
-                ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                 : p.surface);
       final borderColor = mark != null
           ? Colors.white.withValues(alpha: 0.22)
@@ -1256,8 +1514,18 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             onPressed: _locked
                 ? null
                 : () {
-                    if (dailyWordKey(_answer.text).length < length) {
-                      setState(() => _answer.text += letter);
+                    final current = dailyWordKey(_answer.text);
+                    if (current.length < length) {
+                      final next = current + letter;
+                      setState(() {
+                        _answer.value = TextEditingValue(
+                          text: next,
+                          selection: TextSelection.collapsed(
+                            offset: next.length,
+                          ),
+                        );
+                        _actionError = null;
+                      });
                     }
                   },
             child: Column(
@@ -1342,7 +1610,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     final bg = mark != null
         ? _markColor(mark)
         : (dark
-              ? const Color(0xFF0E1D27).withValues(alpha: 0.90)
+              ? PitchColors.vipGlassDeep.withValues(alpha: 0.90)
               : p.surface.withValues(alpha: 0.95));
     final borderColor = mark != null
         ? Colors.white.withValues(alpha: 0.24)
@@ -1425,8 +1693,10 @@ class _DailyWordsPageState extends State<DailyWordsPage>
   }) {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final lingoLength = (_session['length'] as num? ?? 5).toInt().clamp(4, 9);
     return Column(
       children: [
+        if (_actionError != null) _actionErrorBanner(),
         TextField(
           controller: _answer,
           focusNode: _answerFocus,
@@ -1434,20 +1704,23 @@ class _DailyWordsPageState extends State<DailyWordsPage>
           autocorrect: false,
           enableSuggestions: false,
           textCapitalization: TextCapitalization.characters,
-          maxLength: _lingo ? 30 : 100,
+          maxLength: _lingo ? lingoLength : 100,
+          inputFormatters: [
+            if (_lingo) _LingoWordFormatter(lingoLength),
+          ],
           decoration: InputDecoration(
             labelText: label,
             counterText: '',
             filled: true,
             fillColor: dark
-                ? const Color(0xFF0E1D27).withValues(alpha: 0.92)
+                ? PitchColors.vipGlassDeep.withValues(alpha: 0.92)
                 : p.surface,
             suffixIcon: _answer.text.isNotEmpty && !_locked
                 ? IconButton(
                     tooltip: 'Temizle',
                     onPressed: () => setState(() {
                       _answer.clear();
-                      _chosen.clear();
+                      _actionError = null;
                     }),
                     icon: const Icon(Icons.close_rounded, size: 20),
                   )
@@ -1463,7 +1736,10 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               borderSide: BorderSide(color: p.accent, width: 1.5),
             ),
           ),
-          onChanged: onChanged,
+          onChanged: (v) {
+            if (_actionError != null) setState(() => _actionError = null);
+            onChanged?.call(v);
+          },
           onSubmitted: (_) {
             if (!_locked) _act(action);
           },
@@ -1493,6 +1769,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
     final index = (_session['index'] as num? ?? 0).toInt();
     final ended = round['status'] != 'pending';
     final guesses = List<String>.from(round['guesses'] as List? ?? []);
+    final typedText = dailyWordKey(_answer.text);
     return [
       MatchdayVipPanel(
         accentColor: PitchColors.goldBright,
@@ -1534,7 +1811,16 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                 runSpacing: 8,
                 alignment: WrapAlignment.center,
                 children: List.generate(_letters.length, (i) {
-                  final used = _chosen.contains(i);
+                  final char = _letters[i];
+                  final typedCount = typedText
+                      .split('')
+                      .where((c) => c == char)
+                      .length;
+                  final occurrence = _letters
+                      .take(i + 1)
+                      .where((c) => c == char)
+                      .length;
+                  final used = occurrence <= typedCount;
                   return SizedBox(
                     width: 48,
                     height: 50,
@@ -1570,13 +1856,17 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                       onPressed: _locked || used
                           ? null
                           : () => setState(() {
-                              _chosen.add(i);
-                              _answer.text = _chosen
-                                  .map((n) => _letters[n])
-                                  .join();
+                              final next = _answer.text + char;
+                              _answer.value = TextEditingValue(
+                                text: next,
+                                selection: TextSelection.collapsed(
+                                  offset: next.length,
+                                ),
+                              );
+                              _actionError = null;
                             }),
                       child: Text(
-                        _letters[i],
+                        char,
                         style: const TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w900,
@@ -1592,7 +1882,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                 alignment: WrapAlignment.center,
                 children: [
                   TextButton.icon(
-                    onPressed: _locked ? null : () => _act('shuffle'),
+                    onPressed: _locked ? null : _shuffleLettersLocally,
                     icon: const Icon(Icons.shuffle_rounded, size: 18),
                     label: const Text('Yeniden karıştır'),
                   ),
@@ -1600,8 +1890,8 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                     onPressed: _locked
                         ? null
                         : () => setState(() {
-                            _chosen.clear();
                             _answer.clear();
+                            _actionError = null;
                           }),
                     child: const Text('Temizle'),
                   ),
@@ -1614,7 +1904,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
         _input(
           'Harfleri seç veya adını yaz',
           action: 'guess',
-          onChanged: (_) => setState(() => _chosen.clear()),
+          onChanged: (_) => setState(() {}),
         ),
         if (guesses.isNotEmpty)
           Semantics(
@@ -1626,13 +1916,16 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               _session,
               disabled: _locked,
               send: (p) => _act('hint', p),
-              watch: (id) => _run(() async {
-                await _service.watchHint(_session, 'boost_basic', itemId: id);
-                final status = await _service.load(widget.mode);
-                if (mounted && !_changedAccount) {
-                  setState(() => _accept(status));
-                }
-              }),
+              watch: (id) {
+                _mutationSeq++;
+                return _run(() async {
+                  await _service.watchHint(_session, 'boost_basic', itemId: id);
+                  final status = await _service.load(widget.mode);
+                  if (mounted && !_changedAccount) {
+                    setState(() => _accept(status));
+                  }
+                });
+              },
             )
             case final w?)
           w
@@ -1657,7 +1950,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             child: const Text('İlk harf · −25 puan'),
           ),
         TextButton(
-          onPressed: _locked ? null : () => _act('reveal'),
+          onPressed: _locked ? null : _confirmReveal,
           child: const Text('Bu cevabı aç · 0 puan'),
         ),
       ] else ...[
@@ -1803,7 +2096,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
           : active
           ? p.accent.withValues(alpha: dark ? 0.24 : 0.14)
           : (dark
-                ? const Color(0xFF0E1D27).withValues(alpha: 0.86)
+                ? PitchColors.vipGlassDeep.withValues(alpha: 0.86)
                 : p.surface);
       return Semantics(
         label:
@@ -1917,13 +2210,16 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               _session,
               disabled: _locked,
               send: (p) => _act('hint', p),
-              watch: (id) => _run(() async {
-                await _service.watchHint(_session, 'boost_basic', itemId: id);
-                final status = await _service.load(widget.mode);
-                if (mounted && !_changedAccount) {
-                  setState(() => _accept(status));
-                }
-              }),
+              watch: (id) {
+                _mutationSeq++;
+                return _run(() async {
+                  await _service.watchHint(_session, 'boost_basic', itemId: id);
+                  final status = await _service.load(widget.mode);
+                  if (mounted && !_changedAccount) {
+                    setState(() => _accept(status));
+                  }
+                });
+              },
             )
             case final w?)
           w
@@ -1964,13 +2260,41 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               style: TextButton.styleFrom(
                 foregroundColor: p.error,
               ),
-              onPressed: _locked ? null : () => _act('skip'),
+              onPressed: _locked
+                  ? null
+                  : (_weekly ? () => _act('skip') : _confirmPassaSkip),
               child: const Text('Boş bırak · yanlış'),
             ),
           ],
         ),
       ],
     ];
+  }
+
+  String _anagramRoundDetail(Map<String, dynamic> r) {
+    final answer = '${r['answer'] ?? ''}';
+    final usedIds = (r['hintsUsed'] is List ? r['hintsUsed'] as List : const [])
+        .map((x) => '$x')
+        .where((x) => x.isNotEmpty)
+        .toList();
+    final hasV2Fields =
+        r.containsKey('hintCount') ||
+        r.containsKey('hintPenalty') ||
+        usedIds.isNotEmpty ||
+        HintMenu.fromSession(_session) != null;
+    if (hasV2Fields) {
+      final penalty = (r['hintPenalty'] as num? ?? 0).toInt();
+      final count = (r['hintCount'] as num? ?? usedIds.length).toInt();
+      if (count == 0 && penalty == 0 && usedIds.isEmpty) {
+        return '$answer · İpucu kullanılmadı';
+      }
+      final labels = usedIds
+          .map((id) => _anagramHintLabels[id] ?? id)
+          .join(', ');
+      final suffix = labels.isNotEmpty ? ' ($labels)' : '';
+      return '$answer · $count ipucu · −$penalty puan$suffix';
+    }
+    return '$answer · Ülke/mevki ipucu: ${r['bio'] == true ? 'açıldı' : 'yok'} · İlk harf: ${r['first'] == true ? 'açıldı' : 'yok'}';
   }
 
   List<Widget> _resultPanel() {
@@ -2038,6 +2362,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               : 'Yeni bulmaca: 00.00 · İstanbul',
         ],
       ),
+      if (_practiceRecordsCard() case final recordsCard?) recordsCard,
       if (!_lingo) ...[
         const SizedBox(height: 12),
         for (final r in _rounds)
@@ -2063,7 +2388,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                   children: [
                     Text(
                       _anagram
-                          ? '${r['answer']} · Ülke/mevki ipucu: ${r['bio'] == true ? 'açıldı' : 'yok'} · İlk harf: ${r['first'] == true ? 'açıldı' : 'yok'}'
+                          ? _anagramRoundDetail(r)
                           : '${r['prompt']}\n${r['answer']}\n${r['explanation']}',
                     ),
                   ],
@@ -2184,7 +2509,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
             : current
             ? p.accent.withValues(alpha: dark ? 0.20 : 0.12)
             : (dark
-                  ? const Color(0xFF0E1D27).withValues(alpha: 0.78)
+                  ? PitchColors.vipGlassDeep.withValues(alpha: 0.78)
                   : Colors.transparent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -2271,7 +2596,9 @@ class _DailyWordsPageState extends State<DailyWordsPage>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Son 30 gün · Geçmiş sonuçlar değiştirilemez, tekrar ödül verilmez.',
+                    _weekly
+                        ? 'Son 8 hafta · Geçmiş haftalık sonuçlar değiştirilemez, tekrar ödül verilmez.'
+                        : 'Son 30 gün · Geçmiş sonuçlar değiştirilemez, tekrar ödül verilmez.',
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(color: p.muted),
@@ -2283,13 +2610,23 @@ class _DailyWordsPageState extends State<DailyWordsPage>
         ),
       ),
       const SizedBox(height: 12),
-      if (_weekly)
+      if (_weekly) ...[
+        if (_rows(data['weeks']).isEmpty)
+          MatchdayVipPanel(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Henüz haftalık kayıt yok.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: p.muted),
+            ),
+          ),
         for (final w in _rows(data['weeks']))
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Material(
               color: dark
-                  ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                  ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                   : p.surface.withValues(alpha: 0.96),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -2315,7 +2652,9 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               ),
             ),
           ),
-      for (final d in days)
+      ],
+      if (!_weekly)
+        for (final d in days)
         Builder(
           builder: (_) {
             final result = rewardMap(rewardMap(d['results'])[widget.mode]);
@@ -2324,7 +2663,7 @@ class _DailyWordsPageState extends State<DailyWordsPage>
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
                 color: dark
-                    ? const Color(0xFF10202A).withValues(alpha: 0.88)
+                    ? PitchColors.vipGlassRaised.withValues(alpha: 0.88)
                     : p.surface.withValues(alpha: 0.96),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

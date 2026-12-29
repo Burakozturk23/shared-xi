@@ -17,7 +17,6 @@ class VsBotGridModeSelectionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     return StadiumBackdrop(
       variant: StadiumBackdropVariant.hub,
@@ -29,23 +28,7 @@ class VsBotGridModeSelectionPage extends StatelessWidget {
           elevation: 0,
           scrolledUnderElevation: 0,
           title: const Text('Grid'),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(
-              height: 1,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    PitchColors.goldBright.withValues(
-                      alpha: dark ? 0.55 : 0.34,
-                    ),
-                    p.border.withValues(alpha: dark ? 0.65 : 0.85),
-                    p.accent.withValues(alpha: dark ? 0.55 : 0.34),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          bottom: const MatchdayAppBarHairline.edgeToEdge(),
         ),
         body: SafeArea(
           child: ListView(

@@ -66,7 +66,10 @@ class _HintButtonState extends State<HintButton> {
 
   @override
   Widget build(BuildContext context) {
-    final left = widget.menu.items.where((i) => !i.used).length;
+    final left = widget.menu
+        .forTarget(widget.target)
+        .where((i) => !i.used)
+        .length;
     return FilledButton.tonalIcon(
       key: const ValueKey('hint-button'),
       onPressed: widget.disabled || _open || left == 0 ? null : _choose,
@@ -202,8 +205,20 @@ class _Payment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final need = item.strong ? 2 : 1;
-    final credit = (menu.credits[item.id] ?? 0) >= need;
-    final watch = menu.adsAllowed && menu.adsRemaining > 0 && !credit;
+    final have = menu.credits[item.id] ?? 0;
+    final credit = have >= need;
+    final canReachWithAds =
+        menu.adsAllowed &&
+        !credit &&
+        menu.adsRemaining > 0 &&
+        (menu.adsRemaining + have >= need);
+    final insufficientAdsForStrong =
+        menu.adsAllowed &&
+        !credit &&
+        item.strong &&
+        menu.adsRemaining > 0 &&
+        !canReachWithAds;
+    final watch = canReachWithAds;
     VoidCallback pop(String source) => () => Navigator.pop(context, (item.id, source));
     final coins = 'Coin ile al · ${item.price} Coin';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -222,6 +237,13 @@ class _Payment extends StatelessWidget {
         TextButton(key: const ValueKey('hint-pay-coins-link'), onPressed: pop('coins'), child: Text('ya da $coins'))
       else
         FilledButton(key: const ValueKey('hint-pay-coins'), onPressed: pop('coins'), child: Text(coins)),
+      if (insufficientAdsForStrong) ...[
+        const SizedBox(height: 6),
+        Text(
+          'Günlük oyunda güçlü ipucu için reklam hakkı yetmez; Çanta, Joker veya Coin kullanabilirsin.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
       if (!menu.adsAllowed)
         Text('Süreli oyunda ipucu reklamla alınmaz; oyun saati durmaz.', style: Theme.of(context).textTheme.bodySmall),
     ]);
@@ -236,24 +258,42 @@ Widget? hintEntry(
   required Future<void> Function(Map<String, dynamic> payment) send,
   Future<void> Function(String itemId)? watch,
   Object? target,
+  String? targetLabel,
+  Map<String, ({String target, String? label})>? openedTargets,
   bool disabled = false,
+  bool showOpened = true,
   Future<Map<String, int>> Function()? loadBag,
 }) {
   final menu = HintMenu.fromSession(session);
   if (menu == null) return null;
-  final opened = [for (final i in menu.items) if (i.used && i.result != null) i];
+  final opened = <(HintItem, String)>[];
+  if (showOpened) {
+    for (final i in menu.items) {
+      if (!i.used || i.result == null) continue;
+      final knownTarget = i.target ?? openedTargets?[i.id]?.target;
+      if (target == null) {
+        opened.add((i, '${i.label}: ${i.result}'));
+      } else if (knownTarget != null) {
+        if (knownTarget == '$target') {
+          opened.add((i, '${i.label}: ${i.result}'));
+        }
+      } else {
+        opened.add((i, 'Tahtada açılan · ${i.label}: ${i.result}'));
+      }
+    }
+  }
   return Column(
     key: const ValueKey('hint-entry'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      for (final i in opened)
+      for (final (i, text) in opened)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(children: [
             Icon(hintTypeIcon(i.type), size: 18),
             const SizedBox(width: 8),
-            Expanded(child: Text('${i.label}: ${i.result}')),
+            Expanded(child: Text(text)),
           ]),
         ),
       HintButton(

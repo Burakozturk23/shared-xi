@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_xi/data/country_flags.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
+import 'package:shared_xi/utils/country_names.dart';
 import 'package:shared_xi/widgets/vault_open_reveal.dart';
 
 final boundary = GlobalKey();
@@ -57,7 +59,7 @@ void main() {
     await capture(t, 'door');
     await t.pump(VaultOpenReveal.duration);
     await t.pumpAndSettle();
-    expect(find.text('Brazil'), findsOneWidget);
+    expect(find.text('Brezilya'), findsOneWidget);
     expect(find.text('Orta saha'), findsOneWidget);
     expect(find.text('Orta kasa'), findsOneWidget);
     expect(find.byKey(const Key('vault-open-rule')), findsOneWidget);
@@ -80,6 +82,45 @@ void main() {
     await t.pump();
     await t.pumpAndSettle();
     expect(find.text('GÜNÜN KASASI'), findsOneWidget);
-    expect(find.text('France'), findsOneWidget);
+    expect(find.text('Fransa'), findsOneWidget);
+  });
+
+  test('added ISO flags and Turkish country names resolve properly', () {
+    for (final country in [
+      'Korea',
+      'Guinea-Bissau',
+      'The Gambia',
+      'Gambia',
+      'Madagascar',
+      'Syria',
+      'Equatorial Guinea',
+      'Guadeloupe',
+      'Tanzania',
+      'Libya',
+      'Central African Republic',
+      'Moldova',
+      'Martinique',
+      'Mozambique',
+      'Mauritania',
+      'Dominican Republic',
+      'Malaysia',
+      'Sierra Leone',
+      'Haiti',
+      'Comoros',
+      'Liberia',
+      'El Salvador',
+      'Lebanon',
+      'Andorra',
+      'Gibraltar',
+      'Barbados',
+      'French Guiana',
+      'Mauritius',
+      'Greenland',
+    ]) {
+      expect(flagFor(country), isNot('🏳️'), reason: country);
+    }
+    expect(countryNameTr('Korea'), 'Güney Kore');
+    expect(countryNameTr('Brazil'), 'Brezilya');
+    expect(countryNameTr('Central African Republic'), 'Orta Afrika Cumhuriyeti');
   });
 }

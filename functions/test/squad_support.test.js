@@ -119,3 +119,22 @@ test("late squad SSV becomes stock and full inventory keeps unused right without
   assert.equal(h.read(root + "/inventory/boost_basic/quantity"), 99);
   assert.equal(h.read(root + "/squadChallenge/runs/" + run.id + "/adProducts/boost_basic"), 0);
 });
+
+test("resetPractice abandons active practice run, clears penalty and recovers unused ad credit", async () => {
+  const h = setup(); const {view, context} = await open(h, true);
+  const service = h.context.lbSquadSupportService();
+  const benefit = await service.prepareHint("alice", "squad_support_hint", {
+    catalogVersion: S.catalog.version, sessionId: view.session.id, boostId: "boost_basic"});
+  await service.settleHint("alice", {id: "ec".repeat(24), context: benefit.context});
+  const helped = await h.call("useSquadSupport", input(view, {boostId: "boost_strong", expectedPriceCoins: 60}));
+  assert.equal(helped.penalty, 20);
+  // Without resetPractice the same practice session resumes.
+  const resumed = await h.call("getSquadSupport", context);
+  assert.equal(resumed.session.id, view.session.id);
+  // With resetPractice a clean session opens with penalty 0 and unused boost_basic ad credit recovers to stock.
+  const fresh = await h.call("getSquadSupport", {...context, resetPractice: true});
+  assert.notEqual(fresh.session.id, view.session.id);
+  assert.equal(fresh.penalty, 0);
+  assert.equal(h.read(root + "/squadChallenge/practiceRuns/" + view.session.id + "/status"), "abandoned");
+  assert.equal(h.read(root + "/inventory/boost_basic/quantity"), 1);
+});

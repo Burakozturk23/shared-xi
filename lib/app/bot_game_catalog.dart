@@ -5,6 +5,8 @@ import '../screens/loto_bot_page.dart';
 import '../screens/classic_grid_page.dart';
 import '../screens/vs_bot_cinko_page.dart';
 import '../screens/vs_bot_club_selection_page.dart';
+import '../screens/vs_bot_letter_duel_page.dart';
+import '../screens/vs_bot_player_auction_page.dart';
 import '../screens/vs_bot_random_five_page.dart';
 import '../screens/vs_bot_random_grid_page.dart';
 import '../screens/vs_bot_reverse_grid_page.dart';
@@ -124,6 +126,7 @@ class BotGameCatalog {
       subtitle: 'Futbolcuları gör, ortak kriteri çöz.',
       icon: Icons.swap_horiz_rounded,
       page: VsBotReverseGridPage(),
+      requiresRepository: false,
       modern: true,
       music: MusicTrack.competitive,
     ),
@@ -136,7 +139,7 @@ class BotGameCatalog {
       ),
       (
         'Ortak noktayı yaz',
-        'Üç oyuncuyu bağlayan bir kriter bul: örneğin bir kulüp, milliyet veya mevki. Üçüne de uyan alternatif cevaplar geçerlidir.',
+        'Üç oyuncuyu bağlayan bir kriter bul: örneğin bir kulüp, milliyet, mevki veya teknik direktör. Üçüne de uyan alternatif cevaplar geçerlidir.',
       ),
       (
         'Sıranı tamamla',
@@ -152,6 +155,7 @@ class BotGameCatalog {
       subtitle: 'Kulüp çiftini çöz, tahtadaki yerini seç.',
       icon: Icons.shuffle_rounded,
       page: VsBotRandomGridPage(),
+      requiresRepository: false,
       modern: true,
       music: MusicTrack.competitive,
     ),
@@ -232,6 +236,74 @@ class BotGameCatalog {
     scoring: 'Puan: 1 kulüp +1, 2 kulüp +2, 3 kulüp +4, 4 kulüp +6, 5 kulüp +8; bir maç en fazla 40 puan. Pas 0 puandır. Hiçbir kulübe uymayan isim için 3 deneme hakkın var; üçü de uymazsa beşli pas sayılır. Beş beşli sonunda yüksek toplam puan kazanır; eşitlik beraberliktir. Kolay bot 1–2 kulübe uyan cevaplar verir ve bazen pas geçer; orta bot çoğunlukla 3, ara sıra 4 kulübe uyan cevabı bulur; zor bot bildiği en iyi cevabı bulur.',
   );
 
+  static const playerAuction = BotGameDefinition(
+    entry: GameEntry(
+      title: 'Açık Artırma',
+      subtitle: '20 bütçeyle 14 futbolcudan en değerli 5’liyi kur.',
+      icon: Icons.sell_outlined,
+      page: VsBotPlayerAuctionPage(),
+      requiresRepository: false,
+      modern: true,
+      music: MusicTrack.competitive,
+    ),
+    tags: ['20 bütçe', '5’li kadro', 'Hesap gerekmez', '3 bot seviyesi'],
+    goal: 'En değerli 5’li kadroyu botun önünde kur.',
+    steps: [
+      (
+        'Zorluğu seç',
+        'Kolayda 10, ortada 8, zorda 7 saniyen var. Zorluk arttıkça bot değer tahmininde daha keskin olur ve bütçe baskısı kurar.',
+      ),
+      (
+        'Teklif ver veya geç',
+        '20 birim bütçen var; her boş slot için 1 birim otomatik ayrılır. 14 dengeli futbolcu sırayla sahneye gelir.',
+      ),
+      (
+        'Değerleri maç sonunda gör',
+        'Futbolcuların puanı maç boyunca gizlidir. Maç başına 2 duraklatma hakkın var.',
+      ),
+    ],
+    scoring: '5’li kadrosunun toplam değeri yüksek olan kazanır. Eşitlikte kalan bütçesi fazla olan önde olur; her ikisi de eşitse berabere biter.',
+    action: 'Zorluk seç',
+  );
+
+  static const letterDuel = BotGameDefinition(
+    entry: GameEntry(
+      title: 'Harf Düellosu',
+      subtitle: 'Gizli harfini seç, kesişen baş harflerle ilk sen bul.',
+      icon: Icons.spellcheck_rounded,
+      page: VsBotLetterDuelPage(),
+      requiresRepository: false,
+      modern: true,
+      music: MusicTrack.competitive,
+    ),
+    tags: ['İlk 3 el', '6 harfli tahta', 'Hesap gerekmez', '3 bot seviyesi'],
+    goal: 'Üç eli bottan önce kazan.',
+    steps: [
+      (
+        'Zorluğu seç',
+        'Kolayda 10/20 sn, ortada 8/15 sn, zorda 7/12 sn süren var. Zorlaştıkça bot daha geniş havuzdan ve daha hızlı cevap verir.',
+      ),
+      (
+        'Gizli harfini kilitle',
+        'Her el 6 harflik tahtandan bir harf seç. İki harf aynı anda açılır.',
+      ),
+      (
+        'İlk geçerli futbolcuyu bul',
+        'Adı ve soyadı bu iki harfle başlayan futbolcuyu yaz ve gönder. Türkçe harfler temel harfle eşleşir; aynı futbolcu tekrar kullanılamaz.',
+      ),
+    ],
+    scoring: 'Her kazanılan el +1 puan. İlk 3 eli alan maçı kazanır; 7 tur sonunda eşitlikte toplam cevap hızı, ardından daha az yanlış sayısı belirler.',
+    action: 'Zorluk seç',
+  );
+
   static const gridVariants = [classicGrid, reverseGrid, randomGrid];
-  static const all = [loto, teamRace, ...gridVariants, cinko, five];
+  static const all = [
+    loto,
+    teamRace,
+    ...gridVariants,
+    cinko,
+    five,
+    playerAuction,
+    letterDuel,
+  ];
 }

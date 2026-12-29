@@ -1,17 +1,16 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const crypto = require("node:crypto");
 const P = require("./pvp_engine");
 const B = require("./boosts");
 const H = require("./hints");
 const {RewardError} = require("./rewarded_ads");
+const {getPlayerSearchIndex, searchPlayers, countryListTr, localizeCriteria} = require("./support_helpers");
 // Four remaining Botla Oyna modes. Each keeps its legacy rules (Loto clocks and
 // +10 scoring, Team Race three round wins, Çinko connected cells with -1 wrong
 // and 0 pass, Random Five free edits and five rounds) while the board, answers,
 // bot moves and paid support live in one account-owned session.
-const catalog = P.catalog;
-const playerSearchIndex = Object.values(catalog.players)
-    .sort((a, b) => a.rank - b.rank)
-    .map((p) => ({id: p.id, name: p.name, normNames: [p.name, ...(p.aliases || [])].map(P.norm)}));
+const catalog = {...P.catalog, criteria: localizeCriteria(P.catalog.criteria)};
 const VERSION = catalog.version + "-bot-v1";
 const MODES = ["bot_loto", "bot_team_race", "bot_cinko", "bot_random_five"];
 const fail = (code, message) => {
@@ -24,7 +23,7 @@ const POPULAR_CLUBS = [11, 631, 31, 281, 985, 148, 762, 405, 29, 379, 1003, 180,
   1050, 621, 150, 5, 46, 506, 6195, 12, 398, 430, 800, 27, 16, 15, 23826, 24, 18, 583, 1041, 244, 162, 1082, 141,
   36, 114, 449, 610, 720, 294, 336, 465, 124, 383].map((id) => "club:" + id).filter((id) => catalog.criteria[id]);
 const POPULAR_LEAGUES = ["Premier League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1", "Süper Lig", "Eredivisie",
-  "Liga Portugal", "Primeira Liga", "Scottish Premiership", "Belgian Pro League"].map((label) =>
+  "Liga Portugal", "Scottish Premiership", "Jupiler Pro League"].map((label) =>
   Object.values(catalog.criteria).find((k) => k.type === "league" && k.value === label.toLowerCase())?.id)
     .filter(Boolean);
 const POPULAR_COUNTRIES = ["Brazil", "Argentina", "France", "Germany", "Spain", "England", "Italy", "Portugal",
@@ -64,7 +63,7 @@ function between(r, [low, high], key) {
 const name = (id) => ({id, name: catalog.players[id].name});
 function describe(id) {
   const p = catalog.players[id];
-  return `milliyeti ${p.countries.join(" / ")}; mevki grubu ${pos[p.position]}`;
+  return `milliyeti ${countryListTr(p.countries)}; mevki grubu ${pos[p.position]}`;
 }
 function restored(raw) {
   const s = {sessions: {}, active: {}, records: {}, assistedRecords: {}, ...raw};
@@ -164,7 +163,6 @@ const RACE_PARTNERS = 40;
 // How well known the round's players are: easy takes the 12 best known,
 // medium 12 of the 24 best known, hard any 12. The bot finds players in the
 // same spirit: easy only among the 3 best-known left, medium the 6, hard any.
-const RACE_POOL = {easy: 12, medium: 24, hard: Infinity};
 const RACE_BOT_WINDOW = {easy: 3, medium: 6, hard: Infinity};
 // Rules 2: a round is drawn from well-known players only (rank limit by level, relaxed for a
 // club that has no such partner), and the bot only finds players it knows, at its own pace.
@@ -215,21 +213,32 @@ function raceRound(r, time) {
       opponent = options[i][0]; break;
     }
   }
-  const left = answers(r.club); const shared = [...answers(opponent)].filter((id) => left.has(id) &&
-    catalog.players[id].rank <= limit).sort(byRank);
+  const left = answers(r.club);
+  const shared = [...answers(opponent)].filter((id) => left.has(id)).sort(byRank);
   r.opponents.push(opponent);
-  const players = shuffled(shared.slice(0, r.raceRules >= 2 ? 16 : RACE_POOL[r.difficulty]),
-      r.seed + "round" + r.round).slice(0, 12);
-  r.race = {round: r.round, opponent, players, found: {}, userFound: 0, botFound: 0, startsAt: time + 3000,
-    endsAt: time + 3000 + RACE_ROUND_MS, over: false};
+  const target = Math.min(12, shared.length);
+  r.race = {round: r.round, opponent, players: shared, target, found: {}, userFound: 0, botFound: 0,
+    startsAt: time + 3000, endsAt: time + 3000 + RACE_ROUND_MS, over: false};
   r.race.botAt = r.race.startsAt + between(r, r.raceRules >= 2 ? RACE_BOT2[r.difficulty].gap :
     RACE_BOT[r.difficulty][0], "delay" + r.round + ":0");
   r.botTries = 0; r.feedback = null;
 }
-const remaining = (r) => r.race.players.filter((id) => !r.race.found[id]);
-// The round ends when every player is found or its time is up (or the player ends it).
+const raceTarget = (r) => r.race.target ?? r.race.players.length;
+const raceUnfound = (r) => {
+  const left = answers(r.club);
+  const pool = r.raceRules >= 2 ?
+    [...answers(r.race.opponent)].filter((id) => left.has(id)).sort(byRank) :
+    r.race.players;
+  return pool.filter((id) => !r.race.found[id]);
+};
+const raceRemainingCount = (r) => {
+  const foundCount = Object.keys(r.race.found || {}).length;
+  return Math.max(0, Math.min(raceTarget(r) - foundCount, raceUnfound(r).length));
+};
+const remaining = (r) => raceRemainingCount(r) > 0 ? raceUnfound(r) : [];
+// The round ends when the target count is reached, no shared player remains, or time is up (or early end).
 function raceEnd(r, time, force = false) {
-  if (remaining(r).length && !force) return;
+  if (raceRemainingCount(r) > 0 && !force) return;
   const race = r.race; race.over = true;
   if (race.userFound > race.botFound) r.userScore++;
   else if (race.botFound > race.userFound) r.botScore++;
@@ -345,6 +354,7 @@ function cinkoStart(r, time) {
   } else r.botScore += CINKO_SECOND_BONUS;
 }
 function cinkoMove(r, move, time) {
+  r.feedback = null;
   r.last = move;
   if (r.cinkoRules >= 2) {
     r.moves = [move, ...r.moves || []].slice(0, 6);
@@ -362,14 +372,18 @@ function cinkoApply(r, id, cells, owner, time) {
   if (owner === 1) r.userScore += correct.length - wrong.length; else r.botScore += correct.length - wrong.length;
   if (!r.finished && !playable(r).length) finish(r, "completed", time);
 }
-// Easy: well-known players, two cells, slips often; hard: wide knowledge, any group, rare slips.
-const CINKO_BOT = {easy: {known: 1500, cap: 2, slip: .25}, medium: {known: 4000, cap: 3, slip: .15},
-  hard: {known: 12000, cap: SIZE * SIZE, slip: .05}};
+// Easy: well-known players, two cells (often just one), slips often; hard: wide knowledge, any group, rare slips.
+const CINKO_BOT = {
+  easy: {known: 1500, cap: 2, single: .5, slip: .35},
+  medium: {known: 4000, cap: 3, single: 0, slip: .15},
+  hard: {known: 12000, cap: SIZE * SIZE, single: 0, slip: .05},
+};
 function cinkoBot(r, time) {
   if (r.turn !== "bot" || r.botAt > time || r.finished) return;
   const open = playable(r); const options = new Map();
   // The bot knows only players up to its rank limit and takes groups up to its cap.
-  const {known, cap, slip} = CINKO_BOT[r.difficulty];
+  const {known, cap, single = 0, slip} = CINKO_BOT[r.difficulty];
+  const moveCap = single > 0 && random(r, "single" + r.revision) < single ? 1 : cap;
   for (const i of open) {
     for (const id of answers(r.cells[i])) {
       if (!r.used[id] && catalog.players[id].rank <= known) options.set(id, [...options.get(id) || [], i]);
@@ -378,7 +392,7 @@ function cinkoBot(r, time) {
   let best = []; let chosen = null; let ties = 0;
   // Rank connected components, not scattered matches; ties are seeded per move.
   for (const id of [...options.keys()].sort()) {
-    const connected = component(options.get(id)).slice(0, cap);
+    const connected = component(options.get(id)).slice(0, moveCap);
     if (connected.length > best.length) {
       best = connected; chosen = id; ties = 1;
     } else if (connected.length === best.length && random(r, "tie" + r.revision + ":" + id) < 1 / ++ties) {
@@ -392,6 +406,7 @@ function cinkoBot(r, time) {
       Math.abs(b - i) === SIZE || Math.abs(b - i) === 1 && Math.floor(b / SIZE) === Math.floor(i / SIZE)));
     if (wrong.length) best = [...best, pick(r, wrong, "slipcell" + r.revision)];
   }
+  r.feedback = null;
   if (chosen) cinkoApply(r, chosen, best, 2, time);
   // Nobody the bot knows fits an open cell: it passes (older sessions ended the match here).
   else if (r.cinkoRules >= 2) cinkoMove(r, {owner: 2, pass: true, points: 0}, time);
@@ -483,7 +498,7 @@ const fivePoints = (n, rules) => rules >= 2 ? FIVE_POINTS[n] : n;
 // then 4, hard always the best it knows.
 const FIVE_BOT = {
   easy: {known: 2000, pass: .2, caps: [1, 2, 2]},
-  medium: {known: 5000, pass: 0, caps: [2, 3, 3, 3, 3, 3, 4, 4, 4, 4]},
+  medium: {known: 3500, pass: 0, caps: [2, 2, 2, 2, 3, 3, 3, 3, 4]},
   hard: {known: 12000, pass: 0, caps: [5]},
 };
 // The bot's answer, locked in when the round opens; shown once the player has answered.
@@ -617,6 +632,9 @@ function reconcile(s, e, time) {
       delete s.sessions[id];
     }
   }
+  const doneBot = Object.values(s.sessions).filter((x) => x && x.finished && s.active[x.mode] !== x.id)
+      .sort((a, b) => (b.finishedAt || b.createdAt || 0) - (a.finishedAt || a.createdAt || 0));
+  for (const x of doneBot.slice(10)) if (!x.adCredits && !H.pending(x)) delete s.sessions[x.id];
 }
 const side = (m) => m ? {pass: !m.playerId, player: m.playerId ? name(m.playerId) : null,
   clubs: (m.clubs || []).map((id) => catalog.criteria[id]), points: m.points ?? (m.clubs || []).length} : null;
@@ -648,12 +666,13 @@ function view(r, time) {
     }
   } else if (k === "team_race") {
     const race = r.race;
+    const remCount = raceRemainingCount(r);
     Object.assign(v, {club: label(r.club), round: race.round, opponent: label(race.opponent),
-      startsAt: race.startsAt, endsAt: race.endsAt || null, over: race.over, total: race.players.length,
-      remaining: remaining(r).length, userFound: race.userFound, botFound: race.botFound,
+      startsAt: race.startsAt, endsAt: race.endsAt || null, over: race.over, total: raceTarget(r),
+      remaining: remCount, userFound: race.userFound, botFound: race.botFound,
       found: Object.entries(race.found).map(([id, owner]) => ({...name(id), owner})),
       // Players nobody found, shown once the round is over.
-      missed: race.over ? remaining(r).sort(byRank).map(name) : [],
+      missed: race.over ? raceUnfound(r).slice(0, remCount).map(name) : [],
       rules: r.raceRules || 1, botAt: !race.over && !r.pausedAt ? race.botAt : null,
       maxRounds: r.raceRules >= 2 ? RACE_MAX_ROUNDS : null, finds: r.finds || {user: 0, bot: 0},
       ...r.raceRules >= 2 ? {pausesLeft: Math.max(0, RACE_PAUSES - (r.pauses || 0)), pauses: RACE_PAUSES} : {}});
@@ -705,6 +724,9 @@ function begin(r, input, time) {
 function move(r, input, time) {
   const k = kind(r); const action = input.action;
   if (action === "pause" && realtime(r)) {
+    if (k === "team_race" && r.race?.over) {
+      fail("failed-precondition", "Tur bitti; duraklatma kullanılamaz.");
+    }
     if (!r.pausedAt) {
       if (k === "loto" || r.raceRules >= 2) {
         if ((r.pauses || 0) >= (k === "loto" ? LOTO_PAUSES : RACE_PAUSES)) {
@@ -760,8 +782,11 @@ function move(r, input, time) {
     if (race.over || Number(input.round) !== race.round) fail("failed-precondition", "Bu tur kapandı.");
     if (time < race.startsAt) fail("failed-precondition", "Geri sayım sürüyor.");
     if (!catalog.players[input.playerId]) fail("invalid-argument", "Listeden bir futbolcu seç.");
+    const validShared = r.raceRules >= 2 ?
+      (matches(input.playerId, r.club) && matches(input.playerId, race.opponent)) :
+      race.players.includes(input.playerId);
     if (race.found[input.playerId]) r.feedback = "Bu oyuncu zaten bulundu.";
-    else if (!race.players.includes(input.playerId)) r.feedback = "Bu oyuncu bu eşleşmeye uymuyor.";
+    else if (!validShared) r.feedback = "Bu oyuncu bu eşleşmeye uymuyor.";
     else {
       race.found[input.playerId] = 1; race.userFound++;
       r.feedback = "Doğru! " + catalog.players[input.playerId].name + " · +1"; raceEnd(r, time);
@@ -770,7 +795,7 @@ function move(r, input, time) {
   }
   if (k === "random_five" && action === "next") {
     if (r.turn !== "result") fail("failed-precondition", "Tur sonucu henüz hazır değil.");
-    r.round++; r.history.push({}); r.turn = "user";
+    r.round++; r.history.push({}); r.turn = "user"; r.feedback = null;
     if (r.fiveRules >= 2) {
       r.botPick = fiveBotPick(r); return;
     }
@@ -846,18 +871,19 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
   const econKey = (e) => JSON.stringify([e.balances, e.claims, e.purchases, e.inventory, e.storeUses]);
   async function change(uid, fn, forceProject = false) {
     const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val();
-    let econChanged = false;
+    let econChanged = false; let beforeEcon = null;
     const tx = await ref.transaction((raw) => {
       const e = normalize(structuredClone(raw ?? base));
-      const beforeEcon = forceProject ? "" : econKey(e);
+      beforeEcon = economySnapshot(e);
+      const beforeEconKey = forceProject ? "" : econKey(e);
       const s = restored(e.botSupport);
       reconcile(s, e, now()); fn(s, e); reconcile(s, e, now()); e.botSupport = s;
-      if (!forceProject) econChanged = econKey(e) !== beforeEcon;
+      if (!forceProject) econChanged = econKey(e) !== beforeEconKey;
       return e;
     });
     if (!tx.committed) fail("aborted", "Oyunu yenile.");
     const latest = normalize(tx.snapshot.val());
-    if (forceProject || econChanged) await project(db, uid, latest);
+    if (forceProject || econChanged) await project(db, uid, latest, economyDiff(beforeEcon, latest));
     return restored(latest.botSupport);
   }
   const response = (s, m, enabled) => ({legacy: !enabled && !s.active[m], availability: enabled,
@@ -876,18 +902,9 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
     if (!await searchLinked(uid) || !r || r.finished || r.id !== input.sessionId || r.expiresAt <= now() ||
       kind(r) === "loto") fail("failed-precondition", "Aktif bot oyunu bulunamadı.");
     if (typeof input.query !== "string" || input.query.length > 80) fail("invalid-argument", "Arama geçersiz.");
-    const q = P.norm(input.query); if (q.length < 2) return {players: []};
     // Search covers the whole catalog: it never narrows suggestions to correct answers.
     const used = kind(r) === "team_race" ? r.race.found : r.used;
-    const players = [];
-    for (const p of playerSearchIndex) {
-      if (used[p.id]) continue;
-      if (p.normNames.some((n) => n.includes(q))) {
-        players.push({id: p.id, name: p.name});
-        if (players.length >= 20) break;
-      }
-    }
-    return {players};
+    return {players: searchPlayers(getPlayerSearchIndex(catalog.players), input.query, used, 20)};
   }
   async function act(uid, input) {
     const m = mode(input);
@@ -916,9 +933,9 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
           createdAt: time, expiresAt: time + 86400000, turn: "user", finished: false, actions: {}, hints: {},
           used: {}, userScore: 0, botScore: 0, adCredits: 0, adGranted: 0};
         begin(r, input, time); H.pinAny(r, policy, e, time);
-        if (kind(r) === "loto" && H.active(r)) r.hintPolicy.ads = false;
-        // Loto's per-player clock keeps running; an ad would cost the turn, so it is stock/Coin only.
-        if (kind(r) === "loto" && r.boostPolicy) r.boostPolicy.products.boost_basic.ads = false;
+        if (realtime(r) && H.active(r)) r.hintPolicy.ads = false;
+        // Real-time modes (Loto and Team Race) keep live clocks; ads would drain time, so stock/Coin only.
+        if (realtime(r) && r.boostPolicy) r.boostPolicy.products.boost_basic.ads = false;
         s.sessions[id] = r; s.active[m] = id; return;
       }
       const r = s.sessions[input.sessionId];
@@ -982,6 +999,6 @@ function createService({db, normalize, project, isLinked, searchLinked = isLinke
   return {status, search, act, prepareHint, settleHint};
 }
 module.exports = {createService, MODES, VERSION, catalog, answers, matches, hint, view, lotoTiers, cinkoBoard,
-  fiveRound, fiveBot, component, partners, POPULAR_CLUBS, LOTO_PAUSES, CINKO_SECOND_BONUS, CINKO_MAX_PASSES,
-  cinkoBot, raceClubIds, raceLimit, RACE_TIER, RACE_BOT2, RACE_PAUSES, RACE_MAX_ROUNDS, FIVE_MAX_WRONG, FIVE_KNOWN,
-  FIVE_POINTS, FIVE_BOT, fiveBotPick, RACE_ROUND_MS, RACE_MIN_SHARED};
+  fiveRound, fiveBot, component, partners, POPULAR_CLUBS, POPULAR_LEAGUES, LOTO_PAUSES, CINKO_SECOND_BONUS,
+  CINKO_MAX_PASSES, CINKO_BOT, cinkoBot, raceClubIds, raceLimit, RACE_TIER, RACE_BOT2, RACE_PAUSES, RACE_MAX_ROUNDS,
+  FIVE_MAX_WRONG, FIVE_KNOWN, FIVE_POINTS, FIVE_BOT, fiveBotPick, RACE_ROUND_MS, RACE_MIN_SHARED};

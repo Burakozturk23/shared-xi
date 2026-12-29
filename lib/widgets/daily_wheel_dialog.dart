@@ -30,7 +30,7 @@ Future<WheelSpinResult?> showDailyWheelDialog(
   FreeRewardsGateway gateway = const FirebaseFreeRewardsGateway(),
 }) => showDialog<WheelSpinResult>(
   context: context,
-  barrierDismissible: true,
+  barrierDismissible: false,
   builder: (_) => DailyWheelDialog(
     initialState: initialState,
     gateway: gateway,
@@ -150,124 +150,131 @@ class _DailyWheelDialogState extends State<DailyWheelDialog>
       math.max(176.0, MediaQuery.sizeOf(context).width - 96),
     );
 
-    return MatchdayPromoDialog(
-      title: 'Günlük Çark',
-      subtitle: _state.doubleActive
-          ? 'Çifte Çark aktif · tüm çark ödülleri 2x'
-          : canSpinAgain && _state.spun
-          ? '${_state.extraSpins} ekstra çevirme hakkın hazır'
-          : completed
-          ? 'Bugünkü çark ödülün'
-          : 'Günde 1 ücretsiz çevirme ile Link Coin, ipucu veya takviye kazan',
-      heroIcon: Icons.casino_rounded,
-      accentColor: p.accent,
-      showCloseButton: !_spinning,
-      onClose: () => Navigator.of(context).pop(_result),
-      footer: completed && _result != null && !canSpinAgain
-          ? MatchdayActionButton(
-              key: const ValueKey('wheel-done-btn'),
-              label: 'Tamam',
-              leadingIcon: Icons.check_rounded,
-              onPressed: () => Navigator.of(context).pop(_result),
-            )
-          : MatchdayActionButton(
-              key: const ValueKey('wheel-spin-btn'),
-              label: !canSpinAgain
-                  ? 'Bugün Çevrildi'
-                  : _state.spun
-                  ? 'Ekstra Çevir (${_state.extraSpins})'
-                  : 'Çevir',
-              leadingIcon: !canSpinAgain
-                  ? Icons.check_circle_outline_rounded
-                  : Icons.casino_rounded,
-              busy: _spinning,
-              onPressed: !canSpinAgain || _spinning ? null : _spin,
-            ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.topCenter,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) {
-                    final angle = _rotation?.value ?? _restingAngle;
-                    return Transform.rotate(
-                      angle: angle,
-                      child: SizedBox(
-                        width: wheelSize,
-                        height: wheelSize,
-                        child: CustomPaint(
-                          painter: _MatchdayWheelPainter(
-                            slices: slices,
-                            dark: dark,
+    return PopScope<WheelSpinResult?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _spinning) return;
+        Navigator.of(context).pop(_result);
+      },
+      child: MatchdayPromoDialog(
+        title: 'Günlük Çark',
+        subtitle: _state.doubleActive
+            ? 'Çifte Çark aktif · tüm çark ödülleri 2x'
+            : canSpinAgain && _state.spun
+            ? '${_state.extraSpins} ekstra çevirme hakkın hazır'
+            : completed
+            ? 'Bugünkü çark ödülün'
+            : 'Günde 1 ücretsiz çevirme ile Link Coin, ipucu veya takviye kazan',
+        heroIcon: Icons.casino_rounded,
+        accentColor: p.accent,
+        showCloseButton: !_spinning,
+        onClose: () => Navigator.of(context).pop(_result),
+        footer: completed && _result != null && !canSpinAgain
+            ? MatchdayActionButton(
+                key: const ValueKey('wheel-done-btn'),
+                label: 'Tamam',
+                leadingIcon: Icons.check_rounded,
+                onPressed: () => Navigator.of(context).pop(_result),
+              )
+            : MatchdayActionButton(
+                key: const ValueKey('wheel-spin-btn'),
+                label: !canSpinAgain
+                    ? 'Bugün Çevrildi'
+                    : _state.spun
+                    ? 'Ekstra Çevir (${_state.extraSpins})'
+                    : 'Çevir',
+                leadingIcon: !canSpinAgain
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.casino_rounded,
+                busy: _spinning,
+                onPressed: !canSpinAgain || _spinning ? null : _spin,
+              ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.topCenter,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      final angle = _rotation?.value ?? _restingAngle;
+                      return Transform.rotate(
+                        angle: angle,
+                        child: SizedBox(
+                          width: wheelSize,
+                          height: wheelSize,
+                          child: CustomPaint(
+                            painter: _MatchdayWheelPainter(
+                              slices: slices,
+                              dark: dark,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const Positioned(
-                top: 0,
-                child: _WheelTopPointer(),
+                const Positioned(
+                  top: 0,
+                  child: _WheelTopPointer(),
+                ),
+              ],
+            ),
+            if (settledReward != null && (completed || _state.spun)) ...[
+              const SizedBox(height: 14),
+              Container(
+                key: const ValueKey('wheel-reward-card'),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: p.gold.withValues(alpha: dark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: p.gold.withValues(alpha: dark ? 0.48 : 0.36),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      settledReward.title,
+                      textAlign: TextAlign.center,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: dark ? PitchColors.goldBright : p.gold,
+                      ),
+                    ),
+                    if (settledReward.overflowCoins > 0) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        settledReward.metaBoostId != null
+                            ? 'Takviye stoğun dolu: yerine +${settledReward.overflowCoins} Link Coin eklendi.'
+                            : 'Destek çantan dolu (99): yerine +${settledReward.overflowCoins} Link Coin eklendi.',
+                        textAlign: TextAlign.center,
+                        style: text.bodySmall?.copyWith(color: p.muted),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
-          ),
-          if (settledReward != null && (completed || _state.spun)) ...[
-            const SizedBox(height: 14),
-            Container(
-              key: const ValueKey('wheel-reward-card'),
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: p.gold.withValues(alpha: dark ? 0.18 : 0.12),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: p.gold.withValues(alpha: dark ? 0.48 : 0.36),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(
+                  color: p.error,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    settledReward.title,
-                    textAlign: TextAlign.center,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: dark ? PitchColors.goldBright : p.gold,
-                    ),
-                  ),
-                  if (settledReward.overflowCoins > 0) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      settledReward.metaBoostId != null
-                          ? 'Takviye stoğun dolu: yerine +${settledReward.overflowCoins} Link Coin eklendi.'
-                          : 'Destek çantan dolu (99): yerine +${settledReward.overflowCoins} Link Coin eklendi.',
-                      textAlign: TextAlign.center,
-                      style: text.bodySmall?.copyWith(color: p.muted),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+            ],
           ],
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: text.bodySmall?.copyWith(
-                color: p.error,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -356,8 +363,11 @@ class _MatchdayWheelPainter extends CustomPainter {
       final startAngle = -math.pi / 2 + i * sweep - sweep / 2;
       final isJackpot = slice.kind == 'jackpot';
       final isSupport = slice.kind == 'support';
+      final isMetaBoost = slice.kind == 'meta_boost';
       final fillColor = isJackpot
           ? PitchColors.goldBright
+          : isMetaBoost
+          ? const Color(0xFF5B35A8)
           : isSupport
           ? const Color(0xFF136875)
           : i.isEven
@@ -380,6 +390,8 @@ class _MatchdayWheelPainter extends CustomPainter {
 
       final textColor = isJackpot
           ? PitchColors.onAction
+          : isMetaBoost
+          ? const Color(0xFFE7D6FF)
           : isSupport
           ? const Color(0xFF9DF2FF)
           : const Color(0xFFF4F8F2);

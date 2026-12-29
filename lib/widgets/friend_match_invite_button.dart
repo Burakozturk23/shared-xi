@@ -154,7 +154,7 @@ class _FriendInviteSheetState extends State<_FriendInviteSheet> {
       height: height,
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.96)
+            ? PitchColors.vipGlass.withValues(alpha: 0.96)
             : p.surface.withValues(alpha: 0.98),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
@@ -296,9 +296,7 @@ class _FriendInviteSheetState extends State<_FriendInviteSheet> {
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
                                   color: dark
-                                      ? const Color(
-                                          0xFF10202A,
-                                        ).withValues(alpha: 0.90)
+                                      ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                                       : p.raised.withValues(alpha: 0.96),
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(

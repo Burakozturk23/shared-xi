@@ -14,6 +14,7 @@ class FootballDocuController extends ChangeNotifier {
   Map<String, dynamic> hints = {}, files = {};
   bool pro = false;
   Map<String, dynamic> drafts = {}, results = {}, rewards = {}, pending = {};
+  static const _domainCodes = {'resource-exhausted', 'failed-precondition', 'permission-denied', 'invalid-argument'};
   String? activeId;
   String phase = 'archive';
   String message = '';
@@ -142,7 +143,7 @@ class FootballDocuController extends ChangeNotifier {
   }
   String _error(Object e) {
     if (e is StateError) return e.message;
-    if (e is FirebaseFunctionsException && ['failed-precondition','permission-denied'].contains(e.code)) {
+    if (e is FirebaseFunctionsException && _domainCodes.contains(e.code)) {
       return gameErrorMessage(e);
     }
     return 'Şu an sunucuya ulaşılamıyor. Seçimlerin saklandı; bağlantı gelince “Eşitle” ile devam et.';
@@ -168,8 +169,13 @@ class FootballDocuController extends ChangeNotifier {
         _ => 'Bu kart olay kaydına uymuyor. Sorudaki tarih ve rolü yeniden incele.',
       }; }
       pending.remove(id); await _save();
-    } catch (e) { if (!_disposed) message = _error(e); }
-    finally { busy = false; _notify(); }
+    } catch (e) {
+      if (e is FirebaseFunctionsException && _domainCodes.contains(e.code)) {
+        pending.remove(id);
+        await _save().catchError((Object _) {});
+      }
+      if (!_disposed) message = _error(e);
+    } finally { busy = false; _notify(); }
   }
   Future<void> sync() async {
     if (busy || _disposed) return;
@@ -179,7 +185,16 @@ class FootballDocuController extends ChangeNotifier {
       if (_disposed) return;
       _merge(response); message = '';
       for (final id in List<String>.from(pending.keys)) {
-        final reply = await gateway.call('submit', {'version': catalog.version, 'taskId': id, 'answers': pending[id]});
+        final Map<String, dynamic> reply;
+        try {
+          reply = await gateway.call('submit', {'version': catalog.version, 'taskId': id, 'answers': pending[id]});
+        } on FirebaseFunctionsException catch (e) {
+          if (_domainCodes.contains(e.code)) {
+            pending.remove(id);
+            await _save().catchError((Object _) {});
+          }
+          rethrow;
+        }
         if (_disposed) return;
         if (reply['correct'] == true) {
           _merge(reply);

@@ -108,12 +108,57 @@ test("LG01/02 PA01/11 AN01/13: same package across accounts, repeat opens, zero 
   }
   assert.equal(h.read("economyState/alice/energy"), null);
 });
-test("closed rollout / missing future content cannot silently create a random replacement", async () => {
+test("closed rollout / cyclic future content beyond calendar end", async () => {
   const h = setup({runtimeConfig: {}});
   assert.equal((await load(h, "daily_lingo")).availability, false);
   assert.equal((await load(h, "daily_lingo")).session, null);
-  const active = setup(); active.setTime(Date.parse("2027-05-01T10:00:00Z"));
-  assert.equal((await load(active, "daily_anagram")).availability, false);
+  const early = setup(); early.setTime(Date.parse("2026-01-01T10:00:00Z"));
+  assert.equal((await load(early, "daily_anagram")).availability, false);
+  const futureDaily = setup(); futureDaily.setTime(Date.parse("2027-05-01T10:00:00Z"));
+  const resA = await load(futureDaily, "daily_lingo");
+  const resB = await futureDaily.call("getDailyWords", {mode: "daily_lingo"}, {uid: "bob"});
+  assert.equal(resA.availability, true);
+  assert.equal(resA.session.period, "2027-05-01");
+  assert.equal(resA.session.packId, resB.session.packId);
+  const weekday = new Date("2027-05-01T12:00:00Z").getUTCDay();
+  assert.equal(resA.session.category, ["player", "player", "club", "country", "player", "club", "country"][weekday]);
+  const futureWeekly = setup(); futureWeekly.setTime(Date.parse("2027-05-03T10:00:00Z"));
+  const w = await load(futureWeekly, "passa_weekly");
+  assert.equal(w.availability, true);
+  assert.equal(w.period, "2027-05-03");
+});
+test("catalog quality: no particle answers, no prompt leaks, devamı first names, expanded dicts", () => {
+  const particles = new Set(["VAN", "DE", "DA", "DI", "DO", "DOS", "DAS", "DEL", "VON",
+    "DEN", "DER", "TEN", "TER", "EL", "AL", "LA", "LE", "LES", "BEN", "BIN", "IBN"]);
+  for (const q of catalog.questions) {
+    const ans = normalize(q.answer);
+    assert.ok(!particles.has(ans), `particle answer: ${q.id} -> ${q.answer}`);
+    if (ans.length >= 3) {
+      const words = String(q.prompt).replace(/[ıİøØłŁßẞæÆœŒđĐðÐ]/g,
+          (c) => ({ı: "i", İ: "I", ø: "o", Ø: "O", ł: "l", Ł: "L", ß: "ss", ẞ: "SS",
+            æ: "ae", Æ: "AE", œ: "oe", Œ: "OE", đ: "d", Đ: "D", ð: "d", Ð: "D"})[c])
+          .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
+          .split(/[^A-Z]+/).filter(Boolean);
+      assert.ok(!words.includes(ans), `prompt leak: ${q.id} -> ${q.answer}`);
+    }
+  }
+  assert.equal(catalog.questions.find((q) => q.id === "pa-p139208-26").answer, "Virgil");
+  assert.ok(!catalog.questions.find((q) => q.id === "pa-c282076").prompt.includes("Academia Hagi"));
+  assert.ok(!catalog.questions.find((q) => q.id === "pa-c816585").prompt.toLowerCase().includes("uzun"));
+  assert.ok(!catalog.questions.find((q) => q.id === "pa-review-3").prompt.toLowerCase().includes("taç"));
+  const fullNameH = catalog.questions.find((q) => q.letter === "H" && q.answer === "Harry Kane");
+  const fullNameL = catalog.questions.find((q) => q.letter === "L" && q.answer === "Luka Modrić");
+  assert.ok(fullNameH.acceptedAnswers.includes("HARRY"));
+  assert.ok(fullNameL.acceptedAnswers.includes("LUKA"));
+  assert.ok(!fullNameH.acceptedAnswers.includes("KANE"));
+  assert.ok(!fullNameL.acceptedAnswers.includes("MODRIC"));
+  assert.ok(catalog.dictionaries.club.length > 1000);
+  for (const w of ["BARCA", "FENER", "SIVAS", "KONYA"]) {
+    assert.ok(catalog.dictionaries.club.includes(w), w);
+  }
+  for (const w of ["TURKEY", "HOLLAND", "ENGLAND", "SPAIN"]) {
+    assert.ok(catalog.dictionaries.country.includes(w), w);
+  }
 });
 test("LG03/04/07/08/09/13: invalid guesses and premature hints never consume a turn or leak answer", async () => {
   const h = setup(); let r = await run(h, "daily_lingo");
@@ -200,6 +245,8 @@ test("AN03/04/07/08: duplicate/empty guesses, two one-time hints and normalized 
   r = await act(h, r, "guess", q.name);
   assert.equal(r.rounds[0].score, 50); assert.equal(r.score, 50);
   assert.equal(r.rounds[0].name, q.name);
+  assert.equal(r.rounds[0].hintCount, 2);
+  assert.equal(r.rounds[0].hintPenalty, 40);
   await assert.rejects(act(h, r, "guess", q.answer), {code: "failed-precondition"});
 });
 test("AN09/14: daily scores, mastery and all solve/reveal reward bands", async () => {

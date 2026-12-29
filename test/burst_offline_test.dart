@@ -51,4 +51,58 @@ void main() {
       expect(engine.search('ron').map((p) => p['id']).toList(), ids);
     },
   );
+  test(
+    'fitsPair accepts valid club/country matches missing from question answers list',
+    () {
+      final questions = (catalog['burst'] as List).map(rewardMap).toList();
+      final players = rewardMap(catalog['players']);
+      Map<String, dynamic>? matchQ;
+      String? extraPid;
+      for (final q in questions) {
+        final parts = '${q['id']}'.split(':');
+        final type = parts[0], a = parts[1], b = parts[2];
+        final ans = (q['answers'] as List).map((x) => '$x').toSet();
+        for (final entry in players.entries) {
+          if (ans.contains(entry.key)) continue;
+          final p = rewardMap(entry.value);
+          final clubs = (p['clubs'] as List? ?? []).map((x) => '$x').toSet();
+          final fits = clubs.contains(a) &&
+              (type == 'clubClub'
+                  ? clubs.contains(b)
+                  : '${p['countryId'] ?? ''}' == b);
+          if (fits) {
+            matchQ = q;
+            extraPid = entry.key;
+            break;
+          }
+        }
+        if (matchQ != null) break;
+      }
+      expect(matchQ, isNotNull);
+      expect(extraPid, isNotNull);
+      final initial = rewardMap((vectors['scenarios'] as List).first['initial']);
+      final run = <String, dynamic>{
+        ...initial,
+        'style': 'speed',
+        'pairType': matchQ!['pairType'],
+        'question': {
+          'id': matchQ['id'],
+          'left': matchQ['left'],
+          'right': matchQ['right'],
+          'difficulty': matchQ['difficulty'],
+        },
+        'found': <Map<String, dynamic>>[],
+        'wrong': 0,
+        'correct': 0,
+      };
+      final next = engine.apply(run, {
+        'action': 'answer',
+        'questionId': matchQ['id'],
+        'entityId': extraPid,
+        'elapsedMs': 1000,
+      });
+      expect(next['wrong'], 0);
+      expect(next['correct'], 1);
+    },
+  );
 }

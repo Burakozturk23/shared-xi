@@ -206,4 +206,37 @@ void main() {
       throwsStateError,
     );
   });
+  test('watchHint passes itemId for Hint v2 and rechecks account UID', () async {
+    String? watchedPlacement;
+    Map<String, dynamic>? watchedContext;
+    final service = ChoiceService(
+      transport: _WatchWire((p, ctx) {
+        watchedPlacement = p;
+        watchedContext = ctx;
+      }),
+      currentUser: () => 'alice',
+    );
+    await service.watchHint(
+      {'id': 'session1', 'mode': 'blind_ranking'},
+      'boost_basic',
+      itemId: 'yari',
+    );
+    expect(watchedPlacement, 'choice_training_hint');
+    expect(watchedContext?['itemId'], 'yari');
+    expect(watchedContext?['sessionId'], 'session1');
+    expect(watchedContext?['mode'], 'blind_ranking');
+  });
+}
+
+class _WatchWire extends EnergyService {
+  _WatchWire(this.onWatch);
+  final void Function(String placement, Map<String, dynamic>? context) onWatch;
+  @override
+  Future<void> watch(
+    String placement, {
+    bool pro = false,
+    Map<String, dynamic>? context,
+  }) async {
+    onWatch(placement, context);
+  }
 }

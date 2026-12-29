@@ -26,11 +26,12 @@ Future<void> showMatchCrateDetailSheet(
   MetaBoostGateway metaBoostGateway = const FirebaseMetaBoostGateway(),
   RewardedAdsGateway? adsGateway,
   RewardedAdsPlayer? adsPlayer,
+  String avatarForFrame = 'starter_ball',
   ValueChanged<MatchCratesSnapshot>? onSnapshotChanged,
   VoidCallback? onRewardsClaimed,
   DateTime Function()? clock,
 }) async {
-  await showModalBottomSheet<void>(
+  final reward = await showModalBottomSheet<MatchCrateReward>(
     context: context,
     isScrollControlled: true,
     showDragHandle: false,
@@ -47,6 +48,13 @@ Future<void> showMatchCrateDetailSheet(
       clock: clock,
     ),
   );
+  if (reward != null && context.mounted) {
+    await showMatchCrateRevealDialog(
+      context,
+      reward: reward,
+      avatarForFrame: avatarForFrame,
+    );
+  }
 }
 
 class _MatchCrateDetailSheet extends StatefulWidget {
@@ -88,9 +96,27 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    final slot = widget.slotIndex >= 0 && widget.slotIndex < _snapshot.slots.length
+        ? _snapshot.slots[widget.slotIndex]
+        : null;
+    final needsTick =
+        slot != null &&
+        slot.effectiveStatusAt(_snapshot.estimatedNowMs(_now)) ==
+            MatchCrateStatus.unlocking;
+    if (needsTick && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        _syncTicker();
+        setState(() {});
+      });
+    } else if (!needsTick && _ticker != null) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
   }
 
   @override
@@ -110,6 +136,7 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
       _notice = notice;
       _noticeIsError = isError;
     });
+    _syncTicker();
   }
 
   Future<void> _startUnlock() async {
@@ -151,8 +178,7 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
       widget.onRewardsClaimed?.call();
       AppFeedback.answer(correct: true);
       if (!mounted) return;
-      Navigator.of(context).pop();
-      await showMatchCrateRevealDialog(context, reward: res.reward);
+      Navigator.of(context).pop(res.reward);
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -182,8 +208,7 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
       widget.onRewardsClaimed?.call();
       AppFeedback.answer(correct: true);
       if (!mounted) return;
-      Navigator.of(context).pop();
-      await showMatchCrateRevealDialog(context, reward: res.reward);
+      Navigator.of(context).pop(res.reward);
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -241,12 +266,14 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
         });
       }
       // Poll briefly for SSV callback before calling speedupMatchCrateWithAd.
-      for (var attempt = 0; attempt < 8; attempt++) {
+      for (var attempt = 0; attempt < 12; attempt++) {
         final st = await widget.adsGateway.status(ticketId: ticket.id);
         if (st.ticket?.verified == true || st.ticket?.credited == true) {
           break;
         }
-        await Future<void>.delayed(const Duration(milliseconds: 500));
+        if (!mounted) return;
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        if (!mounted) return;
       }
       final res = await widget.gateway.speedupWithAd(
         ticketId: ticket.id,
@@ -312,19 +339,30 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
+    if (widget.slotIndex < 0 || widget.slotIndex >= _snapshot.slots.length) {
+      return const SizedBox.shrink();
+    }
     final slot = _slot;
     final nowMs = _snapshot.estimatedNowMs(_now);
     final status = slot.effectiveStatusAt(nowMs);
+    if (status == MatchCrateStatus.empty) {
+      return const SizedBox.shrink();
+    }
     final def = _snapshot.definitionFor(slot.crateId);
     final rStyle = MatchdayRarityStyle.fromKey(slot.rarity, p, dark: dark);
     final remaining = slot.remainingAt(nowMs);
     final instantPrice = slot.instantOpenCoinsAt(nowMs);
-    final hasOtherUnlocking = _snapshot.slots.any(
+    final hasOtherReady = _snapshot.slots.any(
       (s) =>
           s.slotIndex != slot.slotIndex &&
-          (s.status == MatchCrateStatus.unlocking ||
-              s.status == MatchCrateStatus.ready),
+          s.effectiveStatusAt(nowMs) == MatchCrateStatus.ready,
     );
+    final hasOtherCounting = _snapshot.slots.any(
+      (s) =>
+          s.slotIndex != slot.slotIndex &&
+          s.effectiveStatusAt(nowMs) == MatchCrateStatus.unlocking,
+    );
+    final hasOtherUnlocking = hasOtherReady || hasOtherCounting;
     final canAffordInstant = _snapshot.walletCoins >= instantPrice;
     final adRemaining = (slot.maxAdSpeedups - slot.adSpeedupsUsed).clamp(0, 2);
 
@@ -628,7 +666,9 @@ class _MatchCrateDetailSheetState extends State<_MatchCrateDetailSheet> {
                   onPressed: _busy || hasOtherUnlocking ? null : _startUnlock,
                   icon: const Icon(Icons.play_arrow_rounded, size: 20),
                   label: Text(
-                    hasOtherUnlocking
+                    hasOtherReady
+                        ? 'Önce Hazır Kasayı Aç'
+                        : hasOtherCounting
                         ? 'Başka Kasa Açılıyor'
                         : 'Açılışı Başlat (${formatCrateDurationShort(slot.durationMs)})',
                   ),
@@ -845,6 +885,7 @@ class _OddsRow extends StatelessWidget {
 Future<void> showMatchCrateRevealDialog(
   BuildContext context, {
   required MatchCrateReward reward,
+  String avatarForFrame = 'starter_ball',
 }) async {
   await showDialog<void>(
     context: context,
@@ -994,7 +1035,7 @@ Future<void> showMatchCrateRevealDialog(
                             buildCosmeticItemVisual(
                               itemType: cos.itemType,
                               itemId: cos.itemId,
-                              avatarForFrame: 'starter_ball',
+                              avatarForFrame: avatarForFrame,
                               size: 42,
                             )
                           else

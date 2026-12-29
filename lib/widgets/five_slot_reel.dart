@@ -66,13 +66,39 @@ class _FiveSlotReelState extends State<FiveSlotReel>
     super.dispose();
   }
 
+  /// Fallback popular clubs so Round 1 reels still spin when [decoys] is empty.
+  static const List<Map<String, dynamic>> _fallbackDecoys = [
+    {'id': 'club:141', 'type': 'club', 'value': '141', 'label': 'Galatasaray'},
+    {'id': 'club:36', 'type': 'club', 'value': '36', 'label': 'Fenerbahçe'},
+    {'id': 'club:114', 'type': 'club', 'value': '114', 'label': 'Beşiktaş'},
+    {'id': 'club:418', 'type': 'club', 'value': '418', 'label': 'Real Madrid'},
+    {'id': 'club:131', 'type': 'club', 'value': '131', 'label': 'Barcelona'},
+    {'id': 'club:13', 'type': 'club', 'value': '13', 'label': 'Atlético Madrid'},
+    {'id': 'club:11', 'type': 'club', 'value': '11', 'label': 'Arsenal'},
+    {'id': 'club:31', 'type': 'club', 'value': '31', 'label': 'Liverpool'},
+    {'id': 'club:631', 'type': 'club', 'value': '631', 'label': 'Chelsea'},
+    {'id': 'club:281', 'type': 'club', 'value': '281', 'label': 'Manchester City'},
+    {'id': 'club:27', 'type': 'club', 'value': '27', 'label': 'Bayern Münih'},
+    {'id': 'club:16', 'type': 'club', 'value': '16', 'label': 'Borussia Dortmund'},
+    {'id': 'club:5', 'type': 'club', 'value': '5', 'label': 'AC Milan'},
+    {'id': 'club:46', 'type': 'club', 'value': '46', 'label': 'Inter'},
+    {'id': 'club:506', 'type': 'club', 'value': '506', 'label': 'Juventus'},
+    {'id': 'club:583', 'type': 'club', 'value': '583', 'label': 'PSG'},
+  ];
+
   /// What reel [i] rolls through: other clubs, then its own.
   List<Map<String, dynamic>> strip(int i) {
     final target = widget.clubs[i];
-    final pool = [
+    final filtered = [
       for (final d in widget.decoys)
         if (!widget.clubs.any((k) => k['id'] == d['id'])) d,
     ];
+    final pool = filtered.isNotEmpty
+        ? filtered
+        : [
+            for (final d in _fallbackDecoys)
+              if (!widget.clubs.any((k) => k['id'] == d['id'])) d,
+          ];
     final n = 7 + i * 2;
     return [
       for (var k = 0; k < n && pool.isNotEmpty; k++)

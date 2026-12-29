@@ -87,7 +87,7 @@ class PlayerJourneyChapterListPage extends StatelessWidget {
                         color: chapter.available
                             ? amber.withValues(alpha: dark ? 0.18 : 0.12)
                             : (dark
-                                  ? const Color(0xFF0E1A22).withValues(
+                                  ? PitchColors.vipGlass.withValues(
                                       alpha: 0.72,
                                     )
                                   : p.raised),

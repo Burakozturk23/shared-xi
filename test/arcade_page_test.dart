@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_xi/app/game_catalog.dart';
 import 'package:shared_xi/screens/arcade_page.dart';
 import 'package:shared_xi/services/arcade_service.dart';
+import 'package:shared_xi/widgets/bot_arena.dart';
 import 'package:shared_xi/widgets/hub_ui.dart';
 import 'package:shared_xi/widgets/paid_hint_button.dart';
 
@@ -18,10 +20,20 @@ class ArcadeFixture extends ArcadeService {
     this.offline = false,
     this.offlinePlayable = false,
     this.paid = false,
+    this.hintV2 = false,
+    this.questionDifficulty = 'easy',
+    this.messageText = '',
+    this.customMedals,
+    this.customLegacy,
+    this.customSearch,
+    this.matchSuggestedCards = false,
   });
-  String stage, difficulty, style;
-  bool offline, offlinePlayable, paid;
+  String stage, difficulty, style, questionDifficulty, messageText;
+  bool offline, offlinePlayable, paid, hintV2, matchSuggestedCards;
+  Map<String, dynamic>? customMedals, customLegacy;
+  List<Map<String, dynamic>>? customSearch;
   Map<String, dynamic>? sent;
+  final List<String> events = [];
   Map<String, dynamic> session(String mode) {
     final finished = stage == 'result';
     final easy = difficulty == 'easy';
@@ -110,19 +122,39 @@ class ArcadeFixture extends ArcadeService {
           },
         },
       },
+      if (hintV2) ...{
+        'hintMenu': {
+          'version': 2,
+          'board': 'q1',
+          'items': [
+            {
+              'id': 'milliyet',
+              'label': 'Bir cevabın milliyeti',
+              'type': 'milliyet',
+              'strong': false,
+              'price': 25,
+              'used': stage == 'hint',
+              if (stage == 'hint') 'result': 'Bir cevabın milliyeti: İsveç',
+            },
+          ],
+          'suggested': ['milliyet', null],
+          'ads': {'allowed': true, 'remaining': 2, 'credits': {}},
+          'assisted': stage == 'hint',
+        },
+      },
       'reason': finished ? 'Tüm bağları tamamladın!' : '',
       'hint': stage == 'hint'
           ? 'Z. I. · Sweden'
           : stage == 'suggested'
           ? '1. kart: Zlatan Ibrahimović · 2. kart: Paris Saint-Germain'
           : '',
-      'message': '',
+      'message': messageText,
       if (mode == 'burst') ...{
         'question': {
           'id': 'q1',
           'left': 'Real Madrid',
           'right': 'Chelsea',
-          'difficulty': 'easy',
+          'difficulty': questionDifficulty,
         },
         'found': [
           {'id': 'p1', 'name': 'Eden Hazard'},
@@ -154,11 +186,16 @@ class ArcadeFixture extends ArcadeService {
             count * 2,
             (i) => {
               'id': 'card$i',
-              'visible': stage == 'locked' && i < 2 || finished,
-              if (stage == 'locked' && i < 2 || finished) ...{
+              'visible':
+                  stage == 'locked' && i < 2 ||
+                  matchSuggestedCards && i < 2 ||
+                  finished,
+              if (stage == 'locked' && i < 2 ||
+                  matchSuggestedCards && i < 2 ||
+                  finished) ...{
                 'name': i.isEven ? 'Zlatan Ibrahimović' : 'Paris Saint-Germain',
                 'type': i.isEven ? 'player' : 'club',
-                'matched': finished,
+                'matched': finished || matchSuggestedCards && i < 2,
               },
             },
           ),
@@ -200,11 +237,11 @@ class ArcadeFixture extends ArcadeService {
         'bestTimeMs': 34000,
       },
     },
-    'medals': {},
+    'medals': customMedals ?? {},
     'paid': {},
     'pendingCoins': 0,
     'recent': [],
-    'legacy': mode == 'burst' ? {'blitz': 45} : {},
+    'legacy': customLegacy ?? (mode == 'burst' ? {'blitz': 45} : {}),
   };
   @override
   Future<Map<String, dynamic>> mutate(
@@ -212,6 +249,7 @@ class ArcadeFixture extends ArcadeService {
     bool prepare = false,
   }) async {
     sent = input;
+    events.add('${input['action'] ?? (prepare ? 'prepare' : '')}');
     if (input['action'] == 'pause') stage = 'paused';
     if (input['action'] == 'resume' || input['action'] == 'confirm')
       stage = 'game';
@@ -221,13 +259,25 @@ class ArcadeFixture extends ArcadeService {
   }
 
   @override
+  Future<void> watch(String sessionId, {String? boostId, String? itemId}) async {
+    events.add('watch');
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> search(
     String mode,
     String sessionId,
     String query,
-  ) async => [
-    {'id': 'ronaldo', 'name': 'Ronaldo', 'type': 'player', 'country': 'Brazil'},
-  ];
+  ) async =>
+      customSearch ??
+      [
+        {
+          'id': 'ronaldo',
+          'name': 'Ronaldo',
+          'type': 'player',
+          'country': 'Brazil',
+        },
+      ];
 }
 
 final boundary = GlobalKey();
@@ -556,4 +606,201 @@ void main() {
       await t.pump();
     },
   );
+  testWidgets(
+    'Burst Hint v2 hides legacy ad button and duplicate gold İpucu panel',
+    (t) async {
+      await mount(
+        t,
+        ArcadeFixture(style: 'survival', stage: 'hint', hintV2: true),
+        'burst',
+      );
+      expect(find.byKey(const ValueKey('hint-button')), findsOneWidget);
+      expect(find.text('Reklamla ipucu'), findsNothing);
+      expect(find.text('İpucu'), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets('Burst adHint pauses round clock before watching video ad', (
+    t,
+  ) async {
+    final fixture = ArcadeFixture(style: 'survival', stage: 'game');
+    await mount(t, fixture, 'burst');
+    await t.ensureVisible(find.text('Reklamla ipucu'));
+    await t.tap(find.text('Reklamla ipucu'));
+    await t.pumpAndSettle();
+    expect(fixture.events, ['pause', 'watch']);
+    expect(find.text('Oyun duraklatıldı'), findsOneWidget);
+  });
+  testWidgets(
+    'Pyramid action validation error is dismissible and never freezes controls',
+    (t) async {
+      await mount(t, ArcadeFixture(stage: 'game'), 'pyramid');
+      await t.ensureVisible(find.text('Cevabı kontrol et'));
+      await t.tap(find.text('Cevabı kontrol et'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('arcade-action-error')), findsOneWidget);
+      expect(
+        find.text('Önce iki alt desteği dolu bir boş hücre seç.'),
+        findsOneWidget,
+      );
+      expect(t.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+      await t.ensureVisible(find.byTooltip('Uyarıyı kapat'));
+      await t.tap(find.byTooltip('Uyarıyı kapat'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('arcade-action-error')), findsNothing);
+    },
+  );
+  testWidgets(
+    'Burst message coloring and question difficulty tag render accurately',
+    (t) async {
+      await mount(
+        t,
+        ArcadeFixture(
+          stage: 'game',
+          difficulty: 'normal',
+          questionDifficulty: 'legend',
+          messageText: 'Bu eşleşme doğru değil. −3 saniye.',
+        ),
+        'burst',
+      );
+      expect(find.text('EFSANE'), findsOneWidget);
+      final wrongNote = t.widget<ArenaNote>(find.byType(ArenaNote));
+      expect(wrongNote.icon, Icons.error_outline_rounded);
+
+      await mount(
+        t,
+        ArcadeFixture(stage: 'game', messageText: '3/3 · +50 tur bonusu!'),
+        'burst',
+      );
+      expect(
+        t.widget<ArenaNote>(find.byType(ArenaNote)).icon,
+        Icons.check_circle_outline_rounded,
+      );
+
+      await mount(
+        t,
+        ArcadeFixture(
+          stage: 'game',
+          messageText: 'Bağlantı doğru ama zirveye ulaşmıyor; can kaybı yok.',
+        ),
+        'pyramid',
+      );
+      expect(
+        t.widget<ArenaNote>(find.byType(ArenaNote)).icon,
+        Icons.info_outline_rounded,
+      );
+    },
+  );
+  testWidgets(
+    'Matching shows closed card numbers and hides Önerilen çift when matched',
+    (t) async {
+      await mount(t, ArcadeFixture(difficulty: 'normal'), 'matching');
+      final grid = find.byType(GridView);
+      for (var i = 1; i <= 16; i++) {
+        expect(
+          find.descendant(of: grid, matching: find.text('$i')),
+          findsOneWidget,
+        );
+      }
+      expect(t.takeException(), isNull);
+
+      await mount(
+        t,
+        ArcadeFixture(
+          paid: true,
+          stage: 'suggested',
+          matchSuggestedCards: true,
+        ),
+        'matching',
+      );
+      expect(find.text('Önerilen çift'), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Pyramid search shows country + disambiguator subtitle and Oyuncu fallback',
+    (t) async {
+      final fixture = ArcadeFixture(
+        stage: 'game',
+        customSearch: [
+          {
+            'id': 'p28003',
+            'playerId': '28003',
+            'name': 'Lionel Messi',
+            'type': 'player',
+            'country': 'Arjantin',
+            'club': 'FC Barcelona',
+          },
+          {
+            'id': 'p9',
+            'playerId': '9',
+            'name': 'Anon Player',
+            'type': 'player',
+            'country': '',
+          },
+        ],
+      );
+      await mount(t, fixture, 'pyramid');
+      await t.enterText(find.byType(TextField), 'mes');
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpAndSettle();
+      expect(find.text('Arjantin · FC Barcelona'), findsOneWidget);
+      expect(find.text('Oyuncu'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Rekor Merkezi formats unrewarded medals and Turkish legacy labels',
+    (t) async {
+      final fixture = ArcadeFixture(
+        stage: 'intro',
+        customMedals: {
+          'burst:v1:speed:bronze': 1700000000000,
+          'burst:v1:speed:silver': {
+            'at': 1700000000000,
+            'coins': 0,
+            'unrewarded': true,
+          },
+        },
+        customLegacy: {
+          'blitz_clubClub': 1200,
+          'survival_clubCountry': 900,
+        },
+      );
+      await mount(t, fixture, 'burst');
+      await t.tap(find.byTooltip('Rekor Merkezi'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('null Coin'), findsNothing);
+      expect(find.text('Kazanıldı · Ödülsüz'), findsNWidgets(2));
+      expect(find.textContaining('Hız Atağı · Kulüp × Kulüp: 1200'), findsOneWidget);
+      expect(
+        find.textContaining('Dayanıklılık · Kulüp × Ülke: 900'),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets('missionRoute burst_survival opens Burst on Survival tab', (
+    t,
+  ) async {
+    final entry = GameCatalog.missionRoute('burst_survival');
+    expect(entry, isNotNull);
+    final page = entry!.page;
+    expect(page, isA<ArcadePage>());
+    final arcade = page as ArcadePage;
+    expect(arcade.mode, 'burst');
+    expect(arcade.initialStyle, 'survival');
+    await t.pumpWidget(
+      MaterialApp(
+        theme: OrtakSahaTheme.dark,
+        home: ArcadePage(
+          mode: arcade.mode,
+          initialStyle: arcade.initialStyle,
+          service: ArcadeFixture(stage: 'intro'),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.textContaining('5 can · 12 tamamlanan tur'), findsOneWidget);
+  });
 }

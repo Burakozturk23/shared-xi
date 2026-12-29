@@ -34,7 +34,6 @@ void main() {
         'Futbol Lingo',
         'Passaparola',
         'Anagram',
-        'Harf Düellosu',
       ]);
       final anagram = words.firstWhere((g) => g.title == 'Anagram');
       expect(anagram.page, isA<AnagramPage>());
@@ -193,4 +192,71 @@ void main() {
       );
     }
   }
+  testWidgets(
+    'legacy AnagramPage shows Turkish country names and updated İpucu v2 help copy',
+    (tester) async {
+      final enPlayer = AnagramPlayer(
+        id: 999,
+        name: 'Kylian Mbappé',
+        answer: 'MBAPPE',
+        country: 'France',
+        position: 'Attack',
+        aliases: const ['Kylian Mbappe'],
+      );
+      final catalog = AnagramCatalog([
+        enPlayer,
+        for (var i = 0; i < 7; i++)
+          AnagramPlayer(
+            id: 1000 + i,
+            name: 'Player $i',
+            answer: 'NAME${String.fromCharCode(65 + i)}',
+            country: 'England',
+            position: 'Midfield',
+            aliases: const [],
+          ),
+      ]);
+      final store = MemoryAnagramStore();
+      store.value = jsonEncode(
+        AnagramSession(
+          deck: catalog.players.map((p) => p.id).toList(),
+          rounds: [
+            AnagramRound(playerId: enPlayer.id, letters: 'PEBAM P'.replaceAll(' ', '')),
+          ],
+        ).toJson(),
+      );
+      final game = AnagramController(
+        catalog: catalog,
+        store: store,
+        random: Random(1),
+      );
+      addTearDown(game.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: OrtakSahaTheme.dark,
+          home: AnagramPage(controller: game),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Nasıl oynanır?'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('İpucu v2 modlarında hafif ipuçları'), findsOneWidget);
+      await tester.tap(find.text('Hadi çözelim'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('anagram-bio')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('anagram-bio')));
+      await tester.pumpAndSettle();
+      expect(find.text('Fransa · Forvet'), findsOneWidget);
+      expect(find.text('France · Forvet'), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('anagram-answer')), 'MBAPPE');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Fransa · Forvet'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

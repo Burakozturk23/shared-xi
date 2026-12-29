@@ -18,6 +18,19 @@ class BurstOffline {
   List<Map<String, dynamic>> get questions => (kit['questions'] as List).map(rewardMap).toList();
   int n(Object? value) => (value as num?)?.toInt() ?? 0;
   List<String> ids(Object? value) => (value as List? ?? []).map((x) => '$x').toList();
+  bool _fitsPair(Map<String, dynamic> q, String id) {
+    if (ids(q['answers']).contains(id)) return true;
+    final p = rewardMap(players[id]);
+    final parts = '${q['id'] ?? ''}'.split(':');
+    if (p.isEmpty || parts.length < 3) return false;
+    final clubs = ids(p['clubs']);
+    if (clubs.isEmpty) return false;
+    final type = parts[0], a = parts[1], b = parts[2];
+    if (!clubs.contains(a)) return false;
+    if (type == 'clubClub') return clubs.contains(b);
+    if (type == 'clubCountry') return '${p['countryId'] ?? ''}' == b;
+    return false;
+  }
   List<Map<String, dynamic>> search(String query) {
     final key = dailyWordKey(query); if (key.length < 2) return [];
     final found = players.values.map(rewardMap).where((p) => ['${p['name']}', ...ids(p['aliases'])]
@@ -117,7 +130,7 @@ class BurstOffline {
           }
           if (id == null || !players.containsKey(id)) {r['message'] = 'Oyuncu bulunamadı veya ad belirsiz. Ceza yok.';}
           else if (found().contains(id)) {r['message'] = 'Bu oyuncuyu zaten buldun.';}
-          else if (!ids(question()['answers']).contains(id)) {
+          else if (!_fitsPair(question(), id)) {
             r['wrong'] = n(r['wrong']) + 1; r['streak'] = 0;
             if (r['style'] == 'speed') {r['penaltyMs'] = n(r['penaltyMs']) + 3000;} else {r['lives'] = n(r['lives']) - 1;}
             r['message'] = r['style'] == 'speed' ? 'Bu eşleşme doğru değil. −3 saniye.' : 'Bu eşleşme doğru değil. −1 can.';

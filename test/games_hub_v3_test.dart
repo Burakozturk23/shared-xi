@@ -37,10 +37,10 @@ void main() {
 
       // Each category names its featured mode and how many more it holds.
       for (final preview in [
-        'Club Manager · +4',
+        'Club Manager · +3',
         'Transfer Detective · +4',
         'UCL Moments · +7',
-        'Futbol Lingo · +3',
+        'Futbol Lingo · +2',
         'Burst · +2',
         'O mu Bu mu? · +2',
       ]) {

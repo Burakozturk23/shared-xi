@@ -1,11 +1,15 @@
 import 'dart:async';
 import '../app/app_feedback.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import '../app/game_audio.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/auth_service.dart';
 import '../services/career_transfer_service.dart';
+import '../services/friends_service.dart';
+import '../services/rtdb_client.dart';
 import '../widgets/friend_match_invite_button.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/game_ui.dart';
@@ -66,17 +70,28 @@ String _answerText(Map<String, dynamic> r) {
 }
 
 class CareerTransferOnlinePage extends StatefulWidget {
+  static const String signalDatabaseUrl = kLinkballRtdbUrl;
+
   const CareerTransferOnlinePage({
     super.key,
     required this.mode,
     this.ranked = false,
     this.joinCode,
     this.service,
+    this.inviteFriendUid,
+    this.inviteFriendName,
+    this.signalDatabase,
+    this.signalStream,
   });
   final String mode;
   final bool ranked;
   final String? joinCode;
   final CareerTransferService? service;
+  final String? inviteFriendUid;
+  final String? inviteFriendName;
+  final FirebaseDatabase Function()? signalDatabase;
+  final Stream<Map<String, dynamic>> Function(String mode, String roomId)?
+      signalStream;
   @override
   State<CareerTransferOnlinePage> createState() =>
       _CareerTransferOnlinePageState();
@@ -98,12 +113,19 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
   bool _busy = false,
       _connected = true,
       _joinedFromInvite = false,
+      _autoInvitedFriend = false,
       _polling = false,
+      _searching = false,
+      _noMatch = false,
       _resumed = true,
       _canPop = false,
       _accountChanged = false;
   final _code = TextEditingController(), _query = TextEditingController();
   Timer? _timer, _debounce, _retry;
+  StreamSubscription<Object?>? _signalSub;
+  String? _signalRoomId;
+  bool _signalHealthy = false;
+  bool _pendingSignal = false;
 
   bool _emotePickerOpen = false;
   bool _emotesMuted = false;
@@ -136,7 +158,10 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     return defaultEmoteLoadout;
   }
 
-  void _ingestEmote(Map<String, dynamic> rawRoom) {
+  void _ingestEmote(
+    Map<String, dynamic> rawRoom, {
+    Map<String, dynamic>? signalEmote,
+  }) {
     final roomId = rawRoom['id']?.toString();
     if (roomId != null && roomId.isNotEmpty && roomId != _emoteRoomId) {
       _emoteRoomId = roomId;
@@ -146,7 +171,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
       _emoteCooldownUntil = null;
       _emotePickerOpen = false;
     }
-    final raw = rewardMap(rawRoom['lastEmote']);
+    final raw = signalEmote ?? rewardMap(rawRoom['lastEmote']);
     if (raw.isEmpty) return;
     final seq = (raw['seq'] as num?)?.toInt() ?? 0;
     final emoteId = raw['emoteId']?.toString() ?? '';
@@ -343,10 +368,135 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
   int get _now =>
       (_room['serverNow'] as num? ?? 0).toInt() +
       DateTime.now().difference(_received).inMilliseconds;
+  bool get _myRematchPending {
+    final myUid = _room['myUid']?.toString() ?? _observedUid ?? '';
+    return myUid.isNotEmpty &&
+        rewardMap(_room['rematch'])[myUid] == true &&
+        (_room['nextRoom']?.toString().isEmpty ?? true);
+  }
+
+  void _syncSignalSubscription() {
+    final roomId = _room['id']?.toString();
+    final isFriend = _room['ranked'] != true;
+    final hasCustomStream = widget.signalStream != null;
+    final shouldListen =
+        (hasCustomStream ||
+            (widget.service == null && Firebase.apps.isNotEmpty)) &&
+        roomId != null &&
+        roomId.isNotEmpty &&
+        !_accountChanged &&
+        (_waiting || _playing || (_finished && isFriend));
+    if (!shouldListen) {
+      if (_signalSub != null) {
+        unawaited(_signalSub!.cancel());
+        _signalSub = null;
+        _signalRoomId = null;
+      }
+      _signalHealthy = false;
+      _pendingSignal = false;
+      return;
+    }
+    if (_signalRoomId == roomId && _signalSub != null) return;
+    unawaited(_signalSub?.cancel());
+    _signalRoomId = roomId;
+    _signalHealthy = false;
+    _pendingSignal = false;
+
+    void handleSignal(Map<dynamic, dynamic> raw) {
+      if (!mounted || !_resumed || !_connected || _accountChanged) return;
+      _signalHealthy = true;
+      final sigEmote = rewardMap(raw['emote']);
+      if (sigEmote.isNotEmpty) {
+        setState(() => _ingestEmote(_room, signalEmote: sigEmote));
+      }
+      final rev = (raw['rev'] as num?)?.toInt() ?? -1;
+      final curRev = (_room['revision'] as num?)?.toInt() ?? -1;
+      final sigStatus = raw['status']?.toString();
+      final sigNext = raw['nextRoom']?.toString();
+      final sigGuest = raw['guest']?.toString();
+      final curGuest = _room['opponent']?.toString();
+      final changed =
+          rev > curRev ||
+          (sigStatus != null && sigStatus != _room['status']) ||
+          (sigGuest != null && sigGuest.isNotEmpty && sigGuest != curGuest) ||
+          (sigNext != null &&
+              sigNext.isNotEmpty &&
+              sigNext != _room['nextRoom']?.toString());
+      if (!changed) return;
+      if (_busy || _polling) {
+        _pendingSignal = true;
+        return;
+      }
+      unawaited(_poll());
+    }
+
+    try {
+      if (widget.signalStream != null) {
+        _signalSub = widget.signalStream!(widget.mode, roomId).listen(
+          handleSignal,
+          onError: (Object err) {
+            debugPrint(
+              'CareerTransferOnlinePage signal error (${widget.mode}/$roomId): $err',
+            );
+            _signalHealthy = false;
+            _signalSub = null;
+            _signalRoomId = null;
+          },
+          onDone: () {
+            _signalHealthy = false;
+            _signalSub = null;
+            _signalRoomId = null;
+          },
+        );
+      } else {
+        final db = (widget.signalDatabase ?? linkballRtdb)();
+        _signalSub = db
+            .ref('pvpSignals/${widget.mode}/$roomId')
+            .onValue
+            .listen(
+              (event) {
+                if (!mounted || !_resumed || !_connected || _accountChanged) {
+                  return;
+                }
+                _signalHealthy = true;
+                final val = event.snapshot.value;
+                if (val is Map) handleSignal(val);
+              },
+              onError: (Object err) {
+                debugPrint(
+                  'CareerTransferOnlinePage pvpSignals error (${widget.mode}/$roomId): $err',
+                );
+                _signalHealthy = false;
+                _signalSub = null;
+                _signalRoomId = null;
+              },
+              onDone: () {
+                _signalHealthy = false;
+                _signalSub = null;
+                _signalRoomId = null;
+              },
+            );
+      }
+    } catch (err) {
+      debugPrint(
+        'CareerTransferOnlinePage signal setup error (${widget.mode}/$roomId): $err',
+      );
+      _signalHealthy = false;
+      _signalSub = null;
+      _signalRoomId = null;
+    }
+  }
+
+  bool get _hasExpiredDeadline {
+    final d = (_room['deadline'] as num?)?.toInt();
+    return d != null && d > 0 && _now >= d;
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    RtdbLifecycleGuard.enterOnlineMatch();
     _observedUid = AuthService.uid;
     _auth = AuthService.authStateChanges.listen((u) {
       if (_observedUid != null && _observedUid != u?.uid && mounted)
@@ -364,26 +514,38 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
       'actCareerTransferOnline',
     ]);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _resumed && (_playing || _waiting)) {
+      if (mounted &&
+          _resumed &&
+          (_playing || _waiting || (_finished && _myRematchPending))) {
         setState(() {});
-        if (++_pollTicks >= (_waiting ? 5 : 2) &&
+        final interval = _signalHealthy ? 15 : 2;
+        final shouldPoll =
+            ++_pollTicks >= interval ||
+            (_signalHealthy && _hasExpiredDeadline && _pollTicks >= 3);
+        if (shouldPoll &&
             !_busy &&
             !_polling &&
             _connected &&
-            !_accountChanged)
+            !_accountChanged) {
           _poll();
+        }
       }
     });
   }
 
   @override
   void dispose() {
+    RtdbLifecycleGuard.leaveOnlineMatch();
     WidgetsBinding.instance.removeObserver(this);
     _auth?.cancel();
     _timer?.cancel();
     _debounce?.cancel();
     _retry?.cancel();
     _emoteHideTimer?.cancel();
+    unawaited(_signalSub?.cancel());
+    _signalSub = null;
+    _signalRoomId = null;
+    _signalHealthy = false;
     _code.dispose();
     _query.dispose();
     super.dispose();
@@ -419,9 +581,12 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
       _order = _rows(rewardMap(room['question'])['options']);
       _selected = null;
       _results = [];
+      _searching = false;
+      _noMatch = false;
       _query.clear();
       _searchGeneration++;
     }
+    _syncSignalSubscription();
   }
 
   Future<void> _run(Future<void> Function() body) async {
@@ -460,7 +625,18 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           }
         });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        _syncSignalSubscription();
+        if (_pendingSignal &&
+            _resumed &&
+            _connected &&
+            !_polling &&
+            !_accountChanged) {
+          _pendingSignal = false;
+          unawaited(_poll());
+        }
+      }
     }
   }
 
@@ -489,6 +665,48 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         '${_room['code'] ?? ''}'.toUpperCase() != invite) {
       _joinedFromInvite = true;
       await _enterImpl('join', code: widget.joinCode);
+    }
+    if (mounted &&
+        _connected &&
+        !_autoInvitedFriend &&
+        widget.inviteFriendUid != null &&
+        !widget.ranked &&
+        over &&
+        _version.isNotEmpty &&
+        _enabled) {
+      _autoInvitedFriend = true;
+      await _enterImpl('create');
+      final createdCode = '${_room['code'] ?? _room['id'] ?? ''}';
+      if (mounted && createdCode.isNotEmpty) {
+        try {
+          await FriendsService.sendMatchInvite(
+            targetUid: widget.inviteFriendUid!,
+            mode: widget.mode,
+            roomCode: createdCode,
+          );
+          if (mounted) {
+            final label = widget.inviteFriendName?.trim().isNotEmpty == true
+                ? widget.inviteFriendName!.trim()
+                : 'Arkadaşına';
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('$label maç daveti gönderildi.')),
+            );
+          }
+        } catch (err) {
+          debugPrint(
+            'CareerTransferOnlinePage auto-invite error (${widget.mode}/$createdCode): $err',
+          );
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Oda açıldı ancak maç daveti gönderilemedi. Kodu paylaşabilirsin.',
+                ),
+              ),
+            );
+          }
+        }
+      }
     }
   });
   Future<void> _enterImpl(String action, {String? code}) async {
@@ -533,6 +751,15 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         });
     } finally {
       _polling = false;
+      if (mounted &&
+          _pendingSignal &&
+          _resumed &&
+          _connected &&
+          !_busy &&
+          !_accountChanged) {
+        _pendingSignal = false;
+        unawaited(_poll());
+      }
     }
   }
 
@@ -596,14 +823,37 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
     }
   }
 
+  Future<void> _rematch() => _run(() async {
+    final nextId = _room['nextRoom']?.toString();
+    if (nextId != null && nextId.isNotEmpty) {
+      await _enterImpl('resume');
+      return;
+    }
+    final r = await _service.mutate('actCareerTransferOnline', {
+      'mode': widget.mode,
+      'version': _version,
+      'roomId': _room['id'],
+      'action': 'rematch',
+    });
+    if (!mounted || _accountChanged) return;
+    final next = rewardMap(r['room']);
+    setState(() => _accept(next));
+    if (next['nextRoom']?.toString().isNotEmpty == true) {
+      await _enterImpl('resume');
+    }
+  });
+
   void _search(String text) {
     _debounce?.cancel();
     final generation = ++_searchGeneration;
+    final trimmed = text.trim();
     setState(() {
       _results = [];
       _selected = null;
+      _searching = trimmed.length >= 2;
+      _noMatch = false;
     });
-    if (text.trim().length < 2) return;
+    if (trimmed.length < 2) return;
     _debounce = Timer(const Duration(milliseconds: 250), () async {
       try {
         final r = await _service.search({
@@ -611,11 +861,20 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           'version': _version,
           'query': text,
         });
-        if (mounted && generation == _searchGeneration && !_accountChanged)
-          setState(() => _results = _rows(r['results']));
+        if (mounted && generation == _searchGeneration && !_accountChanged) {
+          final found = _rows(r['results']);
+          setState(() {
+            _results = found;
+            _searching = false;
+            _noMatch = found.isEmpty;
+          });
+        }
       } catch (_) {
         if (mounted && generation == _searchGeneration && !_accountChanged)
-          setState(() => _feedback = 'Arama tamamlanmadı. Tekrar dene.');
+          setState(() {
+            _searching = false;
+            _feedback = 'Arama tamamlanmadı. Tekrar dene.';
+          });
       }
     });
   }
@@ -882,8 +1141,8 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           'Eksik kulüp turlarında yıl aralıkları doğru takımı daraltır.',
         ]
       : const [
-          'İlk 10 saniyede ipucu açılmadan bilirsen tam puan + maksimum hız bonusu alırsın.',
-          'Son tur puanları ×2 ile çarpılır; son ana kadar yarış bitmez.',
+          '8, 16, 24 ve 34. saniyelerde ipuçları sırayla açılır; her açık ipucu taban puanını 12 düşürür.',
+          '6 transferde son tur puanları ×2 ile çarpılır; son ana kadar yarış bitmez.',
         ];
 
   /// Setup (no room) and, after a match, its result above a new start.
@@ -1022,10 +1281,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           ),
         ),
       HubResultCard(
-        tone:
-            _room['status'] != 'forfeit' &&
-                _room['status'] != 'cancelled' &&
-                _room['result'] == 'win'
+        tone: _room['status'] != 'cancelled' && _room['result'] == 'win'
             ? HubResultTone.win
             : HubResultTone.neutral,
         icon: _room['result'] == 'win'
@@ -1035,7 +1291,11 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
             ? 'Dereceli düello'
             : 'Dostluk düellosu',
         title: _room['status'] == 'forfeit'
-            ? 'Hükmen sonuç'
+            ? (_room['result'] == 'win'
+                  ? 'Hükmen Kazandın'
+                  : _room['result'] == 'loss'
+                  ? 'Hükmen Yenildin'
+                  : 'Hükmen sonuç')
             : _room['status'] == 'cancelled'
             ? 'Oda kapandı'
             : {
@@ -1047,15 +1307,44 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         subtitle:
             'Sen ${rewardMap(_room['mine'])['score'] ?? 0} – ${rewardMap(_room['theirs'])['score'] ?? 0} Rakip',
         notes: [
-          _room['rewardEligible'] == true
-              ? 'Günün ilk 5 geçerli dereceli maçı ortak ödül sınırına tabidir.'
-              : _fakeClub && _room['ranked'] == true
-              ? 'Coin / XP hakkı yok. Dereceli sonuç ELO ve istatistiklere işlenir.'
-              : 'Bu maçtan Coin / XP / ELO ödülü yok.',
-          if (_room['rewardEligible'] == true)
-            'Galibiyet 3C / 8XP · beraberlik 2C / 6XP · mağlubiyet 1C / 4XP',
+          if (_room['opponentBot'] != null) ...[
+            'Bot maçı: ELO değişmez (0 ELO).',
+            'Günlük 3 bot maçı ödül hakkı kapsamında yarım ödül verilir.',
+          ] else ...[
+            _room['rewardEligible'] == true
+                ? 'Günün ilk 5 geçerli dereceli maçı ortak ödül sınırına tabidir.'
+                : _fakeClub && _room['ranked'] == true
+                ? 'Coin / XP hakkı yok. Dereceli sonuç ELO ve istatistiklere işlenir.'
+                : 'Bu maçtan Coin / XP / ELO ödülü yok.',
+            if (_room['rewardEligible'] == true)
+              'Galibiyet 3C / 8XP · beraberlik 2C / 6XP · mağlubiyet 1C / 4XP',
+          ],
         ],
       ),
+      if (_room['ranked'] != true &&
+          ['finished', 'forfeit'].contains(_room['status']) &&
+          _room['opponent'] != null) ...[
+        const SizedBox(height: 10),
+        Builder(
+          builder: (context) {
+            final nextId = _room['nextRoom']?.toString();
+            final hasNext = nextId != null && nextId.isNotEmpty;
+            final pending = _myRematchPending;
+            return ArenaPrimaryButton(
+              key: const ValueKey('duel-rematch-btn'),
+              label: hasNext
+                  ? 'Rövanş maçına geç'
+                  : pending
+                  ? 'Rövanş istendi · rakip bekleniyor'
+                  : 'Rövanş',
+              icon: Icons.replay_rounded,
+              onPressed: _busy || !_connected || (pending && !hasNext)
+                  ? null
+                  : _rematch,
+            );
+          },
+        ),
+      ],
       if (rounds.isNotEmpty) ...[
         ArenaSection(
           'Turlar · ${rewardMap(_room['mine'])['correct'] ?? rounds.where((r) => rewardMap(r['mine'])['correct'] == true).length}/${rounds.length} doğru',
@@ -1563,7 +1852,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${q['country']} · ${q['position']}',
+                  '${q['country']} · ${_positions['${q['position']}'] ?? '${q['position'] ?? ''}'}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 Text(
@@ -1660,8 +1949,9 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
           ),
           const SizedBox(height: 12),
           Text(
-            '10. saniyede milliyet, 20. saniyede mevki açılır; açık her '
-            'ipucu doğru cevabın taban puanını 15 düşürür.',
+            '8., 16., 24. ve 34. saniyelerde milliyet, mevki/yaş, bir kulüp '
+            've baş harfler açılır; açık her ipucu doğru cevabın taban '
+            'puanını 12 düşürür.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           for (final hint in (q['hints'] as List? ?? const []))
@@ -2001,7 +2291,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
         decoration: BoxDecoration(
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.90)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
               : p.surface.withValues(alpha: 0.96),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
@@ -2174,7 +2464,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                     ),
                   ),
                 Text(
-                  '${q['country']} · ${q['position']}',
+                  '${q['country']} · ${_positions['${q['position']}'] ?? '${q['position'] ?? ''}'}',
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w900),
                 ),
                 Text(
@@ -2470,8 +2760,10 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
         ? (_room['reveal'] as num).toInt()
         : null;
     final them = _room['opponentAnswer'];
-    // Order rounds reveal a list of periods; compare by value.
-    final rivalRight = them != null && '${_room['reveal']}' == '$them';
+    // Prefer server-computed opponentCorrect (covers alsoPlayerIds answers).
+    final rivalRight = _room.containsKey('opponentCorrect')
+        ? _room['opponentCorrect'] == true
+        : them != null && '${_room['reveal']}' == '$them';
     return Column(
       children: [
         ArenaHeader(
@@ -2656,9 +2948,7 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     color: dark
-                                        ? const Color(
-                                            0xFF10202A,
-                                          ).withValues(alpha: 0.94)
+                                        ? PitchColors.vipGlassRaised.withValues(alpha: 0.94)
                                         : p.tint,
                                     border: Border.all(
                                       color: p.accent.withValues(
@@ -2882,10 +3172,11 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
                           'bilgi açılır. Bir şıkka dokunmak cevabını gönderir; turda tek hakkın var. Doğru '
                           'cevap 100 puan; hız bonusu ilk bilgiyle +50 başlar ve süre azaldıkça düşer. '
                           'İkiniz de cevaplayınca tur kapanır ve 2 sn sonra sıradaki başlar.'
-                    : 'İkiniz aynı transferi görürsünüz; turda tek cevap hakkın var. Doğru cevap 100 '
-                          'puan ve kalan süreye göre +50’ye kadar hız bonusu alır. 10. saniyede milliyet, '
-                          '20. saniyede mevki açılır; açık her ipucu taban puanını 15 düşürür. İkiniz de '
-                          'cevaplayınca tur kapanır ve 2 sn sonra sıradaki başlar.',
+                    : 'İkiniz aynı 6 transferlik yarışı oynarsınız; her tur 45 sn ve tek cevap hakkın var. '
+                          'Doğru cevap 100 puan ve kalan süreye göre +50’ye kadar hız bonusu alır; son tur ×2. '
+                          '8, 16, 24 ve 34. saniyelerde 4 kademeli ipucu açılır (milliyet, mevki ve yaş, '
+                          'kariyerinden bir kulüp, baş harfler); açık her ipucu taban puanını 12 düşürür. '
+                          'İkiniz de cevaplayınca tur kapanır ve 2 sn sonra sıradaki başlar.',
               ),
               const SizedBox(height: 16),
               ArenaSecondaryButton(
@@ -2912,8 +3203,8 @@ class _CareerTransferOnlinePageState extends State<CareerTransferOnlinePage>
             },
             onSend: _answer,
             selected: null,
-            searching: false,
-            noMatch: false,
+            searching: _searching,
+            noMatch: _noMatch,
             lockSeconds: 0,
             outOfWrong: false,
             sending: _busy || !_connected,

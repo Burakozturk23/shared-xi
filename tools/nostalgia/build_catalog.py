@@ -81,12 +81,13 @@ task('season','Beşiktaş, Şampiyonlar Ligi grubunu kaç puanla lider bitirdi?'
 task('legend','2017 Porto deplasmanında uzak mesafeden gol atan Türk forvet kimdi?','Cenk Tosun|Burak Yılmaz|Mustafa Pektemek|Ömer Şişmanoğlu','Cenk Tosun','Takımın o dönemdeki santrforunu düşün.','Daha sonra Everton’a transfer olan forvet.','Cenk Tosun, Porto deplasmanında ceza alanı dışından gol attı.','cenk')
 catalog=dict(version=2,chapters=chapters,economy=dict(task=dict(coins=6,xp=15),chapter=dict(coins=15,xp=30),final=dict(coins=60,xp=120),hintPrice=6))
 def public(full):
-    """App asset without answers: the server checks them and returns the
-    explanation after a correct answer; the paid strong hint stays."""
+    """App asset without answers, explanations or paid strong hints: the server
+    checks answers and returns explanations and unlocked strong hints."""
     out=json.loads(json.dumps(full))
     for c in out['chapters']:
         for t in c['tasks']:
             t['requiredCount']=len(t.pop('answerKeys')); t.pop('explanation')
+            t.pop('strongHint', None)
             t['serverValidated']=True; t['legacyHints']=True
     return out
 def main():

@@ -262,7 +262,9 @@ class _DailyQuestionPageState extends State<DailyQuestionPage> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Her 7 günlük seride +20 Coin ve +30 XP. Yanlış cevap da serini sürdürür.',
+                          data?['ownStreakBonus'] == false
+                              ? 'Her gün tek soruyla ortak günlük serini sürdür. Yanlış cevap da katılım sayılır.'
+                              : 'Her 7 günlük seride +20 Coin ve +30 XP. Yanlış cevap da serini sürdürür.',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -334,7 +336,7 @@ class _DailyQuestionPageState extends State<DailyQuestionPage> {
                         )['version'] ==
                         1 ||
                     rewardMap(data?['session'])['hintMenu'] != null)
-                  hintEntry(rewardMap(data?['session']), disabled: busy || error != null || eliminated != null,
+                  hintEntry(rewardMap(data?['session']), disabled: busy || eliminated != null,
                     send: (p) => _run(() async {
                       final session = rewardMap(data?['session']);
                       data = await _call('useDailyQuestionHint', {'day': q['day'], 'questionId': q['id'],
@@ -348,7 +350,7 @@ class _DailyQuestionPageState extends State<DailyQuestionPage> {
                     session: rewardMap(data?['session']),
                     sku: 'boost_eliminate',
                     label: 'Bir yanlışı ele',
-                    disabled: busy || error != null || eliminated != null,
+                    disabled: busy || eliminated != null,
                     onUse: (payment) => _run(() async {
                       final session = rewardMap(data?['session']);
                       data = await _call('useDailyQuestionHint', {

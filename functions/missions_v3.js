@@ -14,7 +14,7 @@ const soloModes = [
   ["mystery", "Gizemli Futbolcu", "puzzle"], ["chain", "Kariyer Zinciri", "puzzle"],
   ["fake_endless", "Sahte Kulüp", "puzzle"], ["this_or_that", "This or That", "choice"],
   ["blind_ranking", "Blind Ranking", "choice"], ["higher_lower", "Higher or Lower", "choice"],
-  ["burst_survival", "Burst Dayanıklılık", "arcade"], ["squad_challenge", "Kadro Mücadelesi", "squad"],
+  ["burst_survival", "Burst", "arcade"], ["squad_challenge", "Kadro Mücadelesi", "squad"],
   ["daily_lingo", "Günün Lingo’su", "word"], ["passa_daily", "Mini Passaparola", "word"],
   ["daily_anagram", "Günün Anagramı", "word"], ["passa_weekly", "Haftalık Passaparola", "word"],
   ...require("./mission_story_events").definitions.map(([, id, title]) => [id, title, "story"]),
@@ -205,7 +205,8 @@ function assign(state, uid, ready, policy = {}, now = state.updatedAt) {
   return state;
 }
 function record(state, event, now) {
-  const mode = soloModes.find(([id]) => id === event.modeId);
+  const modeId = event.modeId === "burst" ? "burst_survival" : event.modeId;
+  const mode = soloModes.find(([id]) => id === modeId);
   const ranked = event.source === "ranked_settlement";
   const friend = event.source === "friend_settlement";
   // Ranked fallback bot: an online game of its mode, never a ranked game or a ranked win.
@@ -218,13 +219,13 @@ function record(state, event, now) {
       (ranked || friend || bot ? !onlineModes.includes(event.modeId) : !mode || event.source !== "solo_verified") ||
       (ranked || friend || bot ? !["win", "draw", "loss"].includes(event.result) :
         event.result !== "completed")) return false;
-  const key = hash(`${event.source}|${event.modeId}|${event.eventId}`);
+  const key = hash(`${event.source}|${modeId}|${event.eventId}`);
   let changed = false;
   for (const [bucket, allowed] of [[state.daily, dayKey(time) === state.daily.dateKey],
     [state.weekly, weekKey(time) === state.weekly.weekKey], [state.general, true]]) {
     if (!allowed || bucket.processed[key]) continue;
     bucket.processed[key] = true; changed = true;
-    bucket.modes[event.modeId] = true;
+    bucket.modes[modeId] = true;
     const add = (name) => bucket.counters[name] = number(bucket.counters[name]) + 1;
     if (bot) {
       add("online__" + event.modeId);
@@ -233,9 +234,9 @@ function record(state, event, now) {
     } else if (friend) {
       add("friendPlayed"); add("online__" + event.modeId);
     } else {
-      bucket.soloModes[event.modeId] = true;
-      if (mode[2] === "word") bucket.wordModes[event.modeId] = true;
-      add("soloCompleted"); add("mode__" + event.modeId); add("family__" + mode[2]);
+      bucket.soloModes[modeId] = true;
+      if (mode[2] === "word") bucket.wordModes[modeId] = true;
+      add("soloCompleted"); add("mode__" + modeId); add("family__" + mode[2]);
       if (!event.assisted && event.assistanceUnknown !== true) add("unassistedCompleted");
     }
   }

@@ -66,10 +66,10 @@ class _Phase6AudioLog implements AudioBackend {
 }
 
 class _Phase6FakeStoreGateway extends StoreGateway {
-  _Phase6FakeStoreGateway({this.coins = 2500, Map<String, EconomyInventoryItem>? initialItems})
+  _Phase6FakeStoreGateway({Map<String, EconomyInventoryItem>? initialItems})
     : items = Map<String, EconomyInventoryItem>.from(initialItems ?? const {});
 
-  int coins;
+  int coins = 2500;
   final Map<String, EconomyInventoryItem> items;
   String selectedAvatar = 'starter_ball';
   String selectedKit = '';

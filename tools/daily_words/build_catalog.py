@@ -33,6 +33,67 @@ OUT = ROOT / 'functions/config/daily_words_catalog.json'
 ALPHABET = list('ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ')
 START = date(2026, 10, 17)
 DAYS = 180
+FORBIDDEN_PARTICLES = {'VAN', 'DE', 'DA', 'DI', 'DO', 'DOS', 'DAS', 'DEL', 'DELLA', 'VON',
+                       'DEN', 'DER', 'TEN', 'TER', 'EL', 'AL', 'LA', 'LE', 'LES', 'BEN',
+                       'BIN', 'IBN', 'ST', 'SAINT', 'MAC', 'MC', 'O'}
+CLUB_AFFIXES = {'FC', 'CF', 'SC', 'AC', 'AS', 'SS', 'SSC', 'SK', 'FK', 'BK', 'IF', 'CD', 'CA',
+                'UD', 'SD', 'RC', 'RCD', 'SV', 'TSV', 'VFB', 'VFL', 'RB', 'BSV', 'OSC', 'OGC',
+                'AJ', 'US', 'ACF', 'NK', 'GNK', 'HNK', 'JK', 'AFC', 'RFC', 'FSV', 'SPVGG', '1FC', '1'}
+GENERIC_CLUB_WORDS = {'CLUB', 'CLUBS', 'CLUBES', 'FOOTBALL', 'FUTBOL', 'FUSSBALL', 'CALCIO',
+                      'VOETBAL', 'SPORT', 'SPORTS', 'SPORTING', 'ASSOCIATION', 'SOCIETY', 'TEAM',
+                      'ACADEMY', 'YOUTH', 'WOMEN', 'LADIES', 'RESERVE', 'JUNIOR', 'JUNIORS',
+                      'SECOND', 'FIRST', 'CITY', 'UNITED', 'TOWN', 'ATHLETIC', 'ATLETICO',
+                      'REAL', 'ROYAL', 'NATIONAL', 'NACIONAL', 'OLYMPIQUE', 'OLYMPIC', 'BORUSSIA',
+                      'EINTRACHT', 'FORTUNA', 'DYNAMO', 'DINAMO', 'LOKOMOTIV', 'SPARTAK', 'RAPID',
+                      'NORTH', 'SOUTH', 'EAST', 'WEST', 'SAINT', 'SANTA', 'SAO', 'DEPORTIVO',
+                      'INTERNACIONAL', 'RACING', 'WANDERERS', 'ROVERS', 'ALBION', 'COUNTY'}
+EXTRA_CLUB_ALIASES = {
+    'BARCA', 'FENER', 'GALATA', 'CIMBOM', 'KARTAL', 'BESIKTAS', 'TRABZON', 'SIVAS', 'KONYA',
+    'ANTALYA', 'KAYSERI', 'SAMSUN', 'ALANYA', 'GAZIANTEP', 'GOZTEPE', 'HATAY', 'ADANA', 'BURSA',
+    'ANKARA', 'RIZE', 'BODRUM', 'EYUP', 'KASIMPASA', 'PENDIK', 'TUZLA', 'BOLU', 'MANISA',
+    'ALTAY', 'MERSIN', 'MALATYA', 'ELAZIG', 'ERZURUM', 'SAKARYA', 'KOCAELI', 'BANDIRMA', 'CORUM',
+    'IGDIR', 'AMED', 'MANU', 'MANCITY', 'SPURS', 'TOON', 'VILLA', 'WOLVES', 'LEEDS', 'LEICESTER',
+    'NEWCASTLE', 'WESTHAM', 'FULHAM', 'EVERTON', 'REAL', 'ATLETI', 'ATLETICO', 'SEVILLA',
+    'VALENCIA', 'BETIS', 'BILBAO', 'SOCIEDAD', 'GETAFE', 'OSASUNA', 'MALLORCA', 'GIRONA', 'CADIZ',
+    'ALMERIA', 'GRANADA', 'RAYO', 'ESPANYOL', 'MILAN', 'INTER', 'JUVE', 'JUVENTUS', 'ROMA',
+    'LAZIO', 'NAPOLI', 'TORINO', 'UDINESE', 'EMPOLI', 'LECCE', 'MONZA', 'GENOA', 'PARMA', 'COMO',
+    'VERONA', 'SASSUOLO', 'PALERMO', 'BARI', 'BAYERN', 'DORTMUND', 'LEIPZIG', 'SCHALKE',
+    'HAMBURG', 'WERDER', 'MAINZ', 'KOLN', 'KOELN', 'FREIBURG', 'STUTTGART', 'WOLFSBURG',
+    'GLADBACH', 'FRANKFURT', 'UNION', 'HERTHA', 'LYON', 'LILLE', 'MONACO', 'NICE', 'LENS',
+    'RENNES', 'NANTES', 'REIMS', 'BREST', 'TOULOUSE', 'MARSEILLE', 'PARIS', 'AJAX', 'FEYENOORD',
+    'TWENTE', 'UTRECHT', 'VITESSE', 'PORTO', 'BENFICA', 'SPORTING', 'BRAGA', 'CELTIC', 'RANGERS',
+    'HEARTS', 'PAOK', 'BOCA', 'RIVER', 'SANTOS', 'FLAMENGO', 'PALMEIRAS', 'GREMIO', 'CRUZEIRO',
+    'PENAROL', 'NACIONAL', 'AMERICA', 'CHIVAS', 'TIGRES', 'MONTERREY', 'ALHILAL', 'ALNASSR',
+    'ALITTIHAD', 'ALAHLI', 'MIAMI', 'GALAXY',
+}
+EXTRA_COUNTRY_ALIASES = {
+    'TURKEY', 'TURKIYE', 'HOLLAND', 'HOLLANDA', 'NEDERLAND', 'ENGLAND', 'INGILTERE', 'BRITAIN',
+    'BRITANYA', 'SPAIN', 'ISPANYA', 'FRANCE', 'FRANSA', 'GERMANY', 'ALMANYA', 'ITALY', 'ITALYA',
+    'PORTUGAL', 'PORTEKIZ', 'BRAZIL', 'BREZILYA', 'ARGENTINA', 'ARJANTIN', 'BELGIUM', 'BELCIKA',
+    'CROATIA', 'HIRVAT', 'SERBIA', 'SIRBISTAN', 'SWEDEN', 'ISVEC', 'NORWAY', 'NORVEC', 'DENMARK',
+    'DANIMARKA', 'SWISS', 'ISVICRE', 'AUSTRIA', 'AVUSTURYA', 'POLAND', 'POLONYA', 'UKRAINE',
+    'UKRAYNA', 'RUSSIA', 'RUSYA', 'SCOTLAND', 'ISKOCYA', 'WALES', 'GALLER', 'IRELAND', 'IRLANDA',
+    'GREECE', 'YUNAN', 'HUNGARY', 'MACAR', 'CZECH', 'CZECHIA', 'CEKYA', 'SLOVAKIA', 'SLOVAKYA',
+    'SLOVENIA', 'SLOVENYA', 'ROMANIA', 'ROMANYA', 'BULGARIA', 'BULGAR', 'ALBANIA', 'ARNAVUT',
+    'BOSNIA', 'BOSNA', 'KOSOVO', 'KOSOVA', 'ICELAND', 'IZLANDA', 'FINLAND', 'MOROCCO', 'ALGERIA',
+    'CEZAYIR', 'TUNISIA', 'TUNUS', 'EGYPT', 'MISIR', 'NIGERIA', 'NIJERYA', 'SENEGAL', 'CAMEROON',
+    'KAMERUN', 'GHANA', 'GANA', 'IVORY', 'FILDISI', 'MALI', 'GUINEA', 'GINE', 'GABON', 'ANGOLA',
+    'ZAMBIA', 'ZAMBIYA', 'KENYA', 'UGANDA', 'SUDAN', 'LIBYA', 'TOGO', 'BENIN', 'CONGO', 'KONGO',
+    'JAPAN', 'JAPONYA', 'KOREA', 'KORE', 'CHINA', 'INDIA', 'HINDISTAN', 'IRAN', 'IRAQ', 'IRAK',
+    'SYRIA', 'SURIYE', 'QATAR', 'KATAR', 'SAUDI', 'SUUDI', 'JORDAN', 'URDUN', 'LEBANON', 'LUBNAN',
+    'ISRAEL', 'ISRAIL', 'CYPRUS', 'KIBRIS', 'GEORGIA', 'GURCISTAN', 'ARMENIA', 'ERMENI', 'AZERI',
+    'KAZAK', 'OZBEK', 'MEXICO', 'MEKSIKA', 'CANADA', 'KANADA', 'AMERIKA', 'COLOMBIA', 'KOLOMBIYA',
+    'URUGUAY', 'CHILE', 'SILI', 'PERU', 'ECUADOR', 'EKVADOR', 'PARAGUAY', 'BOLIVIA', 'BOLIVYA',
+    'VENEZUELA', 'JAMAICA', 'JAMAIKA', 'PANAMA', 'HONDURAS', 'HAITI', 'CUBA', 'KUBA', 'ZEALAND',
+}
+
+
+def has_word_leak(prompt, answer):
+    ans = normalize(answer)
+    if len(ans) < 3:
+        return False
+    words = [normalize(w) for w in re.findall(r'[^\W\d_]+', prompt, flags=re.UNICODE)]
+    return ans in words
 
 
 def normalize(s):
@@ -47,7 +108,7 @@ def sha(value):
 
 
 def read(name):
-    return json.loads((HERE / name).read_text())
+    return json.loads((HERE / name).read_text(encoding='utf-8'))
 
 
 def mix(answer, seed):
@@ -106,6 +167,8 @@ def build():
     clue_ids = {q['id'] for q in clues}
     for q in questions:
         assert q['letter'] in ALPHABET and q['revision'] >= 1 and q['proof'] and q['prompt']
+        assert normalize(q['answer']) not in FORBIDDEN_PARTICLES, (q['id'], q['answer'])
+        assert not has_word_leak(q['prompt'], q['answer']), (q['id'], q['answer'], q['prompt'])
         # Clue questions also ask Ş inside a name (Yokuşlu), as few names start with it.
         assert q['rule'] == ('contains' if q['letter'] == 'Ğ' else 'start_with') or \
             q['id'] in clue_ids and q['letter'] == 'Ş' and q['rule'] == 'contains'
@@ -155,6 +218,32 @@ def build():
             token = normalize(candidate)
             if 4 <= len(token) <= 9:
                 dictionaries['player'].append(token)
+    for (cname,) in con.execute("select name from clubs where entity_type='SENIOR'"):
+        if not cname:
+            continue
+        full_tok = normalize(cname)
+        if 4 <= len(full_tok) <= 9:
+            dictionaries['club'].append(full_tok)
+        raw_words = re.findall(r'[A-Za-z0-9]+', unicodedata.normalize('NFKD', cname.translate(
+            str.maketrans({'ı': 'i', 'İ': 'I'}))).encode('ascii', 'ignore').decode().upper())
+        core_words = [w for w in raw_words if w not in CLUB_AFFIXES and not w.isdigit()]
+        if core_words:
+            stripped = normalize(' '.join(core_words))
+            if 4 <= len(stripped) <= 9:
+                dictionaries['club'].append(stripped)
+            for w in core_words:
+                tok = normalize(w)
+                if 4 <= len(tok) <= 9 and tok not in GENERIC_CLUB_WORDS:
+                    dictionaries['club'].append(tok)
+                if tok.endswith('SPOR') and 4 <= len(tok) - 4 <= 9:
+                    dictionaries['club'].append(tok[:-4])
+    dictionaries['club'].extend(w for w in EXTRA_CLUB_ALIASES if 4 <= len(w) <= 9)
+    for c in countries:
+        for raw_c in (c.get('key', ''), c.get('name', '')):
+            tok = normalize(raw_c)
+            if 4 <= len(tok) <= 9:
+                dictionaries['country'].append(tok)
+    dictionaries['country'].extend(w for w in EXTRA_COUNTRY_ALIASES if 4 <= len(w) <= 9)
     dictionaries = {k: sorted(set(v)) for k,v in dictionaries.items()}
     # Vocabulary is part of the pinned package, so a later release cannot reject yesterday's legal guess.
     lingo_used = {}  # target id -> day offset it was last asked
@@ -264,8 +353,8 @@ if __name__ == '__main__':
     for path,value in [(OUT,data),(ROOT/'assets/data/anagram_catalog.json',practice)]:
         text=json.dumps(value,ensure_ascii=False,separators=(',',':'))+'\n'
         if args.check:
-            assert path.read_text()==text, f'Catalog drift: {path}'
+            assert path.read_text(encoding='utf-8')==text, f'Catalog drift: {path}'
         else:
-            path.write_text(text)
+            path.write_text(text, encoding='utf-8', newline='\n')
     print(json.dumps(dict(version=data['version'],players=len(data['players']),questions=len(data['questions']),
         daily=len(data['daily']),weekly=len(data['weekly']),practice=len(practice)),ensure_ascii=False))

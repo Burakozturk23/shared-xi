@@ -12,11 +12,13 @@ class HintItem {
     required this.used,
     this.result,
     this.why,
+    this.target,
+    this.targetLabel,
   });
   final String id, label, type;
   final bool strong, used;
   final int price;
-  final String? result, why;
+  final String? result, why, target, targetLabel;
 
   /// Inventory key of the bag type this item spends.
   String get bagKey => 'hint_$type';
@@ -30,6 +32,8 @@ class HintItem {
     used: data['used'] == true,
     result: data['result'] as String?,
     why: data['why'] as String?,
+    target: data['target']?.toString(),
+    targetLabel: data['targetLabel']?.toString(),
   );
 }
 

@@ -84,3 +84,20 @@ test("opened legacy match preserves old free help, unfinished answers and daily 
   await start(h, 3); await assert.rejects(start(h, 4));
   assert.equal(h.read(root + "/balances/coins"), 1000);
 });
+test("v2 daily match recovers unused ad credit on status after midnight rollover", async () => {
+  const h = harness({runtimeConfig: {boosts: {enabled: true, version: 2, betaUids: {alice: true},
+    readyModes: {daily_match: true}}}, economyState: {alice: {balances: {coins: 1000}}}},
+  {omitEmptyObjects: true});
+  const day = dayKey(h.now);
+  h.seed("daily_fixtures/" + day, {updatedAt: h.now, matches: [{fixtureId: 1, homeName: "Fenerbahce",
+    awayName: "Besiktas", kickoff: day + "T20:00:00+03:00", leagueId: 203, isDerby: true,
+    leagueName: "Süper Lig", status: "NS"}]});
+  const r = await start(h);
+  const svc = h.context.lbDailyMatchesService();
+  const benefit = await svc.prepareHint("alice", "daily_match_hint", {key: r.key, itemId: "milliyet"});
+  await svc.settleHint("alice", {id: "f9".repeat(24), context: benefit.context});
+  assert.equal(h.read(root + "/inventory/hint_milliyet"), null);
+  h.setTime(h.now + 86400000);
+  await h.call("getDailyMatches");
+  assert.equal(h.read(root + "/inventory/hint_milliyet/quantity"), 1);
+});

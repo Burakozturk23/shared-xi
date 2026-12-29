@@ -27,11 +27,13 @@ test("RTDB root is deny-by-default", () => {
 });
 
 test("daily public/server-owned paths are explicit", () => {
-  assert.equal(rules.daily_fixtures[".read"], true);
+  assert.equal(rules.daily_fixtures[".read"], undefined);
   assert.equal(rules.daily_fixtures[".write"], false);
+  assert.equal(rules.daily_fixtures["$dateKey"][".read"], authRule);
 
   assert.equal(rules.dailyLeaderboard[".read"], authRule);
   assert.equal(rules.dailyLeaderboard[".write"], false);
+  assert.deepEqual(rules.dailyLeaderboard["$dateKey"][".indexOn"], ["score"]);
 
   assert.equal(rules.dailyScoreSessions[".read"], false);
   assert.equal(rules.dailyScoreSessions[".write"], false);
@@ -43,6 +45,33 @@ test("user profiles are self-only except authenticated Elo lookup", () => {
   assert.ok(user[".write"].startsWith(selfRule + " && "));
   assert.ok(user[".write"].includes("newData.child(\"elo\").val() == data.child(\"elo\").val()"));
   assert.equal(user.elo[".read"], authRule);
+});
+
+test("seasonBadges validates immutable primitive children without map equality", () => {
+  const badges = rules.users["$uid"].seasonBadges;
+  assert.ok(badges);
+  assert.equal(badges[".validate"], "data.exists() && newData.hasChildren()");
+  assert.ok(!badges[".validate"].includes("newData.val() == data.val()"));
+
+  const season = badges["$seasonId"];
+  assert.ok(season);
+  assert.ok(season[".validate"].includes("data.exists()"));
+  assert.ok(season[".validate"].includes("^\\d{4}-\\d{2}$"));
+  for (const field of ["seasonId", "tierId", "tierName"]) {
+    assert.equal(
+        season[field][".validate"],
+        "data.exists() && newData.isString() && newData.val() == data.val()",
+        field,
+    );
+  }
+  for (const field of ["finalElo", "peakElo", "awardedAt"]) {
+    assert.equal(
+        season[field][".validate"],
+        "data.exists() && newData.isNumber() && newData.val() == data.val()",
+        field,
+    );
+  }
+  assert.equal(season["$other"][".validate"], false);
 });
 
 test("retired client matchmaking queues remain linked-read but deny all client writes", () => {
@@ -305,4 +334,13 @@ test("pvpSignals allows only room participants to read and forbids all client wr
   assert.match(signal[".read"], /auth != null/);
   assert.match(signal[".read"], /data\.child\("host"\)\.val\(\) == auth\.uid/);
   assert.match(signal[".read"], /data\.child\("guest"\)\.val\(\) == auth\.uid/);
+});
+
+test("Round 2 RTDB hardening: strict users allowlist, pvpHistory deny, queue indexes", () => {
+  assert.equal(rules.users["$uid"]["$other"][".validate"], false);
+  assert.equal(rules.pvpHistory[".read"], false);
+  assert.equal(rules.pvpHistory[".write"], false);
+  for (const q of ["queue", "gridQueue", "cinkoQueue", "fiveQueue", "lotoQueue"]) {
+    assert.deepEqual(rules.matchmaking[q][".indexOn"], ["joinedAt", "status"]);
+  }
 });

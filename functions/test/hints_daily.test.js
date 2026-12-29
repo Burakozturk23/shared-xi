@@ -4,6 +4,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
 const {dayKey} = require("../rewarded_ads");
+const {countryTr} = require("../countries_tr");
 const catalog = require("../config/daily_catalog.json");
 let seq = 91000; const id = () => (++seq).toString(16).padStart(32, "0");
 const root = "economyState/alice";
@@ -46,8 +47,9 @@ test("daily match: a shared player not found yet", async () => {
   const answers = h.read(`${root}/dailyMatches/sessions/${r.key}/answers`) ||
     h.read(`dailyMatchState/alice/sessions/${r.key}/answers`);
   const players = (answers || []).map((x) => catalog.players[x]);
-  assert.ok(players.some((p) => result(r.hintMenu, "milliyet").endsWith(p.country)));
-  assert.match(result(r.hintMenu, "soyad_harf"), /^Ortak bir oyuncunun soyadı .+ ile başlıyor$/);
+  assert.ok(players.some((p) => result(r.hintMenu, "milliyet").endsWith(countryTr(p.country))));
+  assert.equal(r.hint, undefined);
+  assert.match(result(r.hintMenu, "soyad_harf"), /^Ortak bir oyuncunun (soyadı|adı) .+ ile başlıyor$/);
   await assert.rejects(h.call("playDailyMatch", {key: r.key, action: "hint", revision: r.revision,
     requestId: id(), itemId: "milliyet", paymentSource: "stock"}), {code: "already-exists"});
 });
@@ -61,7 +63,7 @@ test("daily footballer: four items about today's target, before the first guess"
     r = (await h.call("actDailyFootballer", {requestId: id(), day: r.dayKey, sessionId: r.id, revision: r.revision,
       action: "hint", itemId: item, paymentSource: "stock"})).session;
   }
-  assert.equal(result(r.hintMenu, "milliyet"), `Ülkesi: ${target.country}`);
+  assert.equal(result(r.hintMenu, "milliyet"), `Ülkesi: ${countryTr(target.country)}`);
   assert.equal(result(r.hintMenu, "lig"), `Ligi: ${target.league}`);
   assert.match(result(r.hintMenu, "yas"), /^Yaşı: \d+$/);
   assert.match(result(r.hintMenu, "isim_ipucu"), /^Adı . harfiyle başlıyor/);

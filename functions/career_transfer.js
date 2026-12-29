@@ -1,4 +1,5 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
@@ -17,7 +18,7 @@ const fail = (c, m) => {
   throw new RewardError(c, m);
 };
 const stateOf = (raw) => ({sessions: {}, active: {}, starts: {}, collection: {}, claims: {},
-  pending: {}, payments: {}, days: {}, streak: 0, longestStreak: 0, ...raw});
+  pending: {}, payments: {}, days: {}, dailyDays: {}, streak: 0, longestStreak: 0, ...raw});
 const runOf = (r) => r && ({hints: [], guesses: [], actions: {}, adReceipts: {}, order: [], correctness: [], ...r});
 const pool = (mode) => mode === "career" ? catalog.careers : catalog.transfers;
 // New questions skip loans and loan returns (the catalog's loan flag): a session or an
@@ -82,6 +83,11 @@ const yearsOf = (c) => `${c.start.slice(0, 4)}–${c.end?.slice(0, 4) || "açık
 // İpucu v2 menus (hints/career_transfer.js).
 const adapter = H.register(require("./hints/career_transfer").make({puzzleOf, players, cardsOf, orderOf,
   clubOfCard, clubName: (id) => clubs.get(id)?.name, yearsOf, detailedPositions}));
+function dailyPuzzleOf(mode, day) {
+  const list = mode === "career" ? askable("career").filter((p) => p.difficulty === "normal") :
+    askable("transfer").filter((p) => p.difficulty !== "hard" && !p.alsoPlayerIds);
+  return list[parseInt(hash(mode + "__" + day + catalog.version).slice(0, 8), 16) % list.length];
+}
 function sessionView(raw) {
   const s = runOf(raw); if (!s) return null;
   const p = puzzleOf(s); const player = players.get(p.playerId);
@@ -91,7 +97,8 @@ function sessionView(raw) {
     freeHint: !B.paid(s) && !H.active(s) && !s.freeUsed, support: B.view(s), hintMenu: H.view(s, adapter),
     adCredits: s.adCredits, adRemaining: Math.max(0, 2 - s.adGranted), feedback: s.feedback || "",
     energyCharged: s.energyCharged, masteryEligible: !s.assisted && s.first && s.difficulty !== "beginner",
-    result: s.result || null, streak: s.streak || 0, ...(s.daily ? {daily: s.daily} : {})};
+    result: s.result || null, streak: s.finished ? (s.streak || 0) : (s.currentStreak || 0),
+    currentStreak: s.currentStreak || 0, ...(s.daily ? {daily: s.daily} : {})};
   if (s.phase !== "guess" || s.finished) v.player = playerView(player);
   if (s.mode === "career") {
     const cards = cardsOf(p);
@@ -129,9 +136,10 @@ function sessionView(raw) {
 function createService({db, normalize, project, grantCoins, grantXp, isLinked, getRollout,
   now = Date.now, random = () => crypto.randomBytes(16).toString("hex")}) {
   async function change(uid, fn) {
-    let error; const time = now();
+    let error; let beforeEcon = null; const time = now();
     const tx = await db.ref("economyState/" + uid).transaction((raw) => {
       error = null; const e = normalize(structuredClone(raw)); e.careerTransfer = stateOf(e.careerTransfer);
+      beforeEcon = economySnapshot(e);
       e.energy = energy.refreshed(e.energy, time);
       try {
         for (const r of Object.values(e.careerTransfer.sessions)) {
@@ -156,7 +164,7 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     if (error) throw error;
     if (!tx.committed) fail("aborted", "Aynı isteği yeniden gönder.");
     const e = normalize(tx.snapshot.val()); e.careerTransfer = stateOf(e.careerTransfer);
-    await project(db, uid, e); return e;
+    await project(db, uid, e, economyDiff(beforeEcon, e)); return e;
   }
   const read = async (uid) => stateOf((await db.ref(`economyState/${uid}/careerTransfer`).get()).val());
   function check(input) {
@@ -224,8 +232,16 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     if (run.mode === "transfer") {
       const streakKey = run.assisted ? "assistedStreak" : "streak";
       // Archive replays know the answer: they neither extend nor break the streak.
-      if (run.first) s[streakKey] = run.found ? (s[streakKey] || 0) + 1 : 0;
-      run.streak = run.first ? s[streakKey] || 0 : 0;
+      // A lost or skipped first transfer resets clean streak even if assisted.
+      if (run.first) {
+        if (run.found) {
+          s[streakKey] = (s[streakKey] || 0) + 1;
+        } else {
+          s.streak = 0;
+          s.assistedStreak = 0;
+        }
+      }
+      run.streak = run.first && run.found ? s[streakKey] || 0 : 0;
       if (run.first && !run.assisted) {
         s.longestStreak = Math.max(s.longestStreak, s.streak);
         for (const b of STREAK_REWARDS) {
@@ -240,7 +256,13 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
       run.score = run.found ? Math.round(Math.max(0, 100 - run.wrong * 10 - run.hints.length * 10) * multiplier) : 0;
     }
     const bestKey = run.assisted ? "bestAssistedScore" : "bestScore";
-    record[bestKey] = Math.max(record[bestKey] || 0, run.score);
+    if (run.mode !== "career" || run.found) {
+      record[bestKey] = Math.max(record[bestKey] || 0, run.score);
+    }
+    if (run.daily) {
+      const d = (s.dailyDays[`${run.mode}__${run.daily}`] ||= {puzzle: run.puzzle, completed: false});
+      d.completed = true;
+    }
     // A transfer counts as solved for the archive badges only when found on its first play.
     record.solved = !!record.solved || run.found && (run.mode !== "transfer" || run.first); record.lastAt = time;
     record.last = {wrong: run.wrong, hints: run.hints.length, checks: run.checks, score: run.score, found: run.found};
@@ -261,7 +283,13 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     await settle(uid); const s = await read(uid);
     const active = runOf(s.sessions[s.active[input.mode]]);
     const e = normalize((await db.ref("economyState/" + uid).get()).val());
+    const today = dayKey(now());
+    const dailyPuzzle = dailyPuzzleOf(input.mode, today);
+    const dailyCompleted = Boolean(s.dailyDays?.[`${input.mode}__${today}`]?.completed ||
+      (dailyPuzzle && s.collection[`${input.mode}__${dailyPuzzle.id}`]?.last));
     return {ok: true, version: catalog.version, quality: catalog.quality, linked: await isLinked(uid),
+      dailyCompleted,
+      streak: s.streak || 0,
       session: active && active.version === catalog.version && (active.finished || active.expiresAt > now()) ?
         sessionView(active) : null,
       collection: Object.entries(s.collection).filter(([k]) => k.startsWith(input.mode + "__")).map(([key, r]) => {
@@ -316,12 +344,11 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
       // Transfer "normal" is the mixed pool.
       let candidates = (input.target ? pool : askable)(input.mode).filter((p) =>
         input.mode === "transfer" && difficulty === "normal" || p.difficulty === difficulty);
+      const day = dayKey(time);
+      const dailyKey = `${input.mode}__${day}`;
       if (input.daily) {
         // Today's file: one well-known career or transfer for everyone.
-        const daily = input.mode === "career" ? askable("career").filter((p) => p.difficulty === "normal") :
-          askable("transfer").filter((p) => p.difficulty !== "hard" && !p.alsoPlayerIds);
-        candidates = [daily[parseInt(hash(input.mode + "__" + dayKey(time) + catalog.version).slice(0, 8), 16) %
-          daily.length]];
+        candidates = [dailyPuzzleOf(input.mode, day)];
       } else if (input.target) {
         if (!s.collection[`${input.mode}__${input.target}`]?.last) fail("permission-denied", "Önce arşive ekle.");
         candidates = candidates.filter((p) => p.id === input.target);
@@ -343,12 +370,17 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
       }
       if (!candidates.length) fail("failed-precondition", "Bu seviyede doğrulanmış içerik yok.");
       const p = candidates[parseInt(hash(seed).slice(0, 8), 16) % candidates.length];
-      if (charge) {
+      const firstDaily = input.daily && !s.dailyDays[dailyKey];
+      const shouldCharge = charge && !(input.daily && firstDaily);
+      if (shouldCharge) {
         if (e.energy.balance - energy.held(e.energy) < 1) {
           fail("resource-exhausted", "Yeni oyun için 1 enerji gerekli.");
         }
         if (e.energy.balance === energy.policy.capacity) e.energy.refillAt = time;
         e.energy.balance--;
+      }
+      if (input.daily) {
+        s.dailyDays[dailyKey] ||= {puzzle: p.id, sessionId: input.requestId, startedAt: time, completed: false};
       }
       const key = `${input.mode}__${p.id}`; const first = !s.collection[key];
       s.collection[key] ||= {firstAt: time, firstSession: input.requestId, difficulty,
@@ -356,9 +388,11 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
       const run = {id: input.requestId, mode: input.mode, difficulty, puzzle: p.id, first,
         version: catalog.version, startedAt: time, expiresAt: time + energy.policy.resumeMs,
         revision: 0, phase: "guess", finished: false, found: false, wrong: 0, checks: 0, score: 0,
-        energyCharged: charge, earned: 0, hints: [], guesses: [], actions: {}, freeUsed: false,
+        energyCharged: shouldCharge, currentStreak: input.mode === "transfer" ? (s.streak || 0) : 0,
+        earned: 0, hints: [], guesses: [], actions: {}, freeUsed: false,
         adGranted: 0, adCredits: 0, adReceipts: {}, correctness: [],
-        order: p.stops ? startOrder(cardsOf(p), seed) : [], ...(input.daily ? {daily: dayKey(time)} : {})};
+        order: p.stops ? startOrder(cardsOf(p), seed) : [],
+        ...(input.daily ? {daily: day, entry: "daily"} : {})};
       H.pinAny(run, boostPolicy, e, time);
       s.sessions[run.id] = run; s.active[input.mode] = run.id; s.starts[run.id] = fingerprint;
       for (const [id, old] of Object.entries(s.sessions)) {
@@ -366,6 +400,9 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
           delete s.sessions[id];
         }
       }
+      const doneCT = Object.values(s.sessions).filter((x) => x.finished && !Object.values(s.active).includes(x.id))
+          .sort((a, b) => (b.finishedAt || b.startedAt || 0) - (a.finishedAt || a.startedAt || 0));
+      for (const x of doneCT.slice(15)) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
     });
     return {ok: true, version: catalog.version, session: sessionView(e.careerTransfer.sessions[input.requestId])};
   }

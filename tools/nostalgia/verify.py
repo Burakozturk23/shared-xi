@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[2]
 assert json.loads((ROOT/'functions/config/nostalgia_catalog.json').read_text(encoding='utf-8')) == catalog
 app=json.loads((ROOT/'assets/data/turkish_nostalgia_v2.json').read_text(encoding='utf-8'))
 assert app == public(catalog), 'app asset drift'
-assert all('answerKeys' not in t and 'explanation' not in t for c in app['chapters'] for t in c['tasks'])
+assert all('answerKeys' not in t and 'explanation' not in t and 'strongHint' not in t for c in app['chapters'] for t in c['tasks'])
 chapters=catalog['chapters']; tasks=[t for c in chapters for t in c['tasks']]
 assert len(chapters)==12 and len(tasks)==24 and len({t['id'] for t in tasks})==24
 assert Counter(t['mechanic'] for t in tasks)==dict(season=7,squad=5,timeline=3,legend=5,route=4)

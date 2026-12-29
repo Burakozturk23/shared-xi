@@ -83,9 +83,12 @@ test("purchase is cryptographically bound to the Linkball account", () => {
 
 test("subscription renewals and cancellations are reconciled from Play", () => {
   const block = verificationBlock();
+  const billingStart = source.indexOf("exports.reconcileBilling =");
+  const billingBlock = billingStart >= 0 ? source.slice(billingStart, billingStart + 500) : "";
 
-  assert.ok(block.includes("exports.reconcilePremiumSubscriptions"));
-  assert.ok(block.includes("schedule: \"every 30 minutes\""));
+  assert.ok(block.includes("async function lbReconcilePremiumSubscriptions()"));
+  assert.ok(billingBlock.includes("schedule: \"every 6 hours\""));
+  assert.ok(billingBlock.includes("lbReconcilePremiumSubscriptions()"));
   assert.ok(block.includes("lbPremiumRefreshFromPlay"));
   assert.ok(block.includes("purchaseToken: purchaseToken"));
   assert.ok(block.includes("premiumPurchaseOwners"));

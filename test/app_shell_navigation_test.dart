@@ -42,7 +42,6 @@ void main() {
           'Squad Challenge',
           'Kadro Kasası',
           'Harf 11',
-          'Açık Artırma',
         ],
         'Kariyer & Oyuncu': [
           'Günün Futbolcusu',
@@ -56,7 +55,6 @@ void main() {
           'Futbol Lingo',
           'Passaparola',
           'Anagram',
-          'Harf Düellosu',
         ],
         'Hız & Eşleştirme': ['Burst', 'Pyramid', 'Matching'],
         'Seçim & Sıralama': ['O mu Bu mu?', 'Higher or Lower', 'Blind Ranking'],
@@ -75,8 +73,15 @@ void main() {
       expect(GameCatalog.games.where((game) => game.category.isEmpty), [
         GameCatalog.vsBot,
       ]);
-      expect(GameCatalog.games.length, 23);
-      expect(GameCatalog.games.map((game) => game.title).toSet().length, 23);
+      expect(GameCatalog.games.length, 21);
+      expect(GameCatalog.games.map((game) => game.title).toSet().length, 21);
+      expect(GameCatalog.letterDuel.category, isEmpty);
+      expect(GameCatalog.playerAuction.category, isEmpty);
+      expect(GameCatalog.missionRoute('letter_duel'), GameCatalog.letterDuel);
+      expect(
+        GameCatalog.missionRoute('player_auction'),
+        GameCatalog.playerAuction,
+      );
     },
   );
 

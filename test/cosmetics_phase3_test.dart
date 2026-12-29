@@ -15,7 +15,6 @@ import 'package:shared_xi/screens/store_page.dart';
 import 'package:shared_xi/services/pvp_service.dart';
 import 'package:shared_xi/services/store_gateway.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
-import 'package:shared_xi/widgets/cosmetic_frame.dart';
 import 'package:shared_xi/widgets/matchday_victory_overlay.dart';
 import 'package:shared_xi/widgets/matchday_victory_stage.dart';
 import 'package:shared_xi/widgets/matchday_vs_card.dart';

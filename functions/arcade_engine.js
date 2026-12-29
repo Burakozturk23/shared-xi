@@ -3,7 +3,9 @@ const crypto = require("node:crypto");
 const {normalize} = require("./daily_words");
 const {shuffled} = require("./career_transfer");
 const {RewardError, dayKey} = require("./rewarded_ads");
+const {countryTr} = require("./countries_tr");
 const catalog = require("./config/arcade_catalog.json");
+const publicEntity = (e) => !e ? e : e.type === "country" ? {...e, name: countryTr(e.name)} : e;
 const fail = (code, message) => {
   throw new RewardError(code, message);
 };
@@ -271,7 +273,9 @@ function resolve(c, query, entityId, mode) {
   if (!index) {
     index = new Map();
     for (const p of Object.values(pool)) {
-      for (const name of [p.name, ...(p.aliases || [])]) {
+      const names = p.type === "country" ? [p.name, countryTr(p.name), ...(p.aliases || [])] :
+        [p.name, ...(p.aliases || [])];
+      for (const name of names) {
         const key = normalize(name); const ids = index.get(key) || new Set(); ids.add(p.id); index.set(key, ids);
       }
     }
@@ -320,10 +324,11 @@ function act(c, r, input, time) {
         else fail("resource-exhausted", "Ücretsiz ipucu kullanıldı. Doğrulanmış reklam hakkı gerekli.");
       }
       const country = kind ? kind === "country" : times(player.id) === 0;
+      const nation = countryTr(player.country);
       r.hints++; r.hinted.push(player.id);
       if (kind === "initials" && times(player.id) === 1) r.hinted.push(player.id);
-      r.hint = country ? `Bir cevabın milliyeti: ${player.country}` :
-        player.name.split(/\s+/).map((s) => s[0] + ".").join(" ") + " · " + player.country;
+      r.hint = country ? `Bir cevabın milliyeti: ${nation}` :
+        player.name.split(/\s+/).map((s) => s[0] + ".").join(" ") + " · " + nation;
     } else if (input.action === "answer") {
       const id = resolve(c, input.query, input.entityId, "burst");
       if (!id) {
@@ -359,6 +364,7 @@ function act(c, r, input, time) {
       const previous = r.undo.pop(); if (previous) {
         delete r.filled[previous]; r.correct--; r.score = r.correct * 100; r.undos = (r.undos || 0) + 1;
       }
+      r.hint = "";
       return;
     }
     const slot = r.board.slots.find((x) => x.id === String(input.slotId));
@@ -403,6 +409,7 @@ function act(c, r, input, time) {
         return;
       }
       r.filled[slot.id] = id; r.board.certificate = solution; r.undo.push(slot.id); r.correct++; r.score += 100;
+      r.hint = "";
       r.message = supports.map((s) => label(c, edge(c, id, s))).join(" · ");
       if (Object.keys(r.filled).length === r.board.slots.length) {
         r.finished = true; r.won = true; r.reason = "Piramidin tüm bağları tamamlandı!";
@@ -442,6 +449,10 @@ function act(c, r, input, time) {
       const first = r.board.cards.find((x) => x.id === r.open[0]);
       if (first.pair === card.pair) {
         r.matched.push(card.pair); r.open = []; r.correct++;
+        if (r.matchingHint?.cards?.some((x) => x.id === first.id || x.id === card.id)) {
+          delete r.matchingHint;
+          r.hint = "";
+        }
       } else {
         r.lockUntil = time + 1000; r.wrong++;
       }
@@ -457,7 +468,7 @@ function publicRun(c, raw, time) {
   const r = hydrate(raw); if (!r) return null;
   const {question, board, filled, undo, history} = r;
   const support = require("./boosts").view(r);
-  const hintMenu = require("./hints").view(r);
+  const hintMenu = require("./hints").view(r, undefined, {c, eventTime: time});
   const v = {...r, ...(support ? {support} : {}), ...(hintMenu ? {hintMenu} : {})};
   delete v.boostPolicy; delete v.boostUses;
   for (const key of ["hintPolicy", "hintUses", "hintAdCredits", "hintAdReceipts"]) delete v[key];
@@ -468,7 +479,8 @@ function publicRun(c, raw, time) {
   v.roundRemainingMs = Math.max(0, roundMs - (r.activeMs - (r.roundAt || 0))); v.roundMs = roundMs;
   if (r.mode === "burst") {
     v.roundIds = r.used; v.hintedIds = r.hinted;
-    v.question = {id: question.id, left: question.left, right: question.right, difficulty: question.difficulty};
+    const right = question.pairType === "clubCountry" ? countryTr(question.right) : question.right;
+    v.question = {id: question.id, left: question.left, right, difficulty: question.difficulty};
     // A paused run hides the pair, so pausing cannot buy research time.
     if (r.paused && r.phase === "active" && !r.finished) v.question = {id: question.id, hidden: true};
     v.found = r.found.map((id) => ({id, name: c.players[id].name}));
@@ -476,7 +488,8 @@ function publicRun(c, raw, time) {
       v.history = [...history, ...(!history.some((x) => x.question === question.id) ? [{question: question.id,
         found: r.found, cause: "end"}] : [])].map((x) => {
         const q = c.burst.find((q) => q.id === x.question);
-        return {...x, title: q.left + " × " + q.right,
+        const qRight = q.pairType === "clubCountry" ? countryTr(q.right) : q.right;
+        return {...x, title: q.left + " × " + qRight,
           missed: q.answers.filter((id) => !list(x.found).includes(id)).map((id) => c.players[id].name)};
       });
     }
@@ -484,11 +497,11 @@ function publicRun(c, raw, time) {
   if (r.mode === "pyramid") {
     v.board = {id: board.id, levels: board.levels, slots: board.slots, initial: Object.keys(board.initial),
       cells: board.slots.length - Object.keys(board.initial).length};
-    v.filled = Object.fromEntries(Object.entries(filled).map(([k, id]) => [k, c.entities[id]]));
+    v.filled = Object.fromEntries(Object.entries(filled).map(([k, id]) => [k, publicEntity(c.entities[id])]));
     v.canUndo = undo.length > 0;
     if (r.finished) {
       v.solution = Object.fromEntries(Object.entries(board.certificate).map(([k, id]) => [k,
-        c.entities[id]]));
+        publicEntity(c.entities[id])]));
       v.solutionProof = board.slots.flatMap((slot) => slot.supports.map((n) => ({
         from: slot.id, to: n, evidence: label(c, edge(c, board.certificate[slot.id], board.certificate[n])),
       })));
@@ -506,5 +519,5 @@ function publicRun(c, raw, time) {
   return v;
 }
 module.exports = {catalog, create, hydrate, tick, act, publicRun, solve, matching, edge, near, label, resolve, fail,
-  list,
+  list, fitsPair, publicEntity,
   effectiveElapsed, MIN_EVENT_MS, ROUND_MS};

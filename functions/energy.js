@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const {RewardError, dayKey} = require("./rewarded_ads");
 const policy = require("./config/energy_v1.json");
 const catalog = require("./energy_catalog");
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const fail = (code, message) => {
   throw new RewardError(code, message);
 };
@@ -48,10 +49,12 @@ function createService({db, normalize, project = async () => {}, isPro, getRollo
   }
   async function change(uid, fn) {
     let error;
+    let beforeEcon = null;
     const time = now();
     const tx = await db.ref("economyState/" + uid).transaction((raw) => {
       error = null;
       const state = normalize(raw);
+      beforeEcon = economySnapshot(state);
       state.energy = refreshed(state.energy, time);
       state.updatedAt = time;
       try {
@@ -65,7 +68,7 @@ function createService({db, normalize, project = async () => {}, isPro, getRollo
     // RTDB omits empty maps from committed snapshots. Restore them for every
     // caller, including status, migrated stories and missing-session checks.
     state.energy = refreshed(state.energy, time);
-    await project(db, uid, state);
+    await project(db, uid, state, economyDiff(beforeEcon, state));
     return state.energy;
   }
   function view(e, active, pro, depot = false) {
@@ -79,7 +82,14 @@ function createService({db, normalize, project = async () => {}, isPro, getRollo
       packages: Object.fromEntries(Object.entries(policy.packages).map(([id, p]) => [id,
         {...p, fits: e.balance + p.energy <= policy.capacity, freeSlots: Math.max(0, policy.capacity - e.balance)}]))};
   }
-  async function status(uid) {
+  async function status(uid, opts = {}) {
+    if (opts && opts.rawWallet !== undefined) {
+      const state = normalize(opts.rawWallet);
+      const e = refreshed(state.energy, now());
+      const r = await enabled(uid);
+      const pro = opts.proActive !== undefined ? opts.proActive : await isPro(uid);
+      return view(e, r.active, pro, r.depot);
+    }
     const e = await change(uid, () => {});
     const r = await enabled(uid);
     return view(e, r.active, await isPro(uid), r.depot);

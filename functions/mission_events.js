@@ -20,9 +20,9 @@ function fromRun(uid, family, id, r) {
       modeId = r.mode;
       valid = r.finished === true && r.mode === "fake_endless" && r.lives <= 0 && r.answers > 0; break;
     case "arcade":
-      modeId = r.mode === "burst" && r.style === "survival" ? "burst_survival" : r.mode;
+      modeId = r.mode === "burst" ? "burst_survival" : r.mode;
       valid = r.finished === true && r.recorded === true && r.phase === "active" &&
-        (r.mode === "burst" ? r.rounds >= 3 : r.won === true); break;
+        (r.mode === "burst" ? r.rounds >= (r.style === "speed" ? 2 : 3) : r.won === true); break;
     case "choice":
       modeId = r.mode;
       valid = r.finished === true && r.recorded === true && r.phase === "active" &&

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/auth_service.dart';
+import '../services/game_error.dart';
 import '../services/story_support_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'hint_panel.dart';
@@ -33,7 +34,8 @@ class StorySupportPanel extends StatefulWidget {
 class _StorySupportPanelState extends State<StorySupportPanel> {
   late StorySupportService _service;
   Map<String, dynamic>? _value;
-  String? _error;
+  String? _loadError;
+  String? _actionError;
   bool _busy = false;
   int _generation = 0;
   StreamSubscription<dynamic>? _auth;
@@ -69,7 +71,8 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
     final generation = ++_generation, uid = _service.currentUser;
     setState(() {
       _busy = true;
-      _error = null;
+      _loadError = null;
+      _actionError = null;
       _value = null;
     });
     try {
@@ -80,7 +83,7 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
     } catch (_) {
       if (_active(generation, uid)) {
         setState(() {
-          _error =
+          _loadError =
               'Destek bilgisi yüklenemedi. Yenileyebilir veya oynamaya devam edebilirsin.';
         });
       }
@@ -103,7 +106,7 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
     final input = {..._input(), ...payment};
     setState(() {
       _busy = true;
-      _error = null;
+      _actionError = null;
     });
     try {
       if (watch) {
@@ -115,10 +118,10 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
         final value = await _service.use(input);
         if (_active(generation, uid)) setState(() => _value = value);
       }
-    } catch (_) {
+    } catch (e) {
       if (_active(generation, uid)) {
         setState(() {
-          _error = 'İşlem doğrulanamadı. Yenile ile hesabındaki sonucu eşitle.';
+          _actionError = gameErrorMessage(e);
         });
       }
     } finally {
@@ -164,13 +167,14 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
 
   Widget _errorSection(BuildContext context) {
     final p = PitchColors.of(context);
+    final text = _loadError ?? _actionError!;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            _error!,
+            text,
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: p.error),
@@ -187,6 +191,45 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
     );
   }
 
+  Widget _hintTextBox(BuildContext context, String text) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: dark
+              ? const Color(0xFF132530).withValues(alpha: 0.86)
+              : p.raised,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: p.accent.withValues(alpha: dark ? 0.35 : 0.25),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.lightbulb_rounded,
+              size: 18,
+              color: hubAmber(context),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(height: 1.45),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final v2 = HintMenu.fromSession(rewardMap(_value?['session']));
@@ -199,9 +242,15 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
     }
     if (_value?['legacy'] == true) return widget.legacy;
     final p = PitchColors.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
 
     if (v2 != null) {
+      final shown = v2.items
+          .where((i) => i.used && (i.result?.isNotEmpty ?? false))
+          .map((i) => i.result!)
+          .toSet();
+      final basic = widget.knownBasic?.trim();
+      final showKnownBasic =
+          basic != null && basic.isNotEmpty && !shown.contains(basic);
       return StoryGlassPanel(
         padding: const EdgeInsets.all(14),
         borderRadius: 16,
@@ -213,14 +262,16 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
                 padding: EdgeInsets.only(bottom: 10),
                 child: LinearProgressIndicator(minHeight: 2),
               ),
-            if (_error != null) _errorSection(context),
+            if (_loadError != null || _actionError != null)
+              _errorSection(context),
             if (v2.assisted) _assistedBadge(context),
+            if (showKnownBasic) _hintTextBox(context, basic),
             hintEntry(
               rewardMap(_value?['session']),
               disabled:
                   _busy ||
                   widget.disabled ||
-                  _error != null ||
+                  _loadError != null ||
                   _value!['completed'] == true,
               send: _act,
               watch: (id) => _act({'itemId': id}, watch: true),
@@ -247,7 +298,8 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
               padding: EdgeInsets.only(bottom: 10),
               child: LinearProgressIndicator(minHeight: 2),
             ),
-          if (_error != null) _errorSection(context),
+          if (_loadError != null || _actionError != null)
+            _errorSection(context),
           if (_value != null) ...[
             if (support['assisted'] == true) _assistedBadge(context),
             if (support['recoveryPending'] == true)
@@ -266,42 +318,7 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
                   final prod = rewardMap(raw);
                   final sku = '${prod['id']}';
                   if (hints[sku] != null) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: dark
-                              ? const Color(0xFF132530).withValues(alpha: 0.86)
-                              : p.raised,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: p.accent.withValues(
-                              alpha: dark ? 0.35 : 0.25,
-                            ),
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.lightbulb_rounded,
-                              size: 18,
-                              color: hubAmber(context),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                '${hints[sku]}',
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.bodyMedium?.copyWith(height: 1.45),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
+                    return _hintTextBox(context, '${hints[sku]}');
                   }
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -315,7 +332,7 @@ class _StorySupportPanelState extends State<StorySupportPanel> {
                       disabled:
                           _busy ||
                           widget.disabled ||
-                          _error != null ||
+                          _loadError != null ||
                           _value!['completed'] == true ||
                           session['finished'] == true,
                       onUse: _act,

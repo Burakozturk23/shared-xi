@@ -23,6 +23,7 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
   final TextEditingController _deleteController = TextEditingController();
 
   User? _currentUser;
+  String? _profileNickname;
   bool _confirmingDeletion = false;
   bool _deleting = false;
   bool _deleted = false;
@@ -32,6 +33,20 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
   void initState() {
     super.initState();
     _currentUser = widget.gateway.user;
+    _loadNickname();
+  }
+
+  Future<void> _loadNickname() async {
+    final expectedUid = _currentUser?.uid;
+    if (expectedUid == null) return;
+    try {
+      final name = await widget.gateway.loadProfileNickname();
+      if (!mounted || _currentUser?.uid != expectedUid) return;
+      final trimmed = name?.trim();
+      if (trimmed != null && trimmed.isNotEmpty) {
+        setState(() => _profileNickname = trimmed);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -109,6 +124,7 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
         _confirmingDeletion = false;
         _deleted = true;
         _currentUser = null;
+        _profileNickname = null;
         _deleteController.clear();
       });
 
@@ -198,8 +214,10 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
     if (!mounted || signedIn != true) return;
     setState(() {
       _currentUser = widget.gateway.user;
+      _profileNickname = null;
       _deleteError = null;
     });
+    _loadNickname();
   }
 
   Widget _accountBody() {
@@ -248,11 +266,15 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
       );
     }
 
+    final authName = user.displayName?.trim();
+    final displayNickname = _profileNickname?.trim().isNotEmpty == true
+        ? _profileNickname!.trim()
+        : (authName?.isNotEmpty == true ? authName! : 'Oyuncu');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          user.displayName ?? 'Oyuncu',
+          displayNickname,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 5),

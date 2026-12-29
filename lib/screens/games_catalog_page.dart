@@ -7,7 +7,6 @@ import '../controllers/home_resources_controller.dart';
 import '../models/mission_models.dart';
 import '../online/online_mode_selection_page.dart';
 import '../services/search_service.dart';
-import '../services/warm_up.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/arena_je_assets.dart';
 import '../widgets/empty_state.dart';
@@ -36,8 +35,6 @@ class _GamesCatalogPageState extends State<GamesCatalogPage> {
   @override
   void initState() {
     super.initState();
-    // Wake the game screens' first calls while the player is still choosing.
-    WarmUp.functions(WarmUp.menu);
   }
 
   @override
@@ -1036,8 +1033,6 @@ const _modeTags = <String, String>{
   'Futbol Lingo': 'GÜNÜN KELİMESİ',
   'Passaparola': 'ALFABE',
   'Anagram': 'HARF KARIŞTIRMA',
-  'Harf Düellosu': '1V1 DÜELLO',
-  'Açık Artırma': '1V1 TRANSFER',
   'Burst': 'HIZ',
   'Pyramid': 'ZİNCİR',
   'Matching': 'EŞLEŞTİRME',

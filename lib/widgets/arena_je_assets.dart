@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/ortak_saha_theme.dart';
+
 /// Shared asset paths and widgets for Hibrit J/E & Seçenek D (VIP Stadyum
 /// Tüneli & Loca) 3D WebP art.
 const String kArenaJeSkyboxBgAsset = 'assets/arena_je/skybox_vip_bg.webp';
@@ -176,7 +178,7 @@ class ArenaJeEmblemBadge extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: radius,
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.88)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.88)
               : accent.withValues(alpha: 0.10),
           gradient: RadialGradient(
             center: const Alignment(0, -0.2),
@@ -255,7 +257,7 @@ class ArenaJeModeIcon extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(size * 0.28),
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.88)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.88)
               : accent.withValues(alpha: 0.10),
           gradient: RadialGradient(
             center: const Alignment(0, -0.3),

@@ -55,8 +55,8 @@ test("expanded server and Flutter catalog retain all legacy IDs and agree on tar
   const old = [...achievementBlock().matchAll(/id: "([a-z0-9_]+)",\s*signal: "([a-z0-9_]+)",\s*target: (\d+)/g)]
       .map((m) => ({id: m[1], signal: m[2], target: Number(m[3])}));
   const all = [...old, ...additions];
-  assert.equal(all.length, 88);
-  assert.equal(new Set(all.map((r) => r.id)).size, 88);
+  assert.equal(all.length, 94);
+  assert.equal(new Set(all.map((r) => r.id)).size, 94);
   const dart = fs.readFileSync(path.join(__dirname, "../../lib/models/achievement_catalog.dart"), "utf8");
   for (const d of all) {
     const block = dart.slice(dart.indexOf("id: '" + d.id + "'"));
@@ -127,7 +127,7 @@ test("every badge signal has a server producer", () => {
 test("today's PvP mode ids count toward the older badge families and new ladders", () => {
   const block = achievementBlock();
   const start = block.indexOf("// Badge families of ranked modes");
-  const end = block.indexOf("exports.syncRankedAchievements");
+  const end = block.indexOf("const LB_USER_SETTLEMENT_CAP");
   const signals = new Function("lbRankedProfile", "lbRankedModeStats", block.slice(start, end) +
     "\nreturn lbAchievementRankedSignals;")((p) => p, (m) => m);
   const row = (wins) => ({wins, losses: 0, draws: 0});
@@ -137,4 +137,74 @@ test("today's PvP mode ids count toward the older badge families and new ladders
   assert.equal(s.ranked_shared_xi_wins, 3); assert.equal(s.ranked_grid_wins, 2);
   assert.equal(s.ranked_five_wins, 3); assert.equal(s.ranked_loto_wins, 1);
   assert.equal(s.ranked_fake_club_duel_wins, 0); assert.equal(s.ranked_modes_won, 4);
+});
+
+test("lbAchievementMergeModeStats preserves all pvp_engine.MODES and backfill unlocks new ladders", async () => {
+  const {harness} = require("./support/economy_harness");
+  const pvpModes = require("../pvp_engine").MODES;
+  const h = harness({
+    rankedState: {
+      profiles: {
+        alice: {
+          elo: 1050,
+          wins: 2,
+          losses: 0,
+          draws: 0,
+          seasonId: "2026-09",
+          modeStats: {
+            club_club: {wins: 1, losses: 0, draws: 0},
+          },
+        },
+      },
+      userSettlements: {
+        alice: {
+          m_ld_1: {mode: "letter_duel", result: "win", eloAfter: 1020, settledAt: 100},
+          m_pa_1: {mode: "player_auction", result: "win", eloAfter: 1050, settledAt: 200},
+        },
+      },
+      settlements: {
+        letter_duel: {
+          m_ld_1: {
+            serverValidated: true,
+            player1Uid: "alice",
+            player2Uid: "bob",
+            player1Result: "win",
+            player2Result: "loss",
+            player1EloAfter: 1020,
+            settledAt: 100,
+          },
+        },
+        player_auction: {
+          m_pa_1: {
+            serverValidated: true,
+            player1Uid: "alice",
+            player2Uid: "bob",
+            player1Result: "win",
+            player2Result: "loss",
+            player1EloAfter: 1050,
+            settledAt: 200,
+          },
+        },
+      },
+    },
+    users: {
+      alice: {displayName: "Alice", normalizedName: "alice"},
+    },
+  });
+
+  const merged = h.context.lbAchievementMergeModeStats(
+      {club_club: {wins: 2, losses: 1, draws: 0}},
+      {letter_duel: {wins: 3, losses: 0, draws: 0}, player_auction: {wins: 1, losses: 2, draws: 0}},
+  );
+  for (const mode of pvpModes) {
+    assert.ok(Object.prototype.hasOwnProperty.call(merged, mode), mode);
+  }
+  assert.equal(merged.club_club.wins, 2);
+  assert.equal(merged.letter_duel.wins, 3);
+  assert.equal(merged.player_auction.wins, 1);
+  assert.equal(merged.player_auction.losses, 2);
+
+  await h.call("syncMyAchievements", {});
+  assert.ok(h.read("userAchievements/alice/letter_duel_wins_1"));
+  assert.ok(h.read("userAchievements/alice/player_auction_wins_1"));
 });

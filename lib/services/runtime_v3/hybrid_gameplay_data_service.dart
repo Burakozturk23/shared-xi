@@ -243,7 +243,7 @@ class HybridGameplayDataService {
         );
       }
 
-      return _playersFromIds(ids);
+      return await _playersFromIds(ids);
     } catch (e) {
       debugPrint(
         '[HybridV4] playersInPool('
@@ -310,7 +310,7 @@ class HybridGameplayDataService {
           )
           .toList();
 
-      return _playersFromIds(ids);
+      return await _playersFromIds(ids);
     } catch (e) {
       debugPrint(
         '[HybridV4] playersForClub('
@@ -438,7 +438,7 @@ class HybridGameplayDataService {
           )
           .toList();
 
-      return _clubsFromIds(ids);
+      return await _clubsFromIds(ids);
     } catch (e) {
       debugPrint(
         '[HybridV4] topGameplayClubs '
@@ -505,7 +505,7 @@ class HybridGameplayDataService {
         );
       }
 
-      return _clubsFromIds(ids);
+      return await _clubsFromIds(ids);
     } catch (e) {
       debugPrint(
         '[HybridV4] clubsInPool('

@@ -43,7 +43,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
   late final ChoiceService service;
   Map<String, dynamic> data = {};
   bool busy = true, records = false, configuring = false, training = false;
-  String? error, themeId, metricId;
+  String? fatalError, actionError, themeId, metricId;
   String category = 'player', type = 'objective', personalId = 'favorites';
   int size = 16;
   int? previewSlot;
@@ -119,7 +119,8 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         busy = true;
-        error = null;
+        fatalError = null;
+        actionError = null;
       });
     }
     try {
@@ -139,7 +140,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
         previewSlot = null;
       });
     } catch (e) {
-      if (mounted) setState(() => error = gameErrorMessage(e));
+      if (mounted) setState(() => fatalError = gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -149,10 +150,10 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     String action, [
     Map<String, dynamic> extra = const {},
   ]) async {
-    if (busy || error != null) return;
+    if (busy || fatalError != null) return;
     setState(() {
       busy = true;
-      error = null;
+      actionError = null;
     });
     try {
       final result = await service.mutate({
@@ -176,17 +177,17 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
         AppFeedback.answerFrom(before, run);
       }
     } catch (e) {
-      if (mounted) setState(() => error = gameErrorMessage(e));
+      if (mounted) setState(() => actionError = gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   Future<void> prepare({bool daily = false}) async {
-    if (busy || error != null) return;
+    if (busy || fatalError != null) return;
     setState(() {
       busy = true;
-      error = null;
+      actionError = null;
     });
     try {
       final result = await service.mutate({
@@ -212,7 +213,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = gameErrorMessage(e));
+      if (mounted) setState(() => actionError = gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -392,7 +393,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   backgroundColor: dark
-                      ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+                      ? PitchColors.vipGlass.withValues(alpha: 0.84)
                       : palette.surface.withValues(alpha: 0.94),
                   foregroundColor: palette.text,
                   side: BorderSide(
@@ -455,11 +456,11 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                   ? (dark
                         ? Color.alphaBlend(
                             activeTone.withValues(alpha: 0.16),
-                            const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                            PitchColors.vipGlass.withValues(alpha: 0.92),
                           )
                         : palette.tint)
                   : (dark
-                        ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+                        ? PitchColors.vipGlass.withValues(alpha: 0.86)
                         : palette.surface),
               textStyle: const TextStyle(
                 fontFamily: 'Inter',
@@ -478,7 +479,12 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                 width: selected ? 1.5 : 1,
               ),
             ),
-            onPressed: busy ? null : () => setState(() => change(item.$1)),
+            onPressed: busy
+                ? null
+                : () => setState(() {
+                    actionError = null;
+                    change(item.$1);
+                  }),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -513,7 +519,12 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
       label: label,
       options: {for (final i in items) i.$1: i.$2},
       value: current,
-      onChanged: busy ? null : (v) => setState(() => change(v)),
+      onChanged: busy
+          ? null
+          : (v) => setState(() {
+              actionError = null;
+              change(v);
+            }),
     ),
   );
   Widget rewards() => panel([
@@ -629,13 +640,13 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                             ? (dark
                                   ? Color.alphaBlend(
                                       tone.withValues(alpha: 0.16),
-                                      const Color(0xFF0E1A22).withValues(
+                                      PitchColors.vipGlass.withValues(
                                         alpha: 0.92,
                                       ),
                                     )
                                   : tone.withValues(alpha: 0.10))
                             : (dark
-                                  ? const Color(0xFF0E1A22).withValues(
+                                  ? PitchColors.vipGlass.withValues(
                                       alpha: 0.84,
                                     )
                                   : palette.surface),
@@ -655,6 +666,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                           onTap: busy
                               ? null
                               : () => setState(() {
+                                  actionError = null;
                                   themeId = id;
                                   size = 16;
                                 }),
@@ -800,10 +812,17 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                 'İsteğe bağlı ücretli destek. Enerji, normal rekor, ödül ve ustalık yok.',
               ),
               value: training,
-              onChanged: busy ? null : (v) => setState(() => training = v),
+              onChanged: busy
+                  ? null
+                  : (v) => setState(() {
+                      actionError = null;
+                      training = v;
+                    }),
             ),
           note(
-            'Yeni oyun: ${training || tot && !approved ? 0 : data['energyCost'] ?? 0} enerji · Kayıtlı oyuna devam: 0 enerji',
+            data['linked'] != true
+                ? 'Misafir denemesi: 0 enerji · Bağlı hesap olmadan ödül verilmez.'
+                : 'Yeni oyun: ${training || tot && !approved ? 0 : data['energyCost'] ?? 0} enerji · Kayıtlı oyuna devam: 0 enerji',
           ),
           if (rewardMap(data['availability'])['enabled'] != true)
             note('Güncelleme henüz kullanıma açılmadı.'),
@@ -811,7 +830,9 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
           if (tot) ...[
             button(
               'Günün turnuvası',
-              rewardMap(data['availability'])['enabled'] == true && !busy
+              rewardMap(data['availability'])['enabled'] == true &&
+                      data['offline'] != true &&
+                      !busy
                   ? () => prepare(daily: true)
                   : null,
               secondary: true,
@@ -862,7 +883,10 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
               selected: metricId == m['id'],
               onTap: busy
                   ? null
-                  : () => setState(() => metricId = '${m['id']}'),
+                  : () => setState(() {
+                      actionError = null;
+                      metricId = '${m['id']}';
+                    }),
             ),
           ),
       ],
@@ -887,10 +911,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
         .map((f) => '$f'.trim())
         .where((f) => f.isNotEmpty)
         .toList();
-    final metaLine = [
-      p['country'],
-      p['position'],
-    ].where((x) => x != null && '$x'.trim().isNotEmpty).join(' · ');
+    final metaLine = playerMeta(p);
     return Column(
       children: [
         if (!compact) ...[
@@ -902,7 +923,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: dark
-                    ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+                    ? PitchColors.vipGlass.withValues(alpha: 0.90)
                     : palette.raised,
                 border: Border.all(
                   color: tone.withValues(alpha: dark ? 0.65 : 0.45),
@@ -1005,7 +1026,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                   ),
                   decoration: BoxDecoration(
                     color: dark
-                        ? const Color(0xFF12232D).withValues(alpha: 0.84)
+                        ? PitchColors.vipGlassHighlight.withValues(alpha: 0.84)
                         : palette.raised,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
@@ -1058,7 +1079,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                 ),
                 decoration: BoxDecoration(
                   color: dark
-                      ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+                      ? PitchColors.vipGlass.withValues(alpha: 0.84)
                       : palette.raised,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
@@ -1076,13 +1097,13 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${e['matchNumber']}. ${rewardMap(candidates[e['winnerId']])['name']}',
+                            '${e['matchNumber']}. ${candidateLabel(rewardMap(candidates[e['winnerId']]))}',
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${rewardMap(candidates[e['leftId']])['name']} × ${rewardMap(candidates[e['rightId']])['name']}',
+                            '${candidateLabel(rewardMap(candidates[e['leftId']]))} × ${candidateLabel(rewardMap(candidates[e['rightId']]))}',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: palette.muted),
                           ),
@@ -1179,7 +1200,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                 ),
                 decoration: BoxDecoration(
                   color: dark
-                      ? const Color(0xFF0E1A22).withValues(alpha: 0.94)
+                      ? PitchColors.vipGlass.withValues(alpha: 0.94)
                       : palette.surface,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
@@ -1274,18 +1295,53 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     ];
   }
 
+  Future<void> _watchTrainingHint(
+    Map<String, dynamic> r, {
+    String? itemId,
+  }) async {
+    if (busy || fatalError != null) return;
+    setState(() {
+      busy = true;
+      actionError = null;
+    });
+    var ok = false;
+    try {
+      await service.watchHint(r, 'boost_basic', itemId: itemId);
+      ok = true;
+    } catch (e) {
+      if (mounted) {
+        setState(() => actionError = gameErrorMessage(e));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+    if (ok && mounted) await load();
+  }
+
   Widget trainingSupport(Map<String, dynamic> r) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       note('Antrenman · Normal rekor, ödül ve ustalığa eklenmez.'),
-      if (rewardMap(r['support'])['assisted'] == true) note('Yardımlı'),
-      if (hintEntry(r, disabled: busy || error != null || data['offline'] == true || r['finished'] == true ||
-          r['answered'] == true, send: (p) => action('hint', {...p,
-            'questionId': hl ? rewardMap(r['question'])['id'] : rewardMap(r['current'])['id']}),
-          watch: (id) async {
-            await service.watchHint(r, 'boost_basic', itemId: id);
-            if (mounted) await load();
-          }) case final w?)
+      if (_isChoiceAssisted(r)) note('Yardımlı'),
+      if (hintEntry(
+            r,
+            disabled:
+                busy ||
+                fatalError != null ||
+                data['offline'] == true ||
+                r['finished'] == true ||
+                r['answered'] == true,
+            send: (p) => action('hint', {
+              ...p,
+              'questionId': hl
+                  ? rewardMap(r['question'])['id']
+                  : rewardMap(r['current'])['id'],
+            }),
+            watch: (id) => _watchTrainingHint(r, itemId: id),
+          )
+          case final w?)
         w
       else if (r['trainingHint'] != null)
         note('${r['trainingHint']}')
@@ -1296,36 +1352,14 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
           session: r,
           sku: 'boost_basic',
           label: hl ? 'İstatistik aralığı' : 'Sıra aralığı',
-          disabled: busy || error != null || data['offline'] == true,
+          disabled: busy || fatalError != null || data['offline'] == true,
           onUse: (payment) => action('hint', {
             ...payment,
             'questionId': hl
                 ? rewardMap(r['question'])['id']
                 : rewardMap(r['current'])['id'],
           }),
-          onWatch: () async {
-            if (busy) return;
-            setState(() {
-              busy = true;
-              error = null;
-            });
-            try {
-              await service.watchHint(r, 'boost_basic');
-              if (mounted) await load();
-            } catch (e) {
-              if (mounted) {
-                setState(() {
-                  error = gameErrorMessage(e);
-                });
-              }
-            } finally {
-              if (mounted) {
-                setState(() {
-                  busy = false;
-                });
-              }
-            }
-          },
+          onWatch: () => _watchTrainingHint(r),
         ),
     ],
   );
@@ -1442,7 +1476,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 8),
         ...metricContext(r),
-        if (r['training'] == true) trainingSupport(r),
+        if (r['finished'] != true && r['training'] == true) trainingSupport(r),
         const SizedBox(height: 16),
       ],
     );
@@ -1454,6 +1488,23 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     3 => dark ? const Color(0xFFCD8B52) : const Color(0xFF9A5B25),
     _ => palette.muted,
   };
+
+  String _rankingDirectionHint(Map<String, dynamic> r, int count) {
+    final m = rewardMap(r['metric']).isNotEmpty
+        ? rewardMap(r['metric'])
+        : metrics.where((x) => x['id'] == r['metricId']).firstOrNull ??
+              <String, dynamic>{};
+    final id = '${m['id'] ?? r['metricId'] ?? ''}';
+    final high = '${m['higherLabel'] ?? ''}'.trim();
+    final low = '${m['lowerLabel'] ?? ''}'.trim();
+    if (id == 'birth_year') {
+      return '1. sıra: ${high.isNotEmpty ? high : 'Daha genç'} (en yüksek yıl) · $count. sıra: ${low.isNotEmpty ? low : 'Daha yaşlı'}';
+    }
+    if (high.isNotEmpty && low.isNotEmpty) {
+      return '1. sıra: $high · $count. sıra: $low';
+    }
+    return '1. sıra = en yüksek · $count. sıra = en düşük';
+  }
 
   Widget ranking(Map<String, dynamic> r, {bool result = false}) {
     final placements = rows(r['placements']);
@@ -1468,7 +1519,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
             : '${placements.length + 1} / $count oyuncu',
       ),
       if (r['type'] == 'objective') ...metricContext(r),
-      if (r['training'] == true) trainingSupport(r),
+      if (!result && r['training'] == true) trainingSupport(r),
       if (!result) ...[
         VersusCard(
           player: rewardMap(r['current']),
@@ -1476,6 +1527,15 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
           value: null,
           caption: rewardMap(r['metric'])['label']?.toString(),
         ),
+        if (r['type'] == 'objective')
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: ArenaNote(
+              icon: Icons.swap_vert_rounded,
+              color: accent,
+              text: _rankingDirectionHint(r, count),
+            ),
+          ),
         note('Bir boş sıra seç, ardından onayla. Sonraki oyuncu henüz gizli.'),
       ],
       for (var slot = 0; slot < count; slot++)
@@ -1490,18 +1550,18 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                 ? (dark
                       ? Color.alphaBlend(
                           Arena.lime.withValues(alpha: 0.16),
-                          const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                          PitchColors.vipGlass.withValues(alpha: 0.92),
                         )
                       : palette.limeTint)
                 : p != null
                 ? (dark
                       ? Color.alphaBlend(
                           accent.withValues(alpha: 0.14),
-                          const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                          PitchColors.vipGlass.withValues(alpha: 0.90),
                         )
                       : palette.tint)
                 : (dark
-                      ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+                      ? PitchColors.vipGlass.withValues(alpha: 0.86)
                       : palette.surface);
             final borderColor = chosen
                 ? Arena.lime
@@ -1541,7 +1601,10 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                     onPressed:
                         result || p != null || busy || data['offline'] == true
                         ? null
-                        : () => setState(() => previewSlot = slot),
+                        : () => setState(() {
+                            actionError = null;
+                            previewSlot = slot;
+                          }),
                     child: Row(
                       children: [
                         Icon(
@@ -1706,6 +1769,20 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
             text: bracketShare(r, rewardMap(data['community'])),
           ),
         ),
+      if (hl)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: ShareResultButtons(
+            text: higherLowerShare(r, metricLabel: _metricLabelFor(r)),
+          ),
+        ),
+      if (!tot && !hl && r['completed'] == true)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: ShareResultButtons(
+            text: blindRankingShare(r, metricLabel: _metricLabelFor(r)),
+          ),
+        ),
       if (!archive)
         button(
           'Yeni oyun',
@@ -1716,6 +1793,15 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
         ),
     ],
   );
+
+  String? _metricLabelFor(Map<String, dynamic> r) {
+    final fromRun = '${rewardMap(r['metric'])['label'] ?? ''}'.trim();
+    if (fromRun.isNotEmpty) return fromRun;
+    final fromCatalog =
+        '${metrics.where((m) => m['id'] == r['metricId']).firstOrNull?['label'] ?? ''}'
+            .trim();
+    return fromCatalog.isNotEmpty ? fromCatalog : null;
+  }
 
   /// Verdict of a finished run; detail panels (tree, pair, list) follow it.
   HubResultCard resultCard(Map<String, dynamic> r, {required bool archive}) {
@@ -1728,8 +1814,13 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     String? finalist;
     if (tot && completed && rows(r['history']).isNotEmpty) {
       final last = rows(r['history']).last;
-      finalist =
-          '${rewardMap(candidates[last['winnerId'] == last['leftId'] ? last['rightId'] : last['leftId']])['name']}';
+      finalist = candidateLabel(
+        rewardMap(
+          candidates[last['winnerId'] == last['leftId']
+              ? last['rightId']
+              : last['leftId']],
+        ),
+      );
     }
     return HubResultCard(
       tone: !completed && !hl
@@ -1757,7 +1848,10 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
           : 'Sıralama sonucu',
       title: tot
           ? completed
-                ? '${rewardMap(candidates[r['championId']])['name'] ?? 'Şampiyon'}'
+                ? candidateLabel(
+                    rewardMap(candidates[r['championId']]),
+                    fallback: 'Şampiyon',
+                  )
                 : 'Turnuva yarıda kaldı'
           : hl
           ? '${r['streak'] ?? 0} doğru'
@@ -1790,14 +1884,18 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final gold = dark ? PitchColors.goldBright : hubAmber(context);
-    final champion = rewardMap(rewardMap(r['candidates'])[r['championId']]);
+    final candidates = rewardMap(r['candidates']);
+    final champion = rewardMap(candidates[r['championId']]);
+    final championText = champion.isNotEmpty
+        ? candidateLabel(champion, fallback: 'senin seçimin')
+        : 'senin seçimin';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('TOPLULUK', style: hubCaps(context, color: gold)),
         const SizedBox(height: 6),
         Text(
-          '${c['total']} turnuvanın %${c['championShare']}\'inde şampiyon ${champion['name'] ?? 'senin seçimin'}.',
+          '${c['total']} turnuvanın %${c['championShare']}\'inde şampiyon $championText.',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
@@ -1808,6 +1906,12 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
             builder: (context) {
               final mine = t['id'] == r['championId'];
               final barColor = mine ? gold : p.accent;
+              final fallbackSeason = rewardMap(candidates[t['id']])['seasonKey'];
+              final labeled = candidateLabel({
+                ...t,
+                if (t['seasonKey'] == null && fallbackSeason != null)
+                  'seasonKey': fallbackSeason,
+              });
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(
@@ -1818,7 +1922,7 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                     ],
                     Expanded(
                       child: Text(
-                        '${t['name']}',
+                        labeled,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: mine ? FontWeight.w800 : FontWeight.w600,
                           color: mine ? p.text : p.muted,
@@ -1891,14 +1995,18 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                     'linkball/share',
                   ).invokeMethod<void>('png', bytes);
                 } catch (_) {
-                  if (mounted) {
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'PNG paylaşımı bu cihazda kullanılamıyor.',
+                  try {
+                    await shareResultPng(bytes);
+                  } catch (_) {
+                    if (mounted) {
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'PNG paylaşımı bu cihazda kullanılamıyor.',
+                          ),
                         ),
-                      ),
-                    );
+                      );
+                    }
                   }
                 }
               },
@@ -1908,7 +2016,9 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
         ),
       );
     } catch (e) {
-      if (mounted) setState(() => error = 'Kart oluşturulamadı. Tekrar dene.');
+      if (mounted) {
+        setState(() => actionError = 'Kart oluşturulamadı. Tekrar dene.');
+      }
     }
   }
 
@@ -1925,24 +2035,45 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
           'Hesabına ait tamamlanan oyunlar. Her veri sürümünün rekoru ayrı tutulur.',
         ),
         ...best.map(
-          (r) => panel([
-            Text(
-              '${metrics.where((m) => m['id'] == r['metricId']).firstOrNull?['label'] ?? r['metricId']}',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(color: palette.muted),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${r['best']} ${hl ? 'seri' : 'puan'}',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w900,
-                color: _modeAccent,
-                fontFeatures: const [FontFeature.tabularFigures()],
+          (r) {
+            final sz = (r['size'] as num? ?? 0).toInt();
+            final sessions = (r['sessions'] as num? ?? 0).toInt();
+            final metricLabel =
+                '${metrics.where((m) => m['id'] == r['metricId']).firstOrNull?['label'] ?? r['metricId']}';
+            final amber = hubAmber(context);
+            return panel([
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      metricLabel,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelLarge?.copyWith(color: palette.muted),
+                    ),
+                  ),
+                  if (r['training'] == true) ...[
+                    const SizedBox(width: 8),
+                    HubPill(
+                      'Antrenman',
+                      color: amber,
+                      background: amber.withValues(alpha: 0.16),
+                    ),
+                  ],
+                ],
               ),
-            ),
-            note('${r['size'] ?? ''} · ${r['dataVersion']}'),
-          ], accentColor: _modeAccent),
+              const SizedBox(height: 4),
+              Text(
+                '${r['best']} ${hl ? 'seri' : 'puan'}',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: _modeAccent,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              note(sz > 0 ? '$sz oyuncu · $sessions oyun' : '$sessions oyun'),
+            ], accentColor: r['training'] == true ? amber : _modeAccent);
+          },
         ),
         if (rewardMap(data['legacy']).isNotEmpty)
           panel([
@@ -1984,13 +2115,19 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                       ? '${themes.where((t) => t['id'] == r['bracketId']).firstOrNull?['title'] ?? 'Turnuva'}'
                       : r['type'] == 'personal'
                       ? 'Benim Sıralamam'
-                      : 'İstatistik Sıralaması',
+                      : () {
+                          final label =
+                              _metricLabelFor(r) ?? 'İstatistik Sıralaması';
+                          return r['score'] != null
+                              ? '$label · ${r['score']}/100'
+                              : label;
+                        }(),
                   style: Theme.of(
                     context,
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 subtitle: Text(
-                  '${r['size']} aday · ${choiceDate(r['completedAt'])}',
+                  '${r['size']} ${tot ? 'aday' : 'oyuncu'}${r['training'] == true ? ' · Antrenman' : ''} · ${choiceDate(r['completedAt'])}',
                 ),
                 children: [outcome(r, archive: true)],
               ),
@@ -2058,8 +2195,41 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
                       ? 'İstatistikleri karşılaştır ve serini büyüt.'
                       : 'Oyuncuları gör, boş sıralara yerleştir.',
                 ),
-              if (error != null)
-                GameErrorPanel(message: error!, onRetry: busy ? null : load),
+              if (fatalError != null)
+                GameErrorPanel(
+                  message: fatalError!,
+                  onRetry: busy ? null : load,
+                ),
+              if (actionError != null)
+                Padding(
+                  key: const ValueKey('choice-action-error'),
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: MatchdayVipPanel(
+                    accentColor: palette.error,
+                    padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          color: palette.error,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            actionError!,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Uyarıyı kapat',
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () => setState(() => actionError = null),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (data['notice'] != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
@@ -2116,6 +2286,17 @@ class _ChoicePageState extends State<ChoicePage> with WidgetsBindingObserver {
   }
 }
 
+String candidateLabel(Map<String, dynamic> c, {String fallback = 'Aday'}) {
+  final name = '${c['name'] ?? fallback}'.trim();
+  final season = '${c['seasonKey'] ?? ''}'.trim();
+  return season.isNotEmpty ? '$name ($season)' : name;
+}
+
+bool _isChoiceAssisted(Map<String, dynamic> r) =>
+    rewardMap(r['support'])['assisted'] == true ||
+    rewardMap(r['hintMenu'])['assisted'] == true ||
+    r['assisted'] == true;
+
 String choiceDate(dynamic value) => value is num
     ? DateTime.fromMillisecondsSinceEpoch(
         value.toInt(),
@@ -2134,9 +2315,12 @@ Future<Uint8List> choiceSharePng(Map<String, dynamic> run) async {
         : 'Blind Ranking',
     choiceDate(run['completedAt']),
     if (run['training'] == true)
-      'Antrenman${rewardMap(run['support'])['assisted'] == true ? ' · Yardımlı' : ''}',
+      'Antrenman${_isChoiceAssisted(run) ? ' · Yardımlı' : ''}',
     if (tot)
-      '${rewardMap(rewardMap(run['candidates'])[run['championId']])['name']}'
+      candidateLabel(
+        rewardMap(rewardMap(run['candidates'])[run['championId']]),
+        fallback: 'Şampiyon',
+      )
     else
       ...placements.map(
         (p) =>
@@ -2195,8 +2379,27 @@ String bracketShare(Map<String, dynamic> run, Map<String, dynamic> community) {
   return [
     'Linkball · O mu Bu mu? · ${run['size']}\'lik turnuva',
     if (run['daily'] != null) 'Günün turnuvası · $day',
-    '🏆 ${champion['name'] ?? 'Şampiyon'}${champion['seasonKey'] != null ? ' (${champion['seasonKey']})' : ''}',
+    '🏆 ${candidateLabel(champion, fallback: 'Şampiyon')}',
     if (community['total'] != null)
       'Oyuncuların %${community['championShare']}\'i de aynı şampiyonu seçti',
   ].join('\n');
 }
+
+/// Text share for a finished Higher or Lower run.
+String higherLowerShare(Map<String, dynamic> run, {String? metricLabel}) => [
+  'Linkball · Higher or Lower',
+  if (metricLabel != null && metricLabel.isNotEmpty) metricLabel,
+  '${run['streak'] ?? 0} doğru seri',
+  if (run['training'] == true)
+    'Antrenman${_isChoiceAssisted(run) ? ' · Yardımlı' : ''}',
+].join('\n');
+
+/// Text share for a finished Blind Ranking list.
+String blindRankingShare(Map<String, dynamic> run, {String? metricLabel}) => [
+  'Linkball · ${run['type'] == 'personal' ? 'Benim Sıralamam' : 'Blind Ranking'} · ${run['size']} oyuncu',
+  if (metricLabel != null && metricLabel.isNotEmpty) metricLabel,
+  if (run['type'] == 'objective')
+    '${run['score'] ?? 0} / 100 puan · ${run['exactMatches'] ?? 0} tam sıra',
+  if (run['training'] == true)
+    'Antrenman${_isChoiceAssisted(run) ? ' · Yardımlı' : ''}',
+].join('\n');

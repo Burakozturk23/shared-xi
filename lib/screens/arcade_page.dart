@@ -37,10 +37,12 @@ class ArcadePage extends StatefulWidget {
     required this.mode,
     this.service,
     this.recordsInitially = false,
+    this.initialStyle,
   });
   final String mode;
   final ArcadeService? service;
   final bool recordsInitially;
+  final String? initialStyle;
   @override
   State<ArcadePage> createState() => _ArcadePageState();
 }
@@ -58,7 +60,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   ScrollController? pyramidScroll;
   List<Map<String, dynamic>> suggestions = [];
   String difficulty = 'normal', style = 'speed', pairType = 'clubClub';
-  String? slotId, error;
+  String? slotId, fatalError, actionError;
   bool busy = true, showRecords = false, background = false;
 
   /// A local Burst clock save is in flight. It never sets [busy]: the save takes
@@ -82,12 +84,15 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       run['paused'] != true &&
       !offline &&
       !background &&
-      error == null;
+      fatalError == null;
   int get delta => running ? elapsed.elapsedMilliseconds : 0;
   @override
   void initState() {
     super.initState();
     showRecords = widget.recordsInitially;
+    if (widget.initialStyle == 'speed' || widget.initialStyle == 'survival') {
+      style = widget.initialStyle!;
+    }
     WidgetsBinding.instance.addObserver(this);
     unawaited(load());
     // Starting and playing use other functions than this screen's status call.
@@ -96,7 +101,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       if (!mounted || !active) return;
       setState(() {});
       if (busy ||
-          error != null ||
+          fatalError != null ||
           offline ||
           background ||
           run['paused'] == true) {
@@ -135,7 +140,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     background = state != AppLifecycleState.resumed;
-    if (error == null && background && active && run['paused'] != true && !busy) {
+    if (fatalError == null && background && active && run['paused'] != true && !busy) {
       unawaited(act('pause'));
     }
     if (!background && !busy) unawaited(load());
@@ -155,19 +160,20 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         busy = true;
-        error = null;
+        fatalError = null;
+        actionError = null;
       });
     }
     try {
       final value = await service.load(widget.mode);
       if (mounted) setState(() => accept(value));
     } catch (e) {
-      if (mounted) setState(() => error = gameErrorMessage(e));
+      if (mounted) setState(() => fatalError = gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
     if (mounted &&
-        error == null &&
+        fatalError == null &&
         showRecords &&
         active &&
         run['paused'] != true &&
@@ -180,10 +186,10 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     String action, [
     Map<String, dynamic> more = const {},
   ]) async {
-    if (busy || offline || error != null) return;
+    if (busy || offline || fatalError != null) return;
     setState(() {
       busy = true;
-      error = null;
+      actionError = null;
     });
     // Both write the same local Burst journal: let a running clock save finish first.
     final pending = _checkpointRun;
@@ -223,11 +229,12 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         }
       });
     } catch (e) {
-      if (mounted) setState(() => error = gameErrorMessage(e));
+      if (mounted) setState(() => actionError = gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
-    if (error == null &&
+    if (fatalError == null &&
+        actionError == null &&
         background &&
         active &&
         run['paused'] != true &&
@@ -256,24 +263,28 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       // An answer or pass that started meanwhile has the newer state; keep it.
       if (mounted && !busy) setState(() => accept(value));
     } catch (e) {
-      if (mounted) setState(() => error = gameErrorMessage(e));
+      if (mounted) setState(() => actionError = gameErrorMessage(e));
     } finally {
       checkpointing = false;
     }
-    if (error == null && background && active && run['paused'] != true) {
+    if (fatalError == null &&
+        actionError == null &&
+        background &&
+        active &&
+        run['paused'] != true) {
       unawaited(act('pause'));
     }
   }
 
   Future<void> prepare({bool daily = false}) async {
-    if (busy || error != null) return;
+    if (busy || fatalError != null) return;
     if (data['offline'] == true) {
-      setState(() => error = 'Yeni oyun hazırlamak için bağlantı gerekli.');
+      setState(() => actionError = 'Yeni oyun hazırlamak için bağlantı gerekli.');
       return;
     }
     setState(() {
       busy = true;
-      error = null;
+      actionError = null;
     });
     try {
       final value = await service.mutate({
@@ -291,7 +302,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = gameErrorMessage(e));
+      if (mounted) setState(() => actionError = gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -342,14 +353,23 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   }
 
   Future<void> adHint({String? boostId, String? itemId}) async {
+    if (widget.mode == 'burst' && active && run['paused'] != true) {
+      await act('pause');
+      if (!mounted ||
+          fatalError != null ||
+          actionError != null ||
+          run['paused'] != true) {
+        return;
+      }
+    }
     setState(() {
       busy = true;
-      error = null;
+      actionError = null;
     });
     try {
       await service.watch('${run['id']}', boostId: boostId, itemId: itemId);
     } catch (e) {
-      if (mounted) setState(() => error = gameErrorMessage(e));
+      if (mounted) setState(() => actionError = gameErrorMessage(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -463,7 +483,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: dark
-          ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+          ? PitchColors.vipGlass.withValues(alpha: 0.84)
           : palette.surface.withValues(alpha: 0.94),
       foregroundColor: palette.text,
       side: BorderSide(
@@ -476,7 +496,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !active || error != null || offline,
+      canPop: !active || fatalError != null || offline,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         if (busy) return;
@@ -498,7 +518,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                   title: showRecords ? '$title Rekor Merkezi' : title,
                   subtitle: subtitle,
                   tag: tag,
-                  canPop: !active || error != null || offline,
+                  canPop: !active || fatalError != null || offline,
                   actions: [
                     ArenaIconButton(
                       tooltip: 'Rekor Merkezi',
@@ -536,10 +556,44 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                               ? 'Oyuncularla bağlantıları tamamla ve zirveye ulaş.'
                               : 'Oyuncuları kulüpleriyle eşleştir.',
                         ),
-                      if (error != null)
+                      if (fatalError != null)
                         GameErrorPanel(
-                          message: error!,
+                          message: fatalError!,
                           onRetry: busy ? null : load,
+                        ),
+                      if (actionError != null)
+                        Padding(
+                          key: const ValueKey('arcade-action-error'),
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: MatchdayVipPanel(
+                            accentColor: palette.error,
+                            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  color: palette.error,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    actionError!,
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Uyarıyı kapat',
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => actionError = null),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       if (data['notice'] != null)
                         panel(
@@ -685,7 +739,12 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       label: label,
       options: options,
       value: current,
-      onChanged: busy ? null : (v) => setState(() => change(v)),
+      onChanged: busy
+          ? null
+          : (v) => setState(() {
+              actionError = null;
+              change(v);
+            }),
     ),
   );
   List<Widget> setup() => [
@@ -724,7 +783,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       HubSpecNote(
         widget.mode == 'pyramid'
             ? '${difficulty == 'easy' ? '10 hücre · 5 boş' : '15 hücre · 9 boş'} · 5 can\n${difficulty == 'hard' ? 1 : 2} ipucu: ilki türü, aynı hücreye ikincisi bağı söyler · Süre sınırı yok\n${difficulty == 'hard' ? 'Zor tahtalarda her hücreye uyan aday daha az. ' : ''}Bağlı ama zirveye ulaşmayan aday can götürmez; başka bir bağlantı dene.\nZafer bonusu: kalan can × 100, ipucusuz +200, her geri alma −50'
-            : '8 çift · 16 kart · Geri sayım yok\n${{'easy': 'Yıldız oyuncular ve en çok bilindikleri büyük kulüpler.', 'normal': 'Bilinen oyuncular ve kulüpler.', 'hard': 'Daha az hatırlanan dönemler ve kulüpler.'}[difficulty]}\n3 yıldız: en fazla 14 hamle · 2 yıldız: en fazla 20\nÜcretsiz ipucu yok; destek ürünün varsa oyun başına bir çift önerisi açılır.\nDuraklatılan oyun süre rekoru sayılmaz.',
+            : '8 çift · 16 kart · Geri sayım yok\n${{'easy': 'Yıldız oyuncular ve en çok bilindikleri büyük kulüpler.', 'normal': 'Bilinen oyuncular ve kulüpler.', 'hard': 'Daha az hatırlanan dönemler ve kulüpler.'}[difficulty]}\n3 yıldız: en fazla 14 hamle · 2 yıldız: en fazla 20\nİpuçları (yanlış eşleşme / doğru çift) çantandan, Joker veya Coin ile açılır; bu modda reklam ipucu yoktur.\nDuraklatılan oyun süre rekoru sayılmaz.',
       ),
     ],
     const SizedBox(height: 12),
@@ -799,27 +858,50 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   ];
   List<Widget> message() {
     final msg = '${run['message'] ?? ''}';
-    final lower = msg.toLowerCase();
+    final lower = msg.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+    final isNoLifeInfo =
+        lower.contains('can kaybı yok') ||
+        lower.contains('ceza yok') ||
+        lower.contains('zaten buldun');
     final isNegative =
-        lower.contains('yanlış') ||
-        lower.contains('hatalı') ||
-        lower.contains('bulunamadı') ||
-        lower.contains('olmadı') ||
-        lower.contains('geçersiz') ||
-        lower.contains('süre doldu') ||
-        lower.contains('can');
+        !isNoLifeInfo &&
+        (lower.contains('doğru değil') ||
+            lower.contains('−3 saniye') ||
+            lower.contains('-3 saniye') ||
+            lower.contains('−1 can') ||
+            lower.contains('-1 can') ||
+            lower.contains('uymuyor') ||
+            lower.contains('yanlış') ||
+            lower.contains('hatalı') ||
+            lower.contains('bulunamadı') ||
+            lower.contains('olmadı') ||
+            lower.contains('geçersiz') ||
+            lower.contains('süre doldu') ||
+            lower.contains('süresi doldu') ||
+            lower.contains('canların bitti'));
     final isPositive =
-        lower.contains('doğru') ||
-        lower.contains('bulundu') ||
-        lower.contains('tamam') ||
-        lower.contains('harika') ||
-        lower.contains('eşleş');
-    final noteColor = isNegative
+        !isNegative &&
+        !isNoLifeInfo &&
+        (lower.contains('tur bonusu') ||
+            lower.contains('3/3') ||
+            lower.contains('ortak kulüp') ||
+            lower.contains('a takım kariyeri') ||
+            lower.contains('doğrulanmış milliyet') ||
+            lower.contains('doğru') ||
+            lower.contains('bulundu') ||
+            lower.contains('tamam') ||
+            lower.contains('harika') ||
+            lower.contains('eşleş'));
+    final noteColor = isNoLifeInfo
+        ? hubAmber(context)
+        : isNegative
         ? palette.error
         : isPositive
         ? palette.success
         : accent;
-    final noteIcon = isNegative
+    final noteIcon = isNoLifeInfo
+        ? Icons.info_outline_rounded
+        : isNegative
         ? Icons.error_outline_rounded
         : isPositive
         ? Icons.check_circle_outline_rounded
@@ -830,7 +912,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: ArenaNote(icon: noteIcon, color: noteColor, text: msg),
         ),
-      if ('${run['hint'] ?? ''}'.isNotEmpty)
+      if (HintMenu.fromSession(run) == null && '${run['hint'] ?? ''}'.isNotEmpty)
         panel(
           'İpucu',
           '${run['hint']}',
@@ -839,6 +921,19 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
               : hubAmber(context),
         ),
     ];
+  }
+
+  String _searchSubtitle(Map<String, dynamic> item) {
+    final type = '${item['type'] ?? ''}';
+    if (type == 'club') return 'Kulüp';
+    if (type == 'country') return 'Ülke';
+    final country = '${item['country'] ?? ''}'.trim();
+    final extra = '${item['club'] ?? item['disambiguator'] ?? item['era'] ?? ''}'
+        .trim();
+    if (country.isNotEmpty && extra.isNotEmpty) return '$country · $extra';
+    if (extra.isNotEmpty) return extra;
+    if (country.isNotEmpty) return country;
+    return 'Oyuncu';
   }
 
   Widget input() {
@@ -851,7 +946,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
           maxLength: 120,
           enabled: !busy && !offline,
           onChanged: (value) {
-            setState(() {});
+            setState(() => actionError = null);
             search(value);
           },
           decoration: InputDecoration(
@@ -896,7 +991,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             padding: const EdgeInsets.only(bottom: 6),
             child: Material(
               color: dark
-                  ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+                  ? PitchColors.vipGlass.withValues(alpha: 0.90)
                   : palette.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -919,7 +1014,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                         size: 28,
                       )
                     : ArenaPlayerAvatar(
-                        id: item['playerId'] ?? item['id'],
+                        id: '${item['playerId'] ?? ''}'.trim().isNotEmpty
+                            ? item['playerId']
+                            : item['id'],
                         name: '${item['name']}',
                         size: 32,
                       ),
@@ -927,13 +1024,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                   '${item['name']}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Text(
-                  item['type'] == 'club'
-                      ? 'Kulüp'
-                      : item['type'] == 'country'
-                      ? 'Ülke'
-                      : '${item['country'] ?? 'Oyuncu'}',
-                ),
+                subtitle: Text(_searchSubtitle(item)),
                 trailing: Icon(
                   Icons.north_west_rounded,
                   size: 18,
@@ -955,7 +1046,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   }
   void submit({String? entityId}) {
     if (widget.mode == 'pyramid' && slotId == null) {
-      setState(() => error = 'Önce iki alt desteği dolu bir boş hücre seç.');
+      setState(
+        () => actionError = 'Önce iki alt desteği dolu bir boş hücre seç.',
+      );
       return;
     }
     unawaited(
@@ -974,9 +1067,14 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     'pyramid' => 'Zincir tırmanışı · zirveye bağla',
     _ => 'Hafıza · oyuncuyu kulübüyle eşleştir',
   };
-  String? get tag => run.isEmpty || run['finished'] == true
-      ? null
-      : upperTr(_difficulty('${run['difficulty'] ?? rewardMap(run['question'])['difficulty'] ?? ''}'));
+  String? get tag {
+    if (run.isEmpty || run['finished'] == true) return null;
+    final raw = widget.mode == 'burst'
+        ? '${rewardMap(run['question'])['difficulty'] ?? ''}'
+        : '${run['difficulty'] ?? ''}';
+    if (raw.isEmpty) return null;
+    return upperTr(_difficulty(raw));
+  }
 
   Widget _stat(String label, Widget value) => Expanded(
     child: Column(
@@ -1019,7 +1117,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: dark
-                  ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+                  ? PitchColors.vipGlass.withValues(alpha: 0.90)
                   : palette.raised,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
@@ -1061,9 +1159,9 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
               ? (done
                     ? Color.alphaBlend(
                         color.withValues(alpha: 0.14),
-                        const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                        PitchColors.vipGlass.withValues(alpha: 0.90),
                       )
-                    : const Color(0xFF0E1A22).withValues(alpha: 0.86))
+                    : PitchColors.vipGlass.withValues(alpha: 0.86))
               : (done ? color.withValues(alpha: .08) : palette.surface),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
@@ -1225,7 +1323,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: dark
-                                ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+                                ? PitchColors.vipGlass.withValues(alpha: 0.90)
                                 : palette.surface,
                             border: Border.all(
                               color: accent.withValues(alpha: .65),
@@ -1353,6 +1451,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
               ),
             ),
           if (!speed &&
+              HintMenu.fromSession(run) == null &&
               rewardMap(run['support'])['version'] != 1 &&
               _n(run['adGranted']) < 2)
             TextButton(
@@ -1381,7 +1480,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     final solved = entity.isNotEmpty && !start;
     final gold = dark ? PitchColors.goldBright : hubAmber(context);
     final baseGlass = dark
-        ? const Color(0xFF0E1A22).withValues(alpha: 0.88)
+        ? PitchColors.vipGlass.withValues(alpha: 0.88)
         : palette.surface;
     final (Color edge, Color fill, double borderWidth) = selected
         ? (
@@ -1389,7 +1488,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             dark
                 ? Color.alphaBlend(
                     Arena.lime.withValues(alpha: 0.18),
-                    const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                    PitchColors.vipGlass.withValues(alpha: 0.92),
                   )
                 : palette.limeTint,
             2.0,
@@ -1400,7 +1499,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             dark
                 ? Color.alphaBlend(
                     gold.withValues(alpha: 0.14),
-                    const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                    PitchColors.vipGlass.withValues(alpha: 0.92),
                   )
                 : gold.withValues(alpha: 0.12),
             1.6,
@@ -1411,7 +1510,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             dark
                 ? Color.alphaBlend(
                     palette.success.withValues(alpha: 0.15),
-                    const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                    PitchColors.vipGlass.withValues(alpha: 0.90),
                   )
                 : palette.success.withValues(alpha: .10),
             1.5,
@@ -1422,7 +1521,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
             dark
                 ? Color.alphaBlend(
                     accent.withValues(alpha: 0.16),
-                    const Color(0xFF0E1A22).withValues(alpha: 0.90),
+                    PitchColors.vipGlass.withValues(alpha: 0.90),
                   )
                 : accent.withValues(alpha: 0.12),
             1.8,
@@ -1661,7 +1760,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                                   onTap: !busy && !offline && available
                                       ? () => setState(() {
                                           slotId = id;
-                                          error = null;
+                                          actionError = null;
                                         })
                                       : null,
                                 ),
@@ -1738,6 +1837,11 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     final suggested = _rows(
       rewardMap(run['matchingHint'])['cards'],
     ).map((c) => '${c['id']}').toSet();
+    final hasUnmatchedSuggested =
+        suggested.isNotEmpty &&
+        cards.any(
+          (c) => suggested.contains('${c['id']}') && c['matched'] != true,
+        );
     final locked =
         _n(run['lockUntil']) >
         _n(run['serverNow']) + elapsed.elapsedMilliseconds;
@@ -1799,7 +1903,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
           ),
         ),
       ],
-      if (suggested.isNotEmpty)
+      if (hasUnmatchedSuggested)
         panel('Önerilen çift', '${run['hint'] ?? ''}', accentColor: gold),
       if (locked)
         Padding(
@@ -1842,11 +1946,12 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
               final visible = c['visible'] == true;
               final matched = visible && c['matched'] == true;
               final isSuggested = suggested.contains(c['id']);
+              final showSuggested = isSuggested && !matched;
               final cardFill = matched
                   ? (dark
                         ? Color.alphaBlend(
                             palette.success.withValues(alpha: 0.16),
-                            const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                            PitchColors.vipGlass.withValues(alpha: 0.92),
                           )
                         : palette.success.withValues(alpha: 0.10))
                   : visible
@@ -1854,22 +1959,22 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                         ? const Color(0xFF13242E).withValues(alpha: 0.94)
                         : palette.surface)
                   : (dark ? palette.glass : palette.raised);
-              final cardBorderColor = isSuggested
-                  ? gold
-                  : matched
+              final cardBorderColor = matched
                   ? palette.success
+                  : showSuggested
+                  ? gold
                   : visible
                   ? accent.withValues(alpha: dark ? 0.55 : 0.42)
                   : accent.withValues(alpha: dark ? 0.28 : 0.22);
-              final cardBorderWidth = isSuggested
-                  ? 2.0
-                  : matched
+              final cardBorderWidth = matched
                   ? 1.8
+                  : showSuggested
+                  ? 2.0
                   : 1.15;
               // Hidden cards have no face text, image, tooltip or semantic identity.
               return Semantics(
                 label:
-                    '${visible ? '${c['name']}${c['matched'] == true ? ', eşleşti' : ''}' : 'Kapalı kart ${i + 1}'}${isSuggested ? ', önerilen çift' : ''}',
+                    '${visible ? '${c['name']}${c['matched'] == true ? ', eşleşti' : ''}' : 'Kapalı kart ${i + 1}'}${showSuggested ? ', önerilen çift' : ''}',
                 button: !visible,
                 child: ExcludeSemantics(
                   child: OutlinedButton(
@@ -1927,14 +2032,53 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                               ),
                             ],
                           )
-                        : Icon(
-                            Icons.sports_soccer,
-                            size: 26,
-                            color: isSuggested
-                                ? gold
-                                : (dark
-                                      ? accent.withValues(alpha: 0.72)
-                                      : palette.muted),
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.sports_soccer,
+                                size: 24,
+                                color: showSuggested
+                                    ? gold
+                                    : (dark
+                                          ? accent.withValues(alpha: 0.72)
+                                          : palette.muted),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  color: showSuggested
+                                      ? gold.withValues(alpha: 0.18)
+                                      : (dark
+                                            ? accent.withValues(alpha: 0.14)
+                                            : palette.surface.withValues(
+                                                alpha: 0.9,
+                                              )),
+                                  border: Border.all(
+                                    color: showSuggested
+                                        ? gold.withValues(alpha: 0.55)
+                                        : accent.withValues(alpha: 0.28),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${i + 1}',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: showSuggested ? gold : palette.muted,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                   ),
                 ),
@@ -2092,6 +2236,18 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         .join(' · ');
   }
 
+  String _legacyLabel(String key) {
+    const labels = {
+      'blitz': 'Hız Atağı',
+      'survival': 'Dayanıklılık',
+      'blitz_clubClub': 'Hız Atağı · Kulüp × Kulüp',
+      'blitz_clubCountry': 'Hız Atağı · Kulüp × Ülke',
+      'survival_clubClub': 'Dayanıklılık · Kulüp × Kulüp',
+      'survival_clubCountry': 'Dayanıklılık · Kulüp × Ülke',
+    };
+    return labels[key] ?? key;
+  }
+
   List<Widget> records() {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final gold = dark ? PitchColors.goldBright : hubAmber(context);
@@ -2139,13 +2295,21 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
           'Bu cihazın eski sürüm rekoru',
           rewardMap(
             data['legacy'],
-          ).entries.map((e) => '${e.key}: ${e.value}').join('\n'),
+          ).entries.map((e) => '${_legacyLabel(e.key)}: ${e.value}').join('\n'),
         ),
       for (final e in medals) ...[
         Builder(
           builder: (context) {
+            final medal = rewardMap(e.value);
+            final coins = medal['coins'];
+            final isUnrewarded =
+                medal['unrewarded'] == true || coins == null || _n(coins) == 0;
             final isPaid = rewardMap(data['paid'])[e.key] == true;
-            final statusColor = isPaid ? palette.success : hubAmber(context);
+            final statusColor = isUnrewarded
+                ? accent
+                : isPaid
+                ? palette.success
+                : hubAmber(context);
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: MatchdayVipPanel(
@@ -2173,7 +2337,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${rewardMap(e.value)['coins']} Coin',
+                            isUnrewarded ? 'Kazanıldı · Ödülsüz' : '$coins Coin',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: palette.muted),
                           ),
@@ -2182,7 +2346,11 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                     ),
                     const SizedBox(width: 8),
                     HubPill(
-                      isPaid ? 'Ödendi' : 'Bekliyor',
+                      isUnrewarded
+                          ? 'Kazanıldı'
+                          : isPaid
+                          ? 'Ödendi'
+                          : 'Bekliyor',
                       color: statusColor,
                       background: statusColor.withValues(alpha: 0.14),
                     ),

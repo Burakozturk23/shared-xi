@@ -193,4 +193,122 @@ void main() {
       );
     },
   );
+  test(
+    'Burst hint flushes queued tick via replayArcade and sends actArcade directly',
+    () async {
+      final wire = ArcadeWire();
+      final survival = rewardMap(
+        (vectors['scenarios'] as List).last['initial'],
+      );
+      wire.run = {
+        ...survival,
+        'hintMenu': {
+          'version': 2,
+          'board': rewardMap(survival['question'])['id'],
+          'items': [
+            {
+              'id': 'milliyet',
+              'label': 'Bir cevabın milliyeti',
+              'type': 'milliyet',
+              'strong': false,
+              'price': 25,
+              'used': false,
+            },
+          ],
+          'suggested': ['milliyet', null],
+          'ads': {'allowed': true, 'remaining': 2, 'credits': {}},
+          'assisted': false,
+        },
+      };
+      // Override actArcade hint handling on the wire without running BurstOffline.
+      final service = ArcadeService(
+        transport: _HintAwareWire(wire),
+        currentUser: () => 'alice',
+      );
+      var data = await service.load('burst');
+      data = await service.checkpoint(event(data, 'tick', elapsed: 1500));
+      final qid = rewardMap(rewardMap(data['session'])['question'])['id'];
+      data = await service.mutate({
+        'mode': 'burst',
+        'sessionId': rewardMap(data['session'])['id'],
+        'revision': rewardMap(data['session'])['revision'],
+        'questionId': qid,
+        'action': 'hint',
+        'itemId': 'milliyet',
+        'paymentSource': 'stock',
+      });
+      final replayCalls = wire.calls
+          .where((c) => c['name'] == 'replayArcade')
+          .toList();
+      final actCalls = wire.calls
+          .where((c) => c['name'] == 'actArcade')
+          .toList();
+      expect(replayCalls.length, 1);
+      final flushedEvents = (replayCalls.single['events'] as List)
+          .map(rewardMap)
+          .toList();
+      expect(flushedEvents.every((e) => e['action'] == 'tick'), isTrue);
+      expect(actCalls.length, 1);
+      expect(actCalls.single['action'], 'hint');
+      expect(actCalls.single['itemId'], 'milliyet');
+      expect(actCalls.single['paymentSource'], 'stock');
+      expect(rewardMap(data['session'])['hints'], 1);
+    },
+  );
+  test(
+    'Burst hint fails cleanly while offline without dropping queued checkpoints',
+    () async {
+      final wire = ArcadeWire();
+      final service = ArcadeService(
+        transport: wire,
+        currentUser: () => 'alice',
+      );
+      var data = await service.load('burst');
+      data = await service.checkpoint(event(data, 'tick', elapsed: 1000));
+      wire.fail = true;
+      await expectLater(
+        service.mutate(event(data, 'hint')),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('bağlantı'),
+          ),
+        ),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('arcade.v1.alice.burst.queue'), isTrue);
+    },
+  );
+}
+
+class _HintAwareWire extends EnergyService {
+  _HintAwareWire(this.inner);
+  final ArcadeWire inner;
+  @override
+  Future<Map<String, dynamic>> call(
+    String name, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    if (name == 'actArcade' && input['action'] == 'hint') {
+      inner.calls.add({'name': name, ...input});
+      inner.run = {
+        ...inner.run,
+        'revision': (inner.run['revision'] as int) + 1,
+        'hints': ((inner.run['hints'] as int?) ?? 0) + 1,
+        'hint': 'Bir cevabın milliyeti: İspanya',
+      };
+      return {
+        'version': catalog['version'],
+        'session': inner.run,
+        'burstKit': inner.kit,
+        'linked': true,
+        'availability': {'enabled': true, 'rewardsEnabled': true},
+        'records': {},
+        'medals': {},
+        'pendingCoins': 0,
+      };
+    }
+    return inner.call(name, input);
+  }
 }

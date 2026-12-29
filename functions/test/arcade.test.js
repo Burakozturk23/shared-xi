@@ -567,3 +567,102 @@ test("no service re-reads a whole catalog to pin it", () => {
     assert.ok(!/Catalogs\/\$\{[^}]*\}`\)\.transaction/.test(source), file);
   }
 });
+
+test("Pyramid search populates playerId, Turkish country, club, and Turkish country entities", async () => {
+  const {countryTr} = require("../countries_tr");
+  const h = setup();
+  const messi = (await h.call("searchArcade", {mode: "pyramid", query: "messi"})).items
+      .find((x) => x.id === "p28003");
+  assert.ok(messi);
+  assert.equal(messi.playerId, "28003");
+  assert.equal(messi.country, "Arjantin");
+  assert.ok(messi.club.length > 0);
+  const trHit = (await h.call("searchArcade", {mode: "pyramid", query: "ingiltere"})).items
+      .find((x) => x.type === "country");
+  const enHit = (await h.call("searchArcade", {mode: "pyramid", query: "england"})).items
+      .find((x) => x.type === "country");
+  assert.equal(trHit.id, "nengland");
+  assert.equal(trHit.name, "İngiltere");
+  assert.equal(enHit.id, "nengland");
+  assert.equal(enHit.name, "İngiltere");
+  assert.equal(E.resolve(E.catalog, "Ermenistan", null, "pyramid"), "narmenia");
+  assert.equal(E.resolve(E.catalog, "Armenia", null, "pyramid"), "narmenia");
+  // Public filled/solution entities localize country names to Turkish.
+  const b = E.catalog.pyramids.find((x) =>
+    Object.values(x.initial).some((v) => E.catalog.entities[v].type === "country"));
+  assert.ok(b);
+  const r = E.create(E.catalog, {mode: "pyramid", requestId: id(), difficulty: b.difficulty}, 1000);
+  r.board = b; r.filled = {...b.initial}; r.finished = true;
+  const pub = E.publicRun(E.catalog, r, 1000);
+  const cEntry = Object.entries(b.initial).find(([, v]) => E.catalog.entities[v].type === "country");
+  assert.equal(pub.filled[cEntry[0]].name, countryTr(E.catalog.entities[cEntry[1]].name));
+  assert.equal(pub.solution[cEntry[0]].name, countryTr(E.catalog.entities[cEntry[1]].name));
+});
+
+test("Burst search ranks canonical players above synthetic duplicates with distinct club disambiguator", async () => {
+  const h = setup();
+  const {items} = await h.call("searchArcade", {mode: "burst", query: "lampard"});
+  assert.equal(items[0].id, "3163");
+  assert.equal(items[0].playerId, "3163");
+  assert.equal(items[0].country, "İngiltere");
+  assert.ok(items[0].club.length > 0);
+  const sr = items.find((x) => x.id === "4100003018");
+  assert.ok(sr);
+  assert.ok(items.indexOf(items[0]) < items.indexOf(sr));
+  assert.notEqual(items[0].club, sr.club);
+});
+
+test("Burst clubCountry localizes headers and burstKit includes all fitsPair players", async () => {
+  const {countryTr} = require("../countries_tr");
+  const h = setup();
+  let s = await start(h, "burst", {pairType: "clubCountry"});
+  const origQ = raw(h, s).question;
+  assert.equal(s.question.right, countryTr(origQ.right));
+  s = await act(h, s, {action: "finish"});
+  assert.equal(s.history[0].title, `${origQ.left} × ${countryTr(origQ.right)}`);
+  const res = await h.call("getArcade", {mode: "burst", kitVersion: "none"});
+  const kit = res.burstKit;
+  assert.ok(kit);
+  let extras = 0;
+  for (let i = 0; i < E.catalog.burst.length; i++) {
+    const orig = E.catalog.burst[i];
+    const kq = kit.questions[i];
+    assert.deepEqual(kq.answers.slice(0, orig.answers.length), orig.answers);
+    assert.equal(kq.right, orig.pairType === "clubCountry" ? countryTr(orig.right) : orig.right);
+    extras += kq.answers.length - orig.answers.length;
+    for (const pid of kq.answers.slice(orig.answers.length)) assert.ok(E.fitsPair(E.catalog, orig, pid));
+  }
+  assert.equal(extras, 712);
+});
+
+test("Pyramid clears stale hint text on fill and undo", async () => {
+  const h = setup();
+  let s = await start(h, "pyramid", {difficulty: "easy"});
+  const r = E.hydrate(raw(h, s));
+  const slot = fillable(r.board, r.filled);
+  s = await act(h, s, {action: "hint", slotId: slot.id});
+  assert.ok(s.hint.length > 0);
+  s = await act(h, s, {action: "answer", slotId: slot.id, entityId: r.board.certificate[slot.id]});
+  assert.equal(s.hint, "");
+  s = await act(h, s, {action: "hint", slotId: fillable(E.hydrate(raw(h, s)).board, E.hydrate(raw(h, s)).filled).id});
+  assert.ok(s.hint.length > 0);
+  s = await act(h, s, {action: "undo"});
+  assert.equal(s.hint, "");
+});
+
+test("Unrewarded medals return normalized object schema instead of raw timestamp", async () => {
+  const h = harness({runtimeConfig: {arcade: {enabled: true, rewardsEnabled: false},
+    energy: {enabled: false}}}, {omitEmptyObjects: true});
+  let s = await start(h, "burst", {style: "speed"});
+  for (let i = 0; i < 6; i++) {
+    h.setTime(h.now + 2000);
+    s = await correct(h, s);
+  }
+  s = await act(h, s, {action: "finish"});
+  const res = await h.call("getArcade", {mode: "burst"});
+  const medal = res.medals["burst:v1:speed:bronze"];
+  assert.equal(typeof medal, "object");
+  assert.equal(typeof medal.at, "number");
+  assert.equal(medal.coins, 0);
+  assert.equal(medal.unrewarded, true);
+});

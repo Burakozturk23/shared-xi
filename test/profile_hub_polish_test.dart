@@ -52,10 +52,12 @@ void main() {
       const gw = _FakeProfileHubGateway(
         persistent: false,
         guestSnapshot: GuestProgressSnapshot(
-          elo: 1180,
-          level: 4,
-          totalXp: 820,
-          completedSoloCount: 11,
+          solo: SoloProfileSummary(
+            completedJourneys: 7,
+            totalJourneys: 40,
+            completedSquadThemes: 4,
+            managerWins: 11,
+          ),
         ),
       );
 
@@ -73,15 +75,16 @@ void main() {
         find.byKey(const ValueKey('guest-progress-risk-card')),
         findsOneWidget,
       );
+      expect(find.text('KONUK PROFİL · YEREL ÖZET'), findsOneWidget);
       expect(find.text('İlerlemen risk altında'), findsOneWidget);
       expect(find.textContaining('cihaz değiştirdiğinde'), findsOneWidget);
 
-      // 3 concrete metrics from guest snapshot.
-      expect(find.text('Altın'), findsOneWidget);
-      expect(find.text('1.180 Elo'), findsOneWidget);
-      expect(find.text('Seviye 4'), findsOneWidget);
-      expect(find.text('820 XP'), findsOneWidget);
+      // 3 concrete local solo metrics (no synthetic level/XP).
+      expect(find.text('7 / 40'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
       expect(find.text('11'), findsOneWidget);
+      expect(find.text('Seviye 4'), findsNothing);
+      expect(find.text('820 XP'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('guest-protect-account-cta')));
       await tester.pump();

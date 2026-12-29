@@ -27,6 +27,12 @@ class _Phase1FakeGateway extends StoreGateway {
   String selectedVictory = starterVictoryId;
   List<String> selectedEmotes = List<String>.from(defaultEmoteLoadout);
   final List<String> equippedCalls = [];
+  final List<List<String>> equipManyCalls = [];
+  final List<List<String>> savedEmoteLoadouts = [];
+  int loadCalls = 0;
+  List<StoreOffer>? customOffers;
+  List<StoreDailyDeal>? customDailyDeals;
+  List<CosmeticVictoryDef>? customVictories;
 
   @override
   bool get connected => true;
@@ -109,10 +115,10 @@ class _Phase1FakeGateway extends StoreGateway {
       frames: p.frames,
       vsCards: p.vsCards,
       stages: p.stages,
-      victories: p.victories,
+      victories: customVictories ?? p.victories,
       emotes: p.emotes,
       featuredBundle: p.featuredBundle,
-      dailyDeals: p.dailyDeals,
+      dailyDeals: customDailyDeals ?? p.dailyDeals,
       dailyResetsAtMs: p.dailyResetsAtMs,
       bundles: p.bundles,
       crates: p.crates,
@@ -121,6 +127,7 @@ class _Phase1FakeGateway extends StoreGateway {
 
   @override
   Future<StoreCatalogSnapshot> load() async {
+    loadCalls++;
     return StoreCatalogSnapshot(
       catalogVersion: 10,
       wallet: EconomyWallet(
@@ -128,7 +135,7 @@ class _Phase1FakeGateway extends StoreGateway {
         lifetimeEarned: coins,
         lifetimeSpent: 0,
       ),
-      offers: _legacyOffers,
+      offers: customOffers ?? _legacyOffers,
       inventory: Map<String, EconomyInventoryItem>.from(items),
       selectedAvatarId: selectedAvatar,
       selectedKitId: selectedKit,
@@ -286,7 +293,16 @@ class _Phase1FakeGateway extends StoreGateway {
   }
 
   @override
+  Future<void> equipMany(List<String> itemIds) async {
+    equipManyCalls.add(List<String>.from(itemIds));
+    for (final id in itemIds) {
+      await equip(id);
+    }
+  }
+
+  @override
   Future<List<String>> saveEmoteLoadout(List<String> emoteLoadout) async {
+    savedEmoteLoadouts.add(List<String>.from(emoteLoadout));
     selectedEmotes = List<String>.from(emoteLoadout.take(maxEmoteLoadout));
     return selectedEmotes;
   }
@@ -556,6 +572,190 @@ void main() {
       );
 
       expect(find.byType(CosmeticAvatarFrame), findsNWidgets(allCosmeticFrames.length));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Dolabım opens frame by default, shows Yakında for preview avatars, daily discount purchase, and victory season pass badge',
+    (tester) async {
+      final fake = _Phase1FakeGateway(coins: 1500)
+        ..customOffers = [
+          ..._Phase1FakeGateway._legacyOffers,
+          const StoreOffer(
+            offerId: 'preview_test_avatar',
+            title: 'Gelecek Efsane',
+            subtitle: 'Yakında satışta',
+            badge: 'Özel',
+            priceCoins: 300,
+            itemId: 'lionel_messi',
+            itemType: 'avatar',
+            oneTime: true,
+            sortOrder: 99,
+            isPreview: true,
+          ),
+        ]
+        ..customVictories = [
+          ...allCosmeticVictories,
+          const CosmeticVictoryDef(
+            itemId: 'victory_season_test',
+            title: 'Sezon Kutlaması',
+            subtitle: 'Sezon Rotası ödülü',
+            rarity: 'legendary',
+            priceCoins: 0,
+            unlockSource: 'season_pass',
+            seasonStep: 15,
+            seasonLane: 'pro',
+            primaryColor: 0xFFFFD86B,
+            secondaryColor: 0xFF33E6FF,
+          ),
+        ];
+
+      await _pumpApp(tester, StorePage(gateway: fake));
+      // Switch to Dolabım from normal featured opening -> defaults to frame category.
+      await _tapVisible(tester, find.byKey(const ValueKey('store-mode-dolabim')));
+      expect(find.byKey(const ValueKey('dolabim-item-frame_stadium_ring')), findsOneWidget);
+
+      // Daily deal frame_floodlight shows -25% badge and buys at discounted 180 Coin.
+      expect(find.byKey(const ValueKey('dolabim-discount-badge-frame_floodlight')), findsOneWidget);
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-item-frame_floodlight')));
+      expect(find.textContaining('180 Coin (İndirimli)'), findsOneWidget);
+      await _tapVisible(tester, find.byKey(const ValueKey('sheet-buy-item-btn')));
+      expect(fake.coins, 1320);
+
+      // Victory category carries unlockSource / seasonStep / seasonLane.
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-cat-victory')));
+      expect(find.byKey(const ValueKey('dolabim-pass-badge-victory_season_test')), findsOneWidget);
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-item-victory_season_test')));
+      expect(find.text('Sezon Rotası Özel Ödülü'), findsOneWidget);
+      expect(find.textContaining('Kademe 15'), findsOneWidget);
+      await _tapVisible(tester, find.text('Vazgeç'));
+
+      // Preview avatar shows Yakında badge and disabled Satışa hazırlanıyor button.
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-cat-avatar')));
+      final previewFinder = find.byKey(
+        const ValueKey('dolabim-preview-badge-tactician_board'),
+      );
+      await tester.scrollUntilVisible(
+        previewFinder,
+        240,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
+        maxScrolls: 20,
+      );
+      await tester.pumpAndSettle();
+      expect(previewFinder, findsOneWidget);
+      expect(find.text('Yakında'), findsAtLeastNWidgets(1));
+      await _tapVisible(tester, find.byKey(const ValueKey('dolabim-item-tactician_board')));
+      final previewBtn = find.byKey(const ValueKey('sheet-preview-item-btn'));
+      expect(previewBtn, findsOneWidget);
+      expect(tester.widget<FilledButton>(previewBtn).onPressed, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Equip set uses atomic equipMany once, crate open decrements unownedCount, active toggle refreshes silently, and daily deal emote saves loadout',
+    (tester) async {
+      final ownedSet = <String, EconomyInventoryItem>{
+        for (final (id, type) in const [
+          ('frame_milli', 'frame'),
+          ('frame_ay_yildiz', 'frame'),
+          ('vs_ay_yildiz', 'vs_card'),
+          ('stage_ay_yildiz', 'stage'),
+          ('victory_ay_yildiz', 'victory'),
+        ])
+          id: EconomyInventoryItem(
+            itemId: id,
+            itemType: type,
+            sourceType: 'bundle',
+            sourceId: 'set_milli',
+          ),
+      };
+      final fake = _Phase1FakeGateway(coins: 1500, initialItems: ownedSet)
+        ..customDailyDeals = const [
+          StoreDailyDeal(
+            slot: 0,
+            itemType: 'emote',
+            itemId: 'emote_eyvah',
+            offerId: 'cosmetic_emote_eyvah',
+            title: 'Eyvah',
+            subtitle: 'Tepki',
+            rarity: 'rare',
+            originalPriceCoins: 120,
+            priceCoins: 90,
+            discountPct: 25,
+          ),
+        ];
+      ownedSet['emote_eyvah'] = const EconomyInventoryItem(
+        itemId: 'emote_eyvah',
+        itemType: 'emote',
+        sourceType: 'purchase',
+        sourceId: 'test',
+      );
+      fake.items['emote_eyvah'] = ownedSet['emote_eyvah']!;
+
+      await _pumpApp(tester, StorePage(gateway: fake, active: false));
+      final loadsBefore = fake.loadCalls;
+      // Becoming active triggers a silent refresh.
+      await _pumpApp(tester, StorePage(gateway: fake, active: true));
+      expect(fake.loadCalls, greaterThan(loadsBefore));
+
+      // Daily deal emote equip calls saveEmoteLoadout (not raw equip).
+      final verticalScroll = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first;
+      final dealFinder = find.byKey(const ValueKey('store-daily-deal-emote_eyvah'));
+      await tester.scrollUntilVisible(
+        dealFinder,
+        240,
+        scrollable: verticalScroll,
+        maxScrolls: 30,
+      );
+      await _tapVisible(tester, dealFinder);
+      await _tapVisible(tester, find.byKey(const ValueKey('sheet-equip-item-btn')));
+      expect(fake.savedEmoteLoadouts, isNotEmpty);
+      expect(fake.savedEmoteLoadouts.last, contains('emote_eyvah'));
+
+      // Scroll back to top before tapping top vitrin tab chips.
+      final setsTab = find.byKey(const ValueKey('store-vtab-sets'));
+      await tester.scrollUntilVisible(
+        setsTab,
+        -300,
+        scrollable: verticalScroll,
+        maxScrolls: 30,
+      );
+      await _tapVisible(tester, setsTab);
+      await _tapVisible(tester, find.byKey(const ValueKey('store-set-filter-milli')));
+      await _tapVisible(tester, find.byKey(const ValueKey('store-bundle-set_milli')));
+      await _tapVisible(tester, find.byKey(const ValueKey('sheet-equip-set-btn')));
+      expect(fake.equipManyCalls, hasLength(1));
+      expect(fake.equipManyCalls.single, containsAll([
+        'frame_ay_yildiz',
+        'vs_ay_yildiz',
+        'stage_ay_yildiz',
+        'victory_ay_yildiz',
+      ]));
+      expect(find.text('Ay-Yıldız Gecesi seti kuşanıldı.'), findsOneWidget);
+
+      // Opening a cosmetic crate updates its remaining count immediately and triggers silent reload.
+      final cratesTab = find.byKey(const ValueKey('store-vtab-crates'));
+      await tester.scrollUntilVisible(
+        cratesTab,
+        -300,
+        scrollable: verticalScroll,
+        maxScrolls: 30,
+      );
+      await _tapVisible(tester, cratesTab);
+      final loadsBeforeCrate = fake.loadCalls;
+      await _tapVisible(tester, find.byKey(const ValueKey('store-crate-open-crate_stadium')));
+      await _tapVisible(tester, find.text('Tamam'));
+      expect(fake.loadCalls, greaterThan(loadsBeforeCrate));
       expect(tester.takeException(), isNull);
     },
   );

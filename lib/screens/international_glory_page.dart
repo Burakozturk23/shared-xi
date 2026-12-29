@@ -352,12 +352,22 @@ class _InternationalGloryPageState extends State<InternationalGloryPage> {
                   '${m.count} maç · +${m.coins} Coin',
                 ),
               (
-                c.count >= c.catalog.matches.length
+                (c.expansionFinalEarned || c.count >= c.catalog.matches.length)
                     ? Icons.check_circle_outline
                     : Icons.emoji_events_outlined,
-                'Tüm ${c.catalog.matches.length} maç · +${storyFinals['international_glory']!.coins} Coin',
+                '${c.catalog.matches.length} maç tam finali: +${c.expansionFinalCoins} Coin · +${c.expansionFinalXp} XP',
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${(c.expansionFinalEarned || c.count >= c.catalog.matches.length) ? '✓ ' : ''}'
+            '${c.catalog.matches.length} maç tam finali: +${c.expansionFinalCoins} Coin · +${c.expansionFinalXp} XP'
+            '${c.expansionFinalEarned ? ' (Kazanıldı)' : ''}',
+            key: const ValueKey('international-expansion-final'),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: p.muted),
           ),
         ],
       ),

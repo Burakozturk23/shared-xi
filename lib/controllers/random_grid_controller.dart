@@ -14,6 +14,10 @@ import '../services/search_service.dart';
 import '../services/runtime_v3/hybrid_gameplay_data_service.dart';
 
 class RandomGridController extends ChangeNotifier {
+  RandomGridController({List<Player> Function()? playersProvider})
+      : _playersProvider = playersProvider;
+
+  final List<Player> Function()? _playersProvider;
   bool _disposed = false;
   bool _generating = false;
   int _generation = 0;
@@ -69,6 +73,10 @@ class RandomGridController extends ChangeNotifier {
           'clubs=${_runtimeClubs.length} pool=grid_answer',
         );
       }
+    }
+
+    if (!Repository.instance.isInitialized) {
+      await Repository.instance.initialize();
     }
 
     if (_disposed) return;
@@ -253,27 +261,37 @@ class RandomGridController extends ChangeNotifier {
   /// Kullanıcının yazdığı ismin, bekleyen iki kulübü de oynamış ve
   /// henüz kullanılmamış bir oyuncuya karşılık gelip gelmediğini kontrol eder.
   
+  /// Autocomplete searches the full player pool so pending pairs never leak
+  /// their valid answers before the user guesses.
   void updateSuggestions(String query) {
-    Iterable<Player> source = Repository.instance.players;
-
-    if (_usingRuntimeV3 &&
-        _state.pendingClubA != null &&
-        _state.pendingClubB != null) {
-      final ids = _pairAnswerIds[
-          _pairKey(_state.pendingClubA!.id, _state.pendingClubB!.id)];
-      if (ids != null) {
-        final allowed = ids.toSet();
-        source = source.where((p) => allowed.contains(p.id));
-      }
-    }
-
+    final players = _playersProvider?.call() ?? Repository.instance.players;
     suggestions = SearchService.suggestions(
-      players: source.toList(),
+      players: players,
       query: query,
       excludedPlayerIds: _state.usedPlayerIds,
       useGlobalIndex: false,
     );
     notifyListeners();
+  }
+
+  List<Player> matchingPlayersForClubs(
+    int clubA,
+    int clubB, {
+    Set<int> excluded = const <int>{},
+  }) {
+    if (_usingRuntimeV3) {
+      final ids = _pairAnswerIds[_pairKey(clubA, clubB)];
+      if (ids == null) return const <Player>[];
+      return <Player>[
+        for (final id in ids)
+          if (!excluded.contains(id) && Repository.instance.playerById(id) != null)
+            Repository.instance.playerById(id)!,
+      ];
+    }
+    return Repository.instance.players
+        .where((p) => !excluded.contains(p.id))
+        .where((p) => p.clubs.contains(clubA) && p.clubs.contains(clubB))
+        .toList();
   }
 
   void clearSuggestions() {

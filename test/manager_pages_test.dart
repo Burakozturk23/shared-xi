@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_xi/controllers/manager_squad_draft.dart';
 import 'package:shared_xi/models/manager_formation.dart';
 import 'package:shared_xi/models/manager_rating.dart';
+import 'package:shared_xi/models/manager_tactics.dart';
 import 'package:shared_xi/models/manager_transfer.dart';
 import 'package:shared_xi/screens/club_manager_hub_page.dart';
 import 'package:shared_xi/screens/club_manager_match_page.dart';
@@ -373,6 +375,145 @@ void main() {
       expect(saved.matchesPlayed, 1);
       expect(saved.budgetLink, first.budgetLink);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Season page goes straight to prematch when XI is ready, offers edit button, and deduplicates strength text',
+    (tester) async {
+      var career = await store.startIfNeeded(ManagerDifficulty.medium);
+      career = await store.saveSquad(
+        difficulty: ManagerDifficulty.medium,
+        seasonId: career.season!.id,
+        formation: formation,
+        assignments: managerXi(roster, formation),
+      );
+      final next = career.season!.nextFixture!;
+      final opp = career.season!.clubs.firstWhere(
+        (c) => c.id == next.opponentId,
+      );
+      await open(
+        tester,
+        ClubManagerSeasonPage(
+          difficulty: ManagerDifficulty.medium,
+          store: store,
+          loadRoster: () async => roster,
+        ),
+      );
+      await reveal(tester, find.text('Sıradaki rakip'));
+      expect(find.text('Güç ${opp.strength.round()}'), findsOneWidget);
+      expect(find.text(opp.style.label), findsOneWidget);
+
+      await tester.tap(find.text('Maça hazırlan'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ClubManagerPrematchPage), findsOneWidget);
+      expect(find.byType(ClubManagerSquadPage), findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kadroyu düzenle'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ClubManagerSquadPage), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Transfer page disables selling last reserve when bankrupt and shows Turkish position labels',
+    (tester) async {
+      final base = await store.startIfNeeded(ManagerDifficulty.medium);
+      final full = await store.saveSquad(
+        difficulty: ManagerDifficulty.medium,
+        seasonId: base.season!.id,
+        formation: formation,
+        assignments: managerXi(roster, formation),
+      );
+      final draft = ManagerSquadDraft(
+        career: full,
+        formation: formation,
+        roster: roster,
+      );
+      final benched = draft.assignments['ST']!;
+      draft.remove('ST');
+      final partial = await store.saveSquad(
+        difficulty: ManagerDifficulty.medium,
+        seasonId: base.season!.id,
+        formation: formation,
+        assignments: draft.assignments,
+      );
+      await store.save(partial.copyWith(budgetLink: 0));
+      await store.prepareMarket(
+        difficulty: ManagerDifficulty.medium,
+        marketKey: partial.currentMarketKey,
+        offers: [
+          ManagerTransferOffer(
+            player: roster.byId[1001]!,
+            askLink: 18,
+            note: 'Test',
+          ),
+        ],
+      );
+      await open(
+        tester,
+        ClubManagerTransferPage(
+          difficulty: ManagerDifficulty.medium,
+          store: store,
+          loadRoster: () async => roster,
+        ),
+      );
+      expect(find.text('Kaleci'), findsOneWidget);
+      expect(find.text('GK'), findsNothing);
+      await reveal(tester, find.text('Sat · +4 LINK'));
+      final sellButton = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Sat · +4 LINK'),
+      );
+      expect(sellButton.onPressed, isNull);
+      expect(find.text(ManagerCareerStore.sellBlockedMessage), findsOneWidget);
+      expect(benched.positionGroup, 'ATT');
+      expect(find.textContaining('Forvet · Güç'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Prematch page displays green, neutral and red tactical matchup states',
+    (tester) async {
+      final base = await store.startIfNeeded(ManagerDifficulty.medium);
+      final fixture = base.season!.nextFixture!;
+      final xi = managerXi(roster, formation).values.toList();
+      await open(
+        tester,
+        ClubManagerPrematchPage(
+          xi: xi,
+          difficulty: ManagerDifficulty.medium,
+          budgetLink: 50,
+          formationId: formation.id,
+          fixedOpponent: const ManagerOpponent(
+            name: 'Rakip FC',
+            leagueHint: 'Test',
+            style: OpponentStyle.counter,
+            basePower: 70,
+          ),
+          seasonId: base.season!.id,
+          fixture: fixture,
+          store: store,
+        ),
+      );
+      // Default balanced (0.5/0.5/0.5) => neutral.
+      await reveal(tester, find.text('Dengeli bir eşleşme'));
+      expect(find.text('Dengeli bir eşleşme'), findsOneWidget);
+
+      // High press preset against counter => red risk banner.
+      await reveal(tester, find.text('Önde baskı'));
+      await tester.tap(find.text('Önde baskı'));
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Bu plan risk taşıyor'));
+      expect(find.text('Bu plan risk taşıyor'), findsOneWidget);
+
+      // Controlled preset against counter => green harmonious banner.
+      await reveal(tester, find.text('Kontrollü'));
+      await tester.tap(find.text('Kontrollü'));
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Planın rakibe uyumlu'));
+      expect(find.text('Planın rakibe uyumlu'), findsOneWidget);
     },
   );
 }

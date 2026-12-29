@@ -23,13 +23,21 @@ from datetime import date
 import gzip
 import json
 from pathlib import Path
+import re
 import sqlite3
 import sys
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 from build_catalog import ALPHABET, DB, ROOT, normalize, read  # noqa: E402
-from generate_passaparola import POSITION, SCARCE, letter_of, split_name  # noqa: E402
+from generate_passaparola import (  # noqa: E402
+    FORBIDDEN_PARTICLES,
+    POSITION,
+    SCARCE,
+    has_word_leak,
+    letter_of,
+    split_name,
+)
 
 OUT = HERE / 'passaparola_clues.json'
 REVIEWED_AT = '2026-11-12'
@@ -104,17 +112,27 @@ def build():
         who = f"{nationality(label)} {POSITION[p['position']].lower()}" + (f" ({year})" if year else '')
         who = who[0].upper() + who[1:]
         def clue(kind, part, letter, rule):
-            named = top[:2]
+            if normalize(part) in FORBIDDEN_PARTICLES:
+                return
+            eligible_top = [k for k, _ in sorted(stays[p['id']].items(), key=lambda kv: (-kv[1], kv[0]))
+                            if stays[p['id']][k] >= 180 and not has_word_leak(clubs[k]['name'], part)][:3]
+            if len(eligible_top) < 2:
+                return
+            named = eligible_top[:2]
             key = 'in:' + letter.lower() if rule == 'contains' else letter_of(part)
             others = [i for i in rivals[(kind, p['country'], p['position'], key)] if i != p['id']]
             if any(set(named) <= played[i] for i in others):
-                named = top
+                named = eligible_top
                 if len(named) < 3 or any(set(named) <= played[i] for i in others):
                     return
             where = ', '.join(clubs[k]['name'].strip() for k in named)
             ask = 'Soyadı?' if kind == 'family' else 'Adı?'
             lead = f"İçinde {letter} geçen {'soyadı' if kind == 'family' else 'ad'}. " if rule == 'contains' else ''
             prompt = f"{lead}{who}. En uzun süre oynadığı kulüpler: {where}. {ask}"
+            if has_word_leak(prompt, part):
+                prompt = f"{lead}{who}. Forma giydiği başlıca kulüpler: {where}. {ask}"
+            if has_word_leak(prompt, part):
+                return
             candidates.append((score, kind, p, letter, part, prompt, rule))
 
         for kind, part in zip(('given', 'family'), parts):

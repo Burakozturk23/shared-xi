@@ -251,11 +251,11 @@ class _PoolSheetState extends State<_PoolSheet> {
                           label: Text(entry.value),
                           selected: _leagues.contains(entry.key),
                           backgroundColor: dark
-                              ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                              ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                               : p.surface,
                           selectedColor: dark
                               ? Color.lerp(
-                                  const Color(0xFF10202A),
+                                  PitchColors.vipGlassRaised,
                                   p.accent,
                                   0.24,
                                 )!.withValues(alpha: 0.94)

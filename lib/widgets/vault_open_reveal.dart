@@ -7,6 +7,7 @@ import '../app/app_feedback.dart';
 import '../app/game_audio.dart';
 import '../data/country_flags.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../utils/country_names.dart';
 
 /// One flag the vault opens with: the player's country and position label.
 typedef VaultFlag = ({String country, String position});
@@ -356,6 +357,7 @@ class _VaultOpenRevealState extends State<VaultOpenReveal>
           Builder(builder: (context) {
             final drop = _span(_flagAt(i), _flagAt(i) + _flagLength, Curves.easeOutBack);
             final f = shown[i];
+            final countryLabel = countryNameTr(f.country);
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 5),
               child: Opacity(
@@ -376,7 +378,7 @@ class _VaultOpenRevealState extends State<VaultOpenReveal>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Semantics(
-                            label: f.country,
+                            label: countryLabel,
                             child: ExcludeSemantics(
                               child: Text(
                                 flagFor(f.country),
@@ -386,7 +388,7 @@ class _VaultOpenRevealState extends State<VaultOpenReveal>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            f.country,
+                            countryLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: text.labelMedium?.copyWith(fontWeight: FontWeight.w800),

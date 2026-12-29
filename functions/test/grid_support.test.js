@@ -3,6 +3,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
 const G = require("../grid_support");
+const {countryTr} = require("../support_helpers");
 let seq = 18000;
 const id = () => (++seq).toString(16).padStart(32, "0");
 const root = "economyState/alice/gridSupport";
@@ -185,9 +186,10 @@ test("classic and random bots advance only at server deadlines; start replay can
     await assert.rejects(h.call("actGridSupport", {...req, difficulty: "easy"}));
     r = await userTurn(h, r); const opening = r.botScore;
     if (mode.endsWith("random")) {
+      const anchor = [2, 4, 6].find((a) => !r.cells[a]);
       r = await act(h, r, "generate");
       r = await act(h, r, "guess", {target: "pending", playerId: G.answers(raw(h, r), "pending")[0]});
-      r = await act(h, r, "place", {target: 2, swap: false});
+      r = await act(h, r, "place", {target: anchor, swap: false});
     } else {
       const cell = Array.from({length: 9}, (_, i) => i).find((i) => !r.cells[i]);
       r = await act(h, r, "guess", {target: cell, playerId: G.answers(state(h, r), cell)[0]});
@@ -323,18 +325,18 @@ test("rules 3 random bot misses by difficulty and completes its own line", () =>
 test("random grid supports 1-step anchor guess with swap, matching Online 1v1 flow", async () => {
   const h = setup();
   let r = await userTurn(h, await start(h, "bot_grid_random"));
+  const anchor = [2, 4, 6].find((a) => !r.cells[a]);
   r = await act(h, r, "generate");
   const pairCriteria = raw(h, r).pending.criteria;
-  const answerId = G.answers(raw(h, r), 4)[0];
+  const answerId = G.answers(raw(h, r), anchor)[0];
   assert.ok(answerId);
-  r = await act(h, r, "guess", {target: 4, playerId: answerId, swap: true});
+  r = await act(h, r, "guess", {target: anchor, playerId: answerId, swap: true});
   assert.equal(r.feedback, "Doğru.");
   assert.equal(r.pending, null);
-  assert.equal(r.roundsUsed, 1);
-  assert.equal(r.cells["4"].owner, 1);
-  assert.equal(r.cells["4"].player.id, answerId);
-  assert.equal(r.rows[1].id, pairCriteria[1]);
-  assert.equal(r.cols[1].id, pairCriteria[0]);
+  assert.equal(r.cells[String(anchor)].owner, 1);
+  assert.equal(r.cells[String(anchor)].player.id, answerId);
+  assert.equal(r.rows[anchor / 3 | 0].id, pairCriteria[1]);
+  assert.equal(r.cols[anchor % 3].id, pairCriteria[0]);
   assert.equal(r.turn, "bot");
 });
 test("ordinary Grid moves skip redundant wallet projection writes while hints still project", async () => {
@@ -346,4 +348,119 @@ test("ordinary Grid moves skip redundant wallet projection writes while hints st
   assert.equal(h.read("walletBalances/alice"), null, "normal guess must not rewrite wallet projection");
   r = await act(h, r, "hint", {target: 1, ...pay});
   assert.equal(h.read("walletBalances/alice/coins"), 975, "paid hint must project updated wallet");
+});
+
+test("Grid player search is popularity-sorted and prioritizes exact/token matches", async () => {
+  const h = setup();
+  const r = await start(h, "solo_grid_classic");
+  const find = async (q) => (await h.call("searchGridSupport", {
+    mode: r.mode, sessionId: r.id, query: q})).players;
+  const arda = await find("Arda");
+  assert.equal(arda[0].name, "Arda Turan");
+  assert.equal(arda[1].name, "Arda Güler");
+  assert.ok(!arda.slice(0, 5).some((p) => p.name === "Neymar"));
+  const son = await find("Son");
+  assert.equal(son[0].name, "Heung-min Son");
+  const rodri = await find("Rodri");
+  assert.equal(rodri[0].name, "Rodri");
+  const silva = await find("Silva");
+  assert.ok(silva.some((p) => p.name === "Bernardo Silva"));
+  assert.ok(silva.some((p) => p.name === "Thiago Silva"));
+});
+
+test("Reverse Grid search and answers support Turkish country names consistently", async () => {
+  const h = setup();
+  const r = await start(h, "solo_grid_reverse");
+  const search = async (q) => (await h.call("searchGridSupport", {
+    mode: r.mode, sessionId: r.id, query: q})).criteria;
+  const cases = [
+    ["Türkiye", "country:turkey", "Türkiye"],
+    ["İspanya", "country:spain", "İspanya"],
+    ["Almanya", "country:germany", "Almanya"],
+    ["İngiltere", "country:england", "İngiltere"],
+    ["Brezilya", "country:brazil", "Brezilya"],
+    ["Fildişi", "country:cotedivoire", "Fildişi Sahili"],
+    ["Çek Cumhuriyeti", "country:czechrepublic", "Çekya"],
+  ];
+  for (const [query, expectedId, expectedLabel] of cases) {
+    const hits = await search(query);
+    assert.equal(hits[0]?.id, expectedId, query);
+    assert.equal(hits[0]?.label, expectedLabel, query);
+  }
+  const sample = [
+    {id: "country:turkey", type: "country", label: countryTr("Turkey")},
+    {id: "country:spain", type: "country", label: countryTr("Spain")},
+    {id: "country:england", type: "country", label: countryTr("England")},
+    {id: "country:cotedivoire", type: "country", label: countryTr("Côte d'Ivoire")},
+    {id: "country:czechrepublic", type: "country", label: countryTr("Czech Republic")},
+    {id: "country:usa", type: "country", label: countryTr("USA")},
+  ];
+  assert.equal(G.answerCriterion(sample, "Türkiye", 3)?.id, "country:turkey");
+  assert.equal(G.answerCriterion(sample, "Turkey", 3)?.id, "country:turkey");
+  assert.equal(G.answerCriterion(sample, "İspanya", 3)?.id, "country:spain");
+  assert.equal(G.answerCriterion(sample, "Spain", 3)?.id, "country:spain");
+  assert.equal(G.answerCriterion(sample, "İngiltere", 3)?.id, "country:england");
+  assert.equal(G.answerCriterion(sample, "Fildişi Sahili", 3)?.id, "country:cotedivoire");
+  assert.equal(G.answerCriterion(sample, "Ivory Coast", 3)?.id, "country:cotedivoire");
+  assert.equal(G.answerCriterion(sample, "Çek Cumhuriyeti", 3)?.id, "country:czechrepublic");
+  assert.equal(G.answerCriterion(sample, "Çekya", 3)?.id, "country:czechrepublic");
+  assert.equal(G.answerCriterion(sample, "ABD", 3)?.id, "country:usa");
+  assert.equal(G.answerCriterion(sample, "country:england", 3)?.id, "country:england");
+});
+
+test("Random Grid hard bot draws a pair to block user or win on anchors [2,4,6]", () => {
+  let blocked = 0; let triedBlock = 0;
+  for (let n = 0; n < 30; n++) {
+    const r = randomRun("anchblk" + n, {difficulty: "hard", turn: "bot", botAt: 0});
+    placePair(r, 2, false);
+    placePair(r, 4, false);
+    // Intersection cells (1 and 5) are open & playable, anchor 6 is empty and completes user's [2,4,6].
+    assert.ok(G.answers(r, 1).length > 0 && G.answers(r, 5).length > 0);
+    triedBlock++;
+    G.botMove(r, 1);
+    if (r.cells[6]?.owner === 2) {
+      blocked++;
+      assert.match(r.botNote || "", /^Bot oynadı: /);
+    }
+  }
+  assert.ok(blocked >= triedBlock * 0.75, `${blocked}/${triedBlock}`);
+
+  let wins = 0; let triedWin = 0;
+  for (let n = 0; n < 30; n++) {
+    const r = randomRun("anchwin" + n, {difficulty: "hard", turn: "bot", botAt: 0});
+    placePair(r, 2, false);
+    placePair(r, 4, false);
+    r.cells[2].owner = 2;
+    r.cells[4].owner = 2;
+    r.userScore = 0;
+    r.botScore = 2;
+    triedWin++;
+    G.botMove(r, 1);
+    if (r.lineWinner === 2 && r.cells[6]?.owner === 2) wins++;
+  }
+  assert.ok(wins >= triedWin * 0.75, `${wins}/${triedWin}`);
+});
+
+test("bot_grid_random randomizes botFirst and all three bot Grids emit botNote on success", async () => {
+  let botFirstCount = 0;
+  for (let n = 0; n < 24; n++) {
+    const h = setup();
+    const r = await start(h, "bot_grid_random", {difficulty: "medium"});
+    if (r.botFirst) botFirstCount++;
+  }
+  assert.ok(botFirstCount >= 4 && botFirstCount <= 20, String(botFirstCount));
+
+  const puzzle = G.makePuzzle({pool: [], seed: "note", minimumAnswers: 2, rules: 3});
+  const make = (mode) => ({mode, difficulty: "hard", rules: 3, seed: "note-s", revision: 0,
+    puzzle, rows: {...puzzle.rows}, cols: {...puzzle.cols}, cells: {}, axes: {}, used: {},
+    turn: "bot", botAt: 0, userScore: 0, botScore: 0});
+  const classic = make("bot_grid_classic");
+  G.botMove(classic, 1);
+  if (classic.botScore > 0) assert.match(classic.botNote, /^Bot oynadı: /);
+  const reverse = make("bot_grid_reverse");
+  G.botMove(reverse, 1);
+  if (reverse.botScore > 0) assert.match(reverse.botNote, /^Bot çözdü: (Satır|Sütun) [1-3] · /);
+  const random = randomRun("note-r", {difficulty: "hard", turn: "bot", botAt: 0});
+  G.botMove(random, 1);
+  if (random.botScore > 0) assert.match(random.botNote, /^Bot oynadı: /);
 });

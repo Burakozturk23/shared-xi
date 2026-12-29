@@ -150,3 +150,26 @@ test("Pro support needs no ad unit; cancelled watches and mismatched context can
   assert.equal(h.read("economyState/alice"), null);
   assert.equal(h.read("progressionState/alice"), null);
 });
+test("anonymous guests verify progress without rewards, cannot buy hints, and settle once linked", async () => {
+  const h = harness();
+  const guest = {uid: "guest", token: {firebase: {sign_in_provider: "anonymous"}}};
+  let s;
+  for (let i = 0; i < 4; i++) s = await h.call("submitPlayerJourney", proof("messi", i), guest);
+  assert.equal(s.rewardEligible, false);
+  assert.deepEqual(s.completed, ["messi"]);
+  assert.equal(s.results[journeys.messi.tasks[0].id].story, journeys.messi.tasks[0].explanation);
+  assert.equal(h.read("economyState/guest"), null);
+  assert.equal(h.read("progressionState/guest"), null);
+  await assert.rejects(h.call("buyPlayerJourneyHint", {journeyId: "messi", taskId: "messi_v2_1"}, guest),
+      {code: "permission-denied"});
+  await assert.rejects(h.call("setJourneyShowcase", {ids: ["messi"]}, guest),
+      {code: "permission-denied"});
+  const linked = {uid: "guest", token: {firebase: {identities: {"google.com": ["linked"]}}}};
+  s = await h.call("getPlayerJourney", {}, linked);
+  assert.equal(s.rewardEligible, true);
+  assert.equal(h.read("economyState/guest/balances/coins"), 20);
+  assert.equal(h.read("progressionState/guest/lifetimeXp"), 40);
+  await h.call("getPlayerJourney", {}, linked);
+  assert.equal(h.read("economyState/guest/balances/coins"), 20);
+  assert.equal(h.read("progressionState/guest/lifetimeXp"), 40);
+});

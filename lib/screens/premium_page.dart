@@ -14,6 +14,7 @@ import '../app/route_appearance.dart';
 import '../widgets/social_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/pro_crate_card.dart';
+import '../widgets/stadium_backdrop.dart';
 
 class PremiumPage extends StatefulWidget {
   const PremiumPage({super.key, this.gateway = const ProGateway()});
@@ -23,7 +24,8 @@ class PremiumPage extends StatefulWidget {
   State<PremiumPage> createState() => _PremiumPageState();
 }
 
-class _PremiumPageState extends State<PremiumPage> {
+class _PremiumPageState extends State<PremiumPage>
+    with WidgetsBindingObserver {
   Future<PremiumEntitlement>? _entitlementFuture;
   Future<PremiumBillingCatalog>? _catalogFuture;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
@@ -35,6 +37,7 @@ class _PremiumPageState extends State<PremiumPage> {
   bool _pending = false;
   bool _reloading = false;
   bool _cancellationLogged = false;
+  int _crateRefreshVersion = 0;
   String? _purchaseStateMessage;
   // What the Pro lane gives this month, from the server (never a hard-coded total).
   String? _proLane;
@@ -42,11 +45,26 @@ class _PremiumPageState extends State<PremiumPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.gateway.record('view');
 
     if (widget.gateway.connected) {
       _startPersistentSession();
       unawaited(_loadProLane());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _verifyingPurchaseKeys.isEmpty &&
+        (_pending || _launchingPlan != null) &&
+        mounted) {
+      setState(() {
+        _pending = false;
+        _launchingPlan = null;
+        _purchaseStateMessage = null;
+      });
     }
   }
 
@@ -61,6 +79,7 @@ class _PremiumPageState extends State<PremiumPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _purchaseSubscription?.cancel();
     super.dispose();
   }
@@ -98,6 +117,11 @@ class _PremiumPageState extends State<PremiumPage> {
     if (!widget.gateway.connected || _reloading) return;
     setState(() {
       _reloading = true;
+      if (_verifyingPurchaseKeys.isEmpty) {
+        _pending = false;
+        _purchaseStateMessage = null;
+      }
+      _crateRefreshVersion++;
     });
     final entitlement = _loadEntitlement();
     final catalog = widget.gateway.catalog().catchError(
@@ -142,9 +166,11 @@ class _PremiumPageState extends State<PremiumPage> {
 
     setState(() {
       _purchaseStateMessage = null;
+      _crateRefreshVersion++;
     });
 
     _startPersistentSession();
+    unawaited(_loadProLane());
     setState(() {});
   }
 
@@ -282,6 +308,7 @@ class _PremiumPageState extends State<PremiumPage> {
 
       setState(() {
         _entitlementFuture = Future<PremiumEntitlement>.value(entitlement);
+        _crateRefreshVersion++;
         _purchaseStateMessage =
             'Linkball Pro doğrulandı ve hesabına tanımlandı.';
       });
@@ -332,39 +359,49 @@ class _PremiumPageState extends State<PremiumPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Linkball Pro'),
-      actions: [
-        if (widget.gateway.connected)
-          IconButton(
-            tooltip: 'Yenile',
-            onPressed: _reloading ? null : _reload,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-      ],
-    ),
-    body: SafeArea(
-      child: widget.gateway.connected
-          ? _body()
-          : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                const SocialHero(
-                  icon: Icons.workspace_premium_rounded,
-                  eyebrow: 'LINKBALL PRO',
-                  title: 'Oyunun, bir adım daha kişisel.',
-                  message:
-                      'Reklamsız bonuslar, profil kozmetiği ve kişisel istatistikler. Üyeliğin Google hesabına bağlı profilinde korunur.',
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: _connectGoogle,
-                  icon: const Icon(Icons.login_rounded),
-                  label: const Text('Google hesabını bağla'),
-                ),
-              ],
+  Widget build(BuildContext context) => StadiumBackdrop(
+    imageOpacity: 0.35,
+    showPitchLines: false,
+    variant: StadiumBackdropVariant.hub,
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Linkball Pro'),
+        actions: [
+          if (widget.gateway.connected)
+            IconButton(
+              tooltip: 'Yenile',
+              onPressed: _reloading ? null : _reload,
+              icon: const Icon(Icons.refresh_rounded),
             ),
+        ],
+      ),
+      body: SafeArea(
+        child: widget.gateway.connected
+            ? _body()
+            : ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  const SocialHero(
+                    icon: Icons.workspace_premium_rounded,
+                    eyebrow: 'LINKBALL PRO',
+                    title: 'Oyunun, bir adım daha kişisel.',
+                    message:
+                        'Reklamsız bonuslar, profil kozmetiği ve kişisel istatistikler. Üyeliğin Google hesabına bağlı profilinde korunur.',
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: _connectGoogle,
+                    icon: const Icon(Icons.login_rounded),
+                    label: const Text('Google hesabını bağla'),
+                  ),
+                ],
+              ),
+      ),
     ),
   );
   Widget _body() => FutureBuilder<PremiumEntitlement>(
@@ -411,7 +448,10 @@ class _PremiumPageState extends State<PremiumPage> {
                   : null,
             ),
             const SizedBox(height: 16),
-            ProCrateCard(gateway: widget.gateway),
+            ProCrateCard(
+              gateway: widget.gateway,
+              refreshVersion: _crateRefreshVersion,
+            ),
             if (snapshot.connectionState != ConnectionState.done)
               const LinearProgressIndicator(),
             if (snapshot.hasError)
@@ -452,7 +492,7 @@ class _PremiumPageState extends State<PremiumPage> {
               (
                 Icons.auto_awesome_outlined,
                 'Sana ait bir profil',
-                'Pro profil çerçevesi ve üyelik rozetiyle kendini göster.',
+                'PRO ÜYE rozeti ve Sezon Rotası Pro yoluna özel çerçeve ve ödüllerle kendini göster.',
               ),
               (
                 Icons.insights_outlined,

@@ -11,6 +11,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Laporte' olan futbolcunun tam adı?",
    "answer": "Aymeric Laporte",
    "acceptedAnswers": [
+    "AYMERIC",
     "AYMERICLAPORTE"
    ],
    "difficulty": 1,
@@ -33,6 +34,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Martial' olan futbolcunun tam adı?",
    "answer": "Anthony Martial",
    "acceptedAnswers": [
+    "ANTHONY",
     "ANTHONYMARTIAL"
    ],
    "difficulty": 1,
@@ -55,6 +57,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Bastoni' olan futbolcunun tam adı?",
    "answer": "Alessandro Bastoni",
    "acceptedAnswers": [
+    "ALESSANDRO",
     "ALESSANDROBASTONI"
    ],
    "difficulty": 1,
@@ -77,6 +80,7 @@
    "prompt": "Ülke: İsveç. Mevki: Forvet. Adının devamı 'Isak' olan futbolcunun tam adı?",
    "answer": "Alexander Isak",
    "acceptedAnswers": [
+    "ALEXANDER",
     "ALEXANDERISAK"
    ],
    "difficulty": 1,
@@ -99,6 +103,7 @@
    "prompt": "Ülke: Fas. Mevki: Defans. Adının devamı 'Hakimi' olan futbolcunun tam adı?",
    "answer": "Achraf Hakimi",
    "acceptedAnswers": [
+    "ACHRAF",
     "ACHRAFHAKIMI"
    ],
    "difficulty": 1,
@@ -121,6 +126,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Tchouaméni' olan futbolcunun tam adı?",
    "answer": "Aurélien Tchouaméni",
    "acceptedAnswers": [
+    "AURELIEN",
     "AURELIENTCHOUAMENI"
    ],
    "difficulty": 1,
@@ -143,6 +149,7 @@
    "prompt": "Ülke: Kanada. Mevki: Defans. Adının devamı 'Davies' olan futbolcunun tam adı?",
    "answer": "Alphonso Davies",
    "acceptedAnswers": [
+    "ALPHONSO",
     "ALPHONSODAVIES"
    ],
    "difficulty": 1,
@@ -165,6 +172,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Fati' olan futbolcunun tam adı?",
    "answer": "Ansu Fati",
    "acceptedAnswers": [
+    "ANSU",
     "ANSUFATI"
    ],
    "difficulty": 1,
@@ -187,6 +195,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Orta saha. Adının devamı 'Allister' olan futbolcunun tam adı?",
    "answer": "Alexis Mac Allister",
    "acceptedAnswers": [
+    "ALEXISMAC",
     "ALEXISMACALLISTER"
    ],
    "difficulty": 1,
@@ -209,6 +218,7 @@
    "prompt": "Ülke: Gana. Mevki: Forvet. Adının devamı 'Semenyo' olan futbolcunun tam adı?",
    "answer": "Antoine Semenyo",
    "acceptedAnswers": [
+    "ANTOINE",
     "ANTOINESEMENYO"
    ],
    "difficulty": 1,
@@ -231,6 +241,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Iniesta' olan futbolcunun tam adı?",
    "answer": "Andrés Iniesta",
    "acceptedAnswers": [
+    "ANDRES",
     "ANDRESINIESTA"
    ],
    "difficulty": 1,
@@ -253,6 +264,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Pavlovic' olan futbolcunun tam adı?",
    "answer": "Aleksandar Pavlovic",
    "acceptedAnswers": [
+    "ALEKSANDAR",
     "ALEKSANDARPAVLOVIC"
    ],
    "difficulty": 1,
@@ -275,6 +287,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Güler' olan futbolcunun tam adı?",
    "answer": "Arda Güler",
    "acceptedAnswers": [
+    "ARDA",
     "ARDAGULER"
    ],
    "difficulty": 1,
@@ -297,6 +310,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Lacazette' olan futbolcunun tam adı?",
    "answer": "Alexandre Lacazette",
    "acceptedAnswers": [
+    "ALEXANDRE",
     "ALEXANDRELACAZETTE"
    ],
    "difficulty": 1,
@@ -341,6 +355,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Pléa' olan futbolcunun tam adı?",
    "answer": "Alassane Pléa",
    "acceptedAnswers": [
+    "ALASSANE",
     "ALASSANEPLEA"
    ],
    "difficulty": 2,
@@ -363,6 +378,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Forvet. Adının devamı 'Iwobi' olan futbolcunun tam adı?",
    "answer": "Alex Iwobi",
    "acceptedAnswers": [
+    "ALEX",
     "ALEXIWOBI"
    ],
    "difficulty": 2,
@@ -407,6 +423,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Forvet. Adının devamı 'Dovbyk' olan futbolcunun tam adı?",
    "answer": "Artem Dovbyk",
    "acceptedAnswers": [
+    "ARTEM",
     "ARTEMDOVBYK"
    ],
    "difficulty": 2,
@@ -429,6 +446,7 @@
    "prompt": "Ülke: ABD. Mevki: Defans. Adının devamı 'Robinson' olan futbolcunun tam adı?",
    "answer": "Antonee Robinson",
    "acceptedAnswers": [
+    "ANTONEE",
     "ANTONEEROBINSON"
    ],
    "difficulty": 2,
@@ -451,6 +469,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Nesta' olan futbolcunun tam adı?",
    "answer": "Alessandro Nesta",
    "acceptedAnswers": [
+    "ALESSANDRO",
     "ALESSANDRONESTA"
    ],
    "difficulty": 2,
@@ -495,6 +514,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Pirlo' olan futbolcunun tam adı?",
    "answer": "Andrea Pirlo",
    "acceptedAnswers": [
+    "ANDREA",
     "ANDREAPIRLO"
    ],
    "difficulty": 2,
@@ -517,6 +537,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Schürrle' olan futbolcunun tam adı?",
    "answer": "André Schürrle",
    "acceptedAnswers": [
+    "ANDRE",
     "ANDRESCHURRLE"
    ],
    "difficulty": 2,
@@ -539,6 +560,7 @@
    "prompt": "Ülke: İsviçre. Mevki: Orta saha. Adının devamı 'Jashari' olan futbolcunun tam adı?",
    "answer": "Ardon Jashari",
    "acceptedAnswers": [
+    "ARDON",
     "ARDONJASHARI"
    ],
    "difficulty": 2,
@@ -561,6 +583,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Forvet. Adının devamı 'Bonny' olan futbolcunun tam adı?",
    "answer": "Ange-Yoan Bonny",
    "acceptedAnswers": [
+    "ANGEYOAN",
     "ANGEYOANBONNY"
    ],
    "difficulty": 2,
@@ -583,6 +606,7 @@
    "prompt": "Ülke: Norveç. Mevki: Forvet. Adının devamı 'Nusa' olan futbolcunun tam adı?",
    "answer": "Antonio Nusa",
    "acceptedAnswers": [
+    "ANTONIO",
     "ANTONIONUSA"
    ],
    "difficulty": 2,
@@ -605,6 +629,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Herrera' olan futbolcunun tam adı?",
    "answer": "Ander Herrera",
    "acceptedAnswers": [
+    "ANDER",
     "ANDERHERRERA"
    ],
    "difficulty": 2,
@@ -627,6 +652,7 @@
    "prompt": "Ülke: Avustralya. Mevki: Orta saha. Adının devamı 'Mooy' olan futbolcunun tam adı?",
    "answer": "Aaron Mooy",
    "acceptedAnswers": [
+    "AARON",
     "AARONMOOY"
    ],
    "difficulty": 3,
@@ -649,6 +675,7 @@
    "prompt": "Ülke: Rusya. Mevki: Forvet. Adının devamı 'Kerzhakov' olan futbolcunun tam adı?",
    "answer": "Aleksandr Kerzhakov",
    "acceptedAnswers": [
+    "ALEKSANDR",
     "ALEKSANDRKERZHAKOV"
    ],
    "difficulty": 3,
@@ -671,6 +698,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Gamberini' olan futbolcunun tam adı?",
    "answer": "Alessandro Gamberini",
    "acceptedAnswers": [
+    "ALESSANDRO",
     "ALESSANDROGAMBERINI"
    ],
    "difficulty": 3,
@@ -693,6 +721,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'El Ghazi' olan futbolcunun tam adı?",
    "answer": "Anwar El Ghazi",
    "acceptedAnswers": [
+    "ANWAR",
     "ANWARELGHAZI"
    ],
    "difficulty": 3,
@@ -715,6 +744,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Nocerino' olan futbolcunun tam adı?",
    "answer": "Antonio Nocerino",
    "acceptedAnswers": [
+    "ANTONIO",
     "ANTONIONOCERINO"
    ],
    "difficulty": 3,
@@ -737,6 +767,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Matusiwa' olan futbolcunun tam adı?",
    "answer": "Azor Matusiwa",
    "acceptedAnswers": [
+    "AZOR",
     "AZORMATUSIWA"
    ],
    "difficulty": 3,
@@ -759,6 +790,7 @@
    "prompt": "Ülke: Bosna Hersek. Mevki: Kaleci. Adının devamı 'Begovic' olan futbolcunun tam adı?",
    "answer": "Asmir Begovic",
    "acceptedAnswers": [
+    "ASMIR",
     "ASMIRBEGOVIC"
    ],
    "difficulty": 3,
@@ -781,6 +813,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Meyde' olan futbolcunun tam adı?",
    "answer": "Andy van der Meyde",
    "acceptedAnswers": [
+    "ANDYVANDER",
     "ANDYVANDERMEYDE"
    ],
    "difficulty": 3,
@@ -803,6 +836,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Defans. Adının devamı 'Bah' olan futbolcunun tam adı?",
    "answer": "Alexander Bah",
    "acceptedAnswers": [
+    "ALEXANDER",
     "ALEXANDERBAH"
    ],
    "difficulty": 3,
@@ -825,6 +859,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Ogbonna' olan futbolcunun tam adı?",
    "answer": "Angelo Ogbonna",
    "acceptedAnswers": [
+    "ANGELO",
     "ANGELOOGBONNA"
    ],
    "difficulty": 3,
@@ -847,6 +882,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Rami' olan futbolcunun tam adı?",
    "answer": "Adil Rami",
    "acceptedAnswers": [
+    "ADIL",
     "ADILRAMI"
    ],
    "difficulty": 3,
@@ -869,6 +905,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Cissokho' olan futbolcunun tam adı?",
    "answer": "Aly Cissokho",
    "acceptedAnswers": [
+    "ALY",
     "ALYCISSOKHO"
    ],
    "difficulty": 3,
@@ -891,6 +928,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Barzagli' olan futbolcunun tam adı?",
    "answer": "Andrea Barzagli",
    "acceptedAnswers": [
+    "ANDREA",
     "ANDREABARZAGLI"
    ],
    "difficulty": 3,
@@ -913,6 +951,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Forvet. Adının devamı 'Ramos' olan futbolcunun tam adı?",
    "answer": "Adrián Ramos",
    "acceptedAnswers": [
+    "ADRIAN",
     "ADRIANRAMOS"
    ],
    "difficulty": 3,
@@ -957,6 +996,7 @@
    "prompt": "Ülke: Fas. Mevki: Forvet. Adının devamı 'Díaz' olan futbolcunun tam adı?",
    "answer": "Brahim Díaz",
    "acceptedAnswers": [
+    "BRAHIM",
     "BRAHIMDIAZ"
    ],
    "difficulty": 1,
@@ -1023,6 +1063,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Pavard' olan futbolcunun tam adı?",
    "answer": "Benjamin Pavard",
    "acceptedAnswers": [
+    "BENJAMIN",
     "BENJAMINPAVARD"
    ],
    "difficulty": 1,
@@ -1045,6 +1086,7 @@
    "prompt": "Ülke: Kamerun. Mevki: Forvet. Adının devamı 'Mbeumo' olan futbolcunun tam adı?",
    "answer": "Bryan Mbeumo",
    "acceptedAnswers": [
+    "BRYAN",
     "BRYANMBEUMO"
    ],
    "difficulty": 1,
@@ -1067,6 +1109,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Saka' olan futbolcunun tam adı?",
    "answer": "Bukayo Saka",
    "acceptedAnswers": [
+    "BUKAYO",
     "BUKAYOSAKA"
    ],
    "difficulty": 1,
@@ -1089,6 +1132,7 @@
    "prompt": "Ülke: Galler. Mevki: Forvet. Adının devamı 'Johnson' olan futbolcunun tam adı?",
    "answer": "Brennan Johnson",
    "acceptedAnswers": [
+    "BRENNAN",
     "BRENNANJOHNSON"
    ],
    "difficulty": 1,
@@ -1111,6 +1155,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Orta saha. Adının devamı 'Guimarães' olan futbolcunun tam adı?",
    "answer": "Bruno Guimarães",
    "acceptedAnswers": [
+    "BRUNO",
     "BRUNOGUIMARAES"
    ],
    "difficulty": 1,
@@ -1177,6 +1222,7 @@
    "prompt": "Ülke: Slovenya. Mevki: Forvet. Adının devamı 'Sesko' olan futbolcunun tam adı?",
    "answer": "Benjamin Sesko",
    "acceptedAnswers": [
+    "BENJAMIN",
     "BENJAMINSESKO"
    ],
    "difficulty": 1,
@@ -1221,6 +1267,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Barcola' olan futbolcunun tam adı?",
    "answer": "Bradley Barcola",
    "acceptedAnswers": [
+    "BRADLEY",
     "BRADLEYBARCOLA"
    ],
    "difficulty": 1,
@@ -1265,6 +1312,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Cristante' olan futbolcunun tam adı?",
    "answer": "Bryan Cristante",
    "acceptedAnswers": [
+    "BRYAN",
     "BRYANCRISTANTE"
    ],
    "difficulty": 2,
@@ -1331,6 +1379,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Iglesias' olan futbolcunun tam adı?",
    "answer": "Borja Iglesias",
    "acceptedAnswers": [
+    "BORJA",
     "BORJAIGLESIAS"
    ],
    "difficulty": 2,
@@ -1353,6 +1402,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Matuidi' olan futbolcunun tam adı?",
    "answer": "Blaise Matuidi",
    "acceptedAnswers": [
+    "BLAISE",
     "BLAISEMATUIDI"
    ],
    "difficulty": 2,
@@ -1375,6 +1425,7 @@
    "prompt": "Ülke: ABD. Mevki: Orta saha. Adının devamı 'Aaronson' olan futbolcunun tam adı?",
    "answer": "Brenden Aaronson",
    "acceptedAnswers": [
+    "BRENDEN",
     "BRENDENAARONSON"
    ],
    "difficulty": 2,
@@ -1419,6 +1470,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Diakité' olan futbolcunun tam adı?",
    "answer": "Bafodé Diakité",
    "acceptedAnswers": [
+    "BAFODE",
     "BAFODEDIAKITE"
    ],
    "difficulty": 2,
@@ -1441,6 +1493,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Brobbey' olan futbolcunun tam adı?",
    "answer": "Brian Brobbey",
    "acceptedAnswers": [
+    "BRIAN",
     "BRIANBROBBEY"
    ],
    "difficulty": 2,
@@ -1507,6 +1560,7 @@
    "prompt": "Ülke: Fas. Mevki: Orta saha. Adının devamı 'El Khannouss' olan futbolcunun tam adı?",
    "answer": "Bilal El Khannouss",
    "acceptedAnswers": [
+    "BILAL",
     "BILALELKHANNOUSS"
    ],
    "difficulty": 2,
@@ -1529,6 +1583,7 @@
    "prompt": "Ülke: Almanya. Mevki: Kaleci. Adının devamı 'Leno' olan futbolcunun tam adı?",
    "answer": "Bernd Leno",
    "acceptedAnswers": [
+    "BERND",
     "BERNDLENO"
    ],
    "difficulty": 2,
@@ -1551,6 +1606,7 @@
    "prompt": "Ülke: Belçika. Mevki: Forvet. Adının devamı 'Raman' olan futbolcunun tam adı?",
    "answer": "Benito Raman",
    "acceptedAnswers": [
+    "BENITO",
     "BENITORAMAN"
    ],
    "difficulty": 3,
@@ -1573,6 +1629,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Stambouli' olan futbolcunun tam adı?",
    "answer": "Benjamin Stambouli",
    "acceptedAnswers": [
+    "BENJAMIN",
     "BENJAMINSTAMBOULI"
    ],
    "difficulty": 3,
@@ -1595,6 +1652,7 @@
    "prompt": "Ülke: Polonya. Mevki: Defans. Adının devamı 'Bereszyński' olan futbolcunun tam adı?",
    "answer": "Bartosz Bereszyński",
    "acceptedAnswers": [
+    "BARTOSZ",
     "BARTOSZBERESZYNSKI"
    ],
    "difficulty": 3,
@@ -1639,6 +1697,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Engels' olan futbolcunun tam adı?",
    "answer": "Björn Engels",
    "acceptedAnswers": [
+    "BJORN",
     "BJORNENGELS"
    ],
    "difficulty": 3,
@@ -1661,6 +1720,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Boomen' olan futbolcunun tam adı?",
    "answer": "Branco van den Boomen",
    "acceptedAnswers": [
+    "BRANCOVANDEN",
     "BRANCOVANDENBOOMEN"
    ],
    "difficulty": 3,
@@ -1683,6 +1743,7 @@
    "prompt": "Ülke: Belçika. Mevki: Orta saha. Adının devamı 'Heynen' olan futbolcunun tam adı?",
    "answer": "Bryan Heynen",
    "acceptedAnswers": [
+    "BRYAN",
     "BRYANHEYNEN"
    ],
    "difficulty": 3,
@@ -1705,6 +1766,7 @@
    "prompt": "Ülke: Kosta Rika. Mevki: Orta saha. Adının devamı 'Ruiz' olan futbolcunun tam adı?",
    "answer": "Bryan Ruiz",
    "acceptedAnswers": [
+    "BRYAN",
     "BRYANRUIZ"
    ],
    "difficulty": 3,
@@ -1727,6 +1789,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Etxebarria' olan futbolcunun tam adı?",
    "answer": "Beñat Etxebarria",
    "acceptedAnswers": [
+    "BENAT",
     "BENATETXEBARRIA"
    ],
    "difficulty": 3,
@@ -1749,6 +1812,7 @@
    "prompt": "Ülke: İsrail. Mevki: Orta saha. Adının devamı 'Natcho' olan futbolcunun tam adı?",
    "answer": "Bibars Natcho",
    "acceptedAnswers": [
+    "BIBARS",
     "BIBARSNATCHO"
    ],
    "difficulty": 3,
@@ -1771,6 +1835,7 @@
    "prompt": "Ülke: Cezayir. Mevki: Forvet. Adının devamı 'Bouanani' olan futbolcunun tam adı?",
    "answer": "Badredine Bouanani",
    "acceptedAnswers": [
+    "BADREDINE",
     "BADREDINEBOUANANI"
    ],
    "difficulty": 3,
@@ -1793,6 +1858,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Zaragoza' olan futbolcunun tam adı?",
    "answer": "Bryan Zaragoza",
    "acceptedAnswers": [
+    "BRYAN",
     "BRYANZARAGOZA"
    ],
    "difficulty": 3,
@@ -1859,6 +1925,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Lenglet' olan futbolcunun tam adı?",
    "answer": "Clément Lenglet",
    "acceptedAnswers": [
+    "CLEMENT",
     "CLEMENTLENGLET"
    ],
    "difficulty": 1,
@@ -1881,6 +1948,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Tolisso' olan futbolcunun tam adı?",
    "answer": "Corentin Tolisso",
    "acceptedAnswers": [
+    "CORENTIN",
     "CORENTINTOLISSO"
    ],
    "difficulty": 1,
@@ -1903,6 +1971,7 @@
    "prompt": "Ülke: ABD. Mevki: Forvet. Adının devamı 'Pulisic' olan futbolcunun tam adı?",
    "answer": "Christian Pulisic",
    "acceptedAnswers": [
+    "CHRISTIAN",
     "CHRISTIANPULISIC"
    ],
    "difficulty": 1,
@@ -1925,6 +1994,7 @@
    "prompt": "Ülke: Avusturya. Mevki: Orta saha. Adının devamı 'Baumgartner' olan futbolcunun tam adı?",
    "answer": "Christoph Baumgartner",
    "acceptedAnswers": [
+    "CHRISTOPH",
     "CHRISTOPHBAUMGARTNER"
    ],
    "difficulty": 1,
@@ -1947,6 +2017,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Nkunku' olan futbolcunun tam adı?",
    "answer": "Christopher Nkunku",
    "acceptedAnswers": [
+    "CHRISTOPHER",
     "CHRISTOPHERNKUNKU"
    ],
    "difficulty": 1,
@@ -2013,6 +2084,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Soler' olan futbolcunun tam adı?",
    "answer": "Carlos Soler",
    "acceptedAnswers": [
+    "CARLOS",
     "CARLOSSOLER"
    ],
    "difficulty": 1,
@@ -2035,6 +2107,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Tevez' olan futbolcunun tam adı?",
    "answer": "Carlos Tevez",
    "acceptedAnswers": [
+    "CARLOS",
     "CARLOSTEVEZ"
    ],
    "difficulty": 1,
@@ -2057,6 +2130,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Gakpo' olan futbolcunun tam adı?",
    "answer": "Cody Gakpo",
    "acceptedAnswers": [
+    "CODY",
     "CODYGAKPO"
    ],
    "difficulty": 1,
@@ -2079,6 +2153,7 @@
    "prompt": "Ülke: Yunanistan. Mevki: Forvet. Adının devamı 'Tzolis' olan futbolcunun tam adı?",
    "answer": "Christos Tzolis",
    "acceptedAnswers": [
+    "CHRISTOS",
     "CHRISTOSTZOLIS"
    ],
    "difficulty": 1,
@@ -2101,6 +2176,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Gallagher' olan futbolcunun tam adı?",
    "answer": "Conor Gallagher",
    "acceptedAnswers": [
+    "CONOR",
     "CONORGALLAGHER"
    ],
    "difficulty": 1,
@@ -2145,6 +2221,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Uzun' olan futbolcunun tam adı?",
    "answer": "Can Uzun",
    "acceptedAnswers": [
+    "CAN",
     "CANUZUN"
    ],
    "difficulty": 1,
@@ -2189,6 +2266,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Führich' olan futbolcunun tam adı?",
    "answer": "Chris Führich",
    "acceptedAnswers": [
+    "CHRIS",
     "CHRISFUHRICH"
    ],
    "difficulty": 2,
@@ -2211,6 +2289,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Aleñá' olan futbolcunun tam adı?",
    "answer": "Carles Aleñá",
    "acceptedAnswers": [
+    "CARLES",
     "CARLESALENA"
    ],
    "difficulty": 2,
@@ -2233,6 +2312,7 @@
    "prompt": "Ülke: İrlanda. Mevki: Kaleci. Adının devamı 'Kelleher' olan futbolcunun tam adı?",
    "answer": "Caoimhín Kelleher",
    "acceptedAnswers": [
+    "CAOIMHIN",
     "CAOIMHINKELLEHER"
    ],
    "difficulty": 2,
@@ -2255,6 +2335,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Hudson-Odoi' olan futbolcunun tam adı?",
    "answer": "Callum Hudson-Odoi",
    "acceptedAnswers": [
+    "CALLUM",
     "CALLUMHUDSONODOI"
    ],
    "difficulty": 2,
@@ -2299,6 +2380,7 @@
    "prompt": "Ülke: Belçika. Mevki: Orta saha. Adının devamı 'De Ketelaere' olan futbolcunun tam adı?",
    "answer": "Charles De Ketelaere",
    "acceptedAnswers": [
+    "CHARLES",
     "CHARLESDEKETELAERE"
    ],
    "difficulty": 2,
@@ -2321,6 +2403,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Marchisio' olan futbolcunun tam adı?",
    "answer": "Claudio Marchisio",
    "acceptedAnswers": [
+    "CLAUDIO",
     "CLAUDIOMARCHISIO"
    ],
    "difficulty": 2,
@@ -2343,6 +2426,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Defans. Adının devamı 'Bassey' olan futbolcunun tam adı?",
    "answer": "Calvin Bassey",
    "acceptedAnswers": [
+    "CALVIN",
     "CALVINBASSEY"
    ],
    "difficulty": 2,
@@ -2365,6 +2449,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Summerville' olan futbolcunun tam adı?",
    "answer": "Crysencio Summerville",
    "acceptedAnswers": [
+    "CRYSENCIO",
     "CRYSENCIOSUMMERVILLE"
    ],
    "difficulty": 2,
@@ -2387,6 +2472,7 @@
    "prompt": "Ülke: Belçika. Mevki: Forvet. Adının devamı 'Benteke' olan futbolcunun tam adı?",
    "answer": "Christian Benteke",
    "acceptedAnswers": [
+    "CHRISTIAN",
     "CHRISTIANBENTEKE"
    ],
    "difficulty": 2,
@@ -2409,6 +2495,7 @@
    "prompt": "Ülke: ABD. Mevki: Defans. Adının devamı 'Richards' olan futbolcunun tam adı?",
    "answer": "Chris Richards",
    "acceptedAnswers": [
+    "CHRIS",
     "CHRISRICHARDS"
    ],
    "difficulty": 2,
@@ -2431,6 +2518,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Augusto' olan futbolcunun tam adı?",
    "answer": "Carlos Augusto",
    "acceptedAnswers": [
+    "CARLOS",
     "CARLOSAUGUSTO"
    ],
    "difficulty": 2,
@@ -2453,6 +2541,7 @@
    "prompt": "Ülke: Kuzey İrlanda. Mevki: Defans. Adının devamı 'Bradley' olan futbolcunun tam adı?",
    "answer": "Conor Bradley",
    "acceptedAnswers": [
+    "CONOR",
     "CONORBRADLEY"
    ],
    "difficulty": 2,
@@ -2475,6 +2564,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Austin' olan futbolcunun tam adı?",
    "answer": "Charlie Austin",
    "acceptedAnswers": [
+    "CHARLIE",
     "CHARLIEAUSTIN"
    ],
    "difficulty": 3,
@@ -2497,6 +2587,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Maggio' olan futbolcunun tam adı?",
    "answer": "Christian Maggio",
    "acceptedAnswers": [
+    "CHRISTIAN",
     "CHRISTIANMAGGIO"
    ],
    "difficulty": 3,
@@ -2519,6 +2610,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Lucarelli' olan futbolcunun tam adı?",
    "answer": "Cristiano Lucarelli",
    "acceptedAnswers": [
+    "CRISTIANO",
     "CRISTIANOLUCARELLI"
    ],
    "difficulty": 3,
@@ -2541,6 +2633,7 @@
    "prompt": "Ülke: ABD. Mevki: Defans. Adının devamı 'Carter-Vickers' olan futbolcunun tam adı?",
    "answer": "Cameron Carter-Vickers",
    "acceptedAnswers": [
+    "CAMERON",
     "CAMERONCARTERVICKERS"
    ],
    "difficulty": 3,
@@ -2563,6 +2656,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Defans. Adının devamı 'Zapata' olan futbolcunun tam adı?",
    "answer": "Cristian Zapata",
    "acceptedAnswers": [
+    "CRISTIAN",
     "CRISTIANZAPATA"
    ],
    "difficulty": 3,
@@ -2607,6 +2701,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Defans. Adının devamı 'Zúñiga' olan futbolcunun tam adı?",
    "answer": "Camilo Zúñiga",
    "acceptedAnswers": [
+    "CAMILO",
     "CAMILOZUNIGA"
    ],
    "difficulty": 3,
@@ -2629,6 +2724,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Träsch' olan futbolcunun tam adı?",
    "answer": "Christian Träsch",
    "acceptedAnswers": [
+    "CHRISTIAN",
     "CHRISTIANTRASCH"
    ],
    "difficulty": 3,
@@ -2673,6 +2769,7 @@
    "prompt": "Ülke: Galler. Mevki: Defans. Adının devamı 'Mepham' olan futbolcunun tam adı?",
    "answer": "Chris Mepham",
    "acceptedAnswers": [
+    "CHRIS",
     "CHRISMEPHAM"
    ],
    "difficulty": 3,
@@ -2695,6 +2792,7 @@
    "prompt": "Ülke: Peru. Mevki: Forvet. Adının devamı 'Pizarro' olan futbolcunun tam adı?",
    "answer": "Claudio Pizarro",
    "acceptedAnswers": [
+    "CLAUDIO",
     "CLAUDIOPIZARRO"
    ],
    "difficulty": 3,
@@ -2717,6 +2815,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Defans. Adının devamı 'Ansaldi' olan futbolcunun tam adı?",
    "answer": "Cristian Ansaldi",
    "acceptedAnswers": [
+    "CRISTIAN",
     "CRISTIANANSALDI"
    ],
    "difficulty": 3,
@@ -2739,6 +2838,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Ledesma' olan futbolcunun tam adı?",
    "answer": "Cristian Ledesma",
    "acceptedAnswers": [
+    "CRISTIAN",
     "CRISTIANLEDESMA"
    ],
    "difficulty": 3,
@@ -2761,6 +2861,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Kramer' olan futbolcunun tam adı?",
    "answer": "Christoph Kramer",
    "acceptedAnswers": [
+    "CHRISTOPH",
     "CHRISTOPHKRAMER"
    ],
    "difficulty": 3,
@@ -2937,6 +3038,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Tekin' olan futbolcunun tam adı?",
    "answer": "Çağatay Tekin",
    "acceptedAnswers": [
+    "CAGATAY",
     "CAGATAYTEKIN"
    ],
    "difficulty": 2,
@@ -2981,6 +3083,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Güner' olan futbolcunun tam adı?",
    "answer": "Çetin Güner",
    "acceptedAnswers": [
+    "CETIN",
     "CETINGUNER"
    ],
    "difficulty": 2,
@@ -3025,6 +3128,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Giritlioğlu' olan futbolcunun tam adı?",
    "answer": "Çağrı Giritlioğlu",
    "acceptedAnswers": [
+    "CAGRI",
     "CAGRIGIRITLIOGLU"
    ],
    "difficulty": 3,
@@ -3091,6 +3195,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Carvajal' olan futbolcunun tam adı?",
    "answer": "Daniel Carvajal",
    "acceptedAnswers": [
+    "DANIEL",
     "DANIELCARVAJAL"
    ],
    "difficulty": 1,
@@ -3113,6 +3218,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Alli' olan futbolcunun tam adı?",
    "answer": "Dele Alli",
    "acceptedAnswers": [
+    "DELE",
     "DELEALLI"
    ],
    "difficulty": 1,
@@ -3135,6 +3241,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Olmo' olan futbolcunun tam adı?",
    "answer": "Dani Olmo",
    "acceptedAnswers": [
+    "DANI",
     "DANIOLMO"
    ],
    "difficulty": 1,
@@ -3179,6 +3286,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Forvet. Adının devamı 'Jota' olan futbolcunun tam adı?",
    "answer": "Diogo Jota",
    "acceptedAnswers": [
+    "DIOGO",
     "DIOGOJOTA"
    ],
    "difficulty": 1,
@@ -3201,6 +3309,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Defans. Adının devamı 'Sánchez' olan futbolcunun tam adı?",
    "answer": "Davinson Sánchez",
    "acceptedAnswers": [
+    "DAVINSON",
     "DAVINSONSANCHEZ"
    ],
    "difficulty": 1,
@@ -3223,6 +3332,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Forvet. Adının devamı 'Vlahović' olan futbolcunun tam adı?",
    "answer": "Dušan Vlahović",
    "acceptedAnswers": [
+    "DUSAN",
     "DUSANVLAHOVIC"
    ],
    "difficulty": 1,
@@ -3245,6 +3355,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Rice' olan futbolcunun tam adı?",
    "answer": "Declan Rice",
    "acceptedAnswers": [
+    "DECLAN",
     "DECLANRICE"
    ],
    "difficulty": 1,
@@ -3267,6 +3378,7 @@
    "prompt": "Ülke: Macaristan. Mevki: Orta saha. Adının devamı 'Szoboszlai' olan futbolcunun tam adı?",
    "answer": "Dominik Szoboszlai",
    "acceptedAnswers": [
+    "DOMINIK",
     "DOMINIKSZOBOSZLAI"
    ],
    "difficulty": 1,
@@ -3289,6 +3401,7 @@
    "prompt": "Ülke: Uruguay. Mevki: Forvet. Adının devamı 'Núñez' olan futbolcunun tam adı?",
    "answer": "Darwin Núñez",
    "acceptedAnswers": [
+    "DARWIN",
     "DARWINNUNEZ"
    ],
    "difficulty": 1,
@@ -3333,6 +3446,7 @@
    "prompt": "Ülke: İspanya. Mevki: Kaleci. Adının devamı 'de Gea' olan futbolcunun tam adı?",
    "answer": "David de Gea",
    "acceptedAnswers": [
+    "DAVID",
     "DAVIDDEGEA"
    ],
    "difficulty": 1,
@@ -3355,6 +3469,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Huijsen' olan futbolcunun tam adı?",
    "answer": "Dean Huijsen",
    "acceptedAnswers": [
+    "DEAN",
     "DEANHUIJSEN"
    ],
    "difficulty": 1,
@@ -3377,6 +3492,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Doué' olan futbolcunun tam adı?",
    "answer": "Désiré Doué",
    "acceptedAnswers": [
+    "DESIRE",
     "DESIREDOUE"
    ],
    "difficulty": 1,
@@ -3399,6 +3515,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Berardi' olan futbolcunun tam adı?",
    "answer": "Domenico Berardi",
    "acceptedAnswers": [
+    "DOMENICO",
     "DOMENICOBERARDI"
    ],
    "difficulty": 2,
@@ -3443,6 +3560,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'Dumfries' olan futbolcunun tam adı?",
    "answer": "Denzel Dumfries",
    "acceptedAnswers": [
+    "DENZEL",
     "DENZELDUMFRIES"
    ],
    "difficulty": 2,
@@ -3465,6 +3583,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Zagadou' olan futbolcunun tam adı?",
    "answer": "Dan-Axel Zagadou",
    "acceptedAnswers": [
+    "DANAXEL",
     "DANAXELZAGADOU"
    ],
    "difficulty": 2,
@@ -3487,6 +3606,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Payet' olan futbolcunun tam adı?",
    "answer": "Dimitri Payet",
    "acceptedAnswers": [
+    "DIMITRI",
     "DIMITRIPAYET"
    ],
    "difficulty": 2,
@@ -3509,6 +3629,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Frattesi' olan futbolcunun tam adı?",
    "answer": "Davide Frattesi",
    "acceptedAnswers": [
+    "DAVIDE",
     "DAVIDEFRATTESI"
    ],
    "difficulty": 2,
@@ -3531,6 +3652,7 @@
    "prompt": "Ülke: Slovakya. Mevki: Defans. Adının devamı 'Hancko' olan futbolcunun tam adı?",
    "answer": "Dávid Hancko",
    "acceptedAnswers": [
+    "DAVID",
     "DAVIDHANCKO"
    ],
    "difficulty": 2,
@@ -3553,6 +3675,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Trezeguet' olan futbolcunun tam adı?",
    "answer": "David Trezeguet",
    "acceptedAnswers": [
+    "DAVID",
     "DAVIDTREZEGUET"
    ],
    "difficulty": 2,
@@ -3575,6 +3698,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Spence' olan futbolcunun tam adı?",
    "answer": "Djed Spence",
    "acceptedAnswers": [
+    "DJED",
     "DJEDSPENCE"
    ],
    "difficulty": 2,
@@ -3619,6 +3743,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'De Rossi' olan futbolcunun tam adı?",
    "answer": "Daniele De Rossi",
    "acceptedAnswers": [
+    "DANIELE",
     "DANIELEDEROSSI"
    ],
    "difficulty": 2,
@@ -3641,6 +3766,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Parejo' olan futbolcunun tam adı?",
    "answer": "Dani Parejo",
    "acceptedAnswers": [
+    "DANI",
     "DANIPAREJO"
    ],
    "difficulty": 2,
@@ -3663,6 +3789,7 @@
    "prompt": "Ülke: Bulgaristan. Mevki: Forvet. Adının devamı 'Berbatov' olan futbolcunun tam adı?",
    "answer": "Dimitar Berbatov",
    "acceptedAnswers": [
+    "DIMITAR",
     "DIMITARBERBATOV"
    ],
    "difficulty": 2,
@@ -3685,6 +3812,7 @@
    "prompt": "Ülke: Burkina Faso. Mevki: Forvet. Adının devamı 'Ouattara' olan futbolcunun tam adı?",
    "answer": "Dango Ouattara",
    "acceptedAnswers": [
+    "DANGO",
     "DANGOOUATTARA"
    ],
    "difficulty": 2,
@@ -3707,6 +3835,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Burn' olan futbolcunun tam adı?",
    "answer": "Dan Burn",
    "acceptedAnswers": [
+    "DAN",
     "DANBURN"
    ],
    "difficulty": 3,
@@ -3751,6 +3880,7 @@
    "prompt": "Ülke: Gabon. Mevki: Forvet. Adının devamı 'Bouanga' olan futbolcunun tam adı?",
    "answer": "Denis Bouanga",
    "acceptedAnswers": [
+    "DENIS",
     "DENISBOUANGA"
    ],
    "difficulty": 3,
@@ -3773,6 +3903,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Geiger' olan futbolcunun tam adı?",
    "answer": "Dennis Geiger",
    "acceptedAnswers": [
+    "DENNIS",
     "DENNISGEIGER"
    ],
    "difficulty": 3,
@@ -3795,6 +3926,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Defans. Adının devamı 'Duarte' olan futbolcunun tam adı?",
    "answer": "Domingos Duarte",
    "acceptedAnswers": [
+    "DOMINGOS",
     "DOMINGOSDUARTE"
    ],
    "difficulty": 3,
@@ -3817,6 +3949,7 @@
    "prompt": "Ülke: Rusya. Mevki: Orta saha. Adının devamı 'Barinov' olan futbolcunun tam adı?",
    "answer": "Dmitriy Barinov",
    "acceptedAnswers": [
+    "DMITRIY",
     "DMITRIYBARINOV"
    ],
    "difficulty": 3,
@@ -3839,6 +3972,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Capel' olan futbolcunun tam adı?",
    "answer": "Diego Capel",
    "acceptedAnswers": [
+    "DIEGO",
     "DIEGOCAPEL"
    ],
    "difficulty": 3,
@@ -3883,6 +4017,7 @@
    "prompt": "Ülke: Meksika. Mevki: Forvet. Adının devamı 'Lainez' olan futbolcunun tam adı?",
    "answer": "Diego Lainez",
    "acceptedAnswers": [
+    "DIEGO",
     "DIEGOLAINEZ"
    ],
    "difficulty": 3,
@@ -3905,6 +4040,7 @@
    "prompt": "Ülke: Hırvatistan. Mevki: Defans. Adının devamı 'Vida' olan futbolcunun tam adı?",
    "answer": "Domagoj Vida",
    "acceptedAnswers": [
+    "DOMAGOJ",
     "DOMAGOJVIDA"
    ],
    "difficulty": 3,
@@ -3927,6 +4063,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Orta saha. Adının devamı 'Bragança' olan futbolcunun tam adı?",
    "answer": "Daniel Bragança",
    "acceptedAnswers": [
+    "DANIEL",
     "DANIELBRAGANCA"
    ],
    "difficulty": 3,
@@ -3949,6 +4086,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Ginczek' olan futbolcunun tam adı?",
    "answer": "Daniel Ginczek",
    "acceptedAnswers": [
+    "DANIEL",
     "DANIELGINCZEK"
    ],
    "difficulty": 3,
@@ -3971,6 +4109,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Güiza' olan futbolcunun tam adı?",
    "answer": "Dani Güiza",
    "acceptedAnswers": [
+    "DANI",
     "DANIGUIZA"
    ],
    "difficulty": 3,
@@ -4015,6 +4154,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Dier' olan futbolcunun tam adı?",
    "answer": "Eric Dier",
    "acceptedAnswers": [
+    "ERIC",
     "ERICDIER"
    ],
    "difficulty": 1,
@@ -4037,6 +4177,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Rowe' olan futbolcunun tam adı?",
    "answer": "Emile Smith Rowe",
    "acceptedAnswers": [
+    "EMILESMITH",
     "EMILESMITHROWE"
    ],
    "difficulty": 1,
@@ -4059,6 +4200,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Militão' olan futbolcunun tam adı?",
    "answer": "Éder Militão",
    "acceptedAnswers": [
+    "EDER",
     "EDERMILITAO"
    ],
    "difficulty": 1,
@@ -4081,6 +4223,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Orta saha. Adının devamı 'Palacios' olan futbolcunun tam adı?",
    "answer": "Exequiel Palacios",
    "acceptedAnswers": [
+    "EXEQUIEL",
     "EXEQUIELPALACIOS"
    ],
    "difficulty": 1,
@@ -4103,6 +4246,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Konsa' olan futbolcunun tam adı?",
    "answer": "Ezri Konsa",
    "acceptedAnswers": [
+    "EZRI",
     "EZRIKONSA"
    ],
    "difficulty": 1,
@@ -4125,6 +4269,7 @@
    "prompt": "Ülke: Norveç. Mevki: Forvet. Adının devamı 'Haaland' olan futbolcunun tam adı?",
    "answer": "Erling Haaland",
    "acceptedAnswers": [
+    "ERLING",
     "ERLINGHAALAND"
    ],
    "difficulty": 1,
@@ -4169,6 +4314,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Eze' olan futbolcunun tam adı?",
    "answer": "Eberechi Eze",
    "acceptedAnswers": [
+    "EBERECHI",
     "EBERECHIEZE"
    ],
    "difficulty": 1,
@@ -4191,6 +4337,7 @@
    "prompt": "Ülke: Belçika. Mevki: Forvet. Adının devamı 'Hazard' olan futbolcunun tam adı?",
    "answer": "Eden Hazard",
    "acceptedAnswers": [
+    "EDEN",
     "EDENHAZARD"
    ],
    "difficulty": 1,
@@ -4213,6 +4360,7 @@
    "prompt": "Ülke: Burkina Faso. Mevki: Defans. Adının devamı 'Tapsoba' olan futbolcunun tam adı?",
    "answer": "Edmond Tapsoba",
    "acceptedAnswers": [
+    "EDMOND",
     "EDMONDTAPSOBA"
    ],
    "difficulty": 1,
@@ -4235,6 +4383,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Millot' olan futbolcunun tam adı?",
    "answer": "Enzo Millot",
    "acceptedAnswers": [
+    "ENZO",
     "ENZOMILLOT"
    ],
    "difficulty": 1,
@@ -4279,6 +4428,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Camavinga' olan futbolcunun tam adı?",
    "answer": "Eduardo Camavinga",
    "acceptedAnswers": [
+    "EDUARDO",
     "EDUARDOCAMAVINGA"
    ],
    "difficulty": 1,
@@ -4301,6 +4451,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Nwaneri' olan futbolcunun tam adı?",
    "answer": "Ethan Nwaneri",
    "acceptedAnswers": [
+    "ETHAN",
     "ETHANNWANERI"
    ],
    "difficulty": 1,
@@ -4323,6 +4474,7 @@
    "prompt": "Ülke: İsveç. Mevki: Forvet. Adının devamı 'Forsberg' olan futbolcunun tam adı?",
    "answer": "Emil Forsberg",
    "acceptedAnswers": [
+    "EMIL",
     "EMILFORSBERG"
    ],
    "difficulty": 2,
@@ -4345,6 +4497,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Lamela' olan futbolcunun tam adı?",
    "answer": "Erik Lamela",
    "acceptedAnswers": [
+    "ERIK",
     "ERIKLAMELA"
    ],
    "difficulty": 2,
@@ -4367,6 +4520,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Defans. Adının devamı 'Bailly' olan futbolcunun tam adı?",
    "answer": "Eric Bailly",
    "acceptedAnswers": [
+    "ERIC",
     "ERICBAILLY"
    ],
    "difficulty": 2,
@@ -4389,6 +4543,7 @@
    "prompt": "Ülke: Bosna Hersek. Mevki: Forvet. Adının devamı 'Demirovic' olan futbolcunun tam adı?",
    "answer": "Ermedin Demirovic",
    "acceptedAnswers": [
+    "ERMEDIN",
     "ERMEDINDEMIROVIC"
    ],
    "difficulty": 2,
@@ -4411,6 +4566,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Nketiah' olan futbolcunun tam adı?",
    "answer": "Eddie Nketiah",
    "acceptedAnswers": [
+    "EDDIE",
     "EDDIENKETIAH"
    ],
    "difficulty": 2,
@@ -4433,6 +4589,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Defans. Adının devamı 'Ndicka' olan futbolcunun tam adı?",
    "answer": "Evan Ndicka",
    "acceptedAnswers": [
+    "EVAN",
     "EVANNDICKA"
    ],
    "difficulty": 2,
@@ -4455,6 +4612,7 @@
    "prompt": "Ülke: Senegal. Mevki: Kaleci. Adının devamı 'Mendy' olan futbolcunun tam adı?",
    "answer": "Edouard Mendy",
    "acceptedAnswers": [
+    "EDOUARD",
     "EDOUARDMENDY"
    ],
    "difficulty": 2,
@@ -4477,6 +4635,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Royal' olan futbolcunun tam adı?",
    "answer": "Emerson Royal",
    "acceptedAnswers": [
+    "EMERSON",
     "EMERSONROYAL"
    ],
    "difficulty": 2,
@@ -4499,6 +4658,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Forvet. Adının devamı 'Guessand' olan futbolcunun tam adı?",
    "answer": "Evann Guessand",
    "acceptedAnswers": [
+    "EVANN",
     "EVANNGUESSAND"
    ],
    "difficulty": 2,
@@ -4521,6 +4681,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Lavezzi' olan futbolcunun tam adı?",
    "answer": "Ezequiel Lavezzi",
    "acceptedAnswers": [
+    "EZEQUIEL",
     "EZEQUIELLAVEZZI"
    ],
    "difficulty": 2,
@@ -4543,6 +4704,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Emegha' olan futbolcunun tam adı?",
    "answer": "Emmanuel Emegha",
    "acceptedAnswers": [
+    "EMMANUEL",
     "EMMANUELEMEGHA"
    ],
    "difficulty": 2,
@@ -4565,6 +4727,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Orta saha. Adının devamı 'Cambiasso' olan futbolcunun tam adı?",
    "answer": "Esteban Cambiasso",
    "acceptedAnswers": [
+    "ESTEBAN",
     "ESTEBANCAMBIASSO"
    ],
    "difficulty": 2,
@@ -4587,6 +4750,7 @@
    "prompt": "Ülke: Fas. Mevki: Forvet. Adının devamı 'Ben Seghir' olan futbolcunun tam adı?",
    "answer": "Eliesse Ben Seghir",
    "acceptedAnswers": [
+    "ELIESSE",
     "ELIESSEBENSEGHIR"
    ],
    "difficulty": 2,
@@ -4609,6 +4773,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Mangala' olan futbolcunun tam adı?",
    "answer": "Eliaquim Mangala",
    "acceptedAnswers": [
+    "ELIAQUIM",
     "ELIAQUIMMANGALA"
    ],
    "difficulty": 2,
@@ -4631,6 +4796,7 @@
    "prompt": "Ülke: Bosna Hersek. Mevki: Forvet. Adının devamı 'Visca' olan futbolcunun tam adı?",
    "answer": "Edin Visca",
    "acceptedAnswers": [
+    "EDIN",
     "EDINVISCA"
    ],
    "difficulty": 3,
@@ -4697,6 +4863,7 @@
    "prompt": "Ülke: İtalya. Mevki: Kaleci. Adının devamı 'Viviano' olan futbolcunun tam adı?",
    "answer": "Emiliano Viviano",
    "acceptedAnswers": [
+    "EMILIANO",
     "EMILIANOVIVIANO"
    ],
    "difficulty": 3,
@@ -4741,6 +4908,7 @@
    "prompt": "Ülke: Tunus. Mevki: Orta saha. Adının devamı 'Skhiri' olan futbolcunun tam adı?",
    "answer": "Ellyes Skhiri",
    "acceptedAnswers": [
+    "ELLYES",
     "ELLYESSKHIRI"
    ],
    "difficulty": 3,
@@ -4763,6 +4931,7 @@
    "prompt": "Ülke: Özbekistan. Mevki: Forvet. Adının devamı 'Shomurodov' olan futbolcunun tam adı?",
    "answer": "Eldor Shomurodov",
    "acceptedAnswers": [
+    "ELDOR",
     "ELDORSHOMURODOV"
    ],
    "difficulty": 3,
@@ -4807,6 +4976,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Salcedo' olan futbolcunun tam adı?",
    "answer": "Eddie Salcedo",
    "acceptedAnswers": [
+    "EDDIE",
     "EDDIESALCEDO"
    ],
    "difficulty": 3,
@@ -4829,6 +4999,7 @@
    "prompt": "Ülke: İsveç. Mevki: Defans. Adının devamı 'Holm' olan futbolcunun tam adı?",
    "answer": "Emil Holm",
    "acceptedAnswers": [
+    "EMIL",
     "EMILHOLM"
    ],
    "difficulty": 3,
@@ -4873,6 +5044,7 @@
    "prompt": "Ülke: Arnavutluk. Mevki: Orta saha. Adının devamı 'Muci' olan futbolcunun tam adı?",
    "answer": "Ernest Muci",
    "acceptedAnswers": [
+    "ERNEST",
     "ERNESTMUCI"
    ],
    "difficulty": 3,
@@ -4895,6 +5067,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Capoue' olan futbolcunun tam adı?",
    "answer": "Étienne Capoue",
    "acceptedAnswers": [
+    "ETIENNE",
     "ETIENNECAPOUE"
    ],
    "difficulty": 3,
@@ -4917,6 +5090,7 @@
    "prompt": "Ülke: Şili. Mevki: Forvet. Adının devamı 'Vargas' olan futbolcunun tam adı?",
    "answer": "Eduardo Vargas",
    "acceptedAnswers": [
+    "EDUARDO",
     "EDUARDOVARGAS"
    ],
    "difficulty": 3,
@@ -4939,6 +5113,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Anderson' olan futbolcunun tam adı?",
    "answer": "Felipe Anderson",
    "acceptedAnswers": [
+    "FELIPE",
     "FELIPEANDERSON"
    ],
    "difficulty": 1,
@@ -4961,6 +5136,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Thauvin' olan futbolcunun tam adı?",
    "answer": "Florian Thauvin",
    "acceptedAnswers": [
+    "FLORIAN",
     "FLORIANTHAUVIN"
    ],
    "difficulty": 1,
@@ -4983,6 +5159,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Bernardeschi' olan futbolcunun tam adı?",
    "answer": "Federico Bernardeschi",
    "acceptedAnswers": [
+    "FEDERICO",
     "FEDERICOBERNARDESCHI"
    ],
    "difficulty": 1,
@@ -5005,6 +5182,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Orta saha. Adının devamı 'Kessié' olan futbolcunun tam adı?",
    "answer": "Franck Kessié",
    "acceptedAnswers": [
+    "FRANCK",
     "FRANCKKESSIE"
    ],
    "difficulty": 1,
@@ -5027,6 +5205,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Tomori' olan futbolcunun tam adı?",
    "answer": "Fikayo Tomori",
    "acceptedAnswers": [
+    "FIKAYO",
     "FIKAYOTOMORI"
    ],
    "difficulty": 1,
@@ -5049,6 +5228,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Lampard' olan futbolcunun tam adı?",
    "answer": "Frank Lampard",
    "acceptedAnswers": [
+    "FRANK",
     "FRANKLAMPARD"
    ],
    "difficulty": 1,
@@ -5071,6 +5251,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Chiesa' olan futbolcunun tam adı?",
    "answer": "Federico Chiesa",
    "acceptedAnswers": [
+    "FEDERICO",
     "FEDERICOCHIESA"
    ],
    "difficulty": 1,
@@ -5093,6 +5274,7 @@
    "prompt": "Ülke: Kamerun. Mevki: Orta saha. Adının devamı 'Anguissa' olan futbolcunun tam adı?",
    "answer": "Frank Anguissa",
    "acceptedAnswers": [
+    "FRANK",
     "FRANKANGUISSA"
    ],
    "difficulty": 1,
@@ -5115,6 +5297,7 @@
    "prompt": "Ülke: Uruguay. Mevki: Orta saha. Adının devamı 'Valverde' olan futbolcunun tam adı?",
    "answer": "Federico Valverde",
    "acceptedAnswers": [
+    "FEDERICO",
     "FEDERICOVALVERDE"
    ],
    "difficulty": 1,
@@ -5137,6 +5320,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Nmecha' olan futbolcunun tam adı?",
    "answer": "Felix Nmecha",
    "acceptedAnswers": [
+    "FELIX",
     "FELIXNMECHA"
    ],
    "difficulty": 1,
@@ -5203,6 +5387,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Wirtz' olan futbolcunun tam adı?",
    "answer": "Florian Wirtz",
    "acceptedAnswers": [
+    "FLORIAN",
     "FLORIANWIRTZ"
    ],
    "difficulty": 1,
@@ -5269,6 +5454,7 @@
    "prompt": "Ülke: Cezayir. Mevki: Defans. Adının devamı 'Ghoulam' olan futbolcunun tam adı?",
    "answer": "Faouzi Ghoulam",
    "acceptedAnswers": [
+    "FAOUZI",
     "FAOUZIGHOULAM"
    ],
    "difficulty": 2,
@@ -5335,6 +5521,7 @@
    "prompt": "Ülke: Avusturya. Mevki: Orta saha. Adının devamı 'Grillitsch' olan futbolcunun tam adı?",
    "answer": "Florian Grillitsch",
    "acceptedAnswers": [
+    "FLORIAN",
     "FLORIANGRILLITSCH"
    ],
    "difficulty": 2,
@@ -5357,6 +5544,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Neuhaus' olan futbolcunun tam adı?",
    "answer": "Florian Neuhaus",
    "acceptedAnswers": [
+    "FLORIAN",
     "FLORIANNEUHAUS"
    ],
    "difficulty": 2,
@@ -5423,6 +5611,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Defans. Adının devamı 'Medina' olan futbolcunun tam adı?",
    "answer": "Facundo Medina",
    "acceptedAnswers": [
+    "FACUNDO",
     "FACUNDOMEDINA"
    ],
    "difficulty": 2,
@@ -5445,6 +5634,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Forvet. Adının devamı 'Conceição' olan futbolcunun tam adı?",
    "answer": "Francisco Conceição",
    "acceptedAnswers": [
+    "FRANCISCO",
     "FRANCISCOCONCEICAO"
    ],
    "difficulty": 2,
@@ -5467,6 +5657,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Gatti' olan futbolcunun tam adı?",
    "answer": "Federico Gatti",
    "acceptedAnswers": [
+    "FEDERICO",
     "FEDERICOGATTI"
    ],
    "difficulty": 2,
@@ -5489,6 +5680,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Orta saha. Adının devamı 'Vieira' olan futbolcunun tam adı?",
    "answer": "Fábio Vieira",
    "acceptedAnswers": [
+    "FABIO",
     "FABIOVIEIRA"
    ],
    "difficulty": 2,
@@ -5577,6 +5769,7 @@
    "prompt": "Ülke: İtalya. Mevki: Kaleci. Adının devamı 'Marchetti' olan futbolcunun tam adı?",
    "answer": "Federico Marchetti",
    "acceptedAnswers": [
+    "FEDERICO",
     "FEDERICOMARCHETTI"
    ],
    "difficulty": 3,
@@ -5599,6 +5792,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Honorat' olan futbolcunun tam adı?",
    "answer": "Franck Honorat",
    "acceptedAnswers": [
+    "FRANCK",
     "FRANCKHONORAT"
    ],
    "difficulty": 3,
@@ -5621,6 +5815,7 @@
    "prompt": "Ülke: Paraguay. Mevki: Defans. Adının devamı 'Balbuena' olan futbolcunun tam adı?",
    "answer": "Fabián Balbuena",
    "acceptedAnswers": [
+    "FABIAN",
     "FABIANBALBUENA"
    ],
    "difficulty": 3,
@@ -5643,6 +5838,7 @@
    "prompt": "Ülke: Senegal. Mevki: Defans. Adının devamı 'Ballo-Touré' olan futbolcunun tam adı?",
    "answer": "Fodé Ballo-Touré",
    "acceptedAnswers": [
+    "FODE",
     "FODEBALLOTOURE"
    ],
    "difficulty": 3,
@@ -5665,6 +5861,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Maouassa' olan futbolcunun tam adı?",
    "answer": "Faitout Maouassa",
    "acceptedAnswers": [
+    "FAITOUT",
     "FAITOUTMAOUASSA"
    ],
    "difficulty": 3,
@@ -5687,6 +5884,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Cavenaghi' olan futbolcunun tam adı?",
    "answer": "Fernando Cavenaghi",
    "acceptedAnswers": [
+    "FERNANDO",
     "FERNANDOCAVENAGHI"
    ],
    "difficulty": 3,
@@ -5709,6 +5907,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Defans. Adının devamı 'Fazio' olan futbolcunun tam adı?",
    "answer": "Federico Fazio",
    "acceptedAnswers": [
+    "FEDERICO",
     "FEDERICOFAZIO"
    ],
    "difficulty": 3,
@@ -5731,6 +5930,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Jutglà' olan futbolcunun tam adı?",
    "answer": "Ferran Jutglà",
    "acceptedAnswers": [
+    "FERRAN",
     "FERRANJUTGLA"
    ],
    "difficulty": 3,
@@ -5753,6 +5953,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Grosso' olan futbolcunun tam adı?",
    "answer": "Fabio Grosso",
    "acceptedAnswers": [
+    "FABIO",
     "FABIOGROSSO"
    ],
    "difficulty": 3,
@@ -5775,6 +5976,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Defans. Adının devamı 'Coloccini' olan futbolcunun tam adı?",
    "answer": "Fabricio Coloccini",
    "acceptedAnswers": [
+    "FABRICIO",
     "FABRICIOCOLOCCINI"
    ],
    "difficulty": 3,
@@ -5797,6 +5999,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Forvet. Adının devamı 'Montero' olan futbolcunun tam adı?",
    "answer": "Fredy Montero",
    "acceptedAnswers": [
+    "FREDY",
     "FREDYMONTERO"
    ],
    "difficulty": 3,
@@ -5841,6 +6044,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Borini' olan futbolcunun tam adı?",
    "answer": "Fabio Borini",
    "acceptedAnswers": [
+    "FABIO",
     "FABIOBORINI"
    ],
    "difficulty": 3,
@@ -5863,6 +6067,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Piqué' olan futbolcunun tam adı?",
    "answer": "Gerard Piqué",
    "acceptedAnswers": [
+    "GERARD",
     "GERARDPIQUE"
    ],
    "difficulty": 1,
@@ -5907,6 +6112,7 @@
    "prompt": "Ülke: İtalya. Mevki: Kaleci. Adının devamı 'Donnarumma' olan futbolcunun tam adı?",
    "answer": "Gianluigi Donnarumma",
    "acceptedAnswers": [
+    "GIANLUIGI",
     "GIANLUIGIDONNARUMMA"
    ],
    "difficulty": 1,
@@ -5929,6 +6135,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Orta saha. Adının devamı 'Celso' olan futbolcunun tam adı?",
    "answer": "Giovani Lo Celso",
    "acceptedAnswers": [
+    "GIOVANILO",
     "GIOVANILOCELSO"
    ],
    "difficulty": 1,
@@ -5951,6 +6158,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Jesus' olan futbolcunun tam adı?",
    "answer": "Gabriel Jesus",
    "acceptedAnswers": [
+    "GABRIEL",
     "GABRIELJESUS"
    ],
    "difficulty": 1,
@@ -5973,6 +6181,7 @@
    "prompt": "Ülke: Galler. Mevki: Forvet. Adının devamı 'Bale' olan futbolcunun tam adı?",
    "answer": "Gareth Bale",
    "acceptedAnswers": [
+    "GARETH",
     "GARETHBALE"
    ],
    "difficulty": 1,
@@ -6061,6 +6270,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Wijnaldum' olan futbolcunun tam adı?",
    "answer": "Georginio Wijnaldum",
    "acceptedAnswers": [
+    "GEORGINIO",
     "GEORGINIOWIJNALDUM"
    ],
    "difficulty": 1,
@@ -6083,6 +6293,7 @@
    "prompt": "Ülke: Gürcistan. Mevki: Kaleci. Adının devamı 'Mamardashvili' olan futbolcunun tam adı?",
    "answer": "Giorgi Mamardashvili",
    "acceptedAnswers": [
+    "GIORGI",
     "GIORGIMAMARDASHVILI"
    ],
    "difficulty": 1,
@@ -6105,6 +6316,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Forvet. Adının devamı 'Ramos' olan futbolcunun tam adı?",
    "answer": "Gonçalo Ramos",
    "acceptedAnswers": [
+    "GONCALO",
     "GONCALORAMOS"
    ],
    "difficulty": 1,
@@ -6127,6 +6339,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Martinelli' olan futbolcunun tam adı?",
    "answer": "Gabriel Martinelli",
    "acceptedAnswers": [
+    "GABRIEL",
     "GABRIELMARTINELLI"
    ],
    "difficulty": 1,
@@ -6171,6 +6384,7 @@
    "prompt": "Ülke: Orta Afrika Cumhuriyeti. Mevki: Orta saha. Adının devamı 'Kondogbia' olan futbolcunun tam adı?",
    "answer": "Geoffrey Kondogbia",
    "acceptedAnswers": [
+    "GEOFFREY",
     "GEOFFREYKONDOGBIA"
    ],
    "difficulty": 2,
@@ -6193,6 +6407,7 @@
    "prompt": "Ülke: İtalya. Mevki: Kaleci. Adının devamı 'Vicario' olan futbolcunun tam adı?",
    "answer": "Guglielmo Vicario",
    "acceptedAnswers": [
+    "GUGLIELMO",
     "GUGLIELMOVICARIO"
    ],
    "difficulty": 2,
@@ -6215,6 +6430,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Chiellini' olan futbolcunun tam adı?",
    "answer": "Giorgio Chiellini",
    "acceptedAnswers": [
+    "GIORGIO",
     "GIORGIOCHIELLINI"
    ],
    "difficulty": 2,
@@ -6259,6 +6475,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Scamacca' olan futbolcunun tam adı?",
    "answer": "Gianluca Scamacca",
    "acceptedAnswers": [
+    "GIANLUCA",
     "GIANLUCASCAMACCA"
    ],
    "difficulty": 2,
@@ -6303,6 +6520,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Raspadori' olan futbolcunun tam adı?",
    "answer": "Giacomo Raspadori",
    "acceptedAnswers": [
+    "GIACOMO",
     "GIACOMORASPADORI"
    ],
    "difficulty": 2,
@@ -6325,6 +6543,7 @@
    "prompt": "Ülke: Polonya. Mevki: Orta saha. Adının devamı 'Krychowiak' olan futbolcunun tam adı?",
    "answer": "Grzegorz Krychowiak",
    "acceptedAnswers": [
+    "GRZEGORZ",
     "GRZEGORZKRYCHOWIAK"
    ],
    "difficulty": 2,
@@ -6347,6 +6566,7 @@
    "prompt": "Ülke: İtalya. Mevki: Kaleci. Adının devamı 'Buffon' olan futbolcunun tam adı?",
    "answer": "Gianluigi Buffon",
    "acceptedAnswers": [
+    "GIANLUIGI",
     "GIANLUIGIBUFFON"
    ],
    "difficulty": 2,
@@ -6369,6 +6589,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Rutter' olan futbolcunun tam adı?",
    "answer": "Georginio Rutter",
    "acceptedAnswers": [
+    "GEORGINIO",
     "GEORGINIORUTTER"
    ],
    "difficulty": 2,
@@ -6391,6 +6612,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Orta saha. Adının devamı 'Sara' olan futbolcunun tam adı?",
    "answer": "Gabriel Sara",
    "acceptedAnswers": [
+    "GABRIEL",
     "GABRIELSARA"
    ],
    "difficulty": 2,
@@ -6413,6 +6635,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Orta saha. Adının devamı 'Sudakov' olan futbolcunun tam adı?",
    "answer": "Georgiy Sudakov",
    "acceptedAnswers": [
+    "GEORGIY",
     "GEORGIYSUDAKOV"
    ],
    "difficulty": 2,
@@ -6435,6 +6658,7 @@
    "prompt": "Ülke: Gürcistan. Mevki: Forvet. Adının devamı 'Mikautadze' olan futbolcunun tam adı?",
    "answer": "Georges Mikautadze",
    "acceptedAnswers": [
+    "GEORGES",
     "GEORGESMIKAUTADZE"
    ],
    "difficulty": 2,
@@ -6457,6 +6681,7 @@
    "prompt": "Ülke: İzlanda. Mevki: Orta saha. Adının devamı 'Sigurdsson' olan futbolcunun tam adı?",
    "answer": "Gylfi Sigurdsson",
    "acceptedAnswers": [
+    "GYLFI",
     "GYLFISIGURDSSON"
    ],
    "difficulty": 2,
@@ -6479,6 +6704,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Defrel' olan futbolcunun tam adı?",
    "answer": "Grégoire Defrel",
    "acceptedAnswers": [
+    "GREGOIRE",
     "GREGOIREDEFREL"
    ],
    "difficulty": 3,
@@ -6545,6 +6771,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Kaleci. Adının devamı 'Rulli' olan futbolcunun tam adı?",
    "answer": "Gerónimo Rulli",
    "acceptedAnswers": [
+    "GERONIMO",
     "GERONIMORULLI"
    ],
    "difficulty": 3,
@@ -6567,6 +6794,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Pellè' olan futbolcunun tam adı?",
    "answer": "Graziano Pellè",
    "acceptedAnswers": [
+    "GRAZIANO",
     "GRAZIANOPELLE"
    ],
    "difficulty": 3,
@@ -6589,6 +6817,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Paletta' olan futbolcunun tam adı?",
    "answer": "Gabriel Paletta",
    "acceptedAnswers": [
+    "GABRIEL",
     "GABRIELPALETTA"
    ],
    "difficulty": 3,
@@ -6633,6 +6862,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Siqueira' olan futbolcunun tam adı?",
    "answer": "Guilherme Siqueira",
    "acceptedAnswers": [
+    "GUILHERME",
     "GUILHERMESIQUEIRA"
    ],
    "difficulty": 3,
@@ -6655,6 +6885,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'Wiel' olan futbolcunun tam adı?",
    "answer": "Gregory van der Wiel",
    "acceptedAnswers": [
+    "GREGORYVANDER",
     "GREGORYVANDERWIEL"
    ],
    "difficulty": 3,
@@ -6677,6 +6908,7 @@
    "prompt": "Ülke: Avusturya. Mevki: Forvet. Adının devamı 'Burgstaller' olan futbolcunun tam adı?",
    "answer": "Guido Burgstaller",
    "acceptedAnswers": [
+    "GUIDO",
     "GUIDOBURGSTALLER"
    ],
    "difficulty": 3,
@@ -6699,6 +6931,7 @@
    "prompt": "Ülke: Yunanistan. Mevki: Defans. Adının devamı 'Vagiannidis' olan futbolcunun tam adı?",
    "answer": "Georgios Vagiannidis",
    "acceptedAnswers": [
+    "GEORGIOS",
     "GEORGIOSVAGIANNIDIS"
    ],
    "difficulty": 3,
@@ -6743,6 +6976,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Fabbian' olan futbolcunun tam adı?",
    "answer": "Giovanni Fabbian",
    "acceptedAnswers": [
+    "GIOVANNI",
     "GIOVANNIFABBIAN"
    ],
    "difficulty": 3,
@@ -6787,6 +7021,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Yeşilyurt' olan futbolcunun tam adı?",
    "answer": "Erdoğan Yeşilyurt",
    "acceptedAnswers": [
+    "ERDOGAN",
     "ERDOGANYESILYURT"
    ],
    "difficulty": 1,
@@ -6809,6 +7044,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Çiftçi' olan futbolcunun tam adı?",
    "answer": "Uğur Çiftçi",
    "acceptedAnswers": [
+    "UGUR",
     "UGURCIFTCI"
    ],
    "difficulty": 1,
@@ -6831,6 +7067,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Çağlayan' olan futbolcunun tam adı?",
    "answer": "Oğulcan Çağlayan",
    "acceptedAnswers": [
+    "OGULCAN",
     "OGULCANCAGLAYAN"
    ],
    "difficulty": 1,
@@ -6853,6 +7090,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Ersoy' olan futbolcunun tam adı?",
    "answer": "Ertuğrul Ersoy",
    "acceptedAnswers": [
+    "ERTUGRUL",
     "ERTUGRULERSOY"
    ],
    "difficulty": 1,
@@ -6875,6 +7113,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Yazğılı' olan futbolcunun tam adı?",
    "answer": "Uğurcan Yazğılı",
    "acceptedAnswers": [
+    "UGURCAN",
     "UGURCANYAZGILI"
    ],
    "difficulty": 1,
@@ -6963,6 +7202,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Sinik' olan futbolcunun tam adı?",
    "answer": "Doğukan Sinik",
    "acceptedAnswers": [
+    "DOGUKAN",
     "DOGUKANSINIK"
    ],
    "difficulty": 1,
@@ -6985,6 +7225,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Haspolat' olan futbolcunun tam adı?",
    "answer": "Doğucan Haspolat",
    "acceptedAnswers": [
+    "DOGUCAN",
     "DOGUCANHASPOLAT"
    ],
    "difficulty": 1,
@@ -7073,6 +7314,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Kaleci. Adının devamı 'Taşkıran' olan futbolcunun tam adı?",
    "answer": "Ertuğrul Taşkıran",
    "acceptedAnswers": [
+    "ERTUGRUL",
     "ERTUGRULTASKIRAN"
    ],
    "difficulty": 1,
@@ -7183,6 +7425,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Sabankay' olan futbolcunun tam adı?",
    "answer": "Oğuz Sabankay",
    "acceptedAnswers": [
+    "OGUZ",
     "OGUZSABANKAY"
    ],
    "difficulty": 2,
@@ -7403,6 +7646,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Fidan' olan futbolcunun tam adı?",
    "answer": "Yiğit Fidan",
    "acceptedAnswers": [
+    "YIGIT",
     "YIGITFIDAN"
    ],
    "difficulty": 3,
@@ -7513,6 +7757,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Çepni' olan futbolcunun tam adı?",
    "answer": "Uğurtan Çepni",
    "acceptedAnswers": [
+    "UGURTAN",
     "UGURTANCEPNI"
    ],
    "difficulty": 3,
@@ -7733,6 +7978,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Bellerín' olan futbolcunun tam adı?",
    "answer": "Héctor Bellerín",
    "acceptedAnswers": [
+    "HECTOR",
     "HECTORBELLERIN"
    ],
    "difficulty": 1,
@@ -7755,6 +8001,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Winks' olan futbolcunun tam adı?",
    "answer": "Harry Winks",
    "acceptedAnswers": [
+    "HARRY",
     "HARRYWINKS"
    ],
    "difficulty": 1,
@@ -7777,6 +8024,7 @@
    "prompt": "Ülke: Meksika. Mevki: Forvet. Adının devamı 'Lozano' olan futbolcunun tam adı?",
    "answer": "Hirving Lozano",
    "acceptedAnswers": [
+    "HIRVING",
     "HIRVINGLOZANO"
    ],
    "difficulty": 1,
@@ -7821,6 +8069,7 @@
    "prompt": "Ülke: Cezayir. Mevki: Orta saha. Adının devamı 'Aouar' olan futbolcunun tam adı?",
    "answer": "Houssem Aouar",
    "acceptedAnswers": [
+    "HOUSSEM",
     "HOUSSEMAOUAR"
    ],
    "difficulty": 1,
@@ -7843,6 +8092,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Ekitiké' olan futbolcunun tam adı?",
    "answer": "Hugo Ekitiké",
    "acceptedAnswers": [
+    "HUGO",
     "HUGOEKITIKE"
    ],
    "difficulty": 1,
@@ -7887,6 +8137,7 @@
    "prompt": "Ülke: Fransa. Mevki: Kaleci. Adının devamı 'Lloris' olan futbolcunun tam adı?",
    "answer": "Hugo Lloris",
    "acceptedAnswers": [
+    "HUGO",
     "HUGOLLORIS"
    ],
    "difficulty": 2,
@@ -7953,6 +8204,7 @@
    "prompt": "Ülke: Galler. Mevki: Forvet. Adının devamı 'Wilson' olan futbolcunun tam adı?",
    "answer": "Harry Wilson",
    "acceptedAnswers": [
+    "HARRY",
     "HARRYWILSON"
    ],
    "difficulty": 2,
@@ -8019,6 +8271,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Guillamón' olan futbolcunun tam adı?",
    "answer": "Hugo Guillamón",
    "acceptedAnswers": [
+    "HUGO",
     "HUGOGUILLAMON"
    ],
    "difficulty": 2,
@@ -8063,6 +8316,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Badstuber' olan futbolcunun tam adı?",
    "answer": "Holger Badstuber",
    "acceptedAnswers": [
+    "HOLGER",
     "HOLGERBADSTUBER"
    ],
    "difficulty": 2,
@@ -8085,6 +8339,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Elliott' olan futbolcunun tam adı?",
    "answer": "Harvey Elliott",
    "acceptedAnswers": [
+    "HARVEY",
     "HARVEYELLIOTT"
    ],
    "difficulty": 2,
@@ -8107,6 +8362,7 @@
    "prompt": "Ülke: İzlanda. Mevki: Orta saha. Adının devamı 'Haraldsson' olan futbolcunun tam adı?",
    "answer": "Hákon Arnar Haraldsson",
    "acceptedAnswers": [
+    "HAKONARNAR",
     "HAKONARNARHARALDSSON"
    ],
    "difficulty": 2,
@@ -8173,6 +8429,7 @@
    "prompt": "Ülke: Senegal. Mevki: Orta saha. Adının devamı 'Diarra' olan futbolcunun tam adı?",
    "answer": "Habib Diarra",
    "acceptedAnswers": [
+    "HABIB",
     "HABIBDIARRA"
    ],
    "difficulty": 2,
@@ -8217,6 +8474,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Mukhtar' olan futbolcunun tam adı?",
    "answer": "Hany Mukhtar",
    "acceptedAnswers": [
+    "HANY",
     "HANYMUKHTAR"
    ],
    "difficulty": 3,
@@ -8261,6 +8519,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Ben Arfa' olan futbolcunun tam adı?",
    "answer": "Hatem Ben Arfa",
    "acceptedAnswers": [
+    "HATEM",
     "HATEMBENARFA"
    ],
    "difficulty": 3,
@@ -8371,6 +8630,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Forvet. Adının devamı 'Onyekuru' olan futbolcunun tam adı?",
    "answer": "Henry Onyekuru",
    "acceptedAnswers": [
+    "HENRY",
     "HENRYONYEKURU"
    ],
    "difficulty": 3,
@@ -8393,6 +8653,7 @@
    "prompt": "Ülke: Şili. Mevki: Forvet. Adının devamı 'Suazo' olan futbolcunun tam adı?",
    "answer": "Humberto Suazo",
    "acceptedAnswers": [
+    "HUMBERTO",
     "HUMBERTOSUAZO"
    ],
    "difficulty": 3,
@@ -8415,6 +8676,7 @@
    "prompt": "Ülke: Belçika. Mevki: Forvet. Adının devamı 'Cuypers' olan futbolcunun tam adı?",
    "answer": "Hugo Cuypers",
    "acceptedAnswers": [
+    "HUGO",
     "HUGOCUYPERS"
    ],
    "difficulty": 3,
@@ -8481,6 +8743,7 @@
    "prompt": "Ülke: Japonya. Mevki: Orta saha. Adının devamı 'Kiyotake' olan futbolcunun tam adı?",
    "answer": "Hiroshi Kiyotake",
    "acceptedAnswers": [
+    "HIROSHI",
     "HIROSHIKIYOTAKE"
    ],
    "difficulty": 3,
@@ -8503,6 +8766,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Toney' olan futbolcunun tam adı?",
    "answer": "Ivan Toney",
    "acceptedAnswers": [
+    "IVAN",
     "IVANTONEY"
    ],
    "difficulty": 1,
@@ -8525,6 +8789,7 @@
    "prompt": "Ülke: Gana. Mevki: Forvet. Adının devamı 'Williams' olan futbolcunun tam adı?",
    "answer": "Iñaki Williams",
    "acceptedAnswers": [
+    "INAKI",
     "INAKIWILLIAMS"
    ],
    "difficulty": 1,
@@ -8547,6 +8812,7 @@
    "prompt": "Ülke: Cezayir. Mevki: Orta saha. Adının devamı 'Bennacer' olan futbolcunun tam adı?",
    "answer": "Ismaël Bennacer",
    "acceptedAnswers": [
+    "ISMAEL",
     "ISMAELBENNACER"
    ],
    "difficulty": 1,
@@ -8569,6 +8835,7 @@
    "prompt": "Ülke: Senegal. Mevki: Forvet. Adının devamı 'Sarr' olan futbolcunun tam adı?",
    "answer": "Ismaïla Sarr",
    "acceptedAnswers": [
+    "ISMAILA",
     "ISMAILASARR"
    ],
    "difficulty": 1,
@@ -8591,6 +8858,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'Maatsen' olan futbolcunun tam adı?",
    "answer": "Ian Maatsen",
    "acceptedAnswers": [
+    "IAN",
     "IANMAATSEN"
    ],
    "difficulty": 1,
@@ -8613,6 +8881,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Defans. Adının devamı 'Zabarnyi' olan futbolcunun tam adı?",
    "answer": "Ilya Zabarnyi",
    "acceptedAnswers": [
+    "ILYA",
     "ILYAZABARNYI"
    ],
    "difficulty": 1,
@@ -8635,6 +8904,7 @@
    "prompt": "Ülke: Fas. Mevki: Orta saha. Adının devamı 'Saibari' olan futbolcunun tam adı?",
    "answer": "Ismael Saibari",
    "acceptedAnswers": [
+    "ISMAEL",
     "ISMAELSAIBARI"
    ],
    "difficulty": 1,
@@ -8657,6 +8927,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Thiago' olan futbolcunun tam adı?",
    "answer": "Igor Thiago",
    "acceptedAnswers": [
+    "IGOR",
     "IGORTHIAGO"
    ],
    "difficulty": 1,
@@ -8679,6 +8950,7 @@
    "prompt": "Ülke: Cezayir. Mevki: Orta saha. Adının devamı 'Maza' olan futbolcunun tam adı?",
    "answer": "Ibrahim Maza",
    "acceptedAnswers": [
+    "IBRAHIM",
     "IBRAHIMMAZA"
    ],
    "difficulty": 1,
@@ -8701,6 +8973,7 @@
    "prompt": "Ülke: Cezayir. Mevki: Forvet. Adının devamı 'Slimani' olan futbolcunun tam adı?",
    "answer": "Islam Slimani",
    "acceptedAnswers": [
+    "ISLAM",
     "ISLAMSLIMANI"
    ],
    "difficulty": 2,
@@ -8723,6 +8996,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Zubeldia' olan futbolcunun tam adı?",
    "answer": "Igor Zubeldia",
    "acceptedAnswers": [
+    "IGOR",
     "IGORZUBELDIA"
    ],
    "difficulty": 2,
@@ -8767,6 +9041,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Orta saha. Adının devamı 'Sangaré' olan futbolcunun tam adı?",
    "answer": "Ibrahim Sangaré",
    "acceptedAnswers": [
+    "IBRAHIM",
     "IBRAHIMSANGARE"
    ],
    "difficulty": 2,
@@ -8789,6 +9064,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Julio' olan futbolcunun tam adı?",
    "answer": "Igor Julio",
    "acceptedAnswers": [
+    "IGOR",
     "IGORJULIO"
    ],
    "difficulty": 2,
@@ -8811,6 +9087,7 @@
    "prompt": "Ülke: İsveç. Mevki: Defans. Adının devamı 'Hien' olan futbolcunun tam adı?",
    "answer": "Isak Hien",
    "acceptedAnswers": [
+    "ISAK",
     "ISAKHIEN"
    ],
    "difficulty": 2,
@@ -8855,6 +9132,7 @@
    "prompt": "Ülke: Fransa. Mevki: Kaleci. Adının devamı 'Meslier' olan futbolcunun tam adı?",
    "answer": "Illan Meslier",
    "acceptedAnswers": [
+    "ILLAN",
     "ILLANMESLIER"
    ],
    "difficulty": 2,
@@ -8877,6 +9155,7 @@
    "prompt": "Ülke: Hırvatistan. Mevki: Forvet. Adının devamı 'Matanovic' olan futbolcunun tam adı?",
    "answer": "Igor Matanovic",
    "acceptedAnswers": [
+    "IGOR",
     "IGORMATANOVIC"
    ],
    "difficulty": 2,
@@ -8899,6 +9178,7 @@
    "prompt": "Ülke: Gine. Mevki: Orta saha. Adının devamı 'Moriba' olan futbolcunun tam adı?",
    "answer": "Ilaix Moriba",
    "acceptedAnswers": [
+    "ILAIX",
     "ILAIXMORIBA"
    ],
    "difficulty": 2,
@@ -8921,6 +9201,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Paixão' olan futbolcunun tam adı?",
    "answer": "Igor Paixão",
    "acceptedAnswers": [
+    "IGOR",
     "IGORPAIXAO"
    ],
    "difficulty": 2,
@@ -8943,6 +9224,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Aspas' olan futbolcunun tam adı?",
    "answer": "Iago Aspas",
    "acceptedAnswers": [
+    "IAGO",
     "IAGOASPAS"
    ],
    "difficulty": 2,
@@ -8987,6 +9269,7 @@
    "prompt": "Ülke: Kanada. Mevki: Orta saha. Adının devamı 'Koné' olan futbolcunun tam adı?",
    "answer": "Ismaël Koné",
    "acceptedAnswers": [
+    "ISMAEL",
     "ISMAELKONE"
    ],
    "difficulty": 2,
@@ -9031,6 +9314,7 @@
    "prompt": "Ülke: Angola. Mevki: Forvet. Adının devamı 'Cavaleiro' olan futbolcunun tam adı?",
    "answer": "Ivan Cavaleiro",
    "acceptedAnswers": [
+    "IVAN",
     "IVANCAVALEIRO"
    ],
    "difficulty": 3,
@@ -9053,6 +9337,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Afellay' olan futbolcunun tam adı?",
    "answer": "Ibrahim Afellay",
    "acceptedAnswers": [
+    "IBRAHIM",
     "IBRAHIMAFELLAY"
    ],
    "difficulty": 3,
@@ -9075,6 +9360,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Abate' olan futbolcunun tam adı?",
    "answer": "Ignazio Abate",
    "acceptedAnswers": [
+    "IGNAZIO",
     "IGNAZIOABATE"
    ],
    "difficulty": 3,
@@ -9119,6 +9405,7 @@
    "prompt": "Ülke: İtalya. Mevki: Kaleci. Adının devamı 'Provedel' olan futbolcunun tam adı?",
    "answer": "Ivan Provedel",
    "acceptedAnswers": [
+    "IVAN",
     "IVANPROVEDEL"
    ],
    "difficulty": 3,
@@ -9141,6 +9428,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Palazón' olan futbolcunun tam adı?",
    "answer": "Isi Palazón",
    "acceptedAnswers": [
+    "ISI",
     "ISIPALAZON"
    ],
    "difficulty": 3,
@@ -9163,6 +9451,7 @@
    "prompt": "Ülke: Bulgaristan. Mevki: Orta saha. Adının devamı 'Gruev' olan futbolcunun tam adı?",
    "answer": "Ilia Gruev",
    "acceptedAnswers": [
+    "ILIA",
     "ILIAGRUEV"
    ],
    "difficulty": 3,
@@ -9185,6 +9474,7 @@
    "prompt": "Ülke: Bulgaristan. Mevki: Orta saha. Adının devamı 'Popov' olan futbolcunun tam adı?",
    "answer": "Ivelin Popov",
    "acceptedAnswers": [
+    "IVELIN",
     "IVELINPOPOV"
    ],
    "difficulty": 3,
@@ -9207,6 +9497,7 @@
    "prompt": "Ülke: Rusya. Mevki: Defans. Adının devamı 'Smolnikov' olan futbolcunun tam adı?",
    "answer": "Igor Smolnikov",
    "acceptedAnswers": [
+    "IGOR",
     "IGORSMOLNIKOV"
    ],
    "difficulty": 3,
@@ -9229,6 +9520,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Camacho' olan futbolcunun tam adı?",
    "answer": "Ignacio Camacho",
    "acceptedAnswers": [
+    "IGNACIO",
     "IGNACIOCAMACHO"
    ],
    "difficulty": 3,
@@ -9251,6 +9543,7 @@
    "prompt": "Ülke: Kuzey İrlanda. Mevki: Orta saha. Adının devamı 'Price' olan futbolcunun tam adı?",
    "answer": "Isaac Price",
    "acceptedAnswers": [
+    "ISAAC",
     "ISAACPRICE"
    ],
    "difficulty": 3,
@@ -9273,6 +9566,7 @@
    "prompt": "Ülke: Fas. Mevki: Orta saha. Adının devamı 'Louza' olan futbolcunun tam adı?",
    "answer": "Imrân Louza",
    "acceptedAnswers": [
+    "IMRAN",
     "IMRANLOUZA"
    ],
    "difficulty": 3,
@@ -9317,6 +9611,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Pehlivan' olan futbolcunun tam adı?",
    "answer": "İbrahim Pehlivan",
    "acceptedAnswers": [
+    "IBRAHIM",
     "IBRAHIMPEHLIVAN"
    ],
    "difficulty": 1,
@@ -9339,6 +9634,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Kaleci. Adının devamı 'Eğribayat' olan futbolcunun tam adı?",
    "answer": "İrfan Can Eğribayat",
    "acceptedAnswers": [
+    "IRFANCAN",
     "IRFANCANEGRIBAYAT"
    ],
    "difficulty": 1,
@@ -9361,6 +9657,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Ummak' olan futbolcunun tam adı?",
    "answer": "İlhan Ummak",
    "acceptedAnswers": [
+    "ILHAN",
     "ILHANUMMAK"
    ],
    "difficulty": 1,
@@ -9383,6 +9680,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Özkaynak' olan futbolcunun tam adı?",
    "answer": "İlkem Özkaynak",
    "acceptedAnswers": [
+    "ILKEM",
     "ILKEMOZKAYNAK"
    ],
    "difficulty": 1,
@@ -9405,6 +9703,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Var' olan futbolcunun tam adı?",
    "answer": "İlhan Var",
    "acceptedAnswers": [
+    "ILHAN",
     "ILHANVAR"
    ],
    "difficulty": 1,
@@ -9427,6 +9726,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Özbay' olan futbolcunun tam adı?",
    "answer": "İlhan Özbay",
    "acceptedAnswers": [
+    "ILHAN",
     "ILHANOZBAY"
    ],
    "difficulty": 1,
@@ -9471,6 +9771,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Akdağ' olan futbolcunun tam adı?",
    "answer": "İbrahim Akdağ",
    "acceptedAnswers": [
+    "IBRAHIM",
     "IBRAHIMAKDAG"
    ],
    "difficulty": 2,
@@ -9515,6 +9816,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Kaleci. Adının devamı 'Doğan' olan futbolcunun tam adı?",
    "answer": "İsa Doğan",
    "acceptedAnswers": [
+    "ISA",
     "ISADOGAN"
    ],
    "difficulty": 2,
@@ -9537,6 +9839,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Aslanoğlu' olan futbolcunun tam adı?",
    "answer": "İlhan Aslanoğlu",
    "acceptedAnswers": [
+    "ILHAN",
     "ILHANASLANOGLU"
    ],
    "difficulty": 2,
@@ -9581,6 +9884,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Yılmazer' olan futbolcunun tam adı?",
    "answer": "İlyas Yılmazer",
    "acceptedAnswers": [
+    "ILYAS",
     "ILYASYILMAZER"
    ],
    "difficulty": 3,
@@ -9625,6 +9929,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Has' olan futbolcunun tam adı?",
    "answer": "İbrahim Has",
    "acceptedAnswers": [
+    "IBRAHIM",
     "IBRAHIMHAS"
    ],
    "difficulty": 3,
@@ -9647,6 +9952,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Baydil' olan futbolcunun tam adı?",
    "answer": "İsmail Baydil",
    "acceptedAnswers": [
+    "ISMAIL",
     "ISMAILBAYDIL"
    ],
    "difficulty": 3,
@@ -9669,6 +9975,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Karaoğul' olan futbolcunun tam adı?",
    "answer": "İshak Karaoğul",
    "acceptedAnswers": [
+    "ISHAK",
     "ISHAKKARAOGUL"
    ],
    "difficulty": 3,
@@ -9691,6 +9998,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Defans. Adının devamı 'Cancelo' olan futbolcunun tam adı?",
    "answer": "João Cancelo",
    "acceptedAnswers": [
+    "JOAO",
     "JOAOCANCELO"
    ],
    "difficulty": 1,
@@ -9713,6 +10021,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Stones' olan futbolcunun tam adı?",
    "answer": "John Stones",
    "acceptedAnswers": [
+    "JOHN",
     "JOHNSTONES"
    ],
    "difficulty": 1,
@@ -9735,6 +10044,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Grealish' olan futbolcunun tam adı?",
    "answer": "Jack Grealish",
    "acceptedAnswers": [
+    "JACK",
     "JACKGREALISH"
    ],
    "difficulty": 1,
@@ -9757,6 +10067,7 @@
    "prompt": "Ülke: Uruguay. Mevki: Defans. Adının devamı 'Giménez' olan futbolcunun tam adı?",
    "answer": "José María Giménez",
    "acceptedAnswers": [
+    "JOSEMARIA",
     "JOSEMARIAGIMENEZ"
    ],
    "difficulty": 1,
@@ -9779,6 +10090,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Orta saha. Adının devamı 'Palhinha' olan futbolcunun tam adı?",
    "answer": "João Palhinha",
    "acceptedAnswers": [
+    "JOAO",
     "JOAOPALHINHA"
    ],
    "difficulty": 1,
@@ -9801,6 +10113,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Sancho' olan futbolcunun tam adı?",
    "answer": "Jadon Sancho",
    "acceptedAnswers": [
+    "JADON",
     "JADONSANCHO"
    ],
    "difficulty": 1,
@@ -9823,6 +10136,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Koundé' olan futbolcunun tam adı?",
    "answer": "Jules Koundé",
    "acceptedAnswers": [
+    "JULES",
     "JULESKOUNDE"
    ],
    "difficulty": 1,
@@ -9845,6 +10159,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'Timber' olan futbolcunun tam adı?",
    "answer": "Jurriën Timber",
    "acceptedAnswers": [
+    "JURRIEN",
     "JURRIENTIMBER"
    ],
    "difficulty": 1,
@@ -9867,6 +10182,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Forvet. Adının devamı 'Félix' olan futbolcunun tam adı?",
    "answer": "João Félix",
    "acceptedAnswers": [
+    "JOAO",
     "JOAOFELIX"
    ],
    "difficulty": 1,
@@ -9889,6 +10205,7 @@
    "prompt": "Ülke: Hırvatistan. Mevki: Defans. Adının devamı 'Gvardiol' olan futbolcunun tam adı?",
    "answer": "Josko Gvardiol",
    "acceptedAnswers": [
+    "JOSKO",
     "JOSKOGVARDIOL"
    ],
    "difficulty": 1,
@@ -9911,6 +10228,7 @@
    "prompt": "Ülke: Belçika. Mevki: Forvet. Adının devamı 'Doku' olan futbolcunun tam adı?",
    "answer": "Jérémy Doku",
    "acceptedAnswers": [
+    "JEREMY",
     "JEREMYDOKU"
    ],
    "difficulty": 1,
@@ -9933,6 +10251,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Musiala' olan futbolcunun tam adı?",
    "answer": "Jamal Musiala",
    "acceptedAnswers": [
+    "JAMAL",
     "JAMALMUSIALA"
    ],
    "difficulty": 1,
@@ -9955,6 +10274,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Pedro' olan futbolcunun tam adı?",
    "answer": "João Pedro",
    "acceptedAnswers": [
+    "JOAO",
     "JOAOPEDRO"
    ],
    "difficulty": 1,
@@ -9977,6 +10297,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Orta saha. Adının devamı 'Rodríguez' olan futbolcunun tam adı?",
    "answer": "James Rodríguez",
    "acceptedAnswers": [
+    "JAMES",
     "JAMESRODRIGUEZ"
    ],
    "difficulty": 1,
@@ -9999,6 +10320,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Veretout' olan futbolcunun tam adı?",
    "answer": "Jordan Veretout",
    "acceptedAnswers": [
+    "JORDAN",
     "JORDANVERETOUT"
    ],
    "difficulty": 2,
@@ -10021,6 +10343,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Orta saha. Adının devamı 'Seri' olan futbolcunun tam adı?",
    "answer": "Jean Michaël Seri",
    "acceptedAnswers": [
+    "JEANMICHAEL",
     "JEANMICHAELSERI"
    ],
    "difficulty": 2,
@@ -10043,6 +10366,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Ward-Prowse' olan futbolcunun tam adı?",
    "answer": "James Ward-Prowse",
    "acceptedAnswers": [
+    "JAMES",
     "JAMESWARDPROWSE"
    ],
    "difficulty": 2,
@@ -10065,6 +10389,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Terry' olan futbolcunun tam adı?",
    "answer": "John Terry",
    "acceptedAnswers": [
+    "JOHN",
     "JOHNTERRY"
    ],
    "difficulty": 2,
@@ -10087,6 +10412,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Kluivert' olan futbolcunun tam adı?",
    "answer": "Justin Kluivert",
    "acceptedAnswers": [
+    "JUSTIN",
     "JUSTINKLUIVERT"
    ],
    "difficulty": 2,
@@ -10109,6 +10435,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Burkardt' olan futbolcunun tam adı?",
    "answer": "Jonathan Burkardt",
    "acceptedAnswers": [
+    "JONATHAN",
     "JONATHANBURKARDT"
    ],
    "difficulty": 2,
@@ -10131,6 +10458,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Willock' olan futbolcunun tam adı?",
    "answer": "Joe Willock",
    "acceptedAnswers": [
+    "JOE",
     "JOEWILLOCK"
    ],
    "difficulty": 2,
@@ -10153,6 +10481,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Schouten' olan futbolcunun tam adı?",
    "answer": "Jerdy Schouten",
    "acceptedAnswers": [
+    "JERDY",
     "JERDYSCHOUTEN"
    ],
    "difficulty": 2,
@@ -10175,6 +10504,7 @@
    "prompt": "Ülke: Polonya. Mevki: Defans. Adının devamı 'Kiwior' olan futbolcunun tam adı?",
    "answer": "Jakub Kiwior",
    "acceptedAnswers": [
+    "JAKUB",
     "JAKUBKIWIOR"
    ],
    "difficulty": 2,
@@ -10197,6 +10527,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Todibo' olan futbolcunun tam adı?",
    "answer": "Jean-Clair Todibo",
    "acceptedAnswers": [
+    "JEANCLAIR",
     "JEANCLAIRTODIBO"
    ],
    "difficulty": 2,
@@ -10219,6 +10550,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Wilshere' olan futbolcunun tam adı?",
    "answer": "Jack Wilshere",
    "acceptedAnswers": [
+    "JACK",
     "JACKWILSHERE"
    ],
    "difficulty": 2,
@@ -10241,6 +10573,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Forvet. Adının devamı 'Martínez' olan futbolcunun tam adı?",
    "answer": "Jackson Martínez",
    "acceptedAnswers": [
+    "JACKSON",
     "JACKSONMARTINEZ"
    ],
    "difficulty": 2,
@@ -10263,6 +10596,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Reyes' olan futbolcunun tam adı?",
    "answer": "José Antonio Reyes",
    "acceptedAnswers": [
+    "JOSEANTONIO",
     "JOSEANTONIOREYES"
    ],
    "difficulty": 2,
@@ -10285,6 +10619,7 @@
    "prompt": "Ülke: Ekvador. Mevki: Defans. Adının devamı 'Ordóñez' olan futbolcunun tam adı?",
    "answer": "Joel Ordóñez",
    "acceptedAnswers": [
+    "JOEL",
     "JOELORDONEZ"
    ],
    "difficulty": 2,
@@ -10307,6 +10642,7 @@
    "prompt": "Ülke: İrlanda. Mevki: Defans. Adının devamı 'Egan' olan futbolcunun tam adı?",
    "answer": "John Egan",
    "acceptedAnswers": [
+    "JOHN",
     "JOHNEGAN"
    ],
    "difficulty": 3,
@@ -10329,6 +10665,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Jesus' olan futbolcunun tam adı?",
    "answer": "Juan Jesus",
    "acceptedAnswers": [
+    "JUAN",
     "JUANJESUS"
    ],
    "difficulty": 3,
@@ -10351,6 +10688,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Defans. Adının devamı 'Torunarigha' olan futbolcunun tam adı?",
    "answer": "Jordan Torunarigha",
    "acceptedAnswers": [
+    "JORDAN",
     "JORDANTORUNARIGHA"
    ],
    "difficulty": 3,
@@ -10373,6 +10711,7 @@
    "prompt": "Ülke: İrlanda. Mevki: Orta saha. Adının devamı 'Cullen' olan futbolcunun tam adı?",
    "answer": "Josh Cullen",
    "acceptedAnswers": [
+    "JOSH",
     "JOSHCULLEN"
    ],
    "difficulty": 3,
@@ -10395,6 +10734,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Jurado' olan futbolcunun tam adı?",
    "answer": "José Manuel Jurado",
    "acceptedAnswers": [
+    "JOSEMANUEL",
     "JOSEMANUELJURADO"
    ],
    "difficulty": 3,
@@ -10417,6 +10757,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Orta saha. Adının devamı 'Stage' olan futbolcunun tam adı?",
    "answer": "Jens Stage",
    "acceptedAnswers": [
+    "JENS",
     "JENSSTAGE"
    ],
    "difficulty": 3,
@@ -10439,6 +10780,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Orta saha. Adının devamı 'Carrascal' olan futbolcunun tam adı?",
    "answer": "Jorge Carrascal",
    "acceptedAnswers": [
+    "JORGE",
     "JORGECARRASCAL"
    ],
    "difficulty": 3,
@@ -10461,6 +10803,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Orta saha. Adının devamı 'Okocha' olan futbolcunun tam adı?",
    "answer": "Jay-Jay Okocha",
    "acceptedAnswers": [
+    "JAYJAY",
     "JAYJAYOKOCHA"
    ],
    "difficulty": 3,
@@ -10483,6 +10826,7 @@
    "prompt": "Ülke: İsveç. Mevki: Forvet. Adının devamı 'Elmander' olan futbolcunun tam adı?",
    "answer": "Johan Elmander",
    "acceptedAnswers": [
+    "JOHAN",
     "JOHANELMANDER"
    ],
    "difficulty": 3,
@@ -10505,6 +10849,7 @@
    "prompt": "Ülke: Meksika. Mevki: Defans. Adının devamı 'Vásquez' olan futbolcunun tam adı?",
    "answer": "Johan Vásquez",
    "acceptedAnswers": [
+    "JOHAN",
     "JOHANVASQUEZ"
    ],
    "difficulty": 3,
@@ -10527,6 +10872,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Rodríguez' olan futbolcunun tam adı?",
    "answer": "Jay Rodríguez",
    "acceptedAnswers": [
+    "JAY",
     "JAYRODRIGUEZ"
    ],
    "difficulty": 3,
@@ -10549,6 +10895,7 @@
    "prompt": "Ülke: Kamerun. Mevki: Orta saha. Adının devamı 'Ebimbe' olan futbolcunun tam adı?",
    "answer": "Junior Dina Ebimbe",
    "acceptedAnswers": [
+    "JUNIORDINA",
     "JUNIORDINAEBIMBE"
    ],
    "difficulty": 3,
@@ -10571,6 +10918,7 @@
    "prompt": "Ülke: Endonezya. Mevki: Defans. Adının devamı 'Idzes' olan futbolcunun tam adı?",
    "answer": "Jay Idzes",
    "acceptedAnswers": [
+    "JAY",
     "JAYIDZES"
    ],
    "difficulty": 3,
@@ -10593,6 +10941,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Guilavogui' olan futbolcunun tam adı?",
    "answer": "Josuha Guilavogui",
    "acceptedAnswers": [
+    "JOSUHA",
     "JOSUHAGUILAVOGUI"
    ],
    "difficulty": 3,
@@ -10615,6 +10964,7 @@
    "prompt": "Ülke: İspanya. Mevki: Kaleci. Adının devamı 'Arrizabalaga' olan futbolcunun tam adı?",
    "answer": "Kepa Arrizabalaga",
    "acceptedAnswers": [
+    "KEPA",
     "KEPAARRIZABALAGA"
    ],
    "difficulty": 1,
@@ -10659,6 +11009,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Coman' olan futbolcunun tam adı?",
    "answer": "Kingsley Coman",
    "acceptedAnswers": [
+    "KINGSLEY",
     "KINGSLEYCOMAN"
    ],
    "difficulty": 1,
@@ -10703,6 +11054,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Havertz' olan futbolcunun tam adı?",
    "answer": "Kai Havertz",
    "acceptedAnswers": [
+    "KAI",
     "KAIHAVERTZ"
    ],
    "difficulty": 1,
@@ -10725,6 +11077,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Phillips' olan futbolcunun tam adı?",
    "answer": "Kalvin Phillips",
    "acceptedAnswers": [
+    "KALVIN",
     "KALVINPHILLIPS"
    ],
    "difficulty": 1,
@@ -10813,6 +11166,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Adeyemi' olan futbolcunun tam adı?",
    "answer": "Karim Adeyemi",
    "acceptedAnswers": [
+    "KARIM",
     "KARIMADEYEMI"
    ],
    "difficulty": 1,
@@ -10835,6 +11189,7 @@
    "prompt": "Ülke: Gürcistan. Mevki: Forvet. Adının devamı 'Kvaratskhelia' olan futbolcunun tam adı?",
    "answer": "Khvicha Kvaratskhelia",
    "acceptedAnswers": [
+    "KHVICHA",
     "KHVICHAKVARATSKHELIA"
    ],
    "difficulty": 1,
@@ -10857,6 +11212,7 @@
    "prompt": "Ülke: Japonya. Mevki: Forvet. Adının devamı 'Mitoma' olan futbolcunun tam adı?",
    "answer": "Kaoru Mitoma",
    "acceptedAnswers": [
+    "KAORU",
     "KAORUMITOMA"
    ],
    "difficulty": 1,
@@ -10901,6 +11257,7 @@
    "prompt": "Ülke: Senegal. Mevki: Defans. Adının devamı 'Koulibaly' olan futbolcunun tam adı?",
    "answer": "Kalidou Koulibaly",
    "acceptedAnswers": [
+    "KALIDOU",
     "KALIDOUKOULIBALY"
    ],
    "difficulty": 1,
@@ -10945,6 +11302,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Demirbay' olan futbolcunun tam adı?",
    "answer": "Kerem Demirbay",
    "acceptedAnswers": [
+    "KEREM",
     "KEREMDEMIRBAY"
    ],
    "difficulty": 2,
@@ -10967,6 +11325,7 @@
    "prompt": "Ülke: Avusturya. Mevki: Defans. Adının devamı 'Laimer' olan futbolcunun tam adı?",
    "answer": "Konrad Laimer",
    "acceptedAnswers": [
+    "KONRAD",
     "KONRADLAIMER"
    ],
    "difficulty": 2,
@@ -10989,6 +11348,7 @@
    "prompt": "Ülke: Avusturya. Mevki: Defans. Adının devamı 'Danso' olan futbolcunun tam adı?",
    "answer": "Kevin Danso",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINDANSO"
    ],
    "difficulty": 2,
@@ -11011,6 +11371,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Gameiro' olan futbolcunun tam adı?",
    "answer": "Kévin Gameiro",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINGAMEIRO"
    ],
    "difficulty": 2,
@@ -11033,6 +11394,7 @@
    "prompt": "Ülke: İskoçya. Mevki: Defans. Adının devamı 'Tierney' olan futbolcunun tam adı?",
    "answer": "Kieran Tierney",
    "acceptedAnswers": [
+    "KIERAN",
     "KIERANTIERNEY"
    ],
    "difficulty": 2,
@@ -11055,6 +11417,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Walker-Peters' olan futbolcunun tam adı?",
    "answer": "Kyle Walker-Peters",
    "acceptedAnswers": [
+    "KYLE",
     "KYLEWALKERPETERS"
    ],
    "difficulty": 2,
@@ -11099,6 +11462,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Taylor' olan futbolcunun tam adı?",
    "answer": "Kenneth Taylor",
    "acceptedAnswers": [
+    "KENNETH",
     "KENNETHTAYLOR"
    ],
    "difficulty": 2,
@@ -11121,6 +11485,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Schade' olan futbolcunun tam adı?",
    "answer": "Kevin Schade",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINSCHADE"
    ],
    "difficulty": 2,
@@ -11143,6 +11508,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Dewsbury-Hall' olan futbolcunun tam adı?",
    "answer": "Kiernan Dewsbury-Hall",
    "acceptedAnswers": [
+    "KIERNAN",
     "KIERNANDEWSBURYHALL"
    ],
    "difficulty": 2,
@@ -11165,6 +11531,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Strootman' olan futbolcunun tam adı?",
    "answer": "Kevin Strootman",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINSTROOTMAN"
    ],
    "difficulty": 2,
@@ -11187,6 +11554,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Volland' olan futbolcunun tam adı?",
    "answer": "Kevin Volland",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINVOLLAND"
    ],
    "difficulty": 2,
@@ -11209,6 +11577,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Trippier' olan futbolcunun tam adı?",
    "answer": "Kieran Trippier",
    "acceptedAnswers": [
+    "KIERAN",
     "KIERANTRIPPIER"
    ],
    "difficulty": 2,
@@ -11231,6 +11600,7 @@
    "prompt": "Ülke: Belçika. Mevki: Kaleci. Adının devamı 'Casteels' olan futbolcunun tam adı?",
    "answer": "Koen Casteels",
    "acceptedAnswers": [
+    "KOEN",
     "KOENCASTEELS"
    ],
    "difficulty": 3,
@@ -11253,6 +11623,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Kuranyi' olan futbolcunun tam adı?",
    "answer": "Kevin Kuranyi",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINKURANYI"
    ],
    "difficulty": 3,
@@ -11275,6 +11646,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Defans. Adının devamı 'Akpoguma' olan futbolcunun tam adı?",
    "answer": "Kevin Akpoguma",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINAKPOGUMA"
    ],
    "difficulty": 3,
@@ -11297,6 +11669,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Kaleci. Adının devamı 'Schmeichel' olan futbolcunun tam adı?",
    "answer": "Kasper Schmeichel",
    "acceptedAnswers": [
+    "KASPER",
     "KASPERSCHMEICHEL"
    ],
    "difficulty": 3,
@@ -11319,6 +11692,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Lala' olan futbolcunun tam adı?",
    "answer": "Kenny Lala",
    "acceptedAnswers": [
+    "KENNY",
     "KENNYLALA"
    ],
    "difficulty": 3,
@@ -11341,6 +11715,7 @@
    "prompt": "Ülke: İsviçre. Mevki: Defans. Adının devamı 'Mbabu' olan futbolcunun tam adı?",
    "answer": "Kevin Mbabu",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINMBABU"
    ],
    "difficulty": 3,
@@ -11385,6 +11760,7 @@
    "prompt": "Ülke: Polonya. Mevki: Kaleci. Adının devamı 'Grabara' olan futbolcunun tam adı?",
    "answer": "Kamil Grabara",
    "acceptedAnswers": [
+    "KAMIL",
     "KAMILGRABARA"
    ],
    "difficulty": 3,
@@ -11407,6 +11783,7 @@
    "prompt": "Ülke: Yunanistan. Mevki: Forvet. Adının devamı 'Mitroglou' olan futbolcunun tam adı?",
    "answer": "Konstantinos Mitroglou",
    "acceptedAnswers": [
+    "KONSTANTINOS",
     "KONSTANTINOSMITROGLOU"
    ],
    "difficulty": 3,
@@ -11473,6 +11850,7 @@
    "prompt": "Ülke: Almanya. Mevki: Kaleci. Adının devamı 'Trapp' olan futbolcunun tam adı?",
    "answer": "Kevin Trapp",
    "acceptedAnswers": [
+    "KEVIN",
     "KEVINTRAPP"
    ],
    "difficulty": 3,
@@ -11539,6 +11917,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Alberto' olan futbolcunun tam adı?",
    "answer": "Luis Alberto",
    "acceptedAnswers": [
+    "LUIS",
     "LUISALBERTO"
    ],
    "difficulty": 1,
@@ -11561,6 +11940,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Insigne' olan futbolcunun tam adı?",
    "answer": "Lorenzo Insigne",
    "acceptedAnswers": [
+    "LORENZO",
     "LORENZOINSIGNE"
    ],
    "difficulty": 1,
@@ -11583,6 +11963,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Goretzka' olan futbolcunun tam adı?",
    "answer": "Leon Goretzka",
    "acceptedAnswers": [
+    "LEON",
     "LEONGORETZKA"
    ],
    "difficulty": 1,
@@ -11605,6 +11986,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Shaw' olan futbolcunun tam adı?",
    "answer": "Luke Shaw",
    "acceptedAnswers": [
+    "LUKE",
     "LUKESHAW"
    ],
    "difficulty": 1,
@@ -11627,6 +12009,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Ocampos' olan futbolcunun tam adı?",
    "answer": "Lucas Ocampos",
    "acceptedAnswers": [
+    "LUCAS",
     "LUCASOCAMPOS"
    ],
    "difficulty": 1,
@@ -11649,6 +12032,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Sané' olan futbolcunun tam adı?",
    "answer": "Leroy Sané",
    "acceptedAnswers": [
+    "LEROY",
     "LEROYSANE"
    ],
    "difficulty": 1,
@@ -11671,6 +12055,7 @@
    "prompt": "Ülke: Uruguay. Mevki: Orta saha. Adının devamı 'Torreira' olan futbolcunun tam adı?",
    "answer": "Lucas Torreira",
    "acceptedAnswers": [
+    "LUCAS",
     "LUCASTORREIRA"
    ],
    "difficulty": 1,
@@ -11693,6 +12078,7 @@
    "prompt": "Ülke: Belçika. Mevki: Forvet. Adının devamı 'Openda' olan futbolcunun tam adı?",
    "answer": "Loïs Openda",
    "acceptedAnswers": [
+    "LOIS",
     "LOISOPENDA"
    ],
    "difficulty": 1,
@@ -11715,6 +12101,7 @@
    "prompt": "Ülke: Jamaika. Mevki: Forvet. Adının devamı 'Bailey' olan futbolcunun tam adı?",
    "answer": "Leon Bailey",
    "acceptedAnswers": [
+    "LEON",
     "LEONBAILEY"
    ],
    "difficulty": 1,
@@ -11825,6 +12212,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Yamal' olan futbolcunun tam adı?",
    "answer": "Lamine Yamal",
    "acceptedAnswers": [
+    "LAMINE",
     "LAMINEYAMAL"
    ],
    "difficulty": 1,
@@ -11847,6 +12235,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Forvet. Adının devamı 'Muriel' olan futbolcunun tam adı?",
    "answer": "Luis Muriel",
    "acceptedAnswers": [
+    "LUIS",
     "LUISMURIEL"
    ],
    "difficulty": 2,
@@ -11869,6 +12258,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Digne' olan futbolcunun tam adı?",
    "answer": "Lucas Digne",
    "acceptedAnswers": [
+    "LUCAS",
     "LUCASDIGNE"
    ],
    "difficulty": 2,
@@ -11891,6 +12281,7 @@
    "prompt": "Ülke: Belçika. Mevki: Forvet. Adının devamı 'Trossard' olan futbolcunun tam adı?",
    "answer": "Leandro Trossard",
    "acceptedAnswers": [
+    "LEANDRO",
     "LEANDROTROSSARD"
    ],
    "difficulty": 2,
@@ -11913,6 +12304,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Dunk' olan futbolcunun tam adı?",
    "answer": "Lewis Dunk",
    "acceptedAnswers": [
+    "LEWIS",
     "LEWISDUNK"
    ],
    "difficulty": 2,
@@ -11935,6 +12327,7 @@
    "prompt": "Ülke: Belçika. Mevki: Orta saha. Adının devamı 'Dendoncker' olan futbolcunun tam adı?",
    "answer": "Leander Dendoncker",
    "acceptedAnswers": [
+    "LEANDER",
     "LEANDERDENDONCKER"
    ],
    "difficulty": 2,
@@ -11979,6 +12372,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Fabiano' olan futbolcunun tam adı?",
    "answer": "Luís Fabiano",
    "acceptedAnswers": [
+    "LUIS",
     "LUISFABIANO"
    ],
    "difficulty": 2,
@@ -12001,6 +12395,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Klostermann' olan futbolcunun tam adı?",
    "answer": "Lukas Klostermann",
    "acceptedAnswers": [
+    "LUKAS",
     "LUKASKLOSTERMANN"
    ],
    "difficulty": 2,
@@ -12023,6 +12418,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'Geertruida' olan futbolcunun tam adı?",
    "answer": "Lutsharel Geertruida",
    "acceptedAnswers": [
+    "LUTSHAREL",
     "LUTSHARELGEERTRUIDA"
    ],
    "difficulty": 2,
@@ -12045,6 +12441,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Forvet. Adının devamı 'Suárez' olan futbolcunun tam adı?",
    "answer": "Luis Suárez",
    "acceptedAnswers": [
+    "LUIS",
     "LUISSUAREZ"
    ],
    "difficulty": 2,
@@ -12067,6 +12464,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Lucca' olan futbolcunun tam adı?",
    "answer": "Lorenzo Lucca",
    "acceptedAnswers": [
+    "LORENZO",
     "LORENZOLUCCA"
    ],
    "difficulty": 2,
@@ -12089,6 +12487,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Toni' olan futbolcunun tam adı?",
    "answer": "Luca Toni",
    "acceptedAnswers": [
+    "LUCA",
     "LUCATONI"
    ],
    "difficulty": 2,
@@ -12111,6 +12510,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Badé' olan futbolcunun tam adı?",
    "answer": "Loïc Badé",
    "acceptedAnswers": [
+    "LOIC",
     "LOICBADE"
    ],
    "difficulty": 2,
@@ -12133,6 +12533,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Beraldo' olan futbolcunun tam adı?",
    "answer": "Lucas Beraldo",
    "acceptedAnswers": [
+    "LUCAS",
     "LUCASBERALDO"
    ],
    "difficulty": 2,
@@ -12155,6 +12556,7 @@
    "prompt": "Ülke: Arnavutluk. Mevki: Orta saha. Adının devamı 'Cana' olan futbolcunun tam adı?",
    "answer": "Lorik Cana",
    "acceptedAnswers": [
+    "LORIK",
     "LORIKCANA"
    ],
    "difficulty": 3,
@@ -12177,6 +12579,7 @@
    "prompt": "Ülke: Polonya. Mevki: Forvet. Adının devamı 'Teodorczyk' olan futbolcunun tam adı?",
    "answer": "Lukasz Teodorczyk",
    "acceptedAnswers": [
+    "LUKASZ",
     "LUKASZTEODORCZYK"
    ],
    "difficulty": 3,
@@ -12199,6 +12602,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Mousset' olan futbolcunun tam adı?",
    "answer": "Lys Mousset",
    "acceptedAnswers": [
+    "LYS",
     "LYSMOUSSET"
    ],
    "difficulty": 3,
@@ -12221,6 +12625,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Ranieri' olan futbolcunun tam adı?",
    "answer": "Luca Ranieri",
    "acceptedAnswers": [
+    "LUCA",
     "LUCARANIERI"
    ],
    "difficulty": 3,
@@ -12243,6 +12648,7 @@
    "prompt": "Ülke: Norveç. Mevki: Defans. Adının devamı 'Østigård' olan futbolcunun tam adı?",
    "answer": "Leo Østigård",
    "acceptedAnswers": [
+    "LEO",
     "LEOOSTIGARD"
    ],
    "difficulty": 3,
@@ -12287,6 +12693,7 @@
    "prompt": "Ülke: Hırvatistan. Mevki: Orta saha. Adının devamı 'Ivanušec' olan futbolcunun tam adı?",
    "answer": "Luka Ivanušec",
    "acceptedAnswers": [
+    "LUKA",
     "LUKAIVANUSEC"
    ],
    "difficulty": 3,
@@ -12309,6 +12716,7 @@
    "prompt": "Ülke: Güney Afrika. Mevki: Forvet. Adının devamı 'Foster' olan futbolcunun tam adı?",
    "answer": "Lyle Foster",
    "acceptedAnswers": [
+    "LYLE",
     "LYLEFOSTER"
    ],
    "difficulty": 3,
@@ -12331,6 +12739,7 @@
    "prompt": "Ülke: Finlandiya. Mevki: Kaleci. Adının devamı 'Hradecky' olan futbolcunun tam adı?",
    "answer": "Lukas Hradecky",
    "acceptedAnswers": [
+    "LUKAS",
     "LUKASHRADECKY"
    ],
    "difficulty": 3,
@@ -12353,6 +12762,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Brassier' olan futbolcunun tam adı?",
    "answer": "Lilian Brassier",
    "acceptedAnswers": [
+    "LILIAN",
     "LILIANBRASSIER"
    ],
    "difficulty": 3,
@@ -12375,6 +12785,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Gourna-Douath' olan futbolcunun tam adı?",
    "answer": "Lucas Gourna-Douath",
    "acceptedAnswers": [
+    "LUCAS",
     "LUCASGOURNADOUATH"
    ],
    "difficulty": 3,
@@ -12397,6 +12808,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Pavoletti' olan futbolcunun tam adı?",
    "answer": "Leonardo Pavoletti",
    "acceptedAnswers": [
+    "LEONARDO",
     "LEONARDOPAVOLETTI"
    ],
    "difficulty": 3,
@@ -12419,6 +12831,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Assignon' olan futbolcunun tam adı?",
    "answer": "Lorenz Assignon",
    "acceptedAnswers": [
+    "LORENZ",
     "LORENZASSIGNON"
    ],
    "difficulty": 3,
@@ -12441,6 +12854,7 @@
    "prompt": "Ülke: Almanya. Mevki: Kaleci. Adının devamı 'Karius' olan futbolcunun tam adı?",
    "answer": "Loris Karius",
    "acceptedAnswers": [
+    "LORIS",
     "LORISKARIUS"
    ],
    "difficulty": 3,
@@ -12463,6 +12877,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Verratti' olan futbolcunun tam adı?",
    "answer": "Marco Verratti",
    "acceptedAnswers": [
+    "MARCO",
     "MARCOVERRATTI"
    ],
    "difficulty": 1,
@@ -12485,6 +12900,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Rashford' olan futbolcunun tam adı?",
    "answer": "Marcus Rashford",
    "acceptedAnswers": [
+    "MARCUS",
     "MARCUSRASHFORD"
    ],
    "difficulty": 1,
@@ -12507,6 +12923,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Asensio' olan futbolcunun tam adı?",
    "answer": "Marco Asensio",
    "acceptedAnswers": [
+    "MARCO",
     "MARCOASENSIO"
    ],
    "difficulty": 1,
@@ -12529,6 +12946,7 @@
    "prompt": "Ülke: Norveç. Mevki: Orta saha. Adının devamı 'Ødegaard' olan futbolcunun tam adı?",
    "answer": "Martin Ødegaard",
    "acceptedAnswers": [
+    "MARTIN",
     "MARTINODEGAARD"
    ],
    "difficulty": 1,
@@ -12551,6 +12969,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Thuram' olan futbolcunun tam adı?",
    "answer": "Marcus Thuram",
    "acceptedAnswers": [
+    "MARCUS",
     "MARCUSTHURAM"
    ],
    "difficulty": 1,
@@ -12573,6 +12992,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'de Ligt' olan futbolcunun tam adı?",
    "answer": "Matthijs de Ligt",
    "acceptedAnswers": [
+    "MATTHIJS",
     "MATTHIJSDELIGT"
    ],
    "difficulty": 1,
@@ -12595,6 +13015,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Mount' olan futbolcunun tam adı?",
    "answer": "Mason Mount",
    "acceptedAnswers": [
+    "MASON",
     "MASONMOUNT"
    ],
    "difficulty": 1,
@@ -12617,6 +13038,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Zubimendi' olan futbolcunun tam adı?",
    "answer": "Martín Zubimendi",
    "acceptedAnswers": [
+    "MARTIN",
     "MARTINZUBIMENDI"
    ],
    "difficulty": 1,
@@ -12639,6 +13061,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Rogers' olan futbolcunun tam adı?",
    "answer": "Morgan Rogers",
    "acceptedAnswers": [
+    "MORGAN",
     "MORGANROGERS"
    ],
    "difficulty": 1,
@@ -12661,6 +13084,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Cunha' olan futbolcunun tam adı?",
    "answer": "Matheus Cunha",
    "acceptedAnswers": [
+    "MATHEUS",
     "MATHEUSCUNHA"
    ],
    "difficulty": 1,
@@ -12683,6 +13107,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Olise' olan futbolcunun tam adı?",
    "answer": "Michael Olise",
    "acceptedAnswers": [
+    "MICHAEL",
     "MICHAELOLISE"
    ],
    "difficulty": 1,
@@ -12705,6 +13130,7 @@
    "prompt": "Ülke: Ekvador. Mevki: Orta saha. Adının devamı 'Caicedo' olan futbolcunun tam adı?",
    "answer": "Moisés Caicedo",
    "acceptedAnswers": [
+    "MOISES",
     "MOISESCAICEDO"
    ],
    "difficulty": 1,
@@ -12727,6 +13153,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Icardi' olan futbolcunun tam adı?",
    "answer": "Mauro Icardi",
    "acceptedAnswers": [
+    "MAURO",
     "MAUROICARDI"
    ],
    "difficulty": 1,
@@ -12749,6 +13176,7 @@
    "prompt": "Ülke: Almanya. Mevki: Kaleci. Adının devamı 'ter Stegen' olan futbolcunun tam adı?",
    "answer": "Marc-André ter Stegen",
    "acceptedAnswers": [
+    "MARCANDRE",
     "MARCANDRETERSTEGEN"
    ],
    "difficulty": 1,
@@ -12793,6 +13221,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Ginter' olan futbolcunun tam adı?",
    "answer": "Matthias Ginter",
    "acceptedAnswers": [
+    "MATTHIAS",
     "MATTHIASGINTER"
    ],
    "difficulty": 2,
@@ -12837,6 +13266,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Locatelli' olan futbolcunun tam adı?",
    "answer": "Manuel Locatelli",
    "acceptedAnswers": [
+    "MANUEL",
     "MANUELLOCATELLI"
    ],
    "difficulty": 2,
@@ -12859,6 +13289,7 @@
    "prompt": "Ülke: Paraguay. Mevki: Forvet. Adının devamı 'Almirón' olan futbolcunun tam adı?",
    "answer": "Miguel Almirón",
    "acceptedAnswers": [
+    "MIGUEL",
     "MIGUELALMIRON"
    ],
    "difficulty": 2,
@@ -12881,6 +13312,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Hermoso' olan futbolcunun tam adı?",
    "answer": "Mario Hermoso",
    "acceptedAnswers": [
+    "MARIO",
     "MARIOHERMOSO"
    ],
    "difficulty": 2,
@@ -12903,6 +13335,7 @@
    "prompt": "Ülke: Kosova. Mevki: Forvet. Adının devamı 'Rashica' olan futbolcunun tam adı?",
    "answer": "Milot Rashica",
    "acceptedAnswers": [
+    "MILOT",
     "MILOTRASHICA"
    ],
    "difficulty": 2,
@@ -12925,6 +13358,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Kaleci. Adının devamı 'Svilar' olan futbolcunun tam adı?",
    "answer": "Mile Svilar",
    "acceptedAnswers": [
+    "MILE",
     "MILESVILAR"
    ],
    "difficulty": 2,
@@ -12947,6 +13381,7 @@
    "prompt": "Ülke: Avusturya. Mevki: Forvet. Adının devamı 'Arnautovic' olan futbolcunun tam adı?",
    "answer": "Marko Arnautovic",
    "acceptedAnswers": [
+    "MARKO",
     "MARKOARNAUTOVIC"
    ],
    "difficulty": 2,
@@ -12969,6 +13404,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Terrier' olan futbolcunun tam adı?",
    "answer": "Martin Terrier",
    "acceptedAnswers": [
+    "MARTIN",
     "MARTINTERRIER"
    ],
    "difficulty": 2,
@@ -12991,6 +13427,7 @@
    "prompt": "Ülke: ABD. Mevki: Orta saha. Adının devamı 'Tillman' olan futbolcunun tam adı?",
    "answer": "Malik Tillman",
    "acceptedAnswers": [
+    "MALIK",
     "MALIKTILLMAN"
    ],
    "difficulty": 2,
@@ -13013,6 +13450,7 @@
    "prompt": "Ülke: Gana. Mevki: Orta saha. Adının devamı 'Essien' olan futbolcunun tam adı?",
    "answer": "Michael Essien",
    "acceptedAnswers": [
+    "MICHAEL",
     "MICHAELESSIEN"
    ],
    "difficulty": 2,
@@ -13035,6 +13473,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Gusto' olan futbolcunun tam adı?",
    "answer": "Malo Gusto",
    "acceptedAnswers": [
+    "MALO",
     "MALOGUSTO"
    ],
    "difficulty": 2,
@@ -13057,6 +13496,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Simakan' olan futbolcunun tam adı?",
    "answer": "Mohamed Simakan",
    "acceptedAnswers": [
+    "MOHAMED",
     "MOHAMEDSIMAKAN"
    ],
    "difficulty": 2,
@@ -13079,6 +13519,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Weiser' olan futbolcunun tam adı?",
    "answer": "Mitchell Weiser",
    "acceptedAnswers": [
+    "MITCHELL",
     "MITCHELLWEISER"
    ],
    "difficulty": 3,
@@ -13101,6 +13542,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Flamini' olan futbolcunun tam adı?",
    "answer": "Mathieu Flamini",
    "acceptedAnswers": [
+    "MATHIEU",
     "MATHIEUFLAMINI"
    ],
    "difficulty": 3,
@@ -13123,6 +13565,7 @@
    "prompt": "Ülke: Norveç. Mevki: Orta saha. Adının devamı 'Normann' olan futbolcunun tam adı?",
    "answer": "Mathias Normann",
    "acceptedAnswers": [
+    "MATHIAS",
     "MATHIASNORMANN"
    ],
    "difficulty": 3,
@@ -13145,6 +13588,7 @@
    "prompt": "Ülke: Avusturya. Mevki: Defans. Adının devamı 'Wöber' olan futbolcunun tam adı?",
    "answer": "Maximilian Wöber",
    "acceptedAnswers": [
+    "MAXIMILIAN",
     "MAXIMILIANWOBER"
    ],
    "difficulty": 3,
@@ -13167,6 +13611,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Bodmer' olan futbolcunun tam adı?",
    "answer": "Mathieu Bodmer",
    "acceptedAnswers": [
+    "MATHIEU",
     "MATHIEUBODMER"
    ],
    "difficulty": 3,
@@ -13189,6 +13634,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Berisha' olan futbolcunun tam adı?",
    "answer": "Mergim Berisha",
    "acceptedAnswers": [
+    "MERGIM",
     "MERGIMBERISHA"
    ],
    "difficulty": 3,
@@ -13211,6 +13657,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Kruse' olan futbolcunun tam adı?",
    "answer": "Max Kruse",
    "acceptedAnswers": [
+    "MAX",
     "MAXKRUSE"
    ],
    "difficulty": 3,
@@ -13233,6 +13680,7 @@
    "prompt": "Ülke: Uruguay. Mevki: Defans. Adının devamı 'Saracchi' olan futbolcunun tam adı?",
    "answer": "Marcelo Saracchi",
    "acceptedAnswers": [
+    "MARCELO",
     "MARCELOSARACCHI"
    ],
    "difficulty": 3,
@@ -13255,6 +13703,7 @@
    "prompt": "Ülke: Şili. Mevki: Defans. Adının devamı 'Isla' olan futbolcunun tam adı?",
    "answer": "Mauricio Isla",
    "acceptedAnswers": [
+    "MAURICIO",
     "MAURICIOISLA"
    ],
    "difficulty": 3,
@@ -13277,6 +13726,7 @@
    "prompt": "Ülke: Mali. Mevki: Forvet. Adının devamı 'Djenepo' olan futbolcunun tam adı?",
    "answer": "Moussa Djenepo",
    "acceptedAnswers": [
+    "MOUSSA",
     "MOUSSADJENEPO"
    ],
    "difficulty": 3,
@@ -13299,6 +13749,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'José' olan futbolcunun tam adı?",
    "answer": "Mikel San José",
    "acceptedAnswers": [
+    "MIKELSAN",
     "MIKELSANJOSE"
    ],
    "difficulty": 3,
@@ -13343,6 +13794,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Senna' olan futbolcunun tam adı?",
    "answer": "Marcos Senna",
    "acceptedAnswers": [
+    "MARCOS",
     "MARCOSSENNA"
    ],
    "difficulty": 3,
@@ -13365,6 +13817,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'De Sciglio' olan futbolcunun tam adı?",
    "answer": "Mattia De Sciglio",
    "acceptedAnswers": [
+    "MATTIA",
     "MATTIADESCIGLIO"
    ],
    "difficulty": 3,
@@ -13387,6 +13840,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Süle' olan futbolcunun tam adı?",
    "answer": "Niklas Süle",
    "acceptedAnswers": [
+    "NIKLAS",
     "NIKLASSULE"
    ],
    "difficulty": 1,
@@ -13409,6 +13863,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'Aké' olan futbolcunun tam adı?",
    "answer": "Nathan Aké",
    "acceptedAnswers": [
+    "NATHAN",
     "NATHANAKE"
    ],
    "difficulty": 1,
@@ -13431,6 +13886,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Fekir' olan futbolcunun tam adı?",
    "answer": "Nabil Fekir",
    "acceptedAnswers": [
+    "NABIL",
     "NABILFEKIR"
    ],
    "difficulty": 1,
@@ -13475,6 +13931,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Forvet. Adının devamı 'Pépé' olan futbolcunun tam adı?",
    "answer": "Nicolas Pépé",
    "acceptedAnswers": [
+    "NICOLAS",
     "NICOLASPEPE"
    ],
    "difficulty": 1,
@@ -13519,6 +13976,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Defans. Adının devamı 'Molina' olan futbolcunun tam adı?",
    "answer": "Nahuel Molina",
    "acceptedAnswers": [
+    "NAHUEL",
     "NAHUELMOLINA"
    ],
    "difficulty": 1,
@@ -13541,6 +13999,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Woltemade' olan futbolcunun tam adı?",
    "answer": "Nick Woltemade",
    "acceptedAnswers": [
+    "NICK",
     "NICKWOLTEMADE"
    ],
    "difficulty": 1,
@@ -13585,6 +14044,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Madueke' olan futbolcunun tam adı?",
    "answer": "Noni Madueke",
    "acceptedAnswers": [
+    "NONI",
     "NONIMADUEKE"
    ],
    "difficulty": 1,
@@ -13629,6 +14089,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Williams' olan futbolcunun tam adı?",
    "answer": "Nico Williams",
    "acceptedAnswers": [
+    "NICO",
     "NICOWILLIAMS"
    ],
    "difficulty": 1,
@@ -13651,6 +14112,7 @@
    "prompt": "Ülke: Senegal. Mevki: Forvet. Adının devamı 'Jackson' olan futbolcunun tam adı?",
    "answer": "Nicolas Jackson",
    "acceptedAnswers": [
+    "NICOLAS",
     "NICOLASJACKSON"
    ],
    "difficulty": 1,
@@ -13673,6 +14135,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Orta saha. Adının devamı 'Paz' olan futbolcunun tam adı?",
    "answer": "Nico Paz",
    "acceptedAnswers": [
+    "NICO",
     "NICOPAZ"
    ],
    "difficulty": 1,
@@ -13695,6 +14158,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Defans. Adının devamı 'Tagliafico' olan futbolcunun tam adı?",
    "answer": "Nicolás Tagliafico",
    "acceptedAnswers": [
+    "NICOLAS",
     "NICOLASTAGLIAFICO"
    ],
    "difficulty": 2,
@@ -13739,6 +14203,7 @@
    "prompt": "Ülke: İsviçre. Mevki: Defans. Adının devamı 'Elvedi' olan futbolcunun tam adı?",
    "answer": "Nico Elvedi",
    "acceptedAnswers": [
+    "NICO",
     "NICOELVEDI"
    ],
    "difficulty": 2,
@@ -13761,6 +14226,7 @@
    "prompt": "Ülke: Hırvatistan. Mevki: Orta saha. Adının devamı 'Vlašić' olan futbolcunun tam adı?",
    "answer": "Nikola Vlašić",
    "acceptedAnswers": [
+    "NIKOLA",
     "NIKOLAVLASIC"
    ],
    "difficulty": 2,
@@ -13783,6 +14249,7 @@
    "prompt": "Ülke: Uruguay. Mevki: Orta saha. Adının devamı 'Nández' olan futbolcunun tam adı?",
    "answer": "Nahitan Nández",
    "acceptedAnswers": [
+    "NAHITAN",
     "NAHITANNANDEZ"
    ],
    "difficulty": 2,
@@ -13805,6 +14272,7 @@
    "prompt": "Ülke: Fas. Mevki: Defans. Adının devamı 'Mazraoui' olan futbolcunun tam adı?",
    "answer": "Noussair Mazraoui",
    "acceptedAnswers": [
+    "NOUSSAIR",
     "NOUSSAIRMAZRAOUI"
    ],
    "difficulty": 2,
@@ -13827,6 +14295,7 @@
    "prompt": "Ülke: Fas. Mevki: Defans. Adının devamı 'Aguerd' olan futbolcunun tam adı?",
    "answer": "Nayef Aguerd",
    "acceptedAnswers": [
+    "NAYEF",
     "NAYEFAGUERD"
    ],
    "difficulty": 2,
@@ -13849,6 +14318,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Defans. Adının devamı 'Milenković' olan futbolcunun tam adı?",
    "answer": "Nikola Milenković",
    "acceptedAnswers": [
+    "NIKOLA",
     "NIKOLAMILENKOVIC"
    ],
    "difficulty": 2,
@@ -13871,6 +14341,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Fagioli' olan futbolcunun tam adı?",
    "answer": "Nicolò Fagioli",
    "acceptedAnswers": [
+    "NICOLO",
     "NICOLOFAGIOLI"
    ],
    "difficulty": 2,
@@ -13893,6 +14364,7 @@
    "prompt": "Ülke: Karadağ. Mevki: Forvet. Adının devamı 'Krstović' olan futbolcunun tam adı?",
    "answer": "Nikola Krstović",
    "acceptedAnswers": [
+    "NIKOLA",
     "NIKOLAKRSTOVIC"
    ],
    "difficulty": 2,
@@ -13915,6 +14387,7 @@
    "prompt": "Ülke: İrlanda. Mevki: Defans. Adının devamı 'Collins' olan futbolcunun tam adı?",
    "answer": "Nathan Collins",
    "acceptedAnswers": [
+    "NATHAN",
     "NATHANCOLLINS"
    ],
    "difficulty": 2,
@@ -13937,6 +14410,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Rovella' olan futbolcunun tam adı?",
    "answer": "Nicolò Rovella",
    "acceptedAnswers": [
+    "NICOLO",
     "NICOLOROVELLA"
    ],
    "difficulty": 2,
@@ -13959,6 +14433,7 @@
    "prompt": "Ülke: Demokratik Kongo. Mevki: Orta saha. Adının devamı 'Sadiki' olan futbolcunun tam adı?",
    "answer": "Noah Sadiki",
    "acceptedAnswers": [
+    "NOAH",
     "NOAHSADIKI"
    ],
    "difficulty": 2,
@@ -13981,6 +14456,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Orta saha. Adının devamı 'Gaitán' olan futbolcunun tam adı?",
    "answer": "Nico Gaitán",
    "acceptedAnswers": [
+    "NICO",
     "NICOGAITAN"
    ],
    "difficulty": 2,
@@ -14003,6 +14479,7 @@
    "prompt": "Ülke: Senegal. Mevki: Orta saha. Adının devamı 'Mendy' olan futbolcunun tam adı?",
    "answer": "Nampalys Mendy",
    "acceptedAnswers": [
+    "NAMPALYS",
     "NAMPALYSMENDY"
    ],
    "difficulty": 3,
@@ -14025,6 +14502,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Reo-Coker' olan futbolcunun tam adı?",
    "answer": "Nigel Reo-Coker",
    "acceptedAnswers": [
+    "NIGEL",
     "NIGELREOCOKER"
    ],
    "difficulty": 3,
@@ -14069,6 +14547,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Lombaerts' olan futbolcunun tam adı?",
    "answer": "Nicolas Lombaerts",
    "acceptedAnswers": [
+    "NICOLAS",
     "NICOLASLOMBAERTS"
    ],
    "difficulty": 3,
@@ -14113,6 +14592,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Forvet. Adının devamı 'Radonjic' olan futbolcunun tam adı?",
    "answer": "Nemanja Radonjic",
    "acceptedAnswers": [
+    "NEMANJA",
     "NEMANJARADONJIC"
    ],
    "difficulty": 3,
@@ -14135,6 +14615,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Dorsch' olan futbolcunun tam adı?",
    "answer": "Niklas Dorsch",
    "acceptedAnswers": [
+    "NIKLAS",
     "NIKLASDORSCH"
    ],
    "difficulty": 3,
@@ -14157,6 +14638,7 @@
    "prompt": "Ülke: Kamerun. Mevki: Orta saha. Adının devamı 'Geremi' olan futbolcunun tam adı?",
    "answer": "Njitap Geremi",
    "acceptedAnswers": [
+    "NJITAP",
     "NJITAPGEREMI"
    ],
    "difficulty": 3,
@@ -14179,6 +14661,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Forvet. Adının devamı 'Bendtner' olan futbolcunun tam adı?",
    "answer": "Nicklas Bendtner",
    "acceptedAnswers": [
+    "NICKLAS",
     "NICKLASBENDTNER"
    ],
    "difficulty": 3,
@@ -14267,6 +14750,7 @@
    "prompt": "Ülke: Belçika. Mevki: Orta saha. Adının devamı 'Raskin' olan futbolcunun tam adı?",
    "answer": "Nicolas Raskin",
    "acceptedAnswers": [
+    "NICOLAS",
     "NICOLASRASKIN"
    ],
    "difficulty": 3,
@@ -14289,6 +14773,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Petersen' olan futbolcunun tam adı?",
    "answer": "Nils Petersen",
    "acceptedAnswers": [
+    "NILS",
     "NILSPETERSEN"
    ],
    "difficulty": 3,
@@ -14311,6 +14796,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Yokuşlu' olan futbolcunun tam adı?",
    "answer": "Okay Yokuşlu",
    "acceptedAnswers": [
+    "OKAY",
     "OKAYYOKUSLU"
    ],
    "difficulty": 1,
@@ -14333,6 +14819,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Defans. Adının devamı 'Zinchenko' olan futbolcunun tam adı?",
    "answer": "Oleksandr Zinchenko",
    "acceptedAnswers": [
+    "OLEKSANDR",
     "OLEKSANDRZINCHENKO"
    ],
    "difficulty": 1,
@@ -14377,6 +14864,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Watkins' olan futbolcunun tam adı?",
    "answer": "Ollie Watkins",
    "acceptedAnswers": [
+    "OLLIE",
     "OLLIEWATKINS"
    ],
    "difficulty": 1,
@@ -14399,6 +14887,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Kabak' olan futbolcunun tam adı?",
    "answer": "Ozan Kabak",
    "acceptedAnswers": [
+    "OZAN",
     "OZANKABAK"
    ],
    "difficulty": 1,
@@ -14421,6 +14910,7 @@
    "prompt": "Ülke: Mısır. Mevki: Forvet. Adının devamı 'Marmoush' olan futbolcunun tam adı?",
    "answer": "Omar Marmoush",
    "acceptedAnswers": [
+    "OMAR",
     "OMARMARMOUSH"
    ],
    "difficulty": 1,
@@ -14443,6 +14933,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Kökçü' olan futbolcunun tam adı?",
    "answer": "Orkun Kökçü",
    "acceptedAnswers": [
+    "ORKUN",
     "ORKUNKOKCU"
    ],
    "difficulty": 1,
@@ -14487,6 +14978,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Kaleci. Adının devamı 'Kivrak' olan futbolcunun tam adı?",
    "answer": "Onur Kivrak",
    "acceptedAnswers": [
+    "ONUR",
     "ONURKIVRAK"
    ],
    "difficulty": 1,
@@ -14509,6 +15001,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Sancet' olan futbolcunun tam adı?",
    "answer": "Oihan Sancet",
    "acceptedAnswers": [
+    "OIHAN",
     "OIHANSANCET"
    ],
    "difficulty": 1,
@@ -14531,6 +15024,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Özyakup' olan futbolcunun tam adı?",
    "answer": "Oğuzhan Özyakup",
    "acceptedAnswers": [
+    "OGUZHAN",
     "OGUZHANOZYAKUP"
    ],
    "difficulty": 1,
@@ -14575,6 +15069,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Defans. Adının devamı 'Aina' olan futbolcunun tam adı?",
    "answer": "Ola Aina",
    "acceptedAnswers": [
+    "OLA",
     "OLAAINA"
    ],
    "difficulty": 2,
@@ -14619,6 +15114,7 @@
    "prompt": "Ülke: Belçika. Mevki: Orta saha. Adının devamı 'Mangala' olan futbolcunun tam adı?",
    "answer": "Orel Mangala",
    "acceptedAnswers": [
+    "OREL",
     "ORELMANGALA"
    ],
    "difficulty": 2,
@@ -14641,6 +15137,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Boscagli' olan futbolcunun tam adı?",
    "answer": "Olivier Boscagli",
    "acceptedAnswers": [
+    "OLIVIER",
     "OLIVIERBOSCAGLI"
    ],
    "difficulty": 2,
@@ -14663,6 +15160,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Mingueza' olan futbolcunun tam adı?",
    "answer": "Óscar Mingueza",
    "acceptedAnswers": [
+    "OSCAR",
     "OSCARMINGUEZA"
    ],
    "difficulty": 2,
@@ -14685,6 +15183,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Édouard' olan futbolcunun tam adı?",
    "answer": "Odsonne Édouard",
    "acceptedAnswers": [
+    "ODSONNE",
     "ODSONNEEDOUARD"
    ],
    "difficulty": 2,
@@ -14751,6 +15250,7 @@
    "prompt": "Ülke: Fildişi Sahili. Mevki: Defans. Adının devamı 'Kossounou' olan futbolcunun tam adı?",
    "answer": "Odilon Kossounou",
    "acceptedAnswers": [
+    "ODILON",
     "ODILONKOSSOUNOU"
    ],
    "difficulty": 2,
@@ -14773,6 +15273,7 @@
    "prompt": "Ülke: Norveç. Mevki: Forvet. Adının devamı 'Bobb' olan futbolcunun tam adı?",
    "answer": "Oscar Bobb",
    "acceptedAnswers": [
+    "OSCAR",
     "OSCARBOBB"
    ],
    "difficulty": 2,
@@ -14905,6 +15406,7 @@
    "prompt": "Ülke: Ekvator Ginesi. Mevki: Orta saha. Adının devamı 'Mascarell' olan futbolcunun tam adı?",
    "answer": "Omar Mascarell",
    "acceptedAnswers": [
+    "OMAR",
     "OMARMASCARELL"
    ],
    "difficulty": 3,
@@ -14927,6 +15429,7 @@
    "prompt": "Ülke: Senegal. Mevki: Forvet. Adının devamı 'Niasse' olan futbolcunun tam adı?",
    "answer": "Oumar Niasse",
    "acceptedAnswers": [
+    "OUMAR",
     "OUMARNIASSE"
    ],
    "difficulty": 3,
@@ -14971,6 +15474,7 @@
    "prompt": "Ülke: İskoçya. Mevki: Forvet. Adının devamı 'Burke' olan futbolcunun tam adı?",
    "answer": "Oliver Burke",
    "acceptedAnswers": [
+    "OLIVER",
     "OLIVERBURKE"
    ],
    "difficulty": 3,
@@ -14993,6 +15497,7 @@
    "prompt": "Ülke: Almanya. Mevki: Kaleci. Adının devamı 'Baumann' olan futbolcunun tam adı?",
    "answer": "Oliver Baumann",
    "acceptedAnswers": [
+    "OLIVER",
     "OLIVERBAUMANN"
    ],
    "difficulty": 3,
@@ -15015,6 +15520,7 @@
    "prompt": "Ülke: Fas. Mevki: Forvet. Adının devamı 'Sahraoui' olan futbolcunun tam adı?",
    "answer": "Osame Sahraoui",
    "acceptedAnswers": [
+    "OSAME",
     "OSAMESAHRAOUI"
    ],
    "difficulty": 3,
@@ -15037,6 +15543,7 @@
    "prompt": "Ülke: Rusya. Mevki: Orta saha. Adının devamı 'Shatov' olan futbolcunun tam adı?",
    "answer": "Oleg Shatov",
    "acceptedAnswers": [
+    "OLEG",
     "OLEGSHATOV"
    ],
    "difficulty": 3,
@@ -15059,6 +15566,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Forvet. Adının devamı 'Ighalo' olan futbolcunun tam adı?",
    "answer": "Odion Ighalo",
    "acceptedAnswers": [
+    "ODION",
     "ODIONIGHALO"
    ],
    "difficulty": 3,
@@ -15081,6 +15589,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Romeu' olan futbolcunun tam adı?",
    "answer": "Oriol Romeu",
    "acceptedAnswers": [
+    "ORIOL",
     "ORIOLROMEU"
    ],
    "difficulty": 3,
@@ -15147,6 +15656,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'de Marcos' olan futbolcunun tam adı?",
    "answer": "Óscar de Marcos",
    "acceptedAnswers": [
+    "OSCAR",
     "OSCARDEMARCOS"
    ],
    "difficulty": 3,
@@ -15257,6 +15767,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Hacısalihoğlu' olan futbolcunun tam adı?",
    "answer": "Ömer Hacısalihoğlu",
    "acceptedAnswers": [
+    "OMER",
     "OMERHACISALIHOGLU"
    ],
    "difficulty": 1,
@@ -15345,6 +15856,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Kaleci. Adının devamı 'Kahveci' olan futbolcunun tam adı?",
    "answer": "Ömer Kahveci",
    "acceptedAnswers": [
+    "OMER",
     "OMERKAHVECI"
    ],
    "difficulty": 2,
@@ -15389,6 +15901,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Vurur' olan futbolcunun tam adı?",
    "answer": "Özgür Vurur",
    "acceptedAnswers": [
+    "OZGUR",
     "OZGURVURUR"
    ],
    "difficulty": 2,
@@ -15455,6 +15968,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Kaplan' olan futbolcunun tam adı?",
    "answer": "Ömer Kaplan",
    "acceptedAnswers": [
+    "OMER",
     "OMERKAPLAN"
    ],
    "difficulty": 2,
@@ -15477,6 +15991,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Közen' olan futbolcunun tam adı?",
    "answer": "Ömer Közen",
    "acceptedAnswers": [
+    "OMER",
     "OMERKOZEN"
    ],
    "difficulty": 2,
@@ -15653,6 +16168,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Sezgin' olan futbolcunun tam adı?",
    "answer": "Ömer Sezgin",
    "acceptedAnswers": [
+    "OMER",
     "OMERSEZGIN"
    ],
    "difficulty": 3,
@@ -15675,6 +16191,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Pogba' olan futbolcunun tam adı?",
    "answer": "Paul Pogba",
    "acceptedAnswers": [
+    "PAUL",
     "PAULPOGBA"
    ],
    "difficulty": 1,
@@ -15697,6 +16214,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Alcácer' olan futbolcunun tam adı?",
    "answer": "Paco Alcácer",
    "acceptedAnswers": [
+    "PACO",
     "PACOALCACER"
    ],
    "difficulty": 1,
@@ -15741,6 +16259,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Orta saha. Adının devamı 'Højbjerg' olan futbolcunun tam adı?",
    "answer": "Pierre-Emile Højbjerg",
    "acceptedAnswers": [
+    "PIERREEMILE",
     "PIERREEMILEHOJBJERG"
    ],
    "difficulty": 1,
@@ -15763,6 +16282,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Dybala' olan futbolcunun tam adı?",
    "answer": "Paulo Dybala",
    "acceptedAnswers": [
+    "PAULO",
     "PAULODYBALA"
    ],
    "difficulty": 1,
@@ -15785,6 +16305,7 @@
    "prompt": "Ülke: Çekya. Mevki: Forvet. Adının devamı 'Schick' olan futbolcunun tam adı?",
    "answer": "Patrik Schick",
    "acceptedAnswers": [
+    "PATRIK",
     "PATRIKSCHICK"
    ],
    "difficulty": 1,
@@ -15807,6 +16328,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Kimpembe' olan futbolcunun tam adı?",
    "answer": "Presnel Kimpembe",
    "acceptedAnswers": [
+    "PRESNEL",
     "PRESNELKIMPEMBE"
    ],
    "difficulty": 1,
@@ -15829,6 +16351,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Porro' olan futbolcunun tam adı?",
    "answer": "Pedro Porro",
    "acceptedAnswers": [
+    "PEDRO",
     "PEDROPORRO"
    ],
    "difficulty": 1,
@@ -15895,6 +16418,7 @@
    "prompt": "Ülke: Ekvador. Mevki: Defans. Adının devamı 'Hincapié' olan futbolcunun tam adı?",
    "answer": "Piero Hincapié",
    "acceptedAnswers": [
+    "PIERO",
     "PIEROHINCAPIE"
    ],
    "difficulty": 1,
@@ -15939,6 +16463,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Barrios' olan futbolcunun tam adı?",
    "answer": "Pablo Barrios",
    "acceptedAnswers": [
+    "PABLO",
     "PABLOBARRIOS"
    ],
    "difficulty": 1,
@@ -15961,6 +16486,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Cubarsí' olan futbolcunun tam adı?",
    "answer": "Pau Cubarsí",
    "acceptedAnswers": [
+    "PAU",
     "PAUCUBARSI"
    ],
    "difficulty": 1,
@@ -16027,6 +16553,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Lahm' olan futbolcunun tam adı?",
    "answer": "Philipp Lahm",
    "acceptedAnswers": [
+    "PHILIPP",
     "PHILIPPLAHM"
    ],
    "difficulty": 2,
@@ -16071,6 +16598,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Cutrone' olan futbolcunun tam adı?",
    "answer": "Patrick Cutrone",
    "acceptedAnswers": [
+    "PATRICK",
     "PATRICKCUTRONE"
    ],
    "difficulty": 2,
@@ -16093,6 +16621,7 @@
    "prompt": "Ülke: Ekvador. Mevki: Defans. Adının devamı 'Estupiñán' olan futbolcunun tam adı?",
    "answer": "Pervis Estupiñán",
    "acceptedAnswers": [
+    "PERVIS",
     "PERVISESTUPINAN"
    ],
    "difficulty": 2,
@@ -16115,6 +16644,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Fornals' olan futbolcunun tam adı?",
    "answer": "Pablo Fornals",
    "acceptedAnswers": [
+    "PABLO",
     "PABLOFORNALS"
    ],
    "difficulty": 2,
@@ -16137,6 +16667,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'Schuurs' olan futbolcunun tam adı?",
    "answer": "Perr Schuurs",
    "acceptedAnswers": [
+    "PERR",
     "PERRSCHUURS"
    ],
    "difficulty": 2,
@@ -16181,6 +16712,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Evra' olan futbolcunun tam adı?",
    "answer": "Patrice Evra",
    "acceptedAnswers": [
+    "PATRICE",
     "PATRICEEVRA"
    ],
    "difficulty": 2,
@@ -16225,6 +16757,7 @@
    "prompt": "Ülke: Çekya. Mevki: Kaleci. Adının devamı 'Cech' olan futbolcunun tam adı?",
    "answer": "Petr Cech",
    "acceptedAnswers": [
+    "PETR",
     "PETRCECH"
    ],
    "difficulty": 2,
@@ -16247,6 +16780,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Kalulu' olan futbolcunun tam adı?",
    "answer": "Pierre Kalulu",
    "acceptedAnswers": [
+    "PIERRE",
     "PIERREKALULU"
    ],
    "difficulty": 2,
@@ -16313,6 +16847,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Jagielka' olan futbolcunun tam adı?",
    "answer": "Phil Jagielka",
    "acceptedAnswers": [
+    "PHIL",
     "PHILJAGIELKA"
    ],
    "difficulty": 3,
@@ -16357,6 +16892,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Lirola' olan futbolcunun tam adı?",
    "answer": "Pol Lirola",
    "acceptedAnswers": [
+    "POL",
     "POLLIROLA"
    ],
    "difficulty": 3,
@@ -16379,6 +16915,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Herrmann' olan futbolcunun tam adı?",
    "answer": "Patrick Herrmann",
    "acceptedAnswers": [
+    "PATRICK",
     "PATRICKHERRMANN"
    ],
    "difficulty": 3,
@@ -16401,6 +16938,7 @@
    "prompt": "Ülke: Dominik Cumhuriyeti. Mevki: Orta saha. Adının devamı 'Rosario' olan futbolcunun tam adı?",
    "answer": "Pablo Rosario",
    "acceptedAnswers": [
+    "PABLO",
     "PABLOROSARIO"
    ],
    "difficulty": 3,
@@ -16423,6 +16961,7 @@
    "prompt": "Ülke: Hırvatistan. Mevki: Forvet. Adının devamı 'Musa' olan futbolcunun tam adı?",
    "answer": "Petar Musa",
    "acceptedAnswers": [
+    "PETAR",
     "PETARMUSA"
    ],
    "difficulty": 3,
@@ -16445,6 +16984,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Crouch' olan futbolcunun tam adı?",
    "answer": "Peter Crouch",
    "acceptedAnswers": [
+    "PETER",
     "PETERCROUCH"
    ],
    "difficulty": 3,
@@ -16489,6 +17029,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Osterhage' olan futbolcunun tam adı?",
    "answer": "Patrick Osterhage",
    "acceptedAnswers": [
+    "PATRICK",
     "PATRICKOSTERHAGE"
    ],
    "difficulty": 3,
@@ -16533,6 +17074,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'van Aanholt' olan futbolcunun tam adı?",
    "answer": "Patrick van Aanholt",
    "acceptedAnswers": [
+    "PATRICK",
     "PATRICKVANAANHOLT"
    ],
    "difficulty": 3,
@@ -16555,6 +17097,7 @@
    "prompt": "Ülke: Macaristan. Mevki: Kaleci. Adının devamı 'Gulácsi' olan futbolcunun tam adı?",
    "answer": "Péter Gulácsi",
    "acceptedAnswers": [
+    "PETER",
     "PETERGULACSI"
    ],
    "difficulty": 3,
@@ -16577,6 +17120,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Groß' olan futbolcunun tam adı?",
    "answer": "Pascal Groß",
    "acceptedAnswers": [
+    "PASCAL",
     "PASCALGROSS"
    ],
    "difficulty": 3,
@@ -16599,6 +17143,7 @@
    "prompt": "Ülke: Cezayir. Mevki: Forvet. Adının devamı 'Mahrez' olan futbolcunun tam adı?",
    "answer": "Riyad Mahrez",
    "acceptedAnswers": [
+    "RIYAD",
     "RIYADMAHREZ"
    ],
    "difficulty": 1,
@@ -16665,6 +17210,7 @@
    "prompt": "Ülke: Uruguay. Mevki: Orta saha. Adının devamı 'Bentancur' olan futbolcunun tam adı?",
    "answer": "Rodrigo Bentancur",
    "acceptedAnswers": [
+    "RODRIGO",
     "RODRIGOBENTANCUR"
    ],
    "difficulty": 1,
@@ -16687,6 +17233,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Forvet. Adının devamı 'Leão' olan futbolcunun tam adı?",
    "answer": "Rafael Leão",
    "acceptedAnswers": [
+    "RAFAEL",
     "RAFAELLEAO"
    ],
    "difficulty": 1,
@@ -16709,6 +17256,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Forvet. Adının devamı 'Falcao' olan futbolcunun tam adı?",
    "answer": "Radamel Falcao",
    "acceptedAnswers": [
+    "RADAMEL",
     "RADAMELFALCAO"
    ],
    "difficulty": 1,
@@ -16731,6 +17279,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'van Persie' olan futbolcunun tam adı?",
    "answer": "Robin van Persie",
    "acceptedAnswers": [
+    "ROBIN",
     "ROBINVANPERSIE"
    ],
    "difficulty": 1,
@@ -16753,6 +17302,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Lodi' olan futbolcunun tam adı?",
    "answer": "Renan Lodi",
    "acceptedAnswers": [
+    "RENAN",
     "RENANLODI"
    ],
    "difficulty": 1,
@@ -16775,6 +17325,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Gravenberch' olan futbolcunun tam adı?",
    "answer": "Ryan Gravenberch",
    "acceptedAnswers": [
+    "RYAN",
     "RYANGRAVENBERCH"
    ],
    "difficulty": 1,
@@ -16797,6 +17348,7 @@
    "prompt": "Ülke: Uruguay. Mevki: Defans. Adının devamı 'Araujo' olan futbolcunun tam adı?",
    "answer": "Ronald Araujo",
    "acceptedAnswers": [
+    "RONALD",
     "RONALDARAUJO"
    ],
    "difficulty": 1,
@@ -16819,6 +17371,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Muani' olan futbolcunun tam adı?",
    "answer": "Randal Kolo Muani",
    "acceptedAnswers": [
+    "RANDALKOLO",
     "RANDALKOLOMUANI"
    ],
    "difficulty": 1,
@@ -16841,6 +17394,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Calafiori' olan futbolcunun tam adı?",
    "answer": "Riccardo Calafiori",
    "acceptedAnswers": [
+    "RICCARDO",
     "RICCARDOCALAFIORI"
    ],
    "difficulty": 1,
@@ -16863,6 +17417,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Forvet. Adının devamı 'Højlund' olan futbolcunun tam adı?",
    "answer": "Rasmus Højlund",
    "acceptedAnswers": [
+    "RASMUS",
     "RASMUSHOJLUND"
    ],
    "difficulty": 1,
@@ -16907,6 +17462,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Barkley' olan futbolcunun tam adı?",
    "answer": "Ross Barkley",
    "acceptedAnswers": [
+    "ROSS",
     "ROSSBARKLEY"
    ],
    "difficulty": 2,
@@ -16929,6 +17485,7 @@
    "prompt": "Ülke: İskoçya. Mevki: Forvet. Adının devamı 'Fraser' olan futbolcunun tam adı?",
    "answer": "Ryan Fraser",
    "acceptedAnswers": [
+    "RYAN",
     "RYANFRASER"
    ],
    "difficulty": 2,
@@ -16951,6 +17508,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Loftus-Cheek' olan futbolcunun tam adı?",
    "answer": "Ruben Loftus-Cheek",
    "acceptedAnswers": [
+    "RUBEN",
     "RUBENLOFTUSCHEEK"
    ],
    "difficulty": 2,
@@ -16973,6 +17531,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Orta saha. Adının devamı 'Malinovskyi' olan futbolcunun tam adı?",
    "answer": "Ruslan Malinovskyi",
    "acceptedAnswers": [
+    "RUSLAN",
     "RUSLANMALINOVSKYI"
    ],
    "difficulty": 2,
@@ -16995,6 +17554,7 @@
    "prompt": "Ülke: Portekiz. Mevki: Orta saha. Adının devamı 'Sanches' olan futbolcunun tam adı?",
    "answer": "Renato Sanches",
    "acceptedAnswers": [
+    "RENATO",
     "RENATOSANCHES"
    ],
    "difficulty": 2,
@@ -17017,6 +17577,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Gosens' olan futbolcunun tam adı?",
    "answer": "Robin Gosens",
    "acceptedAnswers": [
+    "ROBIN",
     "ROBINGOSENS"
    ],
    "difficulty": 2,
@@ -17039,6 +17600,7 @@
    "prompt": "Ülke: İrlanda. Mevki: Orta saha. Adının devamı 'Keane' olan futbolcunun tam adı?",
    "answer": "Roy Keane",
    "acceptedAnswers": [
+    "ROY",
     "ROYKEANE"
    ],
    "difficulty": 2,
@@ -17083,6 +17645,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Soldado' olan futbolcunun tam adı?",
    "answer": "Roberto Soldado",
    "acceptedAnswers": [
+    "ROBERTO",
     "ROBERTOSOLDADO"
    ],
    "difficulty": 2,
@@ -17105,6 +17668,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Sessegnon' olan futbolcunun tam adı?",
    "answer": "Ryan Sessegnon",
    "acceptedAnswers": [
+    "RYAN",
     "RYANSESSEGNON"
    ],
    "difficulty": 2,
@@ -17127,6 +17691,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Vaart' olan futbolcunun tam adı?",
    "answer": "Rafael van der Vaart",
    "acceptedAnswers": [
+    "RAFAELVANDER",
     "RAFAELVANDERVAART"
    ],
    "difficulty": 2,
@@ -17149,6 +17714,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Ibañez' olan futbolcunun tam adı?",
    "answer": "Roger Ibañez",
    "acceptedAnswers": [
+    "ROGER",
     "ROGERIBANEZ"
    ],
    "difficulty": 2,
@@ -17171,6 +17737,7 @@
    "prompt": "Ülke: ABD. Mevki: Forvet. Adının devamı 'Pepi' olan futbolcunun tam adı?",
    "answer": "Ricardo Pepi",
    "acceptedAnswers": [
+    "RICARDO",
     "RICARDOPEPI"
    ],
    "difficulty": 2,
@@ -17193,6 +17760,7 @@
    "prompt": "Ülke: İsviçre. Mevki: Defans. Adının devamı 'Rodríguez' olan futbolcunun tam adı?",
    "answer": "Ricardo Rodríguez",
    "acceptedAnswers": [
+    "RICARDO",
     "RICARDORODRIGUEZ"
    ],
    "difficulty": 2,
@@ -17215,6 +17783,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Defans. Adının devamı 'Mori' olan futbolcunun tam adı?",
    "answer": "Ramiro Funes Mori",
    "acceptedAnswers": [
+    "RAMIROFUNES",
     "RAMIROFUNESMORI"
    ],
    "difficulty": 3,
@@ -17237,6 +17806,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Cabella' olan futbolcunun tam adı?",
    "answer": "Rémy Cabella",
    "acceptedAnswers": [
+    "REMY",
     "REMYCABELLA"
    ],
    "difficulty": 3,
@@ -17259,6 +17829,7 @@
    "prompt": "Ülke: Rusya. Mevki: Forvet. Adının devamı 'Pavlyuchenko' olan futbolcunun tam adı?",
    "answer": "Roman Pavlyuchenko",
    "acceptedAnswers": [
+    "ROMAN",
     "ROMANPAVLYUCHENKO"
    ],
    "difficulty": 3,
@@ -17281,6 +17852,7 @@
    "prompt": "Ülke: Rusya. Mevki: Orta saha. Adının devamı 'Zobnin' olan futbolcunun tam adı?",
    "answer": "Roman Zobnin",
    "acceptedAnswers": [
+    "ROMAN",
     "ROMANZOBNIN"
    ],
    "difficulty": 3,
@@ -17303,6 +17875,7 @@
    "prompt": "Ülke: İsveç. Mevki: Forvet. Adının devamı 'Quaison' olan futbolcunun tam adı?",
    "answer": "Robin Quaison",
    "acceptedAnswers": [
+    "ROBIN",
     "ROBINQUAISON"
    ],
    "difficulty": 3,
@@ -17325,6 +17898,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Bianchi' olan futbolcunun tam adı?",
    "answer": "Rolando Bianchi",
    "acceptedAnswers": [
+    "ROLANDO",
     "ROLANDOBIANCHI"
    ],
    "difficulty": 3,
@@ -17347,6 +17921,7 @@
    "prompt": "Ülke: Paraguay. Mevki: Forvet. Adının devamı 'Cruz' olan futbolcunun tam adı?",
    "answer": "Roque Santa Cruz",
    "acceptedAnswers": [
+    "ROQUESANTA",
     "ROQUESANTACRUZ"
    ],
    "difficulty": 3,
@@ -17369,6 +17944,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Orta saha. Adının devamı 'Skov' olan futbolcunun tam adı?",
    "answer": "Robert Skov",
    "acceptedAnswers": [
+    "ROBERT",
     "ROBERTSKOV"
    ],
    "difficulty": 3,
@@ -17391,6 +17967,7 @@
    "prompt": "Ülke: İsviçre. Mevki: Forvet. Adının devamı 'Vargas' olan futbolcunun tam adı?",
    "answer": "Rubén Vargas",
    "acceptedAnswers": [
+    "RUBEN",
     "RUBENVARGAS"
    ],
    "difficulty": 3,
@@ -17413,6 +17990,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'la Red' olan futbolcunun tam adı?",
    "answer": "Rubén de la Red",
    "acceptedAnswers": [
+    "RUBENDE",
     "RUBENDELARED"
    ],
    "difficulty": 3,
@@ -17435,6 +18013,7 @@
    "prompt": "Ülke: Almanya. Mevki: Kaleci. Adının devamı 'Fährmann' olan futbolcunun tam adı?",
    "answer": "Ralf Fährmann",
    "acceptedAnswers": [
+    "RALF",
     "RALFFAHRMANN"
    ],
    "difficulty": 3,
@@ -17457,6 +18036,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Palacio' olan futbolcunun tam adı?",
    "answer": "Rodrigo Palacio",
    "acceptedAnswers": [
+    "RODRIGO",
     "RODRIGOPALACIO"
    ],
    "difficulty": 3,
@@ -17479,6 +18059,7 @@
    "prompt": "Ülke: Japonya. Mevki: Orta saha. Adının devamı 'Hatate' olan futbolcunun tam adı?",
    "answer": "Reo Hatate",
    "acceptedAnswers": [
+    "REO",
     "REOHATATE"
    ],
    "difficulty": 3,
@@ -17501,6 +18082,7 @@
    "prompt": "Ülke: İsviçre. Mevki: Kaleci. Adının devamı 'Bürki' olan futbolcunun tam adı?",
    "answer": "Roman Bürki",
    "acceptedAnswers": [
+    "ROMAN",
     "ROMANBURKI"
    ],
    "difficulty": 3,
@@ -17523,6 +18105,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'de Vrij' olan futbolcunun tam adı?",
    "answer": "Stefan de Vrij",
    "acceptedAnswers": [
+    "STEFAN",
     "STEFANDEVRIJ"
    ],
    "difficulty": 1,
@@ -17545,6 +18128,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Umtiti' olan futbolcunun tam adı?",
    "answer": "Samuel Umtiti",
    "acceptedAnswers": [
+    "SAMUEL",
     "SAMUELUMTITI"
    ],
    "difficulty": 1,
@@ -17567,6 +18151,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Ñíguez' olan futbolcunun tam adı?",
    "answer": "Saúl Ñíguez",
    "acceptedAnswers": [
+    "SAUL",
     "SAULNIGUEZ"
    ],
    "difficulty": 1,
@@ -17589,6 +18174,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Gnabry' olan futbolcunun tam adı?",
    "answer": "Serge Gnabry",
    "acceptedAnswers": [
+    "SERGE",
     "SERGEGNABRY"
    ],
    "difficulty": 1,
@@ -17611,6 +18197,7 @@
    "prompt": "Ülke: Senegal. Mevki: Forvet. Adının devamı 'Mané' olan futbolcunun tam adı?",
    "answer": "Sadio Mané",
    "acceptedAnswers": [
+    "SADIO",
     "SADIOMANE"
    ],
    "difficulty": 1,
@@ -17655,6 +18242,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Agüero' olan futbolcunun tam adı?",
    "answer": "Sergio Agüero",
    "acceptedAnswers": [
+    "SERGIO",
     "SERGIOAGUERO"
    ],
    "difficulty": 1,
@@ -17677,6 +18265,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Orta saha. Adının devamı 'Milinković-Savić' olan futbolcunun tam adı?",
    "answer": "Sergej Milinković-Savić",
    "acceptedAnswers": [
+    "SERGEJ",
     "SERGEJMILINKOVICSAVIC"
    ],
    "difficulty": 1,
@@ -17699,6 +18288,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Gerrard' olan futbolcunun tam adı?",
    "answer": "Steven Gerrard",
    "acceptedAnswers": [
+    "STEVEN",
     "STEVENGERRARD"
    ],
    "difficulty": 1,
@@ -17721,6 +18311,7 @@
    "prompt": "Ülke: İskoçya. Mevki: Orta saha. Adının devamı 'McTominay' olan futbolcunun tam adı?",
    "answer": "Scott McTominay",
    "acceptedAnswers": [
+    "SCOTT",
     "SCOTTMCTOMINAY"
    ],
    "difficulty": 1,
@@ -17743,6 +18334,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Tonali' olan futbolcunun tam adı?",
    "answer": "Sandro Tonali",
    "acceptedAnswers": [
+    "SANDRO",
     "SANDROTONALI"
    ],
    "difficulty": 1,
@@ -17765,6 +18357,7 @@
    "prompt": "Ülke: Meksika. Mevki: Forvet. Adının devamı 'Gimenez' olan futbolcunun tam adı?",
    "answer": "Santiago Gimenez",
    "acceptedAnswers": [
+    "SANTIAGO",
     "SANTIAGOGIMENEZ"
    ],
    "difficulty": 1,
@@ -17809,6 +18402,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Roberto' olan futbolcunun tam adı?",
    "answer": "Sergi Roberto",
    "acceptedAnswers": [
+    "SERGI",
     "SERGIROBERTO"
    ],
    "difficulty": 1,
@@ -17831,6 +18425,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Cazorla' olan futbolcunun tam adı?",
    "answer": "Santi Cazorla",
    "acceptedAnswers": [
+    "SANTI",
     "SANTICAZORLA"
    ],
    "difficulty": 2,
@@ -17853,6 +18448,7 @@
    "prompt": "Ülke: İtalya. Mevki: Orta saha. Adının devamı 'Sensi' olan futbolcunun tam adı?",
    "answer": "Stefano Sensi",
    "acceptedAnswers": [
+    "STEFANO",
     "STEFANOSENSI"
    ],
    "difficulty": 2,
@@ -17875,6 +18471,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Mina' olan futbolcunun tam adı?",
    "answer": "Santi Mina",
    "acceptedAnswers": [
+    "SANTI",
     "SANTIMINA"
    ],
    "difficulty": 2,
@@ -17897,6 +18494,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Bergwijn' olan futbolcunun tam adı?",
    "answer": "Steven Bergwijn",
    "acceptedAnswers": [
+    "STEVEN",
     "STEVENBERGWIJN"
    ],
    "difficulty": 2,
@@ -17919,6 +18517,7 @@
    "prompt": "Ülke: Fas. Mevki: Orta saha. Adının devamı 'Amrabat' olan futbolcunun tam adı?",
    "answer": "Sofyan Amrabat",
    "acceptedAnswers": [
+    "SOFYAN",
     "SOFYANAMRABAT"
    ],
    "difficulty": 2,
@@ -17941,6 +18540,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Khedira' olan futbolcunun tam adı?",
    "answer": "Sami Khedira",
    "acceptedAnswers": [
+    "SAMI",
     "SAMIKHEDIRA"
    ],
    "difficulty": 2,
@@ -17985,6 +18585,7 @@
    "prompt": "Ülke: ABD. Mevki: Defans. Adının devamı 'Dest' olan futbolcunun tam adı?",
    "answer": "Sergiño Dest",
    "acceptedAnswers": [
+    "SERGINO",
     "SERGINODEST"
    ],
    "difficulty": 2,
@@ -18007,6 +18608,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Forvet. Adının devamı 'Chukwueze' olan futbolcunun tam adı?",
    "answer": "Samuel Chukwueze",
    "acceptedAnswers": [
+    "SAMUEL",
     "SAMUELCHUKWUEZE"
    ],
    "difficulty": 2,
@@ -18051,6 +18653,7 @@
    "prompt": "Ülke: Karadağ. Mevki: Forvet. Adının devamı 'Jovetić' olan futbolcunun tam adı?",
    "answer": "Stevan Jovetić",
    "acceptedAnswers": [
+    "STEVAN",
     "STEVANJOVETIC"
    ],
    "difficulty": 2,
@@ -18073,6 +18676,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Defans. Adının devamı 'Berg' olan futbolcunun tam adı?",
    "answer": "Sepp van den Berg",
    "acceptedAnswers": [
+    "SEPPVANDEN",
     "SEPPVANDENBERG"
    ],
    "difficulty": 2,
@@ -18095,6 +18699,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Mustafi' olan futbolcunun tam adı?",
    "answer": "Shkodran Mustafi",
    "acceptedAnswers": [
+    "SHKODRAN",
     "SHKODRANMUSTAFI"
    ],
    "difficulty": 2,
@@ -18117,6 +18722,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'El Shaarawy' olan futbolcunun tam adı?",
    "answer": "Stephan El Shaarawy",
    "acceptedAnswers": [
+    "STEPHAN",
     "STEPHANELSHAARAWY"
    ],
    "difficulty": 2,
@@ -18139,6 +18745,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Kaleci. Adının devamı 'Johnstone' olan futbolcunun tam adı?",
    "answer": "Sam Johnstone",
    "acceptedAnswers": [
+    "SAM",
     "SAMJOHNSTONE"
    ],
    "difficulty": 3,
@@ -18161,6 +18768,7 @@
    "prompt": "Ülke: İrlanda. Mevki: Defans. Adının devamı 'Duffy' olan futbolcunun tam adı?",
    "answer": "Shane Duffy",
    "acceptedAnswers": [
+    "SHANE",
     "SHANEDUFFY"
    ],
    "difficulty": 3,
@@ -18205,6 +18813,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Meïté' olan futbolcunun tam adı?",
    "answer": "Soualiho Meïté",
    "acceptedAnswers": [
+    "SOUALIHO",
     "SOUALIHOMEITE"
    ],
    "difficulty": 3,
@@ -18227,6 +18836,7 @@
    "prompt": "Ülke: İspanya. Mevki: Forvet. Adının devamı 'Canós' olan futbolcunun tam adı?",
    "answer": "Sergi Canós",
    "acceptedAnswers": [
+    "SERGI",
     "SERGICANOS"
    ],
    "difficulty": 3,
@@ -18249,6 +18859,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Bornauw' olan futbolcunun tam adı?",
    "answer": "Sebastiaan Bornauw",
    "acceptedAnswers": [
+    "SEBASTIAAN",
     "SEBASTIAANBORNAUW"
    ],
    "difficulty": 3,
@@ -18271,6 +18882,7 @@
    "prompt": "Ülke: Belçika. Mevki: Orta saha. Adının devamı 'Defour' olan futbolcunun tam adı?",
    "answer": "Steven Defour",
    "acceptedAnswers": [
+    "STEVEN",
     "STEVENDEFOUR"
    ],
    "difficulty": 3,
@@ -18293,6 +18905,7 @@
    "prompt": "Ülke: İtalya. Mevki: Defans. Adının devamı 'Bocchetti' olan futbolcunun tam adı?",
    "answer": "Salvatore Bocchetti",
    "acceptedAnswers": [
+    "SALVATORE",
     "SALVATOREBOCCHETTI"
    ],
    "difficulty": 3,
@@ -18315,6 +18928,7 @@
    "prompt": "Ülke: Belçika. Mevki: Kaleci. Adının devamı 'Mignolet' olan futbolcunun tam adı?",
    "answer": "Simon Mignolet",
    "acceptedAnswers": [
+    "SIMON",
     "SIMONMIGNOLET"
    ],
    "difficulty": 3,
@@ -18337,6 +18951,7 @@
    "prompt": "Ülke: İspanya. Mevki: Kaleci. Adının devamı 'Asenjo' olan futbolcunun tam adı?",
    "answer": "Sergio Asenjo",
    "acceptedAnswers": [
+    "SERGIO",
     "SERGIOASENJO"
    ],
    "difficulty": 3,
@@ -18359,6 +18974,7 @@
    "prompt": "Ülke: Ekvator Ginesi. Mevki: Defans. Adının devamı 'Coco' olan futbolcunun tam adı?",
    "answer": "Saúl Coco",
    "acceptedAnswers": [
+    "SAUL",
     "SAULCOCO"
    ],
    "difficulty": 3,
@@ -18381,6 +18997,7 @@
    "prompt": "Ülke: Bosna Hersek. Mevki: Orta saha. Adının devamı 'Lulic' olan futbolcunun tam adı?",
    "answer": "Senad Lulic",
    "acceptedAnswers": [
+    "SENAD",
     "SENADLULIC"
    ],
    "difficulty": 3,
@@ -18403,6 +19020,7 @@
    "prompt": "Ülke: Belçika. Mevki: Forvet. Adının devamı 'Mbangula' olan futbolcunun tam adı?",
    "answer": "Samuel Mbangula",
    "acceptedAnswers": [
+    "SAMUEL",
     "SAMUELMBANGULA"
    ],
    "difficulty": 3,
@@ -18425,6 +19043,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Cook' olan futbolcunun tam adı?",
    "answer": "Steve Cook",
    "acceptedAnswers": [
+    "STEVE",
     "STEVECOOK"
    ],
    "difficulty": 3,
@@ -18447,6 +19066,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Çınar' olan futbolcunun tam adı?",
    "answer": "Şevki Çınar",
    "acceptedAnswers": [
+    "SEVKI",
     "SEVKICINAR"
    ],
    "difficulty": 1,
@@ -18491,6 +19111,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Aşkaroğlu' olan futbolcunun tam adı?",
    "answer": "Şener Aşkaroğlu",
    "acceptedAnswers": [
+    "SENER",
     "SENERASKAROGLU"
    ],
    "difficulty": 1,
@@ -18513,6 +19134,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Özcan' olan futbolcunun tam adı?",
    "answer": "Şeref Özcan",
    "acceptedAnswers": [
+    "SEREF",
     "SEREFOZCAN"
    ],
    "difficulty": 2,
@@ -18645,6 +19267,7 @@
    "prompt": "Ülke: Belçika. Mevki: Orta saha. Adının devamı 'Hazard' olan futbolcunun tam adı?",
    "answer": "Thorgan Hazard",
    "acceptedAnswers": [
+    "THORGAN",
     "THORGANHAZARD"
    ],
    "difficulty": 1,
@@ -18667,6 +19290,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Bakayoko' olan futbolcunun tam adı?",
    "answer": "Tiemoué Bakayoko",
    "acceptedAnswers": [
+    "TIEMOUE",
     "TIEMOUEBAKAYOKO"
    ],
    "difficulty": 1,
@@ -18689,6 +19313,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Lemar' olan futbolcunun tam adı?",
    "answer": "Thomas Lemar",
    "acceptedAnswers": [
+    "THOMAS",
     "THOMASLEMAR"
    ],
    "difficulty": 1,
@@ -18711,6 +19336,7 @@
    "prompt": "Ülke: Gana. Mevki: Orta saha. Adının devamı 'Partey' olan futbolcunun tam adı?",
    "answer": "Thomas Partey",
    "acceptedAnswers": [
+    "THOMAS",
     "THOMASPARTEY"
    ],
    "difficulty": 1,
@@ -18733,6 +19359,7 @@
    "prompt": "Ülke: Çekya. Mevki: Orta saha. Adının devamı 'Souček' olan futbolcunun tam adı?",
    "answer": "Tomáš Souček",
    "acceptedAnswers": [
+    "TOMAS",
     "TOMASSOUCEK"
    ],
    "difficulty": 1,
@@ -18755,6 +19382,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Alexander-Arnold' olan futbolcunun tam adı?",
    "answer": "Trent Alexander-Arnold",
    "acceptedAnswers": [
+    "TRENT",
     "TRENTALEXANDERARNOLD"
    ],
    "difficulty": 1,
@@ -18777,6 +19405,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Kroos' olan futbolcunun tam adı?",
    "answer": "Toni Kroos",
    "acceptedAnswers": [
+    "TONI",
     "TONIKROOS"
    ],
    "difficulty": 1,
@@ -18799,6 +19428,7 @@
    "prompt": "Ülke: Japonya. Mevki: Forvet. Adının devamı 'Kubo' olan futbolcunun tam adı?",
    "answer": "Takefusa Kubo",
    "acceptedAnswers": [
+    "TAKEFUSA",
     "TAKEFUSAKUBO"
    ],
    "difficulty": 1,
@@ -18821,6 +19451,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Alderweireld' olan futbolcunun tam adı?",
    "answer": "Toby Alderweireld",
    "acceptedAnswers": [
+    "TOBY",
     "TOBYALDERWEIRELD"
    ],
    "difficulty": 1,
@@ -18843,6 +19474,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Ndombélé' olan futbolcunun tam adı?",
    "answer": "Tanguy Ndombélé",
    "acceptedAnswers": [
+    "TANGUY",
     "TANGUYNDOMBELE"
    ],
    "difficulty": 1,
@@ -18865,6 +19497,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Reijnders' olan futbolcunun tam adı?",
    "answer": "Tijjani Reijnders",
    "acceptedAnswers": [
+    "TIJJANI",
     "TIJJANIREIJNDERS"
    ],
    "difficulty": 1,
@@ -18887,6 +19520,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Livramento' olan futbolcunun tam adı?",
    "answer": "Tino Livramento",
    "acceptedAnswers": [
+    "TINO",
     "TINOLIVRAMENTO"
    ],
    "difficulty": 1,
@@ -18953,6 +19587,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Meunier' olan futbolcunun tam adı?",
    "answer": "Thomas Meunier",
    "acceptedAnswers": [
+    "THOMAS",
     "THOMASMEUNIER"
    ],
    "difficulty": 2,
@@ -18997,6 +19632,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Kehrer' olan futbolcunun tam adı?",
    "answer": "Thilo Kehrer",
    "acceptedAnswers": [
+    "THILO",
     "THILOKEHRER"
    ],
    "difficulty": 2,
@@ -19019,6 +19655,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Mings' olan futbolcunun tam adı?",
    "answer": "Tyrone Mings",
    "acceptedAnswers": [
+    "TYRONE",
     "TYRONEMINGS"
    ],
    "difficulty": 2,
@@ -19041,6 +19678,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Castagne' olan futbolcunun tam adı?",
    "answer": "Timothy Castagne",
    "acceptedAnswers": [
+    "TIMOTHY",
     "TIMOTHYCASTAGNE"
    ],
    "difficulty": 2,
@@ -19063,6 +19701,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Forvet. Adının devamı 'Awoniyi' olan futbolcunun tam adı?",
    "answer": "Taiwo Awoniyi",
    "acceptedAnswers": [
+    "TAIWO",
     "TAIWOAWONIYI"
    ],
    "difficulty": 2,
@@ -19085,6 +19724,7 @@
    "prompt": "Ülke: Japonya. Mevki: Defans. Adının devamı 'Tomiyasu' olan futbolcunun tam adı?",
    "answer": "Takehiro Tomiyasu",
    "acceptedAnswers": [
+    "TAKEHIRO",
     "TAKEHIROTOMIYASU"
    ],
    "difficulty": 2,
@@ -19107,6 +19747,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Walcott' olan futbolcunun tam adı?",
    "answer": "Theo Walcott",
    "acceptedAnswers": [
+    "THEO",
     "THEOWALCOTT"
    ],
    "difficulty": 2,
@@ -19151,6 +19792,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Castellanos' olan futbolcunun tam adı?",
    "answer": "Taty Castellanos",
    "acceptedAnswers": [
+    "TATY",
     "TATYCASTELLANOS"
    ],
    "difficulty": 2,
@@ -19173,6 +19815,7 @@
    "prompt": "Ülke: Arjantin. Mevki: Forvet. Adının devamı 'Almada' olan futbolcunun tam adı?",
    "answer": "Thiago Almada",
    "acceptedAnswers": [
+    "THIAGO",
     "THIAGOALMADA"
    ],
    "difficulty": 2,
@@ -19195,6 +19838,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Defans. Adının devamı 'Mitchell' olan futbolcunun tam adı?",
    "answer": "Tyrick Mitchell",
    "acceptedAnswers": [
+    "TYRICK",
     "TYRICKMITCHELL"
    ],
    "difficulty": 2,
@@ -19217,6 +19861,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Orta saha. Adının devamı 'Delaney' olan futbolcunun tam adı?",
    "answer": "Thomas Delaney",
    "acceptedAnswers": [
+    "THOMAS",
     "THOMASDELANEY"
    ],
    "difficulty": 2,
@@ -19239,6 +19884,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Barry' olan futbolcunun tam adı?",
    "answer": "Thierno Barry",
    "acceptedAnswers": [
+    "THIERNO",
     "THIERNOBARRY"
    ],
    "difficulty": 2,
@@ -19261,6 +19907,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Soares' olan futbolcunun tam adı?",
    "answer": "Tiquinho Soares",
    "acceptedAnswers": [
+    "TIQUINHO",
     "TIQUINHOSOARES"
    ],
    "difficulty": 3,
@@ -19283,6 +19930,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Savanier' olan futbolcunun tam adı?",
    "answer": "Téji Savanier",
    "acceptedAnswers": [
+    "TEJI",
     "TEJISAVANIER"
    ],
    "difficulty": 3,
@@ -19305,6 +19953,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Orta saha. Adının devamı 'Vilhena' olan futbolcunun tam adı?",
    "answer": "Tonny Vilhena",
    "acceptedAnswers": [
+    "TONNY",
     "TONNYVILHENA"
    ],
    "difficulty": 3,
@@ -19327,6 +19976,7 @@
    "prompt": "Ülke: Zimbabve. Mevki: Forvet. Adının devamı 'Kadewere' olan futbolcunun tam adı?",
    "answer": "Tino Kadewere",
    "acceptedAnswers": [
+    "TINO",
     "TINOKADEWERE"
    ],
    "difficulty": 3,
@@ -19349,6 +19999,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Noslin' olan futbolcunun tam adı?",
    "answer": "Tijjani Noslin",
    "acceptedAnswers": [
+    "TIJJANI",
     "TIJJANINOSLIN"
    ],
    "difficulty": 3,
@@ -19371,6 +20022,7 @@
    "prompt": "Ülke: Fransa. Mevki: Defans. Adının devamı 'Nianzou' olan futbolcunun tam adı?",
    "answer": "Tanguy Nianzou",
    "acceptedAnswers": [
+    "TANGUY",
     "TANGUYNIANZOU"
    ],
    "difficulty": 3,
@@ -19393,6 +20045,7 @@
    "prompt": "Ülke: Çekya. Mevki: Forvet. Adının devamı 'Cvancara' olan futbolcunun tam adı?",
    "answer": "Tomas Cvancara",
    "acceptedAnswers": [
+    "TOMAS",
     "TOMASCVANCARA"
    ],
    "difficulty": 3,
@@ -19437,6 +20090,7 @@
    "prompt": "Ülke: Kanada. Mevki: Forvet. Adının devamı 'Buchanan' olan futbolcunun tam adı?",
    "answer": "Tajon Buchanan",
    "acceptedAnswers": [
+    "TAJON",
     "TAJONBUCHANAN"
    ],
    "difficulty": 3,
@@ -19459,6 +20113,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Forvet. Adının devamı 'Deeney' olan futbolcunun tam adı?",
    "answer": "Troy Deeney",
    "acceptedAnswers": [
+    "TROY",
     "TROYDEENEY"
    ],
    "difficulty": 3,
@@ -19481,6 +20136,7 @@
    "prompt": "Ülke: ABD. Mevki: Orta saha. Adının devamı 'Tessmann' olan futbolcunun tam adı?",
    "answer": "Tanner Tessmann",
    "acceptedAnswers": [
+    "TANNER",
     "TANNERTESSMANN"
    ],
    "difficulty": 3,
@@ -19503,6 +20159,7 @@
    "prompt": "Ülke: İngiltere. Mevki: Orta saha. Adının devamı 'Cleverley' olan futbolcunun tam adı?",
    "answer": "Tom Cleverley",
    "acceptedAnswers": [
+    "TOM",
     "TOMCLEVERLEY"
    ],
    "difficulty": 3,
@@ -19547,6 +20204,7 @@
    "prompt": "Ülke: Almanya. Mevki: Kaleci. Adının devamı 'Horn' olan futbolcunun tam adı?",
    "answer": "Timo Horn",
    "acceptedAnswers": [
+    "TIMO",
     "TIMOHORN"
    ],
    "difficulty": 3,
@@ -19635,6 +20293,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Forvet. Adının devamı 'Bozok' olan futbolcunun tam adı?",
    "answer": "Umut Bozok",
    "acceptedAnswers": [
+    "UMUT",
     "UMUTBOZOK"
    ],
    "difficulty": 2,
@@ -19657,6 +20316,7 @@
    "prompt": "Ülke: İspanya. Mevki: Kaleci. Adının devamı 'Simón' olan futbolcunun tam adı?",
    "answer": "Unai Simón",
    "acceptedAnswers": [
+    "UNAI",
     "UNAISIMON"
    ],
    "difficulty": 2,
@@ -19679,6 +20339,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Forvet. Adının devamı 'Sadiq' olan futbolcunun tam adı?",
    "answer": "Umar Sadiq",
    "acceptedAnswers": [
+    "UMAR",
     "UMARSADIQ"
    ],
    "difficulty": 2,
@@ -19701,6 +20362,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Núñez' olan futbolcunun tam adı?",
    "answer": "Unai Núñez",
    "acceptedAnswers": [
+    "UNAI",
     "UNAINUNEZ"
    ],
    "difficulty": 2,
@@ -19767,6 +20429,7 @@
    "prompt": "Ülke: İspanya. Mevki: Orta saha. Adının devamı 'Vencedor' olan futbolcunun tam adı?",
    "answer": "Unai Vencedor",
    "acceptedAnswers": [
+    "UNAI",
     "UNAIVENCEDOR"
    ],
    "difficulty": 2,
@@ -19855,6 +20518,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Bustinza' olan futbolcunun tam adı?",
    "answer": "Unai Bustinza",
    "acceptedAnswers": [
+    "UNAI",
     "UNAIBUSTINZA"
    ],
    "difficulty": 3,
@@ -19877,6 +20541,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Defans. Adının devamı 'Spajic' olan futbolcunun tam adı?",
    "answer": "Uros Spajic",
    "acceptedAnswers": [
+    "UROS",
     "UROSSPAJIC"
    ],
    "difficulty": 3,
@@ -19899,6 +20564,7 @@
    "prompt": "Ülke: Karadağ. Mevki: Forvet. Adının devamı 'Djurdjevic' olan futbolcunun tam adı?",
    "answer": "Uros Djurdjevic",
    "acceptedAnswers": [
+    "UROS",
     "UROSDJURDJEVIC"
    ],
    "difficulty": 3,
@@ -19921,6 +20587,7 @@
    "prompt": "Ülke: İsviçre. Mevki: Defans. Adının devamı 'Garcia' olan futbolcunun tam adı?",
    "answer": "Ulisses Garcia",
    "acceptedAnswers": [
+    "ULISSES",
     "ULISSESGARCIA"
    ],
    "difficulty": 3,
@@ -19943,6 +20610,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Orta saha. Adının devamı 'Agbo' olan futbolcunun tam adı?",
    "answer": "Uche Agbo",
    "acceptedAnswers": [
+    "UCHE",
     "UCHEAGBO"
    ],
    "difficulty": 3,
@@ -20031,6 +20699,7 @@
    "prompt": "Ülke: Meksika. Mevki: Forvet. Adının devamı 'Antuna' olan futbolcunun tam adı?",
    "answer": "Uriel Antuna",
    "acceptedAnswers": [
+    "URIEL",
     "URIELANTUNA"
    ],
    "difficulty": 3,
@@ -20053,6 +20722,7 @@
    "prompt": "Ülke: Ekvador. Mevki: Defans. Adının devamı 'la Cruz' olan futbolcunun tam adı?",
    "answer": "Ulises de la Cruz",
    "acceptedAnswers": [
+    "ULISESDE",
     "ULISESDELACRUZ"
    ],
    "difficulty": 3,
@@ -20097,6 +20767,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Orta saha. Adının devamı 'Racic' olan futbolcunun tam adı?",
    "answer": "Uros Racic",
    "acceptedAnswers": [
+    "UROS",
     "UROSRACIC"
    ],
    "difficulty": 3,
@@ -20141,6 +20812,7 @@
    "prompt": "Ülke: İsveç. Mevki: Forvet. Adının devamı 'Gyökeres' olan futbolcunun tam adı?",
    "answer": "Viktor Gyökeres",
    "acceptedAnswers": [
+    "VIKTOR",
     "VIKTORGYOKERES"
    ],
    "difficulty": 1,
@@ -20163,6 +20835,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Forvet. Adının devamı 'Osimhen' olan futbolcunun tam adı?",
    "answer": "Victor Osimhen",
    "acceptedAnswers": [
+    "VICTOR",
     "VICTOROSIMHEN"
    ],
    "difficulty": 1,
@@ -20229,6 +20902,7 @@
    "prompt": "Ülke: Nijerya. Mevki: Forvet. Adının devamı 'Boniface' olan futbolcunun tam adı?",
    "answer": "Victor Boniface",
    "acceptedAnswers": [
+    "VICTOR",
     "VICTORBONIFACE"
    ],
    "difficulty": 1,
@@ -20251,6 +20925,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Orta saha. Adının devamı 'Froholdt' olan futbolcunun tam adı?",
    "answer": "Victor Froholdt",
    "acceptedAnswers": [
+    "VICTOR",
     "VICTORFROHOLDT"
    ],
    "difficulty": 1,
@@ -20273,6 +20948,7 @@
    "prompt": "Ülke: İsveç. Mevki: Defans. Adının devamı 'Lindelöf' olan futbolcunun tam adı?",
    "answer": "Victor Lindelöf",
    "acceptedAnswers": [
+    "VICTOR",
     "VICTORLINDELOF"
    ],
    "difficulty": 2,
@@ -20295,6 +20971,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Forvet. Adının devamı 'Love' olan futbolcunun tam adı?",
    "answer": "Vágner Love",
    "acceptedAnswers": [
+    "VAGNER",
     "VAGNERLOVE"
    ],
    "difficulty": 2,
@@ -20339,6 +21016,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Forvet. Adının devamı 'Tsygankov' olan futbolcunun tam adı?",
    "answer": "Viktor Tsygankov",
    "acceptedAnswers": [
+    "VIKTOR",
     "VIKTORTSYGANKOV"
    ],
    "difficulty": 2,
@@ -20361,6 +21039,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Janelt' olan futbolcunun tam adı?",
    "answer": "Vitaly Janelt",
    "acceptedAnswers": [
+    "VITALY",
     "VITALYJANELT"
    ],
    "difficulty": 2,
@@ -20383,6 +21062,7 @@
    "prompt": "Ülke: Yunanistan. Mevki: Forvet. Adının devamı 'Pavlidis' olan futbolcunun tam adı?",
    "answer": "Vangelis Pavlidis",
    "acceptedAnswers": [
+    "VANGELIS",
     "VANGELISPAVLIDIS"
    ],
    "difficulty": 2,
@@ -20405,6 +21085,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Rongier' olan futbolcunun tam adı?",
    "answer": "Valentin Rongier",
    "acceptedAnswers": [
+    "VALENTIN",
     "VALENTINRONGIER"
    ],
    "difficulty": 2,
@@ -20449,6 +21130,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Defans. Adının devamı 'Mykolenko' olan futbolcunun tam adı?",
    "answer": "Vitaliy Mykolenko",
    "acceptedAnswers": [
+    "VITALIY",
     "VITALIYMYKOLENKO"
    ],
    "difficulty": 2,
@@ -20493,6 +21175,7 @@
    "prompt": "Ülke: İspanya. Mevki: Kaleci. Adının devamı 'Valdés' olan futbolcunun tam adı?",
    "answer": "Víctor Valdés",
    "acceptedAnswers": [
+    "VICTOR",
     "VICTORVALDES"
    ],
    "difficulty": 2,
@@ -20515,6 +21198,7 @@
    "prompt": "Ülke: Kenya. Mevki: Orta saha. Adının devamı 'Wanyama' olan futbolcunun tam adı?",
    "answer": "Victor Wanyama",
    "acceptedAnswers": [
+    "VICTOR",
     "VICTORWANYAMA"
    ],
    "difficulty": 2,
@@ -20581,6 +21265,7 @@
    "prompt": "Ülke: Romanya. Mevki: Orta saha. Adının devamı 'Chiricheș' olan futbolcunun tam adı?",
    "answer": "Vlad Chiricheș",
    "acceptedAnswers": [
+    "VLAD",
     "VLADCHIRICHES"
    ],
    "difficulty": 3,
@@ -20625,6 +21310,7 @@
    "prompt": "Ülke: Rusya. Mevki: Orta saha. Adının devamı 'Bystrov' olan futbolcunun tam adı?",
    "answer": "Vladimir Bystrov",
    "acceptedAnswers": [
+    "VLADIMIR",
     "VLADIMIRBYSTROV"
    ],
    "difficulty": 3,
@@ -20647,6 +21333,7 @@
    "prompt": "Ülke: Çekya. Mevki: Defans. Adının devamı 'Coufal' olan futbolcunun tam adı?",
    "answer": "Vladimír Coufal",
    "acceptedAnswers": [
+    "VLADIMIR",
     "VLADIMIRCOUFAL"
    ],
    "difficulty": 3,
@@ -20669,6 +21356,7 @@
    "prompt": "Ülke: İtalya. Mevki: Forvet. Adının devamı 'Grifo' olan futbolcunun tam adı?",
    "answer": "Vincenzo Grifo",
    "acceptedAnswers": [
+    "VINCENZO",
     "VINCENZOGRIFO"
    ],
    "difficulty": 3,
@@ -20691,6 +21379,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Janssen' olan futbolcunun tam adı?",
    "answer": "Vincent Janssen",
    "acceptedAnswers": [
+    "VINCENT",
     "VINCENTJANSSEN"
    ],
    "difficulty": 3,
@@ -20713,6 +21402,7 @@
    "prompt": "Ülke: Bosna Hersek. Mevki: Forvet. Adının devamı 'Ibisevic' olan futbolcunun tam adı?",
    "answer": "Vedad Ibisevic",
    "acceptedAnswers": [
+    "VEDAD",
     "VEDADIBISEVIC"
    ],
    "difficulty": 3,
@@ -20735,6 +21425,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Koziello' olan futbolcunun tam adı?",
    "answer": "Vincent Koziello",
    "acceptedAnswers": [
+    "VINCENT",
     "VINCENTKOZIELLO"
    ],
    "difficulty": 3,
@@ -20779,6 +21470,7 @@
    "prompt": "Ülke: Bulgaristan. Mevki: Forvet. Adının devamı 'Bozhinov' olan futbolcunun tam adı?",
    "answer": "Valeri Bozhinov",
    "acceptedAnswers": [
+    "VALERI",
     "VALERIBOZHINOV"
    ],
    "difficulty": 3,
@@ -20845,6 +21537,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Germain' olan futbolcunun tam adı?",
    "answer": "Valère Germain",
    "acceptedAnswers": [
+    "VALERE",
     "VALEREGERMAIN"
    ],
    "difficulty": 3,
@@ -20889,6 +21582,7 @@
    "prompt": "Ülke: Gambiya. Mevki: Forvet. Adının devamı 'Minteh' olan futbolcunun tam adı?",
    "answer": "Yankuba Minteh",
    "acceptedAnswers": [
+    "YANKUBA",
     "YANKUBAMINTEH"
    ],
    "difficulty": 1,
@@ -20911,6 +21605,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Yazıcı' olan futbolcunun tam adı?",
    "answer": "Yusuf Yazıcı",
    "acceptedAnswers": [
+    "YUSUF",
     "YUSUFYAZICI"
    ],
    "difficulty": 1,
@@ -20933,6 +21628,7 @@
    "prompt": "Ülke: Demokratik Kongo. Mevki: Forvet. Adının devamı 'Wissa' olan futbolcunun tam adı?",
    "answer": "Yoane Wissa",
    "acceptedAnswers": [
+    "YOANE",
     "YOANEWISSA"
    ],
    "difficulty": 1,
@@ -20955,6 +21651,7 @@
    "prompt": "Ülke: Almanya. Mevki: Defans. Adının devamı 'Bisseck' olan futbolcunun tam adı?",
    "answer": "Yann Bisseck",
    "acceptedAnswers": [
+    "YANN",
     "YANNBISSECK"
    ],
    "difficulty": 1,
@@ -20999,6 +21696,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Orta saha. Adının devamı 'Mallı' olan futbolcunun tam adı?",
    "answer": "Yunus Mallı",
    "acceptedAnswers": [
+    "YUNUS",
     "YUNUSMALLI"
    ],
    "difficulty": 1,
@@ -21021,6 +21719,7 @@
    "prompt": "Ülke: Danimarka. Mevki: Forvet. Adının devamı 'Poulsen' olan futbolcunun tam adı?",
    "answer": "Yussuf Poulsen",
    "acceptedAnswers": [
+    "YUSSUF",
     "YUSSUFPOULSEN"
    ],
    "difficulty": 2,
@@ -21043,6 +21742,7 @@
    "prompt": "Ülke: Kolombiya. Mevki: Defans. Adının devamı 'Mina' olan futbolcunun tam adı?",
    "answer": "Yerry Mina",
    "acceptedAnswers": [
+    "YERRY",
     "YERRYMINA"
    ],
    "difficulty": 2,
@@ -21065,6 +21765,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Cabaye' olan futbolcunun tam adı?",
    "answer": "Yohan Cabaye",
    "acceptedAnswers": [
+    "YOHAN",
     "YOHANCABAYE"
    ],
    "difficulty": 2,
@@ -21087,6 +21788,7 @@
    "prompt": "Ülke: Venezuela. Mevki: Orta saha. Adının devamı 'Herrera' olan futbolcunun tam adı?",
    "answer": "Yangel Herrera",
    "acceptedAnswers": [
+    "YANGEL",
     "YANGELHERRERA"
    ],
    "difficulty": 2,
@@ -21109,6 +21811,7 @@
    "prompt": "Ülke: Mali. Mevki: Orta saha. Adının devamı 'Bissouma' olan futbolcunun tam adı?",
    "answer": "Yves Bissouma",
    "acceptedAnswers": [
+    "YVES",
     "YVESBISSOUMA"
    ],
    "difficulty": 2,
@@ -21131,6 +21834,7 @@
    "prompt": "Ülke: Cezayir. Mevki: Defans. Adının devamı 'Atal' olan futbolcunun tam adı?",
    "answer": "Youcef Atal",
    "acceptedAnswers": [
+    "YOUCEF",
     "YOUCEFATAL"
    ],
    "difficulty": 2,
@@ -21153,6 +21857,7 @@
    "prompt": "Ülke: Almanya. Mevki: Forvet. Adının devamı 'Moukoko' olan futbolcunun tam adı?",
    "answer": "Youssoufa Moukoko",
    "acceptedAnswers": [
+    "YOUSSOUFA",
     "YOUSSOUFAMOUKOKO"
    ],
    "difficulty": 2,
@@ -21175,6 +21880,7 @@
    "prompt": "Ülke: ABD. Mevki: Orta saha. Adının devamı 'Musah' olan futbolcunun tam adı?",
    "answer": "Yunus Musah",
    "acceptedAnswers": [
+    "YUNUS",
     "YUNUSMUSAH"
    ],
    "difficulty": 2,
@@ -21197,6 +21903,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Fofana' olan futbolcunun tam adı?",
    "answer": "Youssouf Fofana",
    "acceptedAnswers": [
+    "YOUSSOUF",
     "YOUSSOUFFOFANA"
    ],
    "difficulty": 2,
@@ -21219,6 +21926,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'M'Vila' olan futbolcunun tam adı?",
    "answer": "Yann M'Vila",
    "acceptedAnswers": [
+    "YANN",
     "YANNMVILA"
    ],
    "difficulty": 2,
@@ -21241,6 +21949,7 @@
    "prompt": "Ülke: İspanya. Mevki: Defans. Adının devamı 'Berchiche' olan futbolcunun tam adı?",
    "answer": "Yuri Berchiche",
    "acceptedAnswers": [
+    "YURI",
     "YURIBERCHICHE"
    ],
    "difficulty": 2,
@@ -21263,6 +21972,7 @@
    "prompt": "Ülke: Brezilya. Mevki: Defans. Adının devamı 'Couto' olan futbolcunun tam adı?",
    "answer": "Yan Couto",
    "acceptedAnswers": [
+    "YAN",
     "YANCOUTO"
    ],
    "difficulty": 2,
@@ -21285,6 +21995,7 @@
    "prompt": "Ülke: İsveç. Mevki: Orta saha. Adının devamı 'Ayari' olan futbolcunun tam adı?",
    "answer": "Yasin Ayari",
    "acceptedAnswers": [
+    "YASIN",
     "YASINAYARI"
    ],
    "difficulty": 2,
@@ -21307,6 +22018,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Orta saha. Adının devamı 'Yarmolyuk' olan futbolcunun tam adı?",
    "answer": "Yegor Yarmolyuk",
    "acceptedAnswers": [
+    "YEGOR",
     "YEGORYARMOLYUK"
    ],
    "difficulty": 2,
@@ -21329,6 +22041,7 @@
    "prompt": "Ülke: Almanya. Mevki: Orta saha. Adının devamı 'Gerhardt' olan futbolcunun tam adı?",
    "answer": "Yannick Gerhardt",
    "acceptedAnswers": [
+    "YANNICK",
     "YANNICKGERHARDT"
    ],
    "difficulty": 3,
@@ -21351,6 +22064,7 @@
    "prompt": "Ülke: Rusya. Mevki: Kaleci. Adının devamı 'Lodygin' olan futbolcunun tam adı?",
    "answer": "Yuriy Lodygin",
    "acceptedAnswers": [
+    "YURIY",
     "YURIYLODYGIN"
    ],
    "difficulty": 3,
@@ -21373,6 +22087,7 @@
    "prompt": "Ülke: Senegal. Mevki: Defans. Adının devamı 'Sabaly' olan futbolcunun tam adı?",
    "answer": "Youssouf Sabaly",
    "acceptedAnswers": [
+    "YOUSSOUF",
     "YOUSSOUFSABALY"
    ],
    "difficulty": 3,
@@ -21395,6 +22110,7 @@
    "prompt": "Ülke: Rusya. Mevki: Orta saha. Adının devamı 'Gazinskiy' olan futbolcunun tam adı?",
    "answer": "Yuriy Gazinskiy",
    "acceptedAnswers": [
+    "YURIY",
     "YURIYGAZINSKIY"
    ],
    "difficulty": 3,
@@ -21417,6 +22133,7 @@
    "prompt": "Ülke: Japonya. Mevki: Forvet. Adının devamı 'Muto' olan futbolcunun tam adı?",
    "answer": "Yoshinori Muto",
    "acceptedAnswers": [
+    "YOSHINORI",
     "YOSHINORIMUTO"
    ],
    "difficulty": 3,
@@ -21439,6 +22156,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Gouffran' olan futbolcunun tam adı?",
    "answer": "Yoan Gouffran",
    "acceptedAnswers": [
+    "YOAN",
     "YOANGOUFFRAN"
    ],
    "difficulty": 3,
@@ -21461,6 +22179,7 @@
    "prompt": "Ülke: Fas. Mevki: Orta saha. Adının devamı 'Bennasser' olan futbolcunun tam adı?",
    "answer": "Youssef Aït Bennasser",
    "acceptedAnswers": [
+    "YOUSSEFAIT",
     "YOUSSEFAITBENNASSER"
    ],
    "difficulty": 3,
@@ -21483,6 +22202,7 @@
    "prompt": "Ülke: Fransa. Mevki: Forvet. Adının devamı 'Karamoh' olan futbolcunun tam adı?",
    "answer": "Yann Karamoh",
    "acceptedAnswers": [
+    "YANN",
     "YANNKARAMOH"
    ],
    "difficulty": 3,
@@ -21505,6 +22225,7 @@
    "prompt": "Ülke: Senegal. Mevki: Kaleci. Adının devamı 'Diouf' olan futbolcunun tam adı?",
    "answer": "Yehvann Diouf",
    "acceptedAnswers": [
+    "YEHVANN",
     "YEHVANNDIOUF"
    ],
    "difficulty": 3,
@@ -21527,6 +22248,7 @@
    "prompt": "Ülke: Fas. Mevki: Forvet. Adının devamı 'Begraoui' olan futbolcunun tam adı?",
    "answer": "Yanis Begraoui",
    "acceptedAnswers": [
+    "YANIS",
     "YANISBEGRAOUI"
    ],
    "difficulty": 3,
@@ -21571,6 +22293,7 @@
    "prompt": "Ülke: Japonya. Mevki: Defans. Adının devamı 'Nagatomo' olan futbolcunun tam adı?",
    "answer": "Yuto Nagatomo",
    "acceptedAnswers": [
+    "YUTO",
     "YUTONAGATOMO"
    ],
    "difficulty": 3,
@@ -21593,6 +22316,7 @@
    "prompt": "Ülke: Ukrayna. Mevki: Defans. Adının devamı 'Rakitskyi' olan futbolcunun tam adı?",
    "answer": "Yaroslav Rakitskyi",
    "acceptedAnswers": [
+    "YAROSLAV",
     "YAROSLAVRAKITSKYI"
    ],
    "difficulty": 3,
@@ -21725,6 +22449,7 @@
    "prompt": "Ülke: Türkiye. Mevki: Defans. Adının devamı 'Erdal' olan futbolcunun tam adı?",
    "answer": "Ziya Erdal",
    "acceptedAnswers": [
+    "ZIYA",
     "ZIYAERDAL"
    ],
    "difficulty": 2,
@@ -21747,6 +22472,7 @@
    "prompt": "Ülke: Fransa. Mevki: Orta saha. Adının devamı 'Zidane' olan futbolcunun tam adı?",
    "answer": "Zinédine Zidane",
    "acceptedAnswers": [
+    "ZINEDINE",
     "ZINEDINEZIDANE"
    ],
    "difficulty": 2,
@@ -21769,6 +22495,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Vanheusden' olan futbolcunun tam adı?",
    "answer": "Zinho Vanheusden",
    "acceptedAnswers": [
+    "ZINHO",
     "ZINHOVANHEUSDEN"
    ],
    "difficulty": 2,
@@ -21813,6 +22540,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Debast' olan futbolcunun tam adı?",
    "answer": "Zeno Debast",
    "acceptedAnswers": [
+    "ZENO",
     "ZENODEBAST"
    ],
    "difficulty": 2,
@@ -21835,6 +22563,7 @@
    "prompt": "Ülke: İsviçre. Mevki: Forvet. Adının devamı 'Amdouni' olan futbolcunun tam adı?",
    "answer": "Zeki Amdouni",
    "acceptedAnswers": [
+    "ZEKI",
     "ZEKIAMDOUNI"
    ],
    "difficulty": 2,
@@ -21901,6 +22630,7 @@
    "prompt": "Ülke: Yeşil Burun Adaları. Mevki: Forvet. Adının devamı 'Luís' olan futbolcunun tam adı?",
    "answer": "Zé Luís",
    "acceptedAnswers": [
+    "ZE",
     "ZELUIS"
    ],
    "difficulty": 3,
@@ -21945,6 +22675,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Orta saha. Adının devamı 'Kuzmanovic' olan futbolcunun tam adı?",
    "answer": "Zdravko Kuzmanovic",
    "acceptedAnswers": [
+    "ZDRAVKO",
     "ZDRAVKOKUZMANOVIC"
    ],
    "difficulty": 3,
@@ -21967,6 +22698,7 @@
    "prompt": "Ülke: Rusya. Mevki: Forvet. Adının devamı 'Bakaev' olan futbolcunun tam adı?",
    "answer": "Zelimkhan Bakaev",
    "acceptedAnswers": [
+    "ZELIMKHAN",
     "ZELIMKHANBAKAEV"
    ],
    "difficulty": 3,
@@ -21989,6 +22721,7 @@
    "prompt": "Ülke: Fas. Mevki: Forvet. Adının devamı 'Aboukhlal' olan futbolcunun tam adı?",
    "answer": "Zakaria Aboukhlal",
    "acceptedAnswers": [
+    "ZAKARIA",
     "ZAKARIAABOUKHLAL"
    ],
    "difficulty": 3,
@@ -22011,6 +22744,7 @@
    "prompt": "Ülke: Hollanda. Mevki: Forvet. Adının devamı 'Flemming' olan futbolcunun tam adı?",
    "answer": "Zian Flemming",
    "acceptedAnswers": [
+    "ZIAN",
     "ZIANFLEMMING"
    ],
    "difficulty": 3,
@@ -22055,6 +22789,7 @@
    "prompt": "Ülke: Gürcistan. Mevki: Forvet. Adının devamı 'Davitashvili' olan futbolcunun tam adı?",
    "answer": "Zuriko Davitashvili",
    "acceptedAnswers": [
+    "ZURIKO",
     "ZURIKODAVITASHVILI"
    ],
    "difficulty": 3,
@@ -22077,6 +22812,7 @@
    "prompt": "Ülke: Sırbistan. Mevki: Forvet. Adının devamı 'Tosic' olan futbolcunun tam adı?",
    "answer": "Zoran Tosic",
    "acceptedAnswers": [
+    "ZORAN",
     "ZORANTOSIC"
    ],
    "difficulty": 3,
@@ -22165,6 +22901,7 @@
    "prompt": "Ülke: Belçika. Mevki: Defans. Adının devamı 'Bosch' olan futbolcunun tam adı?",
    "answer": "Zeno Van Den Bosch",
    "acceptedAnswers": [
+    "ZENOVANDEN",
     "ZENOVANDENBOSCH"
    ],
    "difficulty": 3,

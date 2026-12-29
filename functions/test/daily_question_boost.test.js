@@ -2,6 +2,8 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
+const {pickEliminated} = require("../hints/daily");
+const bank = require("../config/daily_question_catalog.json");
 let seq = 100000; const id = () => (++seq).toString(16).padStart(32, "0");
 const root = "economyState/alice"; const legacy = "dailyQuestionState/alice";
 function setup() {
@@ -20,7 +22,8 @@ test("daily quiz elimination is atomic, authoritative and retained after lost pr
   assert.equal(h.read(root + "/balances/coins"), 965);
   const [a, b] = await Promise.all([h.call("useDailyQuestionHint", request), h.call("useDailyQuestionHint", request)]);
   assert.deepEqual(a, b); v = a;
-  assert.equal(v.eliminated, (h.read("dailyQuestionPrivate/" + v.question.day).answer + 1) % 3);
+  assert.equal(v.eliminated, pickEliminated(v.question.day, v.question.id, "alice",
+      h.read("dailyQuestionPrivate/" + v.question.day).answer));
   assert.equal(v.session.support.assisted, true); assert.equal(h.read(root + "/balances/coins"), 965);
   await assert.rejects(h.call("useDailyQuestionHint", {...request, expectedPriceCoins: 1}), {code: "invalid-argument"});
   await assert.rejects(h.call("useDailyQuestionHint", input(v)), {code: "failed-precondition"});
@@ -72,4 +75,39 @@ test("verified quiz ad after Istanbul rollover recovers selected stock, no chang
   await service.settleBoostHint("alice", receipt); await service.settleBoostHint("alice", receipt);
   const next = await load(h); assert.notEqual(next.question.day, v.question.day);
   assert.equal(next.eliminated, null); assert.equal(h.read(root + "/inventory/boost_eliminate/quantity"), 1);
+});
+test("quiz elimination varies deterministically across users and exposes ownStreakBonus", async () => {
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    const out = pickEliminated("2026-10-24", "q_test_1", "user_" + i, 1);
+    assert.notEqual(out, 1);
+    assert.equal(out, pickEliminated("2026-10-24", "q_test_1", "user_" + i, 1));
+    seen.add(out);
+  }
+  assert.deepEqual([...seen].sort(), [0, 2]);
+  const h = setup();
+  assert.equal((await load(h)).ownStreakBonus, true);
+  h.seed("runtimeConfig/dailyStreak/rewardsEnabled", true);
+  assert.equal((await load(h)).ownStreakBonus, false);
+});
+test("daily question catalog has clean Messi sources, non-spoiling DER-48 and pool floors", () => {
+  for (const id of ["q_career_messi_v2_1", "q_career_messi_v2_3", "q_player_messi"]) {
+    const q = bank.questions.find((x) => x.id === id);
+    assert.ok(q, id);
+    assert.ok(!q.sources.some((s) => s.url.includes("robert-lewandowski")), id);
+    assert.ok(q.sources.some((s) => s.url.includes("leo-messi-signs-for-paris-saint-germain")), id);
+  }
+  const der48 = bank.questions.find((x) => x.id === "q_derby_DER-48");
+  assert.ok(der48);
+  for (const opt of der48.options) {
+    assert.ok(!der48.prompt.includes(opt), `DER-48 prompt leaks option ${opt}`);
+  }
+  const counts = {};
+  for (const q of bank.questions) counts[q.category] = (counts[q.category] || 0) + 1;
+  for (const cat of ["career", "ucl", "turkey", "transfer", "player", "international", "derby"]) {
+    assert.ok(counts[cat] >= 13, cat);
+  }
+  assert.ok(counts.transfer >= 15);
+  assert.ok(counts.turkey >= 29);
+  assert.ok(counts.international >= 29);
 });

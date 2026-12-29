@@ -1,8 +1,10 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
 const {RewardError, dayKey} = require("./rewarded_ads");
+const {countryTr} = require("./countries_tr");
 const energy = require("./energy");
 const catalog = require("./config/three_modes_catalog.json");
 const MODES = new Set(["letter11", "squad_vault"]);
@@ -38,25 +40,41 @@ const canonical = (id) => clubs.get(id)?.canonicalId || id;
 const collectionKey = (s) => s.mode + "__" + s.target;
 const indexFrom = (seed, length) => parseInt(hash(seed).slice(0, 8), 16) % length;
 // Harf 11 letter rule, the same as tools/three_modes/build_catalog.py
-// initials(): lower-case surname particles never count, ASCII "I" of a Turkish
-// name is İ. Returns the word of the name or alias that gives the letter.
+// initials(): surname particles never count (case-insensitive after the first
+// token so "De Bruyne" is B, while first-token "Ben Davies" stays B), and I/ı/i/İ
+// unify under İ. Returns the word of the name or alias that gives the letter.
 const PARTICLES = new Set(["van", "von", "de", "da", "di", "do", "dos", "das", "del", "della", "der", "den", "du",
   "la", "le", "el", "al", "bin", "ben", "ten", "ter", "y", "e", "zu", "of", "af"]);
-function initialOf(token, turkish) {
+const isParticle = (token, idx) =>
+  PARTICLES.has(token) || (idx > 0 && PARTICLES.has(token.toLowerCase()));
+function initialOf(token) {
   const ch = token[0];
-  if (ch === "i" || ch === "İ" || ch === "I" && turkish) return "İ";
-  if (ch === "I" || ch === "ı") return "I";
+  if (ch === "i" || ch === "İ" || ch === "I" || ch === "ı") return "İ";
   const up = ch.toUpperCase();
-  return "ÇĞÖŞÜ".includes(up) ? up : norm(ch).toUpperCase().slice(0, 1);
+  if ("ÇĞÖŞÜ".includes(up)) return up;
+  const base = norm(ch).toUpperCase().slice(0, 1);
+  return base === "I" ? "İ" : base;
 }
 function letterWord(p, letter) {
-  const turkish = ["turkey", "turkiye"].includes(norm(p.country));
   for (const name of [p.name, ...(p.aliases || [])]) {
-    for (const token of String(name).trim().split(/[\s-]+/)) {
-      if (token && !PARTICLES.has(token) && initialOf(token, turkish) === letter) return token;
+    const tokens = String(name).trim().split(/[\s-]+/).filter(Boolean);
+    for (let idx = 0; idx < tokens.length; idx++) {
+      const token = tokens[idx];
+      if (isParticle(token, idx)) continue;
+      if (initialOf(token) === letter) return token;
     }
   }
   return null;
+}
+const recordBestDisplay = (r) => Math.max(r?.best || 0, r?.bestAssisted || 0);
+function recordBadge(mode, r) {
+  const bestDisplay = recordBestDisplay(r);
+  const achieved = mode === "squad_vault" ? catalog.policy.vault : catalog.policy.medals;
+  const earnedTier = achieved.filter((t) => bestDisplay >= t.at && (!t.mastery || !!r?.mastery)).length;
+  if (mode === "squad_vault") return {bestDisplay, earnedTier, earnedStars: bestDisplay};
+  const earnedMedal = r?.mastery ? "mastery" :
+    bestDisplay >= 11 ? "gold" : bestDisplay >= 8 ? "silver" : bestDisplay >= 5 ? "bronze" : null;
+  return {bestDisplay, earnedTier, earnedMedal};
 }
 const positionLabel = {GK: "kaleci", DEF: "defans", MID: "orta saha", FWD: "forvet"};
 const publicPlayer = (p) => ({id: p.id, name: p.name, country: p.country, position: p.position});
@@ -120,10 +138,12 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
   now = Date.now, random = () => crypto.randomBytes(16).toString("hex")}) {
   async function change(uid, fn) {
     let error;
+    let beforeEcon = null;
     const time = now();
     const tx = await db.ref("economyState/" + uid).transaction((raw) => {
       error = null;
       const state = normalize(structuredClone(raw)); state.threeModes = stateOf(state.threeModes);
+      beforeEcon = economySnapshot(state);
       state.energy = energy.refreshed(state.energy, time);
       try {
         for (const r of Object.values(state.threeModes.sessions)) {
@@ -144,7 +164,7 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     if (error) throw error;
     if (!tx.committed) fail("aborted", "İşlem tamamlanmadı; aynı isteği yeniden gönder.");
     const state = normalize(tx.snapshot.val()); state.threeModes = stateOf(state.threeModes);
-    await project(db, uid, state);
+    await project(db, uid, state, economyDiff(beforeEcon, state));
     return state;
   }
   function check(input) {
@@ -203,16 +223,19 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     if (dailyGame && input.mode === "squad_vault") dailyGame = {day: dailyGame.day, formation: dailyGame.formation};
     const current = active && active.version === catalog.version && !active.finished && active.expiresAt > now() &&
       (active.entry !== "daily" || active.day === dayKey(now())) ? sessionView(active) : null;
-    const exposeRecord = (r) => r ? {...r,
+    const exposeRecord = (r, mode) => r ? {...r,
+      bestFormation: r.bestFormation || null,
+      bestAssistedFormation: r.bestAssistedFormation || null,
+      ...recordBadge(mode, r),
       bestLineup: lineupOf(r.bestLineup).map((id) => players.has(id) ? publicPlayer(players.get(id)) : null),
       lastLineup: lineupOf(r.lastLineup).map((id) => players.has(id) ? publicPlayer(players.get(id)) : null)} : null;
     const list = input.mode === "squad_vault" ? catalog.vaultClubs.map((id) => {
       const c = clubs.get(id); const record = s.collection[`squad_vault__${id}`];
       return {id: String(id), name: record?.solved ? c.name : "Kilitli kasa", league: c.league,
-        badgeKey: record?.solved ? c.badgeKey : null, record: exposeRecord(record)};
+        badgeKey: record?.solved ? c.badgeKey : null, record: exposeRecord(record, input.mode)};
     }) : targets[input.mode].map((t) => ({id: t.id, name: t.letter, letter: t.letter,
       formations: t.formations, difficulty: t.difficulty, count: t.count,
-      record: exposeRecord(s.collection[`${input.mode}__${t.id}`])}));
+      record: exposeRecord(s.collection[`${input.mode}__${t.id}`], input.mode)}));
     return {ok: true, version: catalog.version, mode: input.mode, entries: list, session: current,
       daily: dailyGame, dailyUnavailable, dailyUsed: !!s.daily[`${input.mode}__${dayKey(now())}`], linked,
       pendingRewards: Object.keys(s.pending).length, leagueSnapshot: catalog.leagueSnapshot,
@@ -319,10 +342,11 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
       H.pinAny(session, boostPolicy, e, time);
       s.sessions[session.id] = session; s.active[input.mode] = session.id;
       s.starts[session.id] = true;
-      // Collections/receipts are permanent; expired session bodies are bounded.
-      const obsolete = Object.values(s.sessions).filter((x) => x.expiresAt < time)
-          .sort((a, b) => b.startedAt - a.startedAt).slice(20);
-      for (const x of obsolete) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
+      // Collections/receipts are permanent; finished and expired session bodies are bounded.
+      const done = Object.values(s.sessions).filter((x) => (x.finished || x.expiresAt < time) &&
+          !Object.values(s.active).includes(x.id))
+          .sort((a, b) => (b.finishedAt || b.startedAt || 0) - (a.finishedAt || a.startedAt || 0)).slice(15);
+      for (const x of done) if (!(x.adCredits > 0) && !H.pending(x)) delete s.sessions[x.id];
     });
     return {ok: true, version: catalog.version, session: sessionView(state.threeModes.sessions[input.requestId])};
   }
@@ -347,18 +371,21 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     }
     const lineup = run.mode === "squad_vault" ? puzzleOf(run).players :
       catalog.formations[run.formation].map((_, i) => run.picks[i] || null);
-    const record = {...previous, best: run.assisted ? previous.best || 0 : Math.max(previous.best || 0, value),
-      bestAssisted: run.assisted ? Math.max(previous.bestAssisted || 0, value) : previous.bestAssisted || 0,
+    const best = run.assisted ? previous.best || 0 : Math.max(previous.best || 0, value);
+    const bestAssisted = run.assisted ? Math.max(previous.bestAssisted || 0, value) : previous.bestAssisted || 0;
+    const cleanImproved = !run.assisted && (value > (previous.best || 0) || master && !previous.mastery);
+    const assistedImproved = !!run.assisted && value > (previous.bestAssisted || 0);
+    const baseRecord = {...previous, best, bestAssisted,
       mastery: !!previous.mastery || master,
-      bestFormation: !run.assisted && value > (previous.best || 0) || master && !previous.mastery ? run.formation :
-        previous.bestFormation || (run.assisted ? "" : run.formation),
+      bestFormation: cleanImproved ? run.formation : previous.bestFormation || null,
+      bestAssistedFormation: assistedImproved ? run.formation : previous.bestAssistedFormation || null,
       lastLineup: lineup, lastFormation: run.formation, lastAt: time,
       solved: !!previous.solved || (run.mode === "squad_vault" ? !!run.won : value > 0),
-      bestLineup: !run.assisted && value > (previous.best || 0) || master && !previous.mastery ?
-        lineup : previous.bestLineup || (run.assisted ? [] : lineup)};
+      bestLineup: cleanImproved ? lineup : previous.bestLineup || []};
+    const record = {...baseRecord, ...recordBadge(run.mode, baseRecord)};
     s.collection[key] = record;
     if (run.mode === "squad_vault" && Object.entries(s.collection)
-        .filter(([k, r]) => k.startsWith("squad_vault__") && r.best >= 1).length >= 5) {
+        .filter(([k, r]) => k.startsWith("squad_vault__") && recordBestDisplay(r) >= 1).length >= 5) {
       const b = catalog.policy.archiveBonus;
       if (reward(s, "three__vault_archive_5", {...b, target: "squad_vault"})) {
         coins += b.coins; xp += b.xp;
@@ -366,7 +393,8 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     }
     // Harf Pasaportu: letters completed with all eleven pay at fixed milestones.
     if (run.mode === "letter11" && value === 11) {
-      const done = Object.entries(s.collection).filter(([k, r]) => k.startsWith("letter11__") && r.best >= 11).length;
+      const done = Object.entries(s.collection)
+          .filter(([k, r]) => k.startsWith("letter11__") && recordBestDisplay(r) >= 11).length;
       for (const m of catalog.policy.passport || []) {
         const at = m.at === "all" ? catalog.letters.length : m.at;
         if (done >= at && reward(s, `three__passport__${m.at}`, {coins: m.coins, xp: m.xp, target: "letter11"})) {
@@ -478,10 +506,14 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
           if (!options.length) fail("failed-precondition", "Bu mevki için ipucu bulunamadı.");
           // One target player per slot, so successive hints narrow the same
           // footballer instead of describing a different one each time.
-          const known = (p) => (p.clubs || []).some((id) => clubs.get(id)?.league);
-          const ranked = options.sort((a, b) => Number(known(b)) - Number(known(a)) || a.rank - b.rank);
+          const hasLeague = (p) => (p.clubs || []).some((id) => clubs.get(id)?.league);
+          const hasShape = (p) => (letterWord(p, targetOf(run).letter) || "").length > 2;
+          const ranked = options.sort((a, b) =>
+            Number(hasLeague(b) && hasShape(b)) - Number(hasLeague(a) && hasShape(a)) ||
+            Number(hasLeague(b)) - Number(hasLeague(a)) || Number(hasShape(b)) - Number(hasShape(a)) ||
+            a.rank - b.rank);
           const p = ranked[0];
-          if (["club", "league"].includes(input.hint) && !known(p)) {
+          if (["club", "league"].includes(input.hint) && !hasLeague(p)) {
             fail("failed-precondition", "Bu mevki için doğrulanmış kulüp ipucu yok.");
           }
           if (input.hint === "shape") {
@@ -491,7 +523,7 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
             const c = p.clubs.map((id) => clubs.get(id)).find((c) => c && (input.hint !== "league" || c.league));
             text = input.hint === "club" ? c.name : `${c.league} (kulübün veri sürümündeki ligi)`;
           } else if (input.hint === "country") {
-            text = p.country;
+            text = countryTr(p.country);
           } else fail("invalid-argument", "Bu ipucu desteklenmiyor.");
           if (!text) fail("failed-precondition", "Doğrulanmış ipucu yok.");
           text = `Seçili mevkiye uygun, henüz bulunmamış bir futbolcu: ${text}`;
@@ -519,10 +551,11 @@ function createService({db, normalize, project, grantCoins, grantXp, isLinked, g
     // Clubs: only playable senior clubs with a league, the best known first.
     const list = vault ? catalog.clubs.filter((c) => c.searchable) : catalog.players;
     const tokens = q.split(" ");
-    // Whole-word starts beat matches inside a word ("real" -> Real Madrid, not Villarreal).
+    // Whole-word starts and exact aliases beat matches inside a word ("real" -> Real Madrid, not Villarreal).
+    const exact = (p) => Number(norm(p.name) === q || (p.aliases || []).some((x) => norm(x) === q));
     const starts = (p) => Number(tokens.every((t) => (" " + p.search).includes(" " + t)));
     const hits = list.filter((p) => tokens.every((t) => p.search.includes(t))).sort((a, b) =>
-      Number(norm(b.name) === q) - Number(norm(a.name) === q) || starts(b) - starts(a) ||
+      exact(b) - exact(a) || starts(b) - starts(a) ||
       (vault ? (b.popularity || 0) - (a.popularity || 0) : (a.rank || 0) - (b.rank || 0)) || a.id - b.id);
     return {ok: true, results: hits.slice(0, 30).map((p) => input.mode === "squad_vault" ?
       {id: p.id, name: p.name, country: p.country, league: p.league} : publicPlayer(p))};

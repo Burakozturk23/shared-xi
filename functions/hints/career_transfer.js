@@ -1,6 +1,7 @@
 "use strict";
 // İpucu v2 menus: Transfer Dedektifi and Kariyer Bulmacası (spec §4.3).
 // The module passes its own data helpers in, so there is no require cycle.
+const {countryTr} = require("../countries_tr");
 let clubCache = null; // three_modes clubs (league, popularity), loaded on first use
 const allClubs = {get: (id) => (clubCache ||= new Map(require("../config/three_modes_catalog.json").clubs
     .map((c) => [c.id, c]))).get(id)};
@@ -52,7 +53,7 @@ function make({puzzleOf, players, cardsOf, orderOf, clubOfCard, clubName, yearsO
     return all.find(({c, i}) => clubOfCard(cards, order[i]) !== c.clubId) || all[0] || null;
   }
   const texts = {
-    milliyet: (run) => playerOf(run).country,
+    milliyet: (run) => countryTr(playerOf(run).country),
     mevki_yas: (run) => {
       const p = puzzleOf(run);
       const text = detailedPositions[p.detailedPosition] || POSITIONS[playerOf(run).position];

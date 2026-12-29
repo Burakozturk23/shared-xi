@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../app/app_preferences.dart';
@@ -10,15 +11,17 @@ import '../app/game_launcher.dart';
 import '../app/route_appearance.dart';
 import '../controllers/home_resources_controller.dart';
 import '../models/daily_streak.dart';
+import '../models/friend_models.dart';
 import '../models/match_crate_models.dart';
 import '../models/meta_boost_models.dart';
 import '../models/mission_models.dart';
 import '../models/season_pass.dart';
 import '../online/online_mode_catalog.dart';
 import '../online/online_mode_route.dart';
-import '../online/online_mode_selection_page.dart';
+import '../services/auth_service.dart';
 import '../services/daily_reminders.dart';
 import '../services/experience/season_gateway.dart';
+import '../services/friends_service.dart';
 import '../services/match_crate_service.dart';
 import '../services/meta_boost_service.dart';
 import '../services/rewarded_ads_gateway.dart';
@@ -27,12 +30,14 @@ import '../theme/ortak_saha_theme.dart';
 import '../widgets/arena_je_assets.dart';
 import '../widgets/free_rewards_hub_dialog.dart';
 import '../widgets/hub_ui.dart';
+import '../widgets/join_friend_room_sheet.dart';
 import '../widgets/match_crate_shelf.dart';
 import '../widgets/match_crate_sheet.dart';
 import '../widgets/stadium_backdrop.dart';
 import 'app_home_page.dart';
 import 'bot_game_detail_page.dart';
 import 'daily_hub_page.dart';
+import 'friend_match_invites_section.dart';
 import 'meta_boosts_page.dart';
 import 'progression_center_page.dart';
 import 'season_pass_page.dart';
@@ -141,10 +146,11 @@ const _arenaModes = <_ArenaModeSpec>[
     botTitle: 'HARF DÜELLOSU',
     ribbon: 'BAŞ HARF KESİŞİMİ',
     onlineSub: 'Gizli harfini seç · kesişen baş harflerle ilk sen bul',
-    botSub: '1v1 online · 20 sn sonra Linkball Botu devreye girer',
+    botSub: 'İlk 3 el · 3 bot seviyesi · hesap gerekmez',
     friendSub: 'Özel oda aç · arkadaşınla gizli harf düellosu',
     icon: Icons.spellcheck_rounded,
     onlineMode: OnlinePlayMode.letterDuel,
+    botDef: BotGameCatalog.letterDuel,
   ),
   _ArenaModeSpec(
     id: 'player_auction',
@@ -153,10 +159,11 @@ const _arenaModes = <_ArenaModeSpec>[
     botTitle: 'AÇIK ARTIRMA',
     ribbon: 'TRANSFER MASASI · 5’Lİ KUR',
     onlineSub: '20 bütçeyle 14 futbolcudan en değerli 5’liyi kur',
-    botSub: '1v1 online · 20 sn sonra Linkball Botu devreye girer',
+    botSub: '20 bütçe · 5’li kadro · 3 bot seviyesi',
     friendSub: 'Özel oda aç · arkadaşınla transfer masası düellosu',
     icon: Icons.sell_outlined,
     onlineMode: OnlinePlayMode.playerAuction,
+    botDef: BotGameCatalog.playerAuction,
   ),
 ];
 
@@ -168,6 +175,7 @@ class ArenaLobbyPage extends StatefulWidget {
     required this.resources,
     this.loadResources = true,
     this.active = true,
+    this.avatarId = 'starter_ball',
     this.onOpen,
     this.onOpenPage,
     this.onOpenDailyTab,
@@ -179,12 +187,15 @@ class ArenaLobbyPage extends StatefulWidget {
     this.adsGateway,
     this.adsPlayer,
     this.enableHeroFloat,
+    this.matchInvitesStream,
+    this.resolveRoomCode,
     this.now = DateTime.now,
   });
 
   final HomeResourcesController resources;
   final bool loadResources;
   final bool active;
+  final String avatarId;
   final ValueChanged<GameEntry>? onOpen;
   final ValueChanged<Widget>? onOpenPage;
   final VoidCallback? onOpenDailyTab;
@@ -196,6 +207,8 @@ class ArenaLobbyPage extends StatefulWidget {
   final RewardedAdsGateway? adsGateway;
   final RewardedAdsPlayer? adsPlayer;
   final bool? enableHeroFloat;
+  final Stream<List<FriendMatchInvite>>? matchInvitesStream;
+  final Future<ResolvedFriendRoom> Function(String code)? resolveRoomCode;
   final DateTime Function() now;
 
   @override
@@ -226,6 +239,8 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
   MatchCratesSnapshot? _crateSnapshot;
   bool _loadingCrates = false;
   SeasonPass? _seasonPass;
+  DateTime? _lastTelemetryRefreshedAt;
+  static const Duration telemetryCooldown = Duration(seconds: 60);
 
   bool get _isWidgetTestBinding =>
       WidgetsBinding.instance.runtimeType.toString().contains(
@@ -280,15 +295,46 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
     });
   }
 
-  Future<void> _refreshLobbyTelemetry() async {
+  Future<void> _refreshLobbyTelemetry({bool force = false}) async {
+    final now = widget.now();
+    final usesDefaultGateways =
+        widget.matchCrateGateway == null &&
+        widget.metaBoostGateway == null &&
+        widget.seasonGateway == null;
+    if (usesDefaultGateways &&
+        widget.loadResources &&
+        widget.resources.usesBootstrap) {
+      if (mounted) {
+        setState(() {
+          if (widget.resources.seasonPass != null) {
+            _seasonPass = widget.resources.seasonPass;
+          }
+          if (MatchCrateService.instance.snapshot != null) {
+            _crateSnapshot = MatchCrateService.instance.snapshot;
+          }
+        });
+      }
+      return;
+    }
+    if (!force &&
+        _lastTelemetryRefreshedAt != null &&
+        now.difference(_lastTelemetryRefreshedAt!) < telemetryCooldown) {
+      return;
+    }
+    _lastTelemetryRefreshedAt = now;
+    final cratesFresh =
+        !force &&
+        widget.matchCrateGateway == null &&
+        MatchCrateService.instance.isFresh(telemetryCooldown, now: now);
     final shouldFetchCrates =
-        widget.matchCrateGateway != null ||
-        (widget.loadResources && _effectiveCrateGateway.connected);
+        !cratesFresh &&
+        (widget.matchCrateGateway != null ||
+            (widget.loadResources && _effectiveCrateGateway.connected));
     if (shouldFetchCrates && _effectiveCrateGateway.connected) {
       if (mounted) setState(() => _loadingCrates = true);
       try {
         final fresh = await _effectiveCrateGateway.fetch();
-        MatchCrateService.instance.applySnapshot(fresh);
+        MatchCrateService.instance.applySnapshot(fresh, at: now);
         if (mounted) {
           setState(() {
             _crateSnapshot = fresh;
@@ -299,13 +345,18 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
         if (mounted) setState(() => _loadingCrates = false);
       }
     }
+    final boostsFresh =
+        !force &&
+        widget.metaBoostGateway == null &&
+        MetaBoostService.instance.isFresh(telemetryCooldown, now: now);
     final shouldFetchBoosts =
-        widget.metaBoostGateway != null ||
-        (widget.loadResources && _effectiveMetaBoostGateway.connected);
+        !boostsFresh &&
+        (widget.metaBoostGateway != null ||
+            (widget.loadResources && _effectiveMetaBoostGateway.connected));
     if (shouldFetchBoosts && _effectiveMetaBoostGateway.connected) {
       try {
         final fresh = await _effectiveMetaBoostGateway.fetch();
-        MetaBoostService.instance.applySnapshot(fresh);
+        MetaBoostService.instance.applySnapshot(fresh, at: now);
       } catch (_) {}
     }
     final shouldFetchSeason =
@@ -340,16 +391,21 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
       metaBoostGateway: _effectiveMetaBoostGateway,
       adsGateway: widget.adsGateway,
       adsPlayer: widget.adsPlayer,
+      avatarForFrame: widget.avatarId,
       clock: widget.now,
       onSnapshotChanged: (next) {
         if (mounted) setState(() => _crateSnapshot = next);
       },
       onRewardsClaimed: () {
-        if (widget.loadResources) unawaited(widget.resources.refresh());
-        unawaited(_refreshLobbyTelemetry());
+        if (widget.loadResources) {
+          unawaited(widget.resources.refresh(force: true));
+        }
+        unawaited(_refreshLobbyTelemetry(force: true));
       },
     );
   }
+
+  List<_ArenaModeSpec> get _visibleModes => _arenaModes;
 
   @override
   void didChangeDependencies() {
@@ -361,9 +417,10 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
     }
     if (!_assetsPrecached) {
       _assetsPrecached = true;
+      final modes = _visibleModes;
       for (final (asset, width) in <(String, int)>[
         (kArenaJeTunnelBgAsset, 900),
-        (arenaJeModeAsset(_arenaModes[_modeIndex].id), 512),
+        (arenaJeModeAsset(modes[_modeIndex.clamp(0, modes.length - 1)].id), 512),
         (kArenaJeHudCrestAsset, 128),
         (kArenaJeHudCoinAsset, 64),
         (kArenaJeHudEnergyAsset, 64),
@@ -382,6 +439,10 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
   }
 
   void _onResources() {
+    if (mounted && widget.resources.seasonPass != null &&
+        !identical(_seasonPass, widget.resources.seasonPass)) {
+      setState(() => _seasonPass = widget.resources.seasonPass);
+    }
     final streak = widget.resources.streak;
     if (mounted &&
         streak != null &&
@@ -488,7 +549,9 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
       return;
     }
     await GameLauncher.open(context, game);
-    if (mounted && widget.loadResources) await widget.resources.refresh();
+    if (mounted && widget.loadResources) {
+      await widget.resources.refresh(force: true);
+    }
   }
 
   Future<void> _page(Widget page) async {
@@ -497,11 +560,19 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
       return;
     }
     await Navigator.of(context).push(LinkballRoute(builder: (_) => page));
-    if (mounted && widget.loadResources) await widget.resources.refresh();
+    if (mounted && widget.loadResources) {
+      await widget.resources.refresh(force: true);
+    }
+  }
+
+  void _setPillar(ArenaPillar next) {
+    if (_pillar == next) return;
+    setState(() => _pillar = next);
   }
 
   void _selectMode(int index) {
-    final target = index.clamp(0, _arenaModes.length - 1);
+    final modes = _visibleModes;
+    final target = index.clamp(0, modes.length - 1);
     if (_modeIndex == target) return;
     setState(() => _modeIndex = target);
     if (_pageController.hasClients) {
@@ -518,12 +589,14 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
   }
 
   void _stepMode(int delta) {
-    final next = (_modeIndex + delta + _arenaModes.length) % _arenaModes.length;
+    final count = _visibleModes.length;
+    final next = (_modeIndex + delta + count) % count;
     _selectMode(next);
   }
 
   Future<void> _launchSelectedMode() async {
-    final mode = _arenaModes[_modeIndex];
+    final modes = _visibleModes;
+    final mode = modes[_modeIndex.clamp(0, modes.length - 1)];
     switch (_pillar) {
       case ArenaPillar.online:
         await _open(
@@ -566,10 +639,6 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
               quietMusic: true,
             ),
           );
-        } else if (mode.onlineMode == OnlinePlayMode.letterDuel) {
-          await _open(GameCatalog.letterDuel);
-        } else if (mode.onlineMode == OnlinePlayMode.playerAuction) {
-          await _open(GameCatalog.playerAuction);
         } else {
           final manager = GameCatalog.games.firstWhere(
             (g) => g.title == 'Club Manager',
@@ -597,7 +666,7 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
     unawaited(
       showFreeRewardsHubDialog(
         context,
-        onChanged: () => unawaited(widget.resources.refresh()),
+        onChanged: () => unawaited(widget.resources.refresh(force: true)),
       ),
     );
   }
@@ -606,13 +675,15 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final activeMode = _arenaModes[_modeIndex];
+    final modes = _visibleModes;
+    final safeIndex = _modeIndex.clamp(0, modes.length - 1);
+    final activeMode = modes[safeIndex];
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
 
     return RefreshIndicator(
       onRefresh: () async {
-        if (widget.loadResources) await widget.resources.refresh();
-        await _refreshLobbyTelemetry();
+        if (widget.loadResources) await widget.resources.refresh(force: true);
+        await _refreshLobbyTelemetry(force: true);
       },
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -659,8 +730,9 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
 
               // 2. Frameless Tunnel Hero Stage.
               _PanoramicHeroStage(
+                modes: modes,
                 activeMode: activeMode,
-                activeIndex: _modeIndex,
+                activeIndex: safeIndex,
                 floatOffset: _floatOffset,
                 pillar: _pillar,
                 controller: _pageController,
@@ -669,8 +741,9 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                 p: p,
                 dark: dark,
                 onPageChanged: (index) {
-                  if (mounted && _modeIndex != index) {
-                    setState(() => _modeIndex = index);
+                  final clamped = index.clamp(0, _visibleModes.length - 1);
+                  if (mounted && _modeIndex != clamped) {
+                    setState(() => _modeIndex = clamped);
                   }
                 },
                 onPrev: () => _stepMode(-1),
@@ -735,11 +808,11 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: [
-                              for (var i = 0; i < _arenaModes.length; i++) ...[
+                              for (var i = 0; i < modes.length; i++) ...[
                                 if (i > 0) const SizedBox(width: 6),
                                 _ModeChip(
-                                  label: _arenaModes[i].chip,
-                                  selected: i == _modeIndex,
+                                  label: modes[i].chip,
+                                  selected: i == safeIndex,
                                   onTap: () => _selectMode(i),
                                 ),
                               ],
@@ -752,13 +825,21 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                 ),
               ),
               const SizedBox(height: 6),
+              if (widget.matchInvitesStream != null ||
+                  (Firebase.apps.isNotEmpty &&
+                      AuthService.isGoogleAccount &&
+                      (widget.resources.account?.linked ?? true)))
+                FriendMatchInvitesSection(
+                  stream: widget.matchInvitesStream,
+                  compact: true,
+                ),
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 328),
                   child: _PillarSwitcher(
                     key: const ValueKey('arena-pillar-switcher'),
                     value: _pillar,
-                    onChanged: (next) => setState(() => _pillar = next),
+                    onChanged: _setPillar,
                   ),
                 ),
               ),
@@ -769,13 +850,10 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                     key: const ValueKey('arena-all-online-modes'),
                     friendsMode: _pillar == ArenaPillar.friends,
                     onTap: () => unawaited(
-                      Navigator.of(context).push(
-                        LinkballRoute(
-                          modern: true,
-                          builder: (_) => OnlineModeSelectionPage(
-                            ranked: _pillar != ArenaPillar.friends,
-                          ),
-                        ),
+                      _open(
+                        _pillar == ArenaPillar.friends
+                            ? GameCatalog.onlineFriends
+                            : GameCatalog.onlineRanked,
                       ),
                     ),
                   ),
@@ -785,7 +863,13 @@ class _ArenaLobbyPageState extends State<ArenaLobbyPage>
                 const SizedBox(height: 5),
                 _FriendRoomQuickRow(
                   onOpenRoom: () => unawaited(_open(GameCatalog.onlineFriends)),
-                  onJoinRoom: () => unawaited(_open(GameCatalog.onlineFriends)),
+                  onJoinRoom: () => unawaited(
+                    showJoinFriendRoomSheet(
+                      context,
+                      persistentAccount: widget.resources.account?.linked,
+                      resolveCode: widget.resolveRoomCode,
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 6),
@@ -1224,6 +1308,7 @@ class _CanopyPill extends StatelessWidget {
 /// Frameless floating mode showcase sitting directly over the VIP skybox glass.
 class _PanoramicHeroStage extends StatelessWidget {
   const _PanoramicHeroStage({
+    required this.modes,
     required this.activeMode,
     required this.activeIndex,
     required this.floatOffset,
@@ -1238,6 +1323,7 @@ class _PanoramicHeroStage extends StatelessWidget {
     required this.onNext,
   });
 
+  final List<_ArenaModeSpec> modes;
   final _ArenaModeSpec activeMode;
   final int activeIndex;
   final Animation<double> floatOffset;
@@ -1291,10 +1377,10 @@ class _PanoramicHeroStage extends StatelessWidget {
                   Expanded(
                     child: PageView.builder(
                       controller: controller,
-                      itemCount: _arenaModes.length,
+                      itemCount: modes.length,
                       onPageChanged: onPageChanged,
                       itemBuilder: (context, index) => _ModeHeroSlide(
-                        spec: _arenaModes[index],
+                        spec: modes[index],
                         pillar: pillar,
                         emblemSize: emblemSize,
                         floatOffset: floatOffset,

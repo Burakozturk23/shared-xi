@@ -12,7 +12,8 @@ test("What If app asset is the catalog without answers, explanations or endings"
   const app = require("../../assets/data/what_if_v2.json");
   app.scenarios.forEach((s, i) => s.routes.forEach((r, k) => {
     const full = catalog.scenarios[i].routes[k];
-    assert.ok(!("ending" in r) && !("answerKeys" in r.task) && !("explanation" in r.task));
+    assert.ok(!("ending" in r) && !("answerKeys" in r.task) && !("explanation" in r.task) &&
+      !("strongHint" in r.task));
     assert.equal(r.task.serverValidated, true); assert.equal(r.task.requiredCount, full.task.answerKeys.length);
     assert.deepEqual(r.task.options, full.task.options);
   }));
@@ -143,4 +144,34 @@ test("a finished route returns its explanation and ending; unfinished routes sta
   const alt = scenarios[id].routes.find((r) => r.id === "alternate");
   assert.deepEqual(s.results[real.task.id], {story: real.task.explanation, ending: real.ending});
   assert.ok(!(alt.task.id in s.results));
+});
+test("What If returns legacy strongHint text only after unlocking the hint", async () => {
+  const h = harness({economyState: {alice: {balances: {coins: 20}}}});
+  const s0 = await h.call("getWhatIf");
+  assert.deepEqual(s0.hintTexts, {});
+  const alt = scenarios.messi.routes.find((r) => r.id === "alternate");
+  const s1 = await h.call("buyWhatIfHint", {scenarioId: "messi", routeId: "alternate"});
+  assert.equal(s1.hintTexts[alt.task.id], alt.task.strongHint);
+  assert.equal(Object.keys(s1.hintTexts).length, 1);
+});
+test("What If anonymous guests verify progress without rewards and settle once linked", async () => {
+  const h = harness();
+  const guest = {uid: "guest", token: {firebase: {sign_in_provider: "anonymous"}}};
+  const real = scenarios.messi.routes.find((r) => r.id === "real");
+  let s = await h.call("submitWhatIf", proof("messi"), guest);
+  assert.equal(s.rewardEligible, false);
+  assert.deepEqual(s.results[real.task.id], {story: real.task.explanation, ending: real.ending});
+  assert.equal(h.read("economyState/guest"), null);
+  assert.equal(h.read("progressionState/guest"), null);
+  await assert.rejects(h.call("buyWhatIfHint", {scenarioId: "messi", routeId: "alternate"}, guest),
+      {code: "permission-denied"});
+  await assert.rejects(h.call("setWhatIfShowcase", {ids: ["messi"]}, guest),
+      {code: "permission-denied"});
+  const linked = {uid: "guest", token: {firebase: {identities: {"google.com": ["linked"]}}}};
+  s = await h.call("getWhatIf", {}, linked);
+  assert.equal(s.rewardEligible, true);
+  assert.equal(h.read("economyState/guest/balances/coins"), 10);
+  assert.equal(h.read("progressionState/guest/lifetimeXp"), 25);
+  await h.call("getWhatIf", {}, linked);
+  assert.equal(h.read("economyState/guest/balances/coins"), 10);
 });

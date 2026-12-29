@@ -4,6 +4,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
 const {catalog} = require("../mystery_chain");
+const {countryTr} = require("../countries_tr");
 const {graphOf, remaining} = require("../mystery_chain_graph");
 const version = catalog.version;
 const graph = graphOf(catalog);
@@ -75,7 +76,8 @@ test("chain: bridge club, bridge nationality and bridge name from the shortest r
   s = await hint(h, s, "kopru_milliyet");
   s = await hint(h, s, "kopru_ad");
   assert.equal(result(s, "kopru_kulup"), `Sıradaki köprü kulübü: ${club.name}`);
-  assert.equal(result(s, "kopru_milliyet"), `Sıradaki köprü futbolcusunun ülkesi: ${player.country}`);
+  assert.equal(result(s, "kopru_milliyet"),
+      `Sıradaki köprü futbolcusunun ülkesi: ${countryTr(player.country)}`);
   assert.equal(result(s, "kopru_ad"), `Sıradaki köprü futbolcusu: ${player.name}`);
   assert.equal(s.bridgeHint.text, `Sıradaki köprü futbolcusu: ${player.name}`);
   await assert.rejects(hint(h, s, "kopru_ad"), {code: "already-exists"});
@@ -97,4 +99,64 @@ test("v1 policy keeps today's supports", async () => {
   const s = await start(h, "mystery");
   assert.equal(s.hintMenu, null);
   assert.equal(s.support.version, 1);
+});
+
+test("mystery: pre-opening all v2 hints never ends before 3 wrongs and does not skip period", async () => {
+  const h = setup({hint_kulup: 2, hint_donem: 1, hint_baglanti: 1, hint_mevki: 1, hint_isim: 1});
+  let s = await start(h, "mystery");
+  const p = raw(h, s).puzzle;
+  // Open sonraki_durak first; wrong #1 must still reveal `period` (index 1).
+  s = await hint(h, s, "sonraki_durak");
+  const wrongs = p.options.filter((x) => x !== p.playerId);
+  s = await act(h, s, {action: "guess", playerId: wrongs[0]});
+  assert.equal(s.finished, false);
+  assert.equal(s.wrong, 1);
+  assert.ok(s.hints.some((x) => x.id === "period"), "period clue must not be skipped");
+
+  // Open every remaining hint before making wrong #2.
+  for (const item of s.hintMenu.items.filter((i) => !i.used).map((i) => i.id)) {
+    s = await hint(h, s, item);
+  }
+  s = await act(h, s, {action: "guess", playerId: wrongs[1]});
+  assert.equal(s.finished, false);
+  assert.equal(s.wrong, 2);
+  assert.equal(s.feedback, "Yanlış futbolcu. Açılacak başka ipucu kalmadı.");
+  s = await act(h, s, {action: "guess", playerId: wrongs[2]});
+  assert.equal(s.finished, true);
+  assert.equal(s.wrong, 3);
+});
+
+test("chain: mastermind board is step-scoped so hints reset on next move and undo recovers credit", async () => {
+  const h = setup({hint_kulup: 2, hint_milliyet: 2, hint_baglanti: 2});
+  let s = await start(h, "mastermind");
+  const p = catalog.mastery.find((x) => x.par >= 2);
+  h.seed(`economyState/alice/mysteryChain/collection/chain__${p.id}`, {id: p.id, mode: "mastermind", last: {medal: 0}});
+  s = await act(h, s, {action: "skip"});
+  s = (await h.call("startMysteryChain", {mode: "mastermind", version, target: p.id, requestId: id()})).session;
+  const board0 = s.hintMenu.board;
+  s = await hint(h, s, "kopru_kulup");
+  assert.equal(s.hintMenu.items.find((i) => i.id === "kopru_kulup").used, true);
+  const step0 = remaining(graph, raw(h, s))[0];
+  s = await act(h, s, {action: "move", ...step0});
+  assert.notEqual(s.hintMenu.board, board0);
+  assert.equal(s.hintMenu.items.find((i) => i.id === "kopru_kulup").used, false);
+  // Step 1 can buy kopru_kulup again and undo returns to board0.
+  s = await hint(h, s, "kopru_kulup");
+  assert.equal(s.hintMenu.items.find((i) => i.id === "kopru_kulup").used, true);
+  s = await act(h, s, {action: "undo"});
+  assert.equal(s.hintMenu.board, board0);
+});
+
+test("mystery: sonraki_durak supports multiple hidden clubs when present", async () => {
+  const h = setup({hint_kulup: 2});
+  let s = await start(h, "mystery");
+  const r = raw(h, s);
+  const patched = {...r.puzzle, hints: [...r.puzzle.hints, {id: "club_999999", text: "Oynadığı kulüp: Extra FC"}]};
+  h.seed(`economyState/alice/mysteryChain/sessions/${s.id}/puzzle`, patched);
+  s = (await h.call("getMysteryChain", {mode: "mystery"})).session;
+  s = await hint(h, s, "sonraki_durak");
+  assert.equal(s.hintMenu.items.find((i) => i.id === "sonraki_durak").used, false);
+  s = await hint(h, s, "sonraki_durak");
+  assert.equal(s.hintMenu.items.find((i) => i.id === "sonraki_durak").used, true);
+  assert.equal(result(s, "sonraki_durak"), "Oynadığı kulüp: Extra FC");
 });

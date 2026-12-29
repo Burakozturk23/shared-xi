@@ -889,7 +889,7 @@ class _BuildXiThemeSelectionPageState extends State<BuildXiThemeSelectionPage>
                 selected: _category == id,
                 showCheckmark: false,
                 backgroundColor: dark
-                    ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                    ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                     : p.surface,
                 selectedColor: p.accent.withValues(alpha: dark ? 0.24 : 0.16),
                 side: BorderSide(

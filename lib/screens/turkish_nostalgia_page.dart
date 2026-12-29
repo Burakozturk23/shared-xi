@@ -4,7 +4,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/turkish_nostalgia_controller.dart';
-import '../models/story_rewards.dart';
 import '../models/turkish_nostalgia_state.dart';
 import '../services/auth_service.dart';
 import '../services/nostalgia_service.dart';
@@ -363,8 +362,9 @@ class _TurkishNostalgiaPageState extends State<TurkishNostalgiaPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Tüm ${c.catalog.chapters.length} bölüm: ${storyFinals['turkish_nostalgia']!.coins} Coin + '
-            '${storyFinals['turkish_nostalgia']!.xp} XP kapanış ödülü (bir kez).',
+            '${c.expansionFinalEarned ? '✓ ' : ''}${c.catalog.chapters.length} dönem tam finali: '
+            '+${c.expansionFinalCoins} Coin · +${c.expansionFinalXp} XP'
+            '${c.expansionFinalEarned ? ' (Kazanıldı)' : ' (bir kez)'}',
             key: const ValueKey('nostalgia-expansion-final'),
           ),
         ],
@@ -671,14 +671,15 @@ class _TurkishNostalgiaPageState extends State<TurkishNostalgiaPage> {
                   ),
                 ),
               if ((!t.serverValidated || t.legacyHints) &&
-                  c.hints.contains(t.id))
+                  c.hints.contains(t.id) &&
+                  c.strongHintText(t).isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: StoryGlassPanel(
                     padding: const EdgeInsets.all(12),
                     borderRadius: 12,
                     showSpecular: false,
-                    child: Text(t.text('strongHint')),
+                    child: Text(c.strongHintText(t)),
                   ),
                 )
               else if (!t.serverValidated || t.legacyHints)
@@ -757,11 +758,11 @@ class _TurkishNostalgiaPageState extends State<TurkishNostalgiaPage> {
         ? (dark
               ? Color.alphaBlend(
                   selectedTone.withValues(alpha: 0.16),
-                  const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                  PitchColors.vipGlass.withValues(alpha: 0.92),
                 )
               : p.tint)
         : (dark
-              ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+              ? PitchColors.vipGlass.withValues(alpha: 0.86)
               : p.surface.withValues(alpha: 0.94));
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

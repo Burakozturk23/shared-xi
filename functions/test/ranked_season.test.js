@@ -97,3 +97,67 @@ test("seasonInfoAt computes Europe/Istanbul month title and remaining days accur
   assert.equal(jan1Early.title, "Sezon · Ocak");
   assert.equal(jan1Early.daysLeft, 31);
 });
+
+test("syncMyRankedSeason rolls over on a new month without a match and is idempotent", async () => {
+  const {harness} = require("./support/economy_harness");
+  const h = harness({
+    rankedState: {
+      profiles: {
+        alice: {
+          elo: 1520,
+          peakElo: 1560,
+          seasonPeakElo: 1560,
+          wins: 14,
+          losses: 6,
+          draws: 1,
+          seasonId: "2026-11",
+          seasonBadges: {},
+        },
+      },
+    },
+    users: {
+      alice: {
+        displayName: "Alice",
+        normalizedName: "alice",
+        elo: 1520,
+        seasonId: "2026-11",
+        seasonBadges: {},
+      },
+    },
+    globalLeaderboard: {
+      alice: {
+        displayName: "Alice",
+        normalizedName: "alice",
+        elo: 1520,
+        seasonId: "2026-11",
+      },
+    },
+  });
+
+  h.setTime(Date.parse("2026-12-01T10:00:00Z"));
+  const first = await h.call("syncMyRankedSeason", {});
+  assert.equal(first.ok, true);
+  assert.equal(first.rolledOver, true);
+  assert.equal(first.synced, true);
+  assert.equal(first.seasonId, "2026-12");
+  assert.equal(first.elo, 1300);
+  assert.equal(first.tier.id, "platinum");
+  assert.equal(first.seasonBadges["2026-11"].tierId, "diamond");
+  assert.equal(h.read("rankedState/profiles/alice/elo"), 1300);
+  assert.equal(h.read("rankedState/profiles/alice/seasonId"), "2026-12");
+  assert.equal(h.read("users/alice/elo"), 1300);
+  assert.equal(h.read("users/alice/seasonId"), "2026-12");
+  assert.equal(h.read("users/alice/seasonBadges/2026-11/finalElo"), 1520);
+  assert.equal(h.read("globalLeaderboard/alice/elo"), 1300);
+  assert.equal(h.read("globalLeaderboard/alice/seasonId"), "2026-12");
+
+  // Re-running within the same month is a no-op.
+  h.setTime(Date.parse("2026-12-15T10:00:00Z"));
+  const second = await h.call("syncMyRankedSeason", {});
+  assert.equal(second.ok, true);
+  assert.equal(second.rolledOver, false);
+  assert.equal(second.synced, false);
+  assert.equal(second.elo, 1300);
+  assert.equal(second.seasonId, "2026-12");
+  assert.equal(second.seasonBadges["2026-11"].finalElo, 1520);
+});

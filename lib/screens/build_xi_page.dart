@@ -14,6 +14,7 @@ import '../services/squad_challenge_progress_service.dart';
 import '../services/squad_challenge_service.dart';
 import '../services/story_support_service.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../utils/country_names.dart';
 import '../widgets/hint_panel.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/manager_ui.dart';
@@ -75,7 +76,7 @@ class _BuildXiPageState extends State<BuildXiPage> {
     if (widget.run != null) 'runId': widget.run!.id,
   };
 
-  Future<void> _loadSupport() async {
+  Future<void> _loadSupport({bool resetPractice = false}) async {
     if (widget.supportService == null && AuthService.uid == null) return;
     if (mounted) {
       setState(() {
@@ -87,7 +88,10 @@ class _BuildXiPageState extends State<BuildXiPage> {
       final value = await _support.load(
         'squad_challenge',
         _supportTarget,
-        context: _supportContext,
+        context: {
+          ..._supportContext,
+          if (resetPractice) 'resetPractice': true,
+        },
       );
       if (mounted) setState(() => _supportData = value);
     } catch (e) {
@@ -103,7 +107,7 @@ class _BuildXiPageState extends State<BuildXiPage> {
   void initState() {
     super.initState();
     _load();
-    _loadSupport();
+    _loadSupport(resetPractice: !_rewarded);
   }
 
   Future<void> _load() async {
@@ -191,8 +195,7 @@ class _BuildXiPageState extends State<BuildXiPage> {
   Future<void> _finish() async {
     final c = _controller!;
     if (_busy ||
-        _supportLoading ||
-        _supportError != null ||
+        (_rewarded && (_supportLoading || _supportError != null)) ||
         !c.state.isComplete) {
       return;
     }
@@ -238,7 +241,9 @@ class _BuildXiPageState extends State<BuildXiPage> {
         _result = response.run!.result!;
         _walletCoins = response.hub.coins;
         await _drafts.clear(widget.ownerId!, widget.run!.id);
-      } else if (_supportData?['legacy'] == false) {
+      } else if (_supportData?['legacy'] == false &&
+          _supportError == null &&
+          !_supportLoading) {
         final value = await _support.finish('finishSquadPractice', {
           'catalogVersion': widget.catalog.version,
           'sessionId': rewardMap(_supportData?['session'])['id'],
@@ -253,14 +258,28 @@ class _BuildXiPageState extends State<BuildXiPage> {
         );
       } else {
         final b = c.previewBreakdown();
-        await _progress.saveScore(widget.theme.id, b.total);
+        final session = rewardMap(_supportData?['session']);
+        final assisted =
+            rewardMap(session['support'])['assisted'] == true ||
+            rewardMap(session['hintMenu'])['assisted'] == true;
+        final penalty = assisted
+            ? ((_supportData?['penalty'] as num?)?.toInt() ?? 0)
+            : 0;
+        final finalScore = max(0, b.total - penalty);
+        await _progress.saveScore(
+          widget.theme.id,
+          finalScore,
+          assisted: assisted,
+        );
         _result = SquadResult(
           won: true,
           reward: 0,
-          score: b.total,
+          score: finalScore,
           cost: b.cost,
           links: b.links,
           countries: b.countries,
+          penalty: penalty,
+          assisted: assisted,
         );
       }
       c.finish();
@@ -356,9 +375,7 @@ class _BuildXiPageState extends State<BuildXiPage> {
                                   ),
                                   filled: true,
                                   fillColor: dark
-                                      ? const Color(
-                                          0xFF0E1D27,
-                                        ).withValues(alpha: 0.92)
+                                      ? PitchColors.vipGlassDeep.withValues(alpha: 0.92)
                                       : p.surface,
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(14),
@@ -457,7 +474,9 @@ class _BuildXiPageState extends State<BuildXiPage> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          player.countries.join(' · '),
+                                          player.countries
+                                              .map(countryNameTr)
+                                              .join(' · '),
                                           style: Theme.of(ctx)
                                               .textTheme
                                               .bodySmall
@@ -556,7 +575,13 @@ class _BuildXiPageState extends State<BuildXiPage> {
             const SizedBox(height: 6),
             Text(_supportError!),
             TextButton(
-              onPressed: _busy ? null : () => run(_loadSupport),
+              onPressed: _busy
+                  ? null
+                  : () => run(
+                      () => _loadSupport(
+                        resetPractice: !_rewarded && _supportData == null,
+                      ),
+                    ),
               child: const Text('Destek işlemini eşitle'),
             ),
           ],
@@ -690,21 +715,50 @@ class _BuildXiPageState extends State<BuildXiPage> {
         bottomNavigationBar: c == null
             ? null
             : ManagerBottomBar(
-                child: PitchAction(
-                  label: _result != null
-                      ? (_rewarded ? 'Görevlere dön' : 'Antrenmana dön')
-                      : _error != null
-                      ? 'Aynı kadroyu yeniden gönder'
-                      : c.state.isComplete
-                      ? 'Kadroyu onayla'
-                      : 'İlk 11’i tamamla · ${c.state.filledCount}/11',
-                  busy: _busy,
-                  onPressed: _result != null
-                      ? _exit
-                      : c.state.isComplete
-                      ? _finish
-                      : null,
-                ),
+                child: () {
+                  final dailySupportBlocked =
+                      _rewarded && _supportError != null;
+                  final dailySupportLoading = _rewarded && _supportLoading;
+                  if (_result == null &&
+                      c.state.isComplete &&
+                      dailySupportBlocked) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Destek bağlantısı eşitlenmeden görev onaylanamaz.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: PitchColors.of(context).muted),
+                        ),
+                        const SizedBox(height: 8),
+                        PitchAction(
+                          label: 'Destek işlemini yeniden dene',
+                          busy: _supportLoading,
+                          onPressed: _supportLoading
+                              ? null
+                              : () => _loadSupport(resetPractice: false),
+                        ),
+                      ],
+                    );
+                  }
+                  return PitchAction(
+                    label: _result != null
+                        ? (_rewarded ? 'Görevlere dön' : 'Antrenmana dön')
+                        : _error != null
+                        ? 'Aynı kadroyu yeniden gönder'
+                        : c.state.isComplete
+                        ? 'Kadroyu onayla'
+                        : 'İlk 11’i tamamla · ${c.state.filledCount}/11',
+                    busy: _busy || (c.state.isComplete && dailySupportLoading),
+                    onPressed: _result != null
+                        ? _exit
+                        : (c.state.isComplete && !dailySupportLoading)
+                        ? _finish
+                        : null,
+                  );
+                }(),
               ),
       ),
     );
@@ -844,20 +898,33 @@ class _BuildXiPageState extends State<BuildXiPage> {
         if (_supportError != null) ...[
           const SizedBox(height: 10),
           Text(_supportError!),
+          if (!_rewarded) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Antrenmanı çevrimdışı tamamlayabilirsin.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: p.muted),
+            ),
+          ],
           TextButton(
-            onPressed: _loadSupport,
+            onPressed: () =>
+                _loadSupport(resetPractice: !_rewarded && _supportData == null),
             child: const Text('Destek işlemini eşitle'),
           ),
         ],
         if (_supportData?['legacy'] == false) ...[
           const SizedBox(height: 10),
           Text(
-            rewardMap(
-                      rewardMap(_supportData?['session'])['support'],
-                    )['assisted'] ==
-                    true
-                ? 'Yardımlı kadro · ${_supportData?['penalty'] ?? 0} puan indirimi · Ayrı rekor'
-                : 'Oyuncu seçerken isteğe bağlı kriter listesi veya tek aday önerisi alabilirsin.',
+            () {
+              final session = rewardMap(_supportData?['session']);
+              final assisted =
+                  rewardMap(session['support'])['assisted'] == true ||
+                  rewardMap(session['hintMenu'])['assisted'] == true;
+              return assisted
+                  ? 'Yardımlı kadro · ${_supportData?['penalty'] ?? 0} puan indirimi · Ayrı rekor'
+                  : 'Oyuncu seçerken isteğe bağlı kriter listesi veya tek aday önerisi alabilirsin.';
+            }(),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: p.muted),
@@ -942,7 +1009,7 @@ class _BuildXiPageState extends State<BuildXiPage> {
                           alpha: dark ? 0.22 : 0.14,
                         )
                       : (dark
-                            ? const Color(0xFF0E1D27).withValues(alpha: 0.85)
+                            ? PitchColors.vipGlassDeep.withValues(alpha: 0.85)
                             : p.raised),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
@@ -1093,7 +1160,7 @@ class _BuildXiPageState extends State<BuildXiPage> {
         : p.accent.withValues(alpha: dark ? 0.72 : 0.58);
     final bg = !filled
         ? (dark
-              ? const Color(0xFF0E1A22).withValues(alpha: 0.78)
+              ? PitchColors.vipGlass.withValues(alpha: 0.78)
               : p.surface.withValues(alpha: 0.88))
         : (dark
               ? const Color(0xFF0E212A).withValues(alpha: 0.92)

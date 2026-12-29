@@ -8,6 +8,8 @@ import '../app/game_launcher.dart';
 import '../app/route_appearance.dart';
 import '../models/mission_models.dart';
 import '../models/progression_models.dart';
+import '../models/ranked_tier.dart';
+import '../models/season_pass.dart';
 import '../models/store_models.dart';
 import '../services/experience/progress_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
@@ -36,6 +38,7 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
     with WidgetsBindingObserver {
   ProgressionProfile? _progression;
   MissionProfile? _missions;
+  SeasonPass? _seasonPass;
   bool _loading = false, _claiming = false, _error = false;
   MissionKind _kind = MissionKind.daily;
   bool _readyOnly = false;
@@ -66,14 +69,16 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
       _error = false;
     });
     try {
-      final result = await Future.wait<Object>([
+      final result = await Future.wait<Object?>([
         widget.gateway.progression(),
         widget.gateway.missions(),
+        widget.gateway.seasonPass().catchError((_) => null),
       ]);
       if (!mounted) return;
       setState(() {
         _progression = result[0] as ProgressionProfile;
         _missions = result[1] as MissionProfile;
+        _seasonPass = result[2] as SeasonPass?;
       });
     } catch (_) {
       if (mounted) setState(() => _error = true);
@@ -119,6 +124,7 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
                 'Reward already claimed or currently unavailable.',
               );
       } else {
+        final before = _progression?.level.level;
         final result = await widget.gateway.claimMission(
           mission.id,
           periodKey: mission.periodKey,
@@ -128,6 +134,28 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
         granted = result.granted;
         coins = result.amount;
         xp = mission.rewardXp;
+        if (granted) {
+          try {
+            final refreshed = await Future.wait<Object?>([
+              widget.gateway.progression(),
+              widget.gateway.seasonPass().catchError((_) => null),
+            ]);
+            if (mounted) {
+              final nextProg = refreshed[0] as ProgressionProfile?;
+              final nextSeason = refreshed[1] as SeasonPass?;
+              if (nextProg != null &&
+                  before != null &&
+                  nextProg.level.level > before) {
+                levelUp = true;
+              }
+              setState(() {
+                if (nextProg != null) _progression = nextProg;
+                if (nextSeason != null) _seasonPass = nextSeason;
+              });
+            }
+          } catch (_) {}
+        }
+        if (!mounted) return;
         final note = supportRewardNote(context, result.supportBonus);
         message = granted
             ? '+${result.amount} Link Coin${xp > 0 ? ' · +$xp XP' : ''}'
@@ -270,7 +298,7 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
                 tooltip: c('Yenile', 'Refresh'),
                 style: IconButton.styleFrom(
                   backgroundColor: dark
-                      ? const Color(0xFF131F26).withValues(alpha: 0.84)
+                      ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
                       : pc.surface.withValues(alpha: 0.92),
                   side: BorderSide(
                     color: dark
@@ -463,7 +491,7 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
             padding: const EdgeInsets.only(bottom: 12),
             child: _mission(mission),
           ),
-        _season(p.season),
+        _season(p.season, _seasonPass),
         const SizedBox(height: 16),
         PitchRow(
           title: c(
@@ -725,7 +753,7 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
                 colors: dark
                     ? [
                         pc.gold.withValues(alpha: 0.24),
-                        const Color(0xFF131F26).withValues(alpha: 0.92),
+                        PitchColors.vipGlassSurface.withValues(alpha: 0.92),
                       ]
                     : [pc.goldSoft, pc.surface],
               )
@@ -986,17 +1014,29 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
     );
   }
 
-  /// Season tiers around the current one: done, active and next (locked).
-  Widget _season(ProgressionSeason s) {
+  /// Monthly SP season pass overview when available; falls back to the yearly
+  /// XP season using explicit XP units so XP and SP are never mixed.
+  Widget _season(ProgressionSeason s, SeasonPass? pass) {
     final pc = PitchColors.of(context);
     final text = Theme.of(context).textTheme;
-    final end = DateTime.tryParse(s.endsOn);
-    final daysLeft = end == null
-        ? null
-        : end.difference(DateTime.now()).inDays + 1;
-    final ratio = s.nextLevelXp <= 0
-        ? 1.0
-        : (s.currentXp / s.nextLevelXp).clamp(0, 1).toDouble();
+    final hasMonthlyPass = pass != null;
+    final info = hasMonthlyPass ? RankedSeasonInfo.fromSeasonPass(pass) : null;
+    final end = hasMonthlyPass ? null : DateTime.tryParse(s.endsOn);
+    final daysLeft = hasMonthlyPass
+        ? pass.daysLeft
+        : (end == null ? null : end.difference(DateTime.now()).inDays + 1);
+    final ratio = hasMonthlyPass
+        ? pass.ratio
+        : (s.nextLevelXp <= 0
+              ? 1.0
+              : (s.currentXp / s.nextLevelXp).clamp(0, 1).toDouble());
+    final unit = hasMonthlyPass ? 'SP' : 'XP';
+    final remaining = hasMonthlyPass
+        ? (pass.level >= pass.maxLevel
+              ? 0
+              : math.max(0, pass.stepSp - (pass.sp % pass.stepSp)))
+        : math.max(0, s.nextLevelXp - s.currentXp);
+
     Widget tier(int level, int state) {
       // state: 0 done, 1 active, 2 locked
       final dark = Theme.of(context).brightness == Brightness.dark;
@@ -1013,7 +1053,7 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
                     ? const Color(0xFF15292E).withValues(alpha: 0.90)
                     : pc.tint)
               : (dark
-                    ? const Color(0xFF131F26).withValues(alpha: 0.86)
+                    ? PitchColors.vipGlassSurface.withValues(alpha: 0.86)
                     : pc.surface.withValues(alpha: 0.94)),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
@@ -1052,8 +1092,8 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
               const SizedBox(height: 6),
               Text(
                 c(
-                  '${groupedNumber(math.max(0, s.nextLevelXp - s.currentXp))} SP kaldı',
-                  '${groupedNumber(math.max(0, s.nextLevelXp - s.currentXp))} SP left',
+                  '${groupedNumber(remaining)} $unit kaldı',
+                  '${groupedNumber(remaining)} $unit left',
                 ),
                 style: text.labelSmall,
                 textAlign: TextAlign.center,
@@ -1069,16 +1109,44 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
       );
     }
 
-    final levels = [
-      if (s.level > 1) (s.level - 1, 0),
-      (s.level, s.level >= s.levelCap ? 0 : 1),
-      if (s.level < s.levelCap) (s.level + 1, 2),
-    ];
+    final levels = hasMonthlyPass
+        ? (pass.level >= pass.maxLevel
+              ? [
+                  if (pass.maxLevel > 1) (pass.maxLevel - 1, 0),
+                  (pass.maxLevel, 0),
+                ]
+              : [
+                  if (pass.level >= 1) (pass.level, 0),
+                  (pass.level + 1, 1),
+                  if (pass.level + 1 < pass.maxLevel) (pass.level + 2, 2),
+                ])
+        : [
+            if (s.level > 1) (s.level - 1, 0),
+            (s.level, s.level >= s.levelCap ? 0 : 1),
+            if (s.level < s.levelCap) (s.level + 1, 2),
+          ];
+    final headerTitle = hasMonthlyPass
+        ? c(info!.title, 'Season · ${pass.id}')
+        : (s.title.isEmpty ? c('Sezon Yolu', 'Season Route') : s.title);
+    final subtitleText = hasMonthlyPass
+        ? c(
+            'Kademe ${pass.level} / ${pass.maxLevel} · ${groupedNumber(pass.sp)} SP',
+            'Tier ${pass.level} / ${pass.maxLevel} · ${groupedNumber(pass.sp)} SP',
+          )
+        : c(
+            'Kademe ${s.level} · ${groupedNumber(s.currentXp)} / ${groupedNumber(s.nextLevelXp)} XP',
+            'Tier ${s.level} · ${groupedNumber(s.currentXp)} / ${groupedNumber(s.nextLevelXp)} XP',
+          );
     return Column(
+      key: ValueKey(
+        hasMonthlyPass
+            ? 'progression-season-monthly-sp'
+            : 'progression-season-xp-fallback',
+      ),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         HubSectionHeader(
-          s.title.isEmpty ? c('Sezon Yolu', 'Season Route') : s.title,
+          headerTitle,
           icon: Icons.route_outlined,
           trailing: TextButton(
             onPressed: () => Navigator.of(
@@ -1093,10 +1161,7 @@ class _ProgressionCenterPageState extends State<ProgressionCenterPage>
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              c(
-                'Kademe ${s.level} · ${groupedNumber(s.currentXp)} / ${groupedNumber(s.nextLevelXp)} SP',
-                'Tier ${s.level} · ${groupedNumber(s.currentXp)} / ${groupedNumber(s.nextLevelXp)} SP',
-              ),
+              subtitleText,
               style: text.bodySmall?.copyWith(color: pc.muted),
             ),
             if (daysLeft != null && daysLeft > 0)

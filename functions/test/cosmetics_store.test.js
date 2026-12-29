@@ -129,19 +129,32 @@ test("purchaseCosmeticItem handles normal purchase, daily deal discount, replay 
   const deal = deals.find((d) => d.discountPct === 25);
   const reqDaily = "req_cosmetic_daily_001";
 
-  // Quote mismatch fails without debiting
+  // Quote below actual price fails without debiting
   await assert.rejects(
       () => h.call("purchaseCosmeticItem", {
         itemId: deal.itemId,
-        expectedPriceCoins: deal.priceCoins + 10,
+        expectedPriceCoins: deal.priceCoins - 10,
         requestId: "req_cosmetic_bad_quote",
       }),
       {code: "failed-precondition"},
   );
   assert.equal(h.read("economyState/alice/balances/coins"), 1500);
 
-  // Daily deal -25% purchase succeeds
-  const buyDeal = await h.call("purchaseCosmeticItem", {
+  // Higher quote (full catalog price during -25% daily deal) succeeds and charges discounted deal.priceCoins
+  const buyHigherQuote = await h.call("purchaseCosmeticItem", {
+    itemId: deal.itemId,
+    expectedPriceCoins: deal.originalPriceCoins,
+    requestId: "req_cosmetic_higher_quote",
+  });
+  assert.equal(buyHigherQuote.ok, true);
+  assert.equal(buyHigherQuote.purchased, true);
+  assert.equal(buyHigherQuote.priceCoins, deal.priceCoins);
+  assert.equal(buyHigherQuote.coins, 1500 - deal.priceCoins);
+  assert.equal(h.read("economyState/alice/balances/coins"), 1500 - deal.priceCoins);
+
+  // Fresh user: exact daily deal -25% purchase succeeds and replays idempotently
+  const hExact = funded(1500);
+  const buyDeal = await hExact.call("purchaseCosmeticItem", {
     itemId: deal.itemId,
     expectedPriceCoins: deal.priceCoins,
     requestId: reqDaily,
@@ -151,10 +164,10 @@ test("purchaseCosmeticItem handles normal purchase, daily deal discount, replay 
   assert.equal(buyDeal.replayed, false);
   assert.equal(buyDeal.priceCoins, deal.priceCoins);
   assert.equal(buyDeal.coins, 1500 - deal.priceCoins);
-  assert.ok(h.read("economyState/alice/inventory/" + deal.itemId));
+  assert.ok(hExact.read("economyState/alice/inventory/" + deal.itemId));
 
   // Idempotent replay with same requestId
-  const replay = await h.call("purchaseCosmeticItem", {
+  const replay = await hExact.call("purchaseCosmeticItem", {
     itemId: deal.itemId,
     expectedPriceCoins: deal.priceCoins,
     requestId: reqDaily,
@@ -575,4 +588,48 @@ test("openStoreCrate crate_tactics opens immediately for 180 coins with Meta Boo
   assert.equal(replay.replayed, true);
   assert.equal(replay.opened, false);
   assert.equal(h.read("economyState/alice/balances/coins"), expectedBal);
+});
+
+test("crate_tactics odds match TACTICS_CRATE_POOL_WEIGHTS and sum to 100%", () => {
+  const MB = require("../meta_boosts");
+  const odds = cosmetics.crateOdds({inventory: {}}, "crate_tactics");
+  assert.ok(odds);
+  assert.equal(odds.kind, "tactics");
+
+  const expected = {};
+  let totalWeight = 0;
+  for (const entry of MB.TACTICS_CRATE_POOL_WEIGHTS) {
+    const rarity = MB.BY_ID[entry.id].rarity;
+    if (!expected[rarity]) expected[rarity] = {count: 0, weight: 0};
+    expected[rarity].count += 1;
+    expected[rarity].weight += entry.weight;
+    totalWeight += entry.weight;
+  }
+
+  const chanceSum = odds.tiers.reduce((sum, t) => sum + t.chance, 0);
+  assert.ok(Math.abs(chanceSum - 1) < 1e-6, `expected sum 1, got ${chanceSum}`);
+  assert.equal(odds.tiers.length, Object.keys(expected).length);
+  for (const tier of odds.tiers) {
+    assert.equal(tier.count, expected[tier.rarity].count, tier.rarity);
+    const expectedChance = Math.round((expected[tier.rarity].weight / totalWeight) * 10000) / 10000;
+    assert.equal(tier.chance, expectedChance, tier.rarity);
+  }
+  assert.deepEqual(
+      odds.tiers.map((t) => [t.rarity, t.chance]),
+      [["common", 0.14], ["rare", 0.5], ["epic", 0.28], ["legendary", 0.08]],
+  );
+});
+
+test("openStoreCrate crate_tactics returns v2 hint id and Turkish title on hintsVersion 2 wallets", async () => {
+  const hints = require("../hints");
+  const h = funded(400, {hintsVersion: 2});
+  const res = await h.call("openStoreCrate", {
+    crateId: "crate_tactics",
+    expectedPriceCoins: 180,
+    requestId: "req_tactics_v2_0001",
+  });
+  assert.equal(res.opened, true);
+  assert.ok(res.supportReward.itemId.startsWith("hint_"), res.supportReward.itemId);
+  const typeId = res.supportReward.itemId.slice(5);
+  assert.equal(res.supportReward.title, hints.TYPES[typeId].title);
 });

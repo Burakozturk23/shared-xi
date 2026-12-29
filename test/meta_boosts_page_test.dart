@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_xi/controllers/home_resources_controller.dart';
 import 'package:shared_xi/models/cosmetics_models.dart';
 import 'package:shared_xi/models/daily_streak.dart';
@@ -144,8 +145,13 @@ Widget _wrap(
 );
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   tearDown(() {
     MetaBoostService.instance.clear();
+    MatchCrateService.instance.clear();
   });
 
   testWidgets(
@@ -591,9 +597,70 @@ void main() {
       await tester.pumpAndSettle();
       expect(gateway.activatedBoostIds, contains('meta_crate_upgrade'));
       expect(gateway.activatedSlotIndices, contains(0));
+      expect(MatchCrateService.instance.snapshot, isNotNull);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'activateMetaBoost reuses persisted requestId on transient error and clears after success',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime.utc(2026, 11, 20, 12, 0);
+      final gateway = _TransientFailMetaBoostGateway(
+        initial: _sampleSnapshot(now: now),
+      );
+      await tester.pumpWidget(
+        _wrap(
+          MetaBoostsPage(gateway: gateway, clock: () => now),
+          size: const Size(420, 960),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final btn = find.byKey(const ValueKey('meta-boost-cta-meta_extra_spin'));
+      await tester.ensureVisible(btn);
+      await tester.pump();
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      expect(gateway.requestIds, hasLength(1));
+
+      gateway.failOnce = false;
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      expect(gateway.requestIds, hasLength(2));
+      expect(gateway.requestIds[1], gateway.requestIds[0]);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getKeys().where((k) => k.startsWith('linkball.meta_boost.pending.')),
+        isEmpty,
+      );
+    },
+  );
+}
+
+class _TransientFailMetaBoostGateway extends _FakeMetaBoostGateway {
+  _TransientFailMetaBoostGateway({required super.initial});
+  bool failOnce = true;
+  final List<String> requestIds = <String>[];
+
+  @override
+  Future<ActivateMetaBoostResult> activate({
+    required String boostId,
+    required String requestId,
+    int? slotIndex,
+  }) async {
+    requestIds.add(requestId);
+    if (failOnce) throw Exception('network timeout');
+    return super.activate(
+      boostId: boostId,
+      requestId: requestId,
+      slotIndex: slotIndex,
+    );
+  }
 }
 
 class _StubCrateGateway extends MatchCrateGateway {

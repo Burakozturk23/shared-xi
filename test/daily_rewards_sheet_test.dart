@@ -268,6 +268,71 @@ void main() {
   test('online mode missions route to the online hub', () {
     expect(GameCatalog.missionRoute('online_mode'), GameCatalog.onlineRanked);
   });
+
+  testWidgets(
+    'maybeShow skips inactive routes without silencing and avoids duplicate server calls same day',
+    (t) async {
+      final g = SheetGateway();
+      late BuildContext hostContext;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      // Push an overlay route so hostContext's route has isCurrent == false.
+      Navigator.of(hostContext).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Overlay')),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      final skipped = await DailyRewardsSheet.maybeShow(
+        hostContext,
+        gateway: g,
+        uid: 'u1',
+        now: DateTime.utc(2026, 11, 1, 12, 0),
+      );
+      expect(skipped, isFalse);
+      expect(g.loads, 0);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('daily_rewards_sheet_v1_u1_2026-11-01'), isNot(true));
+
+      // Pop back to active route: sheet shows once and records the local flag.
+      Navigator.of(hostContext).pop();
+      await t.pumpAndSettle();
+      final showFuture = DailyRewardsSheet.maybeShow(
+        hostContext,
+        gateway: g,
+        uid: 'u1',
+        now: DateTime.utc(2026, 11, 1, 12, 0),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Günlük Ödüller'), findsOneWidget);
+      expect(g.loads, 1);
+      Navigator.of(hostContext).pop();
+      await t.pumpAndSettle();
+      await showFuture;
+
+      // Second call on the same Istanbul day returns early without any server call.
+      final second = await DailyRewardsSheet.maybeShow(
+        hostContext,
+        gateway: g,
+        uid: 'u1',
+        now: DateTime.utc(2026, 11, 1, 18, 0),
+      );
+      expect(second, isFalse);
+      expect(g.loads, 1);
+    },
+  );
 }
 
 class _SupportGateway extends SheetGateway {

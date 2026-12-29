@@ -9,6 +9,7 @@ import 'package:shared_xi/screens/choice_page.dart';
 import 'package:shared_xi/services/choice_service.dart';
 import 'package:shared_xi/widgets/hub_ui.dart';
 import 'package:shared_xi/widgets/paid_hint_button.dart';
+import 'package:shared_xi/widgets/share_result.dart';
 
 class ChoiceFixture extends ChoiceService {
   ChoiceFixture({
@@ -22,23 +23,35 @@ class ChoiceFixture extends ChoiceService {
     this.joker = false,
     this.extraMetrics = false,
     this.metric = 'peak_market_value',
+    this.linked = true,
+    this.hintV2Assisted = false,
+    this.withSeasonKeys = false,
+    this.failWatch = false,
+    this.failMutate = false,
+    this.customRecords,
+    this.customArchive,
   });
   String stage, type;
-  final bool extraMetrics;
+  final bool extraMetrics, linked, hintV2Assisted, withSeasonKeys, failWatch, failMutate;
   final String metric;
+  final Map<String, dynamic>? customRecords;
+  final List<Map<String, dynamic>>? customArchive;
   int size;
   bool offline, gated, training, community, joker;
   Map<String, dynamic>? sent;
   Map<String, dynamic> player(int i) => {
     'id': 'p$i',
-    'name': [
-      'Lionel Messi',
-      'Cristiano Ronaldo',
-      'Zlatan Ibrahimović',
-      'Kevin De Bruyne',
-      'Kylian Mbappé',
-    ][i % 5],
-    'country': 'Argentina',
+    'name': withSeasonKeys && i == 0
+        ? 'Galatasaray'
+        : [
+            'Lionel Messi',
+            'Cristiano Ronaldo',
+            'Zlatan Ibrahimović',
+            'Kevin De Bruyne',
+            'Kylian Mbappé',
+          ][i % 5],
+    if (withSeasonKeys) 'seasonKey': i == 0 ? '99/00' : '11/12',
+    'country': i == 1 ? 'Turkey' : 'Argentina',
     'position': 'Attack',
   };
   Map<String, dynamic> session(String mode) {
@@ -52,7 +65,7 @@ class ChoiceFixture extends ChoiceService {
       'completed': result,
       'createdAt': 1000,
       'completedAt': result ? 100000 : null,
-      if (training) ...{
+      if (training && !hintV2Assisted) ...{
         'training': true,
         'practice': true,
         'support': {
@@ -60,6 +73,28 @@ class ChoiceFixture extends ChoiceService {
           'products': [
             {'id': 'boost_basic', 'priceCoins': 25, 'ads': true},
           ],
+        },
+      },
+      if (hintV2Assisted) ...{
+        'training': true,
+        'practice': true,
+        'hintMenu': {
+          'version': 2,
+          'board': 'q1',
+          'items': [
+            {
+              'id': 'aralik',
+              'label': 'Değer aralığı',
+              'type': 'donem',
+              'strong': false,
+              'price': 25,
+              'used': true,
+              'result': 'Gizli değer €100M–€150M aralığında.',
+            },
+          ],
+          'suggested': [null, null],
+          'ads': {'allowed': true, 'remaining': 2, 'credits': {}},
+          'assisted': true,
         },
       },
       'dataVersion': 'test-v1',
@@ -106,7 +141,7 @@ class ChoiceFixture extends ChoiceService {
       if (mode == 'blind_ranking') ...{
         'type': type,
         'size': size,
-        'metricId': 'peak_market_value',
+        'metricId': metric,
         'themeId': 'favorites',
         if (!result) 'current': player(0),
         'placements': result
@@ -131,7 +166,7 @@ class ChoiceFixture extends ChoiceService {
   Future<Map<String, dynamic>> load(String mode, {int offset = 0}) async => {
     'version': 'test-v1',
     'availability': {'enabled': true, 'rewardsEnabled': true},
-    'linked': true,
+    'linked': linked,
     'energyCost': 1,
     'offline': offline,
     'notice': offline ? 'Çevrimdışı kayıt korunuyor.' : null,
@@ -141,12 +176,17 @@ class ChoiceFixture extends ChoiceService {
         'total': 40,
         'championShare': 25,
         'top': [
-          {'id': 'p0', 'name': 'Lionel Messi', 'share': 25},
+          {
+            'id': 'p0',
+            'name': withSeasonKeys ? 'Galatasaray' : 'Lionel Messi',
+            if (withSeasonKeys) 'seasonKey': '99/00',
+            'share': 25,
+          },
           {'id': 'p1', 'name': 'Cristiano Ronaldo', 'share': 20},
         ],
       },
-    'records': {},
-    'archive': [],
+    'records': customRecords ?? {},
+    'archive': customArchive ?? [],
     'daily': {},
     'catalog': {
       'themes': [
@@ -192,6 +232,16 @@ class ChoiceFixture extends ChoiceService {
             'higherLabel': 'Daha genç',
             'lowerLabel': 'Daha yaşlı',
           },
+        if (metric == 'height_cm')
+          {
+            'id': 'height_cm',
+            'label': 'Boy',
+            'group': 'Oyuncu',
+            'unit': 'cm',
+            'gatePassed': true,
+            'higherLabel': 'Daha uzun',
+            'lowerLabel': 'Daha kısa',
+          },
       ],
       'personal': [
         {'id': 'favorites', 'label': 'Genel Favoriler'},
@@ -203,12 +253,22 @@ class ChoiceFixture extends ChoiceService {
     Map<String, dynamic> input, {
     bool prepare = false,
   }) async {
+    if (failMutate) throw StateError('Deneme hatası oluştu.');
     sent = input;
     if (prepare) stage = 'prepared';
     if (input['action'] == 'confirm') stage = 'game';
     if (input['action'] == 'guess') stage = 'reveal';
     if (input['action'] == 'finish') stage = 'result';
     return load('${input['mode']}');
+  }
+
+  @override
+  Future<void> watchHint(
+    Map<String, dynamic> session,
+    String boostId, {
+    String? itemId,
+  }) async {
+    if (failWatch) throw StateError('Reklam yüklenemedi.');
   }
 }
 
@@ -554,6 +614,215 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await capture(t, 'hl_joker');
+    },
+  );
+  testWidgets(
+    'Hint v2 assisted label, dismissible actionError, and safe ad watch',
+    (t) async {
+      await mount(
+        t,
+        ChoiceFixture(training: true, hintV2Assisted: true),
+        'higher_lower',
+      );
+      expect(find.text('Yardımlı'), findsOneWidget);
+      await mount(
+        t,
+        ChoiceFixture(training: true, failMutate: true),
+        'higher_lower',
+      );
+      await t.ensureVisible(find.text('Daha düşük'));
+      await t.tap(find.text('Daha düşük'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('choice-action-error')), findsOneWidget);
+      expect(find.text('Deneme hatası oluştu.'), findsOneWidget);
+      expect(
+        t
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Daha düşük'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      await t.tap(find.byTooltip('Uyarıyı kapat'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('choice-action-error')), findsNothing);
+    },
+  );
+  testWidgets(
+    'Turkish country names render in Higher or Lower and O mu Bu mu?',
+    (t) async {
+      await mount(t, ChoiceFixture(stage: 'game'), 'higher_lower');
+      expect(find.text('Arjantin · Forvet'), findsOneWidget);
+      expect(find.text('Türkiye · Forvet'), findsOneWidget);
+      expect(find.textContaining('Argentina'), findsNothing);
+      expect(find.textContaining('Turkey'), findsNothing);
+
+      await mount(t, ChoiceFixture(stage: 'game'), 'this_or_that');
+      expect(find.text('Arjantin · Forvet'), findsOneWidget);
+      expect(find.text('Türkiye · Forvet'), findsOneWidget);
+    },
+  );
+  testWidgets('Blind Ranking shows direction hints for birth_year and height_cm', (
+    t,
+  ) async {
+    await mount(
+      t,
+      ChoiceFixture(stage: 'game', metric: 'birth_year'),
+      'blind_ranking',
+    );
+    expect(
+      find.text('1. sıra: Daha genç (en yüksek yıl) · 5. sıra: Daha yaşlı'),
+      findsOneWidget,
+    );
+    await mount(
+      t,
+      ChoiceFixture(stage: 'game', metric: 'height_cm'),
+      'blind_ranking',
+    );
+    expect(
+      find.text('1. sıra: Daha uzun · 5. sıra: Daha kısa'),
+      findsOneWidget,
+    );
+  });
+  testWidgets('Finished Blind Ranking training hides hint buttons', (t) async {
+    await mount(
+      t,
+      ChoiceFixture(stage: 'result', training: true),
+      'blind_ranking',
+    );
+    expect(find.byType(PaidHintButton), findsNothing);
+    expect(find.byKey(const ValueKey('hint-button')), findsNothing);
+  });
+  testWidgets(
+    'Collection shows Antrenman pill, readable counts, and Blind Ranking metric+score',
+    (t) async {
+      await mount(
+        t,
+        ChoiceFixture(
+          stage: 'intro',
+          customRecords: {
+            'r1': {
+              'mode': 'higher_lower',
+              'metricId': 'peak_market_value',
+              'size': 0,
+              'sessions': 4,
+              'best': 12,
+              'training': true,
+              'dataVersion': 'test-v1',
+            },
+          },
+        ),
+        'higher_lower',
+        records: true,
+      );
+      expect(find.text('Antrenman'), findsOneWidget);
+      expect(find.text('4 oyun'), findsOneWidget);
+      expect(find.textContaining('test-v1'), findsNothing);
+
+      final archiveRun = ChoiceFixture(stage: 'result').session('blind_ranking');
+      await mount(
+        t,
+        ChoiceFixture(
+          stage: 'intro',
+          customRecords: {
+            'r2': {
+              'mode': 'blind_ranking',
+              'metricId': 'peak_market_value',
+              'size': 5,
+              'sessions': 2,
+              'best': 80,
+              'dataVersion': 'test-v1',
+            },
+          },
+          customArchive: [archiveRun],
+        ),
+        'blind_ranking',
+        records: true,
+      );
+      expect(find.text('5 oyuncu · 2 oyun'), findsOneWidget);
+      expect(find.text('Zirve Piyasa Değeri · 80/100'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'O mu Bu mu? shows seasonKey everywhere, locks daily offline, and notes guest play',
+    (t) async {
+      await mount(
+        t,
+        ChoiceFixture(stage: 'result', community: true, withSeasonKeys: true),
+        'this_or_that',
+      );
+      expect(find.text('Galatasaray (99/00)'), findsWidgets);
+      await t.scrollUntilVisible(
+        find.text('Turnuva ağacı'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(find.text('Turnuva ağacı'));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Galatasaray (99/00) × Cristiano Ronaldo (11/12)'),
+        findsOneWidget,
+      );
+
+      await mount(
+        t,
+        ChoiceFixture(stage: 'intro', offline: true, linked: false),
+        'this_or_that',
+      );
+      expect(
+        find.text('Misafir denemesi: 0 enerji · Bağlı hesap olmadan ödül verilmez.'),
+        findsOneWidget,
+      );
+      await t.scrollUntilVisible(
+        find.text('Günün turnuvası'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      final dailyBtn = t.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Günün turnuvası'),
+      );
+      expect(dailyBtn.onPressed, isNull);
+    },
+  );
+  testWidgets(
+    'PNG share falls back to shareResultPng and results show text share buttons',
+    (t) async {
+      Uint8List? sharedBytes;
+      final orig = shareResultPng;
+      shareResultPng = (bytes, {String filename = 'linkball-result.png'}) async {
+        sharedBytes = bytes;
+      };
+      const channel = MethodChannel('linkball/share');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            channel,
+            (_) async => throw MissingPluginException('unsupported'),
+          );
+      addTearDown(() {
+        shareResultPng = orig;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      await mount(t, ChoiceFixture(stage: 'result'), 'blind_ranking');
+      expect(find.text('Paylaş'), findsOneWidget);
+      await t.ensureVisible(find.text('Sonuç kartını paylaş'));
+      await t.tap(find.text('Sonuç kartını paylaş'));
+      for (var i = 0; i < 15; i++) {
+        await t.pump();
+        if (find.text('Paylaş / kaydet').evaluate().isNotEmpty) break;
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+      }
+      await t.pumpAndSettle();
+      await t.tap(find.text('Paylaş / kaydet'));
+      await t.pumpAndSettle();
+      expect(sharedBytes, isNotNull);
+      expect(sharedBytes!.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
+
+      await mount(t, ChoiceFixture(stage: 'result'), 'higher_lower');
+      expect(find.text('Paylaş'), findsOneWidget);
     },
   );
 }

@@ -100,13 +100,13 @@ function createService({db, documentRef, grantCoins, grantXp, chargeHint, projec
     }
     await projectBadges(uid, counts(state));
   }
-  async function status(uid) {
+  async function status(uid, eligible = true) {
     await change(uid, accrue);
-    await settle(uid);
+    if (eligible) await settle(uid);
     const s = await get(uid);
     const completed = Object.keys(journeys).filter((id) => s.journeys[id]?.solved === 4);
-    return {ok: true, version: catalog.version, completed, progress: s.journeys, hints: s.hints,
-      rewards: s.rewards, favorites: s.favorites, chapterCounts: counts(s),
+    return {ok: true, version: catalog.version, rewardEligible: eligible, completed, progress: s.journeys,
+      hints: s.hints, rewards: s.rewards, favorites: s.favorites, chapterCounts: counts(s),
       results: Object.fromEntries(Object.values(journeys).flatMap((j) => j.tasks
           .filter((t, i) => i < (s.journeys[j.id]?.solved || 0)).map((t) => [t.id, resultOf(t)]))),
       assist: Object.fromEntries(Object.values(journeys).flatMap((j) => j.tasks
@@ -115,7 +115,7 @@ function createService({db, documentRef, grantCoins, grantXp, chargeHint, projec
       playerReward: REWARDS.player, chapterReward: REWARDS.chapter, finalReward: REWARDS.final,
       expansionFinal: Finals.view("player_journey", s.rewards)};
   }
-  async function submit(uid, input) {
+  async function submit(uid, input, eligible = true) {
     if (input.version !== catalog.version) fail("failed-precondition", "Uygulamanı güncelle.");
     const {journey, task, index} = taskOf(input);
     await attempts.before(uid, "player_journey", task.id);
@@ -131,9 +131,10 @@ function createService({db, documentRef, grantCoins, grantXp, chargeHint, projec
       if (progress.solved === 4) progress.completedAt ||= now();
       accrue(s);
     });
-    return status(uid);
+    return status(uid, eligible);
   }
-  async function favorites(uid, input) {
+  async function favorites(uid, input, eligible = true) {
+    if (!eligible) fail("permission-denied", "Vitrin için Google hesabına bağlan.");
     const ids = input.ids;
     if (!Array.isArray(ids) || ids.length > 3 || new Set(ids).size !== ids.length ||
       ids.some((id) => typeof id !== "string" || !Object.hasOwn(journeys, id))) {
@@ -143,11 +144,12 @@ function createService({db, documentRef, grantCoins, grantXp, chargeHint, projec
       if (ids.some((id) => s.journeys[id]?.solved !== 4)) fail("permission-denied", "Önce bu kariyeri tamamla.");
       s.favorites = ids;
     });
-    return status(uid);
+    return status(uid, eligible);
   }
-  async function hint(uid, input) {
+  async function hint(uid, input, eligible = true) {
     const {task, index, journey} = taskOf(input);
     await documentRef?.guardHint?.(uid, task.id);
+    if (!eligible) fail("permission-denied", "Ek yardım için Google hesabına bağlan.");
     if (task.expansion) fail("failed-precondition", "Bu pakette ücretsiz ipucunu kullan.");
     const s = await get(uid);
     if (index > (s.journeys[journey.id]?.solved || 0)) fail("failed-precondition", "Önceki aşamayı eşitle.");
@@ -157,7 +159,7 @@ function createService({db, documentRef, grantCoins, grantXp, chargeHint, projec
     await change(uid, (latest) => {
       (latest.hints[task.id] ||= {}).coin = true;
     });
-    return status(uid);
+    return status(uid, eligible);
   }
   async function prepareReward(uid, placement, input = {}) {
     const s = await get(uid);

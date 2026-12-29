@@ -25,7 +25,7 @@ void main() {
       'odd-club',
       const OddClubModeSelectionPage(),
       ['Sonsuz Seri', 'Hız Serisi'],
-      ['Süresiz', '1 ücretsiz 50/50', 'kalıcı rekor', 'yardımsız'],
+      ['Süresiz', 'İpucu menüsü', 'kalıcı rekor', 'yardımsız'],
     ),
   ];
   for (final light in [false, true]) {

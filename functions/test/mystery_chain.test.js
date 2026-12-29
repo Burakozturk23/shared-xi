@@ -407,3 +407,72 @@ test("restricted chain: no step on a club a fan knows; PAR and route count under
     const daily = await start(x, "mastermind", {daily: true}); assert.equal(daily.rule, undefined);
   }
 });
+
+test("mystery: assisted win shows streak 0; assisted loss/skip resets clean streak", async () => {
+  const h = harness({runtimeConfig: {boosts: {enabled: true, version: 2, betaUids: {alice: true},
+    readyModes: {mystery: true}}}}, {omitEmptyObjects: true});
+  await solve(h, await start(h, "mystery"));
+  await solve(h, await start(h, "mystery"));
+  let st = await h.call("getMysteryChain", {mode: "mystery"});
+  assert.equal(st.streak, 2);
+
+  // Assisted win does not show fake streak = s.streak + 1 and keeps clean streak at 2.
+  let s = await start(h, "mystery");
+  h.seed("economyState/alice/inventory/hint_isim", {itemId: "hint_isim", itemType: "boost", quantity: 1});
+  s = await act(h, s, {action: "hint", itemId: "ilk_harf", paymentSource: "stock"});
+  s = await solve(h, s);
+  assert.equal(s.streak, 0);
+  st = await h.call("getMysteryChain", {mode: "mystery"});
+  assert.equal(st.streak, 2);
+
+  // Assisted skip on first official file resets clean streak to 0.
+  s = await start(h, "mystery");
+  h.seed("economyState/alice/inventory/hint_isim", {itemId: "hint_isim", itemType: "boost", quantity: 1});
+  s = await act(h, s, {action: "hint", itemId: "ilk_harf", paymentSource: "stock"});
+  s = await act(h, s, {action: "skip"});
+  assert.equal(s.streak, 0);
+  st = await h.call("getMysteryChain", {mode: "mystery"});
+  assert.equal(st.streak, 0);
+});
+
+test("mystery and chain search prioritize exact and word-prefix matches", async () => {
+  const h = harness({}, {omitEmptyObjects: true});
+  const m = (await h.call("searchMysteryChain", {mode: "mystery", version, query: "Son"})).results;
+  assert.ok(m.length > 0);
+  assert.ok(m[0].name.toLowerCase().split(" ").some((w) => w.startsWith("son")), m[0].name);
+  const s = await start(h, "mastermind");
+  const cur = raw(h, s).puzzle.start;
+  const firstId = graph.byClub.get(cur)[0];
+  const sample = catalog.graph.find((p) => p.id === firstId).player;
+  const token = sample.name.split(" ")[0].slice(0, 3);
+  if (token.length >= 2) {
+    const c = (await h.call("searchMysteryChain", {mode: "mastermind", version, sessionId: s.id,
+      query: token})).results;
+    assert.ok(c.length > 0);
+    assert.ok(c[0].name.toLowerCase().includes(token.toLowerCase()) ||
+      sample.search.includes(token.toLowerCase()));
+  }
+});
+
+test("sprint pool exhaustion records requestId and increments revision idempotently", async () => {
+  const h = harness({}, {omitEmptyObjects: true});
+  let s = await start(h, "blitz");
+  // Pin the active session to a catalog copy with an empty sprint pool so
+  // completing the current chain hits the `!next` early-return branch cleanly.
+  const tiny = {...catalog, version: "mc-empty-sprint", sprint: []};
+  await h.db.ref("mysteryChainCatalogs/mc-empty-sprint").set(tiny);
+  await h.db.ref(`economyState/alice/mysteryChain/sessions/${s.id}/graphVersion`).set("mc-empty-sprint");
+  const route = remaining(graph, {...raw(h, s), path: []});
+  for (let i = 0; i < route.length - 1; i++) {
+    s = await act(h, s, {action: "move", ...route[i]});
+  }
+  const req = {mode: "blitz", version, requestId: id(), sessionId: s.id, revision: s.revision,
+    action: "move", ...route.at(-1)};
+  const res = await h.call("actMysteryChain", req);
+  assert.equal(res.session.finished, true);
+  assert.equal(res.session.revision, s.revision + 1);
+  assert.ok(raw(h, res.session).actions[req.requestId]);
+  // Replaying same requestId returns idempotent success without throwing.
+  const retry = await h.call("actMysteryChain", req);
+  assert.equal(retry.session.finished, true);
+});

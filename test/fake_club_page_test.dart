@@ -15,9 +15,14 @@ class FakeClubTransport extends CareerTransferService {
     this.timed = false,
     this.stage = 'game',
     this.enabled = true,
+    this.dailySpeedPlayed = false,
+    this.recordsOverride = const {},
+    this.medalsOverride = const {},
   });
-  final bool timed, enabled;
+  final bool timed, enabled, dailySpeedPlayed;
+  final Map<String, dynamic> recordsOverride, medalsOverride;
   String stage;
+  int loadCalls = 0;
   int? selected;
   List<int> eliminated = [];
   Map<String, dynamic>? mutation;
@@ -85,25 +90,29 @@ class FakeClubTransport extends CareerTransferService {
         : [],
   };
   @override
-  Future<Map<String, dynamic>> load(String mode) async => {
-    'version': 'fc-test',
-    'coins': 120,
-    'linked': true,
-    'energy': {'available': 5, 'enabled': true},
-    'energyCost': 1,
-    'pendingCoins': 0,
-    'inventory': [],
-    'records': {},
-    'medals': {},
-    'daily': null,
-    'availability': {
-      'solo': enabled,
-      'rewards': enabled,
-      'friends': enabled,
-      'ranked': enabled,
-    },
-    'session': stage == 'home' ? null : session,
-  };
+  Future<Map<String, dynamic>> load(String mode) async {
+    loadCalls++;
+    return {
+      'version': 'fc-test',
+      'coins': 120,
+      'linked': true,
+      'energy': {'available': 5, 'enabled': true},
+      'energyCost': 1,
+      'pendingCoins': 0,
+      'dailySpeedPlayed': dailySpeedPlayed,
+      'inventory': [],
+      'records': recordsOverride,
+      'medals': medalsOverride,
+      'daily': null,
+      'availability': {
+        'solo': enabled,
+        'rewards': enabled,
+        'friends': enabled,
+        'ranked': enabled,
+      },
+      'session': stage == 'home' ? null : session,
+    };
+  }
   @override
   Future<Map<String, dynamic>> mutate(
     String call,
@@ -118,6 +127,9 @@ class FakeClubTransport extends CareerTransferService {
     if (input['action'] == 'next') {
       stage = 'game';
       eliminated = [];
+    }
+    if (input['action'] == 'finish') {
+      stage = 'result';
     }
     if (call == 'startFakeClub') stage = 'game';
     return {'session': session};
@@ -410,6 +422,121 @@ void main() {
       expect(text, isNot(contains('Barcelona')));
       await t.pumpAndSettle();
       await capture(t, 'speed_result_share');
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'next and answer skip extra load calls while finish refreshes and dialog copy is clear',
+    (t) async {
+      final fake = FakeClubTransport(timed: true, stage: 'game');
+      await mount(t, OddClubPage(timed: true, service: fake));
+      expect(fake.loadCalls, 1);
+
+      final club = find.text('FC Barcelona');
+      await t.ensureVisible(club);
+      await t.tap(club);
+      await t.pumpAndSettle();
+      expect(fake.mutation!['action'], 'answer');
+      expect(fake.loadCalls, 1);
+
+      final nextBtn = find.text('Sonraki soru');
+      await t.scrollUntilVisible(
+        nextBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      await t.tap(nextBtn);
+      await t.pumpAndSettle();
+      expect(fake.mutation!['action'], 'next');
+      expect(fake.loadCalls, 1);
+
+      final finishBtn = find.text('Oturumu bitir');
+      await t.scrollUntilVisible(
+        finishBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      await t.tap(finishBtn);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('bu oyun kalıcı olarak kapanır'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('açık oyun 24 saat saklanır'), findsOneWidget);
+      await t.tap(find.text('Bitir'));
+      await t.pumpAndSettle();
+      expect(fake.mutation!['action'], 'finish');
+      expect(fake.loadCalls, 2);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'records show assisted record and daily speed button reflects dailySpeedPlayed',
+    (t) async {
+      final withAssisted = FakeClubTransport(
+        timed: false,
+        stage: 'home',
+        medalsOverride: {'fake_endless': 1},
+        recordsOverride: {
+          'fake_endless': {'bestScore': 0, 'bestStreak': 0, 'answers': 0},
+          'fake_endless__assisted': {
+            'bestScore': 350,
+            'bestStreak': 7,
+            'answers': 10,
+          },
+        },
+      );
+      await mount(t, OddClubPage(timed: false, service: withAssisted));
+      expect(find.text('Yardımlı rekor: 350 puan · 7 seri'), findsOneWidget);
+      expect(
+        find.textContaining('İpucu menüsünden Çanta, Joker, reklam veya Link Coin'),
+        findsOneWidget,
+      );
+      await t.pumpWidget(const SizedBox());
+
+      await mount(
+        t,
+        OddClubPage(
+          timed: true,
+          service: FakeClubTransport(
+            timed: true,
+            stage: 'home',
+            dailySpeedPlayed: false,
+          ),
+        ),
+      );
+      await t.scrollUntilVisible(
+        find.text('Günün Hız Serisi'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Ücretsiz'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+
+      await mount(
+        t,
+        OddClubPage(
+          timed: true,
+          service: FakeClubTransport(
+            timed: true,
+            stage: 'home',
+            dailySpeedPlayed: true,
+          ),
+        ),
+      );
+      await t.scrollUntilVisible(
+        find.text('Günün Hız Serisi · Bugün oynandı (Alıştırma)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text('Günün Hız Serisi · Bugün oynandı (Alıştırma)'),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     },
   );

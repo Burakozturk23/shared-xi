@@ -2,7 +2,7 @@
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
-const {adapter} = require("./hints/daily");
+const {adapter, pickEliminated} = require("./hints/daily");
 const {RewardError, dayKey} = require("./rewarded_ads");
 const bank = require("./config/daily_question_catalog.json");
 const categories = ["career", "ucl", "turkey", "transfer", "player", "international", "derby"];
@@ -97,6 +97,7 @@ function createService({db, documentRef, grantCoins, grantXp, projectBadges, isL
     }
     const s = normalize((await ref(uid).get()).val());
     const result = s.answers[q.day] || null;
+    const ownBonus = await ownStreakBonus();
     if (result) await onPlayed(uid, q.day, "daily_question");
     const safe = {day: q.day, id: q.id, version: q.version, category: q.category, prompt: q.prompt,
       options: q.options, difficulty: q.difficulty};
@@ -105,10 +106,11 @@ function createService({db, documentRef, grantCoins, grantXp, projectBadges, isL
       explanation: q.explanation, sources: q.sources} : null,
     ...(B.paid(s.boostRuns?.[q.day]) || H.active(s.boostRuns?.[q.day]) ? {session: {id: s.boostRuns[q.day].id,
       revision: s.boostRuns[q.day].revision, support: B.view(s.boostRuns[q.day]),
-      hintMenu: H.view(s.boostRuns[q.day], adapter, {q, answered: !!result, eliminated: s.hints[q.day]?.eliminated}),
+      hintMenu: H.view(s.boostRuns[q.day], adapter, {q, uid, answered: !!result,
+        eliminated: s.hints[q.day]?.eliminated}),
       adCredits: s.boostRuns[q.day].adCredits,
       adGranted: s.boostRuns[q.day].adGranted}} : {}),
-    eliminated: s.hints[q.day]?.eliminated ?? null, total: s.total,
+    eliminated: s.hints[q.day]?.eliminated ?? null, total: s.total, ownStreakBonus: ownBonus,
     streak: [q.day, dayKey(now() - DAY)].includes(s.lastDay) ? s.streak : 0,
     pendingRewards: Object.keys(s.pending).length, pro: await isPro(uid), serverNow: now(),
     nextQuestionAt: Date.parse(q.day + "T00:00:00+03:00") + DAY};
@@ -160,7 +162,7 @@ function createService({db, documentRef, grantCoins, grantXp, projectBadges, isL
     await change(uid, (s) => {
       // A delayed verified receipt never changes an already submitted answer.
       if (s.answers[q.day] || s.hints[q.day]) return;
-      s.hints[q.day] = {receiptId: receipt.id, eliminated: (q.answer + 1) % 3};
+      s.hints[q.day] = {receiptId: receipt.id, eliminated: pickEliminated(q.day, q.id, uid, q.answer)};
     });
   }
   async function useHint(uid, input) {
@@ -184,12 +186,12 @@ function createService({db, documentRef, grantCoins, grantXp, projectBadges, isL
       if (r.revision !== input.revision) fail("aborted", "Kayıt değişti. Yenile.");
       if (s.answers[q.day] || s.hints[q.day]) fail("failed-precondition", "Bugünkü yardım kullanılamaz.");
       if (H.active(r)) {
-        H.use(e, r, adapter, input, now(), {q, onEliminate: (x) => {
+        H.use(e, r, adapter, input, now(), {q, uid, onEliminate: (x) => {
           s.hints[q.day] = {eliminated: x, requestId: input.requestId};
         }});
         r.actions[input.requestId] = fp; r.revision++; return;
       }
-      const eliminated = (q.answer + 1) % 3;
+      const eliminated = pickEliminated(q.day, q.id, uid, q.answer);
       B.consume(e, r, input, "boost_eliminate", q.id, {eliminated}, now());
       s.hints[q.day] = {eliminated, requestId: input.requestId}; r.actions[input.requestId] = fp; r.revision++;
     });

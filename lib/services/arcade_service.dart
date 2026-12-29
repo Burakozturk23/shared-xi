@@ -116,6 +116,45 @@ class ArcadeService {
     final mode = '${input['mode']}'; final key = _key(uid, mode);
     if (prefs.containsKey('$key.pending')) throw StateError('Önce Yenile ile bekleyen işlemi eşitle.');
     final cached = prefs.getString(key);
+    if (!prepare && mode == 'burst' && input['action'] == 'hint') {
+      final snapshot = cached == null ? <String, dynamic>{} : _readSnapshot(prefs, key);
+      if (snapshot['offline'] == true) {
+        throw StateError('İpucu kullanmak için internet bağlantısı gerekli.');
+      }
+      var latest = snapshot;
+      if (prefs.containsKey('$key.queue')) {
+        try {
+          latest = await _flush(prefs, uid);
+        } on FirebaseFunctionsException catch (e) {
+          if (_transient(e)) {
+            throw StateError('İpucu için bağlantı doğrulanamadı. İnternetini kontrol edip tekrar dene.');
+          }
+          rethrow;
+        }
+      }
+      final syncedRun = rewardMap(latest['session']);
+      final syncedQuestionId = rewardMap(syncedRun['question'])['id'];
+      if (syncedRun['finished'] == true || syncedRun['phase'] != 'active') {
+        throw StateError('Oyun sona erdiği için ipucu kullanılamadı.');
+      }
+      if (input['questionId'] != null &&
+          syncedQuestionId != null &&
+          syncedQuestionId != input['questionId']) {
+        throw StateError('Tur değişti; güncel soru için tekrar ipucu seç.');
+      }
+      final hintInput = {
+        ...input,
+        if (syncedRun['revision'] != null) 'revision': syncedRun['revision'],
+        if (syncedQuestionId != null) 'questionId': syncedQuestionId,
+        'requestId': EnergyService.requestId(),
+      };
+      final request = {'call': 'actArcade', 'input': hintInput};
+      if (!await prefs.setString('$key.pending', jsonEncode(request))) {
+        throw StateError('İşlem kaydedilemedi. Tekrar dene.');
+      }
+      _check(uid);
+      return _replay(prefs, uid, mode);
+    }
     if (!prepare && mode == 'burst' && cached != null && !['confirm','cancel'].contains(input['action'])) {
       final snapshot = _readSnapshot(prefs, key); final run = rewardMap(snapshot['session']);
       if (run['phase'] == 'active' && rewardMap(snapshot['burstKit'])['version'] == run['dataVersion']) {

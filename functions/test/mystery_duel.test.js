@@ -71,6 +71,11 @@ test("M12: friend matches reward nothing; five ranked wins share allowance with 
   const existing = Object.fromEntries(Array.from({length: 4}, (_, i) => [String(i), {serverValidated: true,
     player1Uid: "alice", player2Uid: "old", settledAt: h.now}]));
   await h.db.ref("rankedState/settlements/career_race").set(existing);
+  const userExisting = Object.fromEntries(Array.from({length: 4}, (_, i) => [String(i), {
+    mode: "career_race", result: "win", eloAfter: 1000, settledAt: h.now,
+    participated: true, forfeit: false, coins: 3, xp: 8,
+  }]));
+  await h.db.ref("rankedState/userSettlements/alice").set(userExisting);
   const r = await play(h, await pair(h, true)); assert.equal(r.status, "finished");
   await act(h, "alice", r); await act(h, "bob", r);
   assert.equal(h.read("economyState/alice/balances/coins"), 3);

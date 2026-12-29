@@ -29,7 +29,8 @@ function createService({db, documentRef, grantCoins, grantXp, chargeHint, isPro,
     return taskOf(input.taskId);
   }
   function available(s, t) {
-    return t.stage === 1 || !!s.completed[t.dynastyId + "-01"];
+    return catalog.tasks.filter((x) => x.dynastyId === t.dynastyId && x.stage < t.stage)
+        .every((x) => !!s.completed[x.id]);
   }
   function accrue(s) {
     const earn = (id, coins, xp) => {

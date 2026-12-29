@@ -136,3 +136,80 @@ test("story credited hint recovers on authoritative completion and survives a fu
   assert.equal(h.read(stock + "/quantity"), 99);
   assert.equal(h.read(root + "/storyStates/derbyDayState/supportRuns/" + v.session.id + "/adCredits"), 0);
 });
+function setupV2(inventory = {}) {
+  return harness({runtimeConfig: {boosts: {enabled: true, version: 2, betaUids: {alice: true},
+    readyModes: Object.fromEntries(definitions.map((d) => [d[1], true]))}},
+  economyState: {alice: {balances: {coins: 1000}, inventory: Object.fromEntries(
+      Object.entries(inventory).map(([k, q]) => [k, {itemId: k, itemType: "boost", quantity: q}]))}}},
+  {omitEmptyObjects: true});
+}
+test("v2 migrates legacy owned hint free without double charge or blocking re-reads", async () => {
+  const h = setupV2({hint_ele: 1, hint_baglanti: 1});
+  const mode = "what_if"; const task = first(mode).task;
+  h.seed(root + "/purchases/what_if_hint__" + task.id, {priceCoins: 10});
+  const v = await load(h, mode);
+  assert.equal(v.legacy, false);
+  assert.equal(v.hints.ilk_baglanti, task.strongHint);
+  assert.equal(v.session.hintMenu.items.find((i) => i.id === "ilk_baglanti").used, true);
+  assert.equal(v.session.hintMenu.items.find((i) => i.id === "bir_yanlis").used, true);
+  assert.equal(h.read(root + "/balances/coins"), 1000);
+  await assert.rejects(h.call("useStorySupport", {mode, targetId: task.id, contentVersion: v.contentVersion,
+    sessionId: v.session.id, revision: v.session.revision, requestId: id(), itemId: "ilk_baglanti",
+    paymentSource: "coins", expectedPriceCoins: 50}), {code: "already-exists"});
+  await assert.rejects(h.context.lbStorySupportService().prepareHint("alice", "story_support_hint",
+      {mode, targetId: task.id, contentVersion: v.contentVersion, sessionId: v.session.id,
+        itemId: "ilk_baglanti"}), {code: "already-exists"});
+  assert.equal(h.read(root + "/balances/coins"), 1000);
+});
+test("v2 solving a task recovers unused light ad credit even mid-section and respects 99 cap", async () => {
+  const h = setupV2();
+  const mode = "dynasties";
+  const stage1 = Object.values(content(mode).targets)[0];
+  const v = await load(h, mode, stage1.task.id);
+  const service = h.context.lbStorySupportService();
+  const benefit = await service.prepareHint("alice", "story_support_hint", {mode, targetId: stage1.task.id,
+    contentVersion: v.contentVersion, sessionId: v.session.id, itemId: "bir_yanlis"});
+  await service.settleHint("alice", {id: "d1".repeat(24), context: benefit.context});
+  const stock = root + "/inventory/hint_ele"; h.seed(stock, {quantity: 99, itemType: "boost"});
+  await h.call("submitDynasties", {version: require("../dynasties").catalog.version,
+    taskId: stage1.task.id, answers: stage1.task.answerKeys});
+  const runPath = root + "/storyStates/dynastiesState/supportRuns/" + v.session.id;
+  assert.equal(h.read(runPath + "/finished"), false);
+  assert.equal(h.read(runPath + "/hintAdCredits/bir_yanlis/n"), 1);
+  // Stage 2 unlocks once stage 1 is complete.
+  const stage2 = Object.values(content(mode).targets).find(
+      (x) => x.section === stage1.section && x.task.stage === 2);
+  assert.ok(stage2);
+  h.seed(stock + "/quantity", 98);
+  await load(h, mode, stage2.task.id);
+  assert.equal(h.read(stock + "/quantity"), 99);
+  assert.equal(h.read(runPath + "/hintAdCredits/bir_yanlis"), null);
+});
+test("v2 half strong ad credits bank on solved task and combine into one strong unit", async () => {
+  const h = setupV2();
+  const mode = "what_if";
+  const [t1, t2] = Object.values(content(mode).targets);
+  const service = h.context.lbStorySupportService();
+  // First task: 1 of 2 ads for ilk_baglanti (strong baglanti).
+  const v1 = await load(h, mode, t1.task.id);
+  const b1 = await service.prepareHint("alice", "story_support_hint", {mode, targetId: t1.task.id,
+    contentVersion: v1.contentVersion, sessionId: v1.session.id, itemId: "ilk_baglanti"});
+  await service.settleHint("alice", {id: "e1".repeat(24), context: b1.context});
+  const [sc1, rt1] = t1.section.split("__");
+  await h.call("submitWhatIf", {version: require("../what_if").catalog.version,
+    scenarioId: sc1, routeId: rt1, answers: t1.task.answerKeys});
+  assert.equal(h.read(root + "/storeUses/hint_half__baglanti/n"), 1);
+  assert.equal(h.read(root + "/inventory/hint_baglanti"), null);
+  assert.equal(h.read(root + "/storyStates/whatIfState/supportRuns/" + v1.session.id + "/hintAdCredits"), null);
+  // Second task: another 1-ad half credit combines into 1 whole hint_baglanti unit.
+  const v2 = await load(h, mode, t2.task.id);
+  const b2 = await service.prepareHint("alice", "story_support_hint", {mode, targetId: t2.task.id,
+    contentVersion: v2.contentVersion, sessionId: v2.session.id, itemId: "ilk_baglanti"});
+  await service.settleHint("alice", {id: "e2".repeat(24), context: b2.context});
+  const [sc2, rt2] = t2.section.split("__");
+  await h.call("submitWhatIf", {version: require("../what_if").catalog.version,
+    scenarioId: sc2, routeId: rt2, answers: t2.task.answerKeys});
+  assert.equal(h.read(root + "/storeUses/hint_half__baglanti/n"), 0);
+  assert.equal(h.read(root + "/inventory/hint_baglanti/quantity"), 1);
+  assert.equal(h.read(root + "/storyStates/whatIfState/supportRuns/" + v2.session.id + "/hintAdCredits"), null);
+});

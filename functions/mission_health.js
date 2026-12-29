@@ -1,5 +1,5 @@
 "use strict";
-const MAX_AGE_MS = 10 * 60 * 1000;
+const MAX_AGE_MS = 90 * 60 * 1000;
 const groups = {
   pvp: ["getPvp", "enterPvp", "actPvp", "searchPvp"],
   duels: ["getCareerTransfer", "enterCareerTransferOnline", "actCareerTransferOnline", "searchCareerTransfer"],

@@ -248,7 +248,7 @@ class _DailyStreakSheet extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Her 7. günde +20 coin · +30 XP; ilk haftada 1 Temel '
+                              'Her 7. günde +20 coin · +30 XP ve Seri Sandığı; ilk haftada 1 Temel '
                               'destek. Altısını bitirdiğin gün +5 coin · +10 XP.',
                               style: text.bodySmall?.copyWith(color: p.muted),
                             ),
@@ -1066,7 +1066,7 @@ class _DailyPuzzleCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           color: dark
-              ? const Color(0xFF131F26).withValues(alpha: 0.86)
+              ? PitchColors.vipGlassSurface.withValues(alpha: 0.86)
               : p.surface.withValues(alpha: 0.94),
           border: Border.all(
             color: accent.withValues(alpha: dark ? 0.46 : 0.30),

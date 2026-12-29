@@ -8,6 +8,8 @@ import 'hub_ui.dart';
 import 'pitch_ui.dart';
 import 'stadium_backdrop.dart';
 
+export 'stadium_backdrop.dart' show MatchdayAppBarHairline, MatchdayVipScaffold;
+
 String managerError(Object error) {
   if (error is StateError) return error.message.toString();
   // Anything else is unexpected: keep a trace instead of only a generic line.
@@ -19,63 +21,11 @@ String managerError(Object error) {
   return 'İşlem tamamlanamadı. Yeniden deneyebilirsin.';
 }
 
-/// Thin gold-to-cyan VIP specular hairline divider for transparent AppBars.
-class ManagerAppBarHairline extends StatelessWidget
-    implements PreferredSizeWidget {
-  const ManagerAppBarHairline({super.key});
+/// Backward-compatible alias for [MatchdayAppBarHairline].
+typedef ManagerAppBarHairline = MatchdayAppBarHairline;
 
-  @override
-  Size get preferredSize => const Size.fromHeight(1.2);
-
-  @override
-  Widget build(BuildContext context) {
-    final p = PitchColors.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      height: 1.2,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.transparent,
-            PitchColors.goldBright.withValues(alpha: dark ? 0.50 : 0.32),
-            p.accent.withValues(alpha: dark ? 0.60 : 0.36),
-            Colors.transparent,
-          ],
-          stops: const [0.0, 0.25, 0.75, 1.0],
-        ),
-      ),
-    );
-  }
-}
-
-/// Wraps a Club Manager screen in Seçenek D's VIP stadium tunnel backdrop with
-/// a transparent Scaffold so the stadium atmosphere flows edge to edge.
-class ManagerVipScaffold extends StatelessWidget {
-  const ManagerVipScaffold({
-    super.key,
-    required this.body,
-    this.appBar,
-    this.bottomNavigationBar,
-    this.variant = StadiumBackdropVariant.hub,
-  });
-
-  final PreferredSizeWidget? appBar;
-  final Widget body;
-  final Widget? bottomNavigationBar;
-  final StadiumBackdropVariant variant;
-
-  @override
-  Widget build(BuildContext context) => StadiumBackdrop(
-    variant: variant,
-    showPitchLines: false,
-    child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: appBar,
-      body: body,
-      bottomNavigationBar: bottomNavigationBar,
-    ),
-  );
-}
+/// Backward-compatible alias for [MatchdayVipScaffold].
+typedef ManagerVipScaffold = MatchdayVipScaffold;
 
 /// Dark smoky glass bottom CTA dock with a top gold-cyan specular rim.
 class ManagerBottomBar extends StatelessWidget {
@@ -104,7 +54,7 @@ class ManagerBottomBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const ManagerAppBarHairline(),
+          const MatchdayAppBarHairline(),
           SafeArea(
             top: false,
             minimum: const EdgeInsets.fromLTRB(14, 10, 14, 12),
@@ -166,7 +116,7 @@ class ManagerOvrBadge extends StatelessWidget {
         color: dark
             ? Color.alphaBlend(
                 tone.withValues(alpha: 0.16),
-                const Color(0xFF0E1A22),
+                PitchColors.vipGlass,
               )
             : tone.withValues(alpha: 0.12),
         border: Border.all(
@@ -317,7 +267,7 @@ class ManagerMetrics extends StatelessWidget {
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: dark
-                        ? const Color(0xFF0E1A22).withValues(alpha: 0.88)
+                        ? PitchColors.vipGlass.withValues(alpha: 0.88)
                         : p.surface.withValues(alpha: 0.96),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
@@ -414,7 +364,7 @@ class ManagerTag extends StatelessWidget {
         color: highlighted
             ? tone.withValues(alpha: dark ? 0.18 : 0.12)
             : (dark
-                  ? const Color(0xFF10202A).withValues(alpha: 0.84)
+                  ? PitchColors.vipGlassRaised.withValues(alpha: 0.84)
                   : p.raised),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(

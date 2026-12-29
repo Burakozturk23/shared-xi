@@ -170,8 +170,10 @@ class _OddClubPageState extends State<OddClubPage> with WidgetsBindingObserver {
             ..start();
         });
         AppFeedback.answerFrom(before, _session);
-        final status = await _service.load(_mode);
-        if (mounted && !_accountChanged) setState(() => _accept(status));
+        if (_finished) {
+          final status = await _service.load(_mode);
+          if (mounted && !_accountChanged) setState(() => _accept(status));
+        }
         if (action == 'next' && _scroll.hasClients) _scroll.jumpTo(0);
       });
 
@@ -192,7 +194,7 @@ class _OddClubPageState extends State<OddClubPage> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         title: const Text('Oturumu bitir?'),
         content: const Text(
-          'Rekorların korunur. Yeni oturum enerji kuralına tabidir. Geri dönersen bu oyuna 24 saat içinde devam edebilirsin.',
+          "Oturumu bitirirsen bu oyun kalıcı olarak kapanır ve rekorların kaydedilir. Devam etmek istiyorsan 'Devam et' deyip geri çıkabilirsin; açık oyun 24 saat saklanır.",
         ),
         actions: [
           TextButton(
@@ -224,7 +226,7 @@ class _OddClubPageState extends State<OddClubPage> with WidgetsBindingObserver {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.92),
           border: Border.all(
             color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
@@ -402,7 +404,7 @@ class _OddClubPageState extends State<OddClubPage> with WidgetsBindingObserver {
           children: [
             if (!widget.timed)
               const HubSpecNote(
-                'Oturumda 1 ücretsiz 50/50 ve en fazla 2 Kariyer İzi. İzler doğrulanmış reklam veya mevcut destek stoğuyla açılır.',
+                'İpucu menüsünden Çanta, Joker, reklam veya Link Coin ile ipucu açabilirsin; ipucu kullanılan oturumlar yardımlı rekor olarak kaydedilir.',
               ),
             if (!widget.timed) const SizedBox(height: 8),
             const HubSpecNote(
@@ -461,22 +463,56 @@ class _OddClubPageState extends State<OddClubPage> with WidgetsBindingObserver {
       ),
       if (widget.timed) ...[
         const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              side: BorderSide(color: p.gold.withValues(alpha: 0.55)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+        Builder(
+          builder: (context) {
+            final dailyPlayed = _status['dailySpeedPlayed'] == true;
+            return SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  side: BorderSide(
+                    color: (dailyPlayed ? p.success : p.gold).withValues(
+                      alpha: 0.55,
+                    ),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: _busy || _availability['solo'] != true
+                    ? null
+                    : () => _start(daily: true),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: dailyPlayed
+                      ? const [
+                          Icon(Icons.check_circle_outline_rounded, size: 20),
+                          Text(
+                            'Günün Hız Serisi · Bugün oynandı (Alıştırma)',
+                            textAlign: TextAlign.center,
+                          ),
+                        ]
+                      : [
+                          const Icon(Icons.today_outlined, size: 20),
+                          const Text('Günün Hız Serisi'),
+                          HubPill(
+                            'Ücretsiz',
+                            color: p.accent,
+                            background: p.accent.withValues(alpha: 0.14),
+                          ),
+                        ],
+                ),
               ),
-            ),
-            onPressed: _busy || _availability['solo'] != true
-                ? null
-                : () => _start(daily: true),
-            icon: const Icon(Icons.today_outlined),
-            label: const Text('Günün Hız Serisi'),
-          ),
+            );
+          },
         ),
         const SizedBox(height: 6),
         Text(
@@ -985,7 +1021,24 @@ class _OddClubPageState extends State<OddClubPage> with WidgetsBindingObserver {
             final medalIdx = (rewardMap(_status['medals'])[entry.key] as num? ?? 0)
                 .toInt()
                 .clamp(0, 4);
-            final rec = rewardMap(rewardMap(_status['records'])[entry.key]);
+            final allRecords = rewardMap(_status['records']);
+            final rec = rewardMap(allRecords[entry.key]);
+            final assistedMap = rewardMap(
+              allRecords['${entry.key}__assisted'],
+            );
+            final assistedRec = assistedMap.isNotEmpty
+                ? assistedMap
+                : (entry.key == _mode
+                      ? rewardMap(_status['assistedRecord'])
+                      : const <String, dynamic>{});
+            final assistedScore = (assistedRec['bestScore'] as num? ?? 0)
+                .toInt();
+            final assistedStreak = (assistedRec['bestStreak'] as num? ?? 0)
+                .toInt();
+            final assistedAnswers = (assistedRec['answers'] as num? ?? 0)
+                .toInt();
+            final hasAssisted =
+                assistedScore > 0 || assistedStreak > 0 || assistedAnswers > 0;
             final tone = medalTone(medalIdx);
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -1018,6 +1071,18 @@ class _OddClubPageState extends State<OddClubPage> with WidgetsBindingObserver {
                               context,
                             ).textTheme.bodySmall?.copyWith(color: p.accent),
                           ),
+                          if (hasAssisted)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                'Yardımlı rekor: $assistedScore puan · $assistedStreak seri',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: hubAmber(context),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
                           if (!compact)
                             Text(
                               '${rec['answers'] ?? 0} geçerli cevap · ${rec['hintsUsed'] ?? 0} yardım',

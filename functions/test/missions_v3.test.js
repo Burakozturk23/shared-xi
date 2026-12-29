@@ -151,11 +151,25 @@ test("career family chains count verified games of their family", () => {
 test("forfeit and nonparticipation cannot advance counters", async () => {
   const h = harness();
   for (const extra of [{forfeit: true}, {participants: {alice: false}}, {rankedEligible: false}]) {
-    await h.context.exports.syncRankedMissions({params: {mode: "club_club", matchId: "bad"},
-      data: {before: {exists: () => false}, after: {exists: () => true, val: () => ({serverValidated: true,
-        player1Uid: "alice", player1Result: "win", settledAt: h.now, ...extra})}}});
+    await h.context.lbApplyRankedSideEffects(h.db, "club_club", "bad", {serverValidated: true,
+      player1Uid: "alice", player1Result: "win", settledAt: h.now, ...extra}, {});
   }
   assert.equal(h.read("missionState/alice"), null);
+});
+test("Burst Speed Attack and Survival align onto burst_survival mission", () => {
+  const base = {mode: "burst", finished: true, recorded: true, phase: "active", finishedAt: now};
+  assert.equal(E.fromRun("a", "arcade", "s1", {...base, style: "speed", rounds: 1}), null);
+  const speed = E.fromRun("a", "arcade", "s2", {...base, style: "speed", rounds: 2});
+  assert.ok(speed); assert.equal(speed.modeId, "burst_survival");
+  assert.equal(E.fromRun("a", "arcade", "v2", {...base, style: "survival", rounds: 2}), null);
+  const survival = E.fromRun("a", "arcade", "v3", {...base, style: "survival", rounds: 3});
+  assert.ok(survival); assert.equal(survival.modeId, "burst_survival");
+  const s = state();
+  assert.equal(M.record(s, speed, now), true);
+  assert.equal(M.record(s, event("direct_burst", "burst"), now), true);
+  assert.equal(s.daily.counters.mode__burst_survival, 2);
+  assert.equal(s.daily.counters.soloCompleted, 2);
+  assert.equal(s.daily.counters.unassistedCompleted, 2);
 });
 
 test("stale daily and weekly card cannot claim the next period's slot", async () => {
@@ -176,6 +190,7 @@ test("stale daily and weekly card cannot claim the next period's slot", async ()
 
 test("career guess followed by skip cannot masquerade as a completed ordering puzzle", async () => {
   const h = harness({users: {alice: {displayName: "Alice"}}});
+  assert.equal(h.context.exports.syncSoloMissions, undefined);
   const catalog = require("../career_transfer").catalog;
   let sequence = 1000; const requestId = () => (++sequence).toString(16).padStart(32, "0");
   for (const finish of [false, true]) {
@@ -186,13 +201,9 @@ test("career guess followed by skip cannot masquerade as a completed ordering pu
     const act = (action, extra = {}) => h.call("actCareerTransfer", {mode: "career", version: catalog.version,
       sessionId: run.id, revision: run.revision, requestId: requestId(), action, ...extra});
     run = (await act("guess", {playerId: puzzle.playerId})).session;
-    const before = h.read("economyState/alice/careerTransfer");
     const order = require("../career_transfer").cardsOf(puzzle).map((c) => c.id);
     run = (await act(finish ? "order" : "skip", finish ? {order} : {})).session;
     assert.equal(run.finished, true);
-    const after = h.read("economyState/alice/careerTransfer");
-    await h.context.exports.syncSoloMissions({params: {uid: "alice", family: "careerTransfer"},
-      data: {before: {val: () => before}, after: {val: () => after}}});
     assert.equal(h.read("missionState/alice/daily/counters/mode__career"), finish ? 1 : null);
   }
 });

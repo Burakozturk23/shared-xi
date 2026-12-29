@@ -274,6 +274,8 @@ test("completed brackets feed a shared champion count shown on the result", asyn
   // Counted once per bracket, however often the result is reloaded.
   assert.equal(res.community.total, 1); assert.equal(res.community.championShare, 100);
   assert.equal(res.community.top[0].id, s.championId);
+  assert.equal(res.community.top[0].seasonKey, E.catalog.candidates[s.championId].seasonKey);
+  assert.ok(res.community.top[0].seasonKey);
 });
 test("higher/lower counts need an absolute gap per band; known side is not a fixed rhythm", () => {
   const counts = structuredClone(c);
@@ -295,7 +297,7 @@ test("higher/lower counts need an absolute gap per band; known side is not a fix
   }
   assert.equal(close, 0); assert.ok(total > 100); assert.equal(sides.size, 2);
 });
-test("finished sessions are pruned to the newest 30 when a new game is prepared", async () => {
+test("finished sessions are pruned to the newest 15 when a new game is prepared", async () => {
   const h = setup(); const sessions = {};
   for (let i = 0; i < 40; i++) {
     const sid = (1000 + i).toString(16).padStart(32, "0");
@@ -304,7 +306,7 @@ test("finished sessions are pruned to the newest 30 when a new game is prepared"
   h.seed("economyState/alice/choice/sessions", sessions);
   await prepare(h, "this_or_that", {bracketId: "prime_battles_32"});
   const kept = Object.values(h.read("economyState/alice/choice/sessions"));
-  assert.equal(kept.length, 31); assert.ok(kept.every((x) => !x.finished || x.completedAt >= 10));
+  assert.equal(kept.length, 16); assert.ok(kept.every((x) => !x.finished || x.completedAt >= 25));
 });
 test("ranking: a perfect five or 80+ on ten earns the 80 badge; only a perfect ten earns perfection", () => {
   const run = (size, score) => complete("blind_ranking", {type: "objective", size, metricId: "fixture",
@@ -379,4 +381,33 @@ test("ranking lists keep the minimum gap in their close call and work for every 
       assert.ok(gaps.every((g) => g >= (m.minGap || 1)), `${m.id} ${values}`);
     }
   }
+});
+
+test("choice catalog resolves 52 V4 playerIds and approves non-season preference formats", async () => {
+  const cands = E.catalog.candidates;
+  assert.equal(cands.prime_battles_32__suarez_1314.playerId, "44352");
+  assert.equal(cands.prime_battles_32__burak_1213.playerId, "4000000108");
+  assert.equal(cands.prime_battles_32__gomez_1516.playerId, "6288");
+  assert.equal(cands.prime_battles_32__son_2122.playerId, "91845");
+  assert.equal(cands.prime_battles_32__nani_1011.playerId, "33706");
+  assert.equal(cands.prime_battles_32__fernandinho_1718.playerId, "26267");
+  assert.equal(cands.era_clash_64__adriano_legend.playerId, "5876");
+  assert.equal(cands.super_lig_legends_64__adriano_correia_b48.playerId, "34495");
+  assert.equal(cands.prime_battles_32__marcelo_1617.playerId, "44501");
+  assert.equal(cands.super_lig_legends_64__marcelo_guedes_b52.playerId, "52920");
+  for (const sz of ["16", "32", "64", "128"]) {
+    assert.equal(E.catalog.themes.position_rivalry_64.formats[sz].approved, true);
+  }
+  assert.equal(E.catalog.themes.era_clash_64.formats["16"].approved, true);
+  assert.equal(E.catalog.themes.era_clash_64.formats["32"].approved, true);
+  assert.equal(E.catalog.themes.prime_battles_32.formats["16"].approved, false);
+  const h = setup();
+  let r = await start(h, "this_or_that", {bracketId: "position_rivalry_64", size: 16});
+  assert.equal(r.practice, false);
+  assert.equal(r.contentVerified, true);
+  while (!r.finished) {
+    h.setTime(h.now + 1000);
+    r = await act(h, r, {action: "choose", candidateId: r.leftId});
+  }
+  assert.ok(r.earnedCoins > 0);
 });

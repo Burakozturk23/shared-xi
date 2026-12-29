@@ -108,6 +108,13 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
         _snapshot = snapshot;
         _loading = false;
       });
+      final pending = snapshot.pendingTicket;
+      if (snapshot.linked &&
+          pending != null &&
+          pending.status == 'pending' &&
+          _busyRow == null) {
+        unawaited(_resumePendingTicket(pending));
+      }
     } catch (error) {
       if (!mounted) return;
       final message = gameErrorMessage(error);
@@ -150,6 +157,28 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
     (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
   ).join();
 
+  Future<void> _resumePendingTicket(RewardedAdTicket ticket) async {
+    if (!mounted || _busyRow != null) return;
+    final placement = ticket.placement;
+    final rowKey = placement == 'free_gift_ad'
+        ? 'gift'
+        : (placement == 'piggy_bank_double' ? 'piggy_double' : 'bonus');
+    setState(() {
+      _busyRow = rowKey;
+      _notice = 'Önceki reklamın doğrulaması kontrol ediliyor…';
+      _noticeIsError = false;
+    });
+    try {
+      await _pollAdTicket(ticket, placement: placement);
+    } catch (_) {
+      _setNotice(
+        'Doğrulama bekleniyor. Bağlantı kurulunca ödülün kaydedilir.',
+      );
+    } finally {
+      if (mounted) setState(() => _busyRow = null);
+    }
+  }
+
   Future<void> _runAdPlacement({
     required String rowKey,
     required String placement,
@@ -172,13 +201,22 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
     try {
       final fresh = await _adsGateway.status();
       if (!mounted) return;
-      if (fresh.ticket?.status == 'pending') {
-        _setNotice(
-          'Önceki reklamın doğrulaması bekleniyor. Tekrar reklam izlemen gerekmiyor.',
+      final pending = fresh.ticket?.status == 'pending'
+          ? fresh.ticket
+          : (fresh.freeRewardsPendingTicket?.status == 'pending'
+                ? fresh.freeRewardsPendingTicket
+                : null);
+      if (pending != null) {
+        _setNotice('Önceki reklamın doğrulaması kontrol ediliyor…');
+        await _pollAdTicket(
+          pending,
+          placement: pending.placement.isNotEmpty
+              ? pending.placement
+              : placement,
         );
         return;
       }
-      if (!fresh.enabled) {
+      if (placement == 'free_rewards_daily_bonus' && !fresh.enabled) {
         throw StateError('Ödüllü reklamlar şu anda kapalı.');
       }
       final testing = _testMode && !fresh.pro;
@@ -377,10 +415,15 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
       initialState: snapshot.dailyWheel,
       gateway: widget.gateway,
     );
-    if (!mounted || result == null) return;
-    setState(() => _snapshot = result.status);
-    widget.onChanged?.call();
-    _setNotice('Günlük Çark: ${result.reward.title}!');
+    if (!mounted) return;
+    if (result != null) {
+      setState(() => _snapshot = result.status);
+      widget.onChanged?.call();
+      _setNotice('Günlük Çark: ${result.reward.title}!');
+    } else {
+      unawaited(_load(preserveNotice: true));
+      widget.onChanged?.call();
+    }
   }
 
   String _friendlyError(Object error, {required String fallback}) {
@@ -708,7 +751,9 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
       assetPath: kArenaJeHudEnergyAsset,
       accent: p.gold,
       title: 'Meta Takviyeler',
-      subtitle: 'Çifte Coin, Çifte Çark, Seri Kalkanı ve diğer takviyelerin',
+      subtitle: snapshot.linked
+          ? 'Çifte Coin, Çifte Çark, Seri Kalkanı ve diğer takviyelerin'
+          : 'Takviyelerini görmek için Google hesabını bağla',
       actions: [
         _RowActionButton(
           actionKey: const ValueKey('free-rewards-open-meta-boosts-btn'),
@@ -717,6 +762,10 @@ class _FreeRewardsHubDialogState extends State<FreeRewardsHubDialog> {
           accent: p.accent,
           onPressed: _busyRow == null
               ? () async {
+                  if (!snapshot.linked) {
+                    await _openSignIn();
+                    return;
+                  }
                   await Navigator.of(context).push(
                     LinkballRoute(builder: (_) => const MetaBoostsPage()),
                   );
@@ -1083,7 +1132,7 @@ class FreeRewardsEntryBanner extends StatelessWidget {
       borderRadius: 18,
       padding: EdgeInsets.zero,
       backgroundColor: dark
-          ? const Color(0xFF131F26).withValues(alpha: 0.86)
+          ? PitchColors.vipGlassSurface.withValues(alpha: 0.86)
           : p.surface.withValues(alpha: 0.94),
       borderColor: p.gold.withValues(alpha: dark ? 0.50 : 0.34),
       glowColor: p.gold,

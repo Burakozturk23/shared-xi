@@ -9,6 +9,7 @@ import '../models/rewarded_ad_models.dart';
 import '../widgets/paid_hint_button.dart';
 import '../widgets/hint_panel.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../utils/country_names.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/share_result.dart';
@@ -129,7 +130,7 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 16),
-            for (final rule in const [
+            for (final rule in [
               (
                 '6 tahmin',
                 'En az iki harf yaz ve listeden bir futbolcu seç. Aynı futbolcu ikinci kez tahmin edilemez.',
@@ -142,10 +143,17 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
                 '↑ Daha yüksek · ↓ Daha düşük',
                 'Oklar hedef futbolcunun yaşının veya forma numarasının, tahmininden daha yüksek ya da düşük olduğunu gösterir.',
               ),
-              (
-                'İsim ipucu',
-                'İlk tahmininden sonra destek panelindeki koşullarla bir kez açılır. Yeni günlük oturumda ipucu ve ek tahmin aynı tek reklam hakkını paylaşır.',
-              ),
+              if (_game?.round != null &&
+                  HintMenu.fromSession(_game!.round!.serverData) != null)
+                (
+                  'İpuçları',
+                  'İpucu panelinden milliyet, lig, yaş veya isim ipucunu ilk tahminden önce de açabilirsin. Günlük oturumda ipucu ve ek tahmin aynı tek reklam hakkını paylaşır.',
+                )
+              else
+                (
+                  'İsim ipucu',
+                  'İlk tahmininden sonra destek panelindeki koşullarla bir kez açılır. Yeni günlük oturumda ipucu ve ek tahmin aynı tek reklam hakkını paylaşır.',
+                ),
               (
                 'Son bir tahmin',
                 'Altı yanlışın ardından ödüllü reklamla yalnızca bir ek hak alabilirsin. Sonucu görürsen oyun biter.',
@@ -162,7 +170,7 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
             ],
             if (_game != null)
               Text(
-                '${_game!.catalog.players.length} futbolcu · 17 kulüp. Kadro verisi: ${_game!.round?.asOf ?? _game!.catalog.asOf}. '
+                '${_game!.catalog.players.length} futbolcu · ${_game!.catalog.players.map((p) => p.clubId).toSet().length} kulüp. Kadro verisi: ${_game!.round?.asOf ?? _game!.catalog.asOf}. '
                 'Ülke, kaynakta kayıtlı vatandaşlıktır. Mevkiler kaleci, defans, orta saha ve forvet olarak gruplanır. '
                 'Kulüp ve forma numarası bu tarihli kadro paketine göre değerlendirilir. Kaynak: ESPN kadro kayıtları.',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -181,6 +189,8 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
   @override
   Widget build(BuildContext context) {
     final game = _game, round = _game?.round;
+    final hasHintV2 =
+        round != null && HintMenu.fromSession(round.serverData) != null;
     final p = PitchColors.of(context);
     return PopScope(
       canPop: !(game?.busy ?? false),
@@ -345,22 +355,36 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
                                   : 'Altı tahmin bitti. Reklamı tamamla ve bir kez daha dene ya da sonucu gör.',
                             ),
                             const SizedBox(height: 12),
-                            FilledButton.icon(
-                              key: const ValueKey('daily-extra'),
-                              onPressed:
-                                  game.busy ||
-                                      round.serverOwned &&
-                                          (rewardMap(
-                                                        round
-                                                            .serverData?['support'],
-                                                      )['adRemaining']
-                                                      as num? ??
-                                                  0) <=
-                                              0
-                                  ? null
-                                  : game.unlockExtra,
-                              icon: const Icon(Icons.ondemand_video_rounded),
-                              label: const Text('Reklam izle · +1 tahmin'),
+                            Builder(
+                              builder: (context) {
+                                final hintAds =
+                                    rewardMap(
+                                      rewardMap(
+                                        round.serverData?['hintMenu'],
+                                      )['ads'],
+                                    )['remaining']
+                                        as num?;
+                                final v1Ads =
+                                    rewardMap(
+                                      round.serverData?['support'],
+                                    )['adRemaining']
+                                        as num?;
+                                final adRemaining = (hintAds ?? v1Ads ?? 0)
+                                    .toInt();
+                                return FilledButton.icon(
+                                  key: const ValueKey('daily-extra'),
+                                  onPressed:
+                                      game.busy ||
+                                          (round.serverOwned &&
+                                              adRemaining <= 0)
+                                      ? null
+                                      : game.unlockExtra,
+                                  icon: const Icon(
+                                    Icons.ondemand_video_rounded,
+                                  ),
+                                  label: const Text('Reklam izle · +1 tahmin'),
+                                );
+                              },
                             ),
                             TextButton(
                               onPressed: game.busy ? null : game.reveal,
@@ -369,7 +393,7 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
                           ],
                         ),
                       ),
-                    if (round.hintUsed)
+                    if (round.hintUsed && !hasHintV2)
                       PitchRow(
                         title: 'İsim ipucun',
                         subtitle: round.hint,
@@ -377,7 +401,9 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
                         highlight: true,
                         trailing: const Icon(Icons.check_rounded),
                       ),
-                    if (!round.hintUsed && !round.finished && !round.canExtra)
+                    if ((hasHintV2 || !round.hintUsed) &&
+                        !round.finished &&
+                        !round.canExtra)
                       PitchPanel(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -403,7 +429,9 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        round.guesses.isEmpty
+                                        hasHintV2
+                                            ? 'Milliyet, lig, yaş veya isim ipucunu dilediğin zaman açabilirsin.'
+                                            : round.guesses.isEmpty
                                             ? 'İlk tahmininden sonra isim ipucunu açabilirsin.'
                                             : round.serverOwned
                                             ? 'Destek çantası, Coin veya doğrulanmış reklam. Sonuç Yardımlı olarak kaydolur.'
@@ -419,7 +447,7 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
                               ],
                             ),
                             const SizedBox(height: 12),
-                            if (hintEntry(round.serverData, disabled: game.busy || game.message != null,
+                            if (hintEntry(round.serverData, disabled: game.busy,
                                 send: game.paidHint, watch: game.watchHintItem) case final w?)
                               w
                             else if (round.serverOwned)
@@ -606,7 +634,7 @@ class _DailyFootballerPageState extends State<DailyFootballerPage>
     title: round.target.name,
     titleKey: const ValueKey('daily-answer'),
     subtitle:
-        '${round.target.club} · ${round.target.country} · #${round.target.shirtNumber}',
+        '${round.target.club} · ${countryNameTr(round.target.country)} · #${round.target.shirtNumber}',
     // Server reward for a solve; absent offline or while rewards are off.
     coins: (rewardMap(round.serverData?['reward'])['coins'] as num?)?.toInt(),
     xp: (rewardMap(round.serverData?['reward'])['xp'] as num?)?.toInt(),

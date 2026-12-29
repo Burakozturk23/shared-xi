@@ -353,9 +353,11 @@ class _UclMomentsPageState extends State<UclMomentsPage> {
                   ),
                 HubPill(
                   key: const ValueKey('ucl-expansion-final'),
-                  '${allDone ? '✓ ' : ''}Tüm ${c.catalog.matches.length} gece · +${storyFinals['ucl_moments']!.coins} coin',
-                  color: allDone ? gold : blue,
-                  background: (allDone ? gold : blue).withValues(alpha: 0.14),
+                  '${(c.expansionFinalEarned || allDone) ? '✓ ' : ''}${c.catalog.matches.length} gece tam finali: '
+                  '+${c.expansionFinalCoins} Coin · +${c.expansionFinalXp} XP',
+                  color: (c.expansionFinalEarned || allDone) ? gold : blue,
+                  background: ((c.expansionFinalEarned || allDone) ? gold : blue)
+                      .withValues(alpha: 0.14),
                 ),
               ],
             ),

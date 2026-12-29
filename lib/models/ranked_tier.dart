@@ -126,10 +126,9 @@ enum RankedTier {
   }
 
   /// Deterministic tier mapping for any leaderboard scope.
-  /// Global uses Elo directly; Daily and Weekly map score bands cleanly while
-  /// staying compatible with Elo-scale test/sample fixtures (`>= 900`).
+  /// Global uses Elo directly; Daily and Weekly always use their own score bands.
   static RankedTier forLeaderboardValue(int value, LeaderboardScope scope) {
-    if (scope == LeaderboardScope.global || value >= 900) {
+    if (scope == LeaderboardScope.global) {
       return fromElo(value);
     }
     if (scope == LeaderboardScope.daily) {

@@ -33,6 +33,10 @@ class TeamRaceController extends ChangeNotifier {
   })  : loadSession = loadSession ?? TeamRaceSession.load,
         _random = random ?? Random();
 
+  static const int roundDurationSeconds = 70;
+  static const int maxRounds = 5;
+  static const int maxPauses = 2;
+
   final Club userClub;
   final VsBotDifficulty difficulty;
   final TeamRaceSessionLoader loadSession;
@@ -41,10 +45,15 @@ class TeamRaceController extends ChangeNotifier {
   TeamRaceSession? session;
   TeamRacePhase phase = TeamRacePhase.loading;
   int countdownLeft = 3;
+  int roundSecondsLeft = roundDurationSeconds;
+  int roundNumber = 1;
   int userScore = 0;
   int botScore = 0;
   int userRoundWins = 0;
   int botRoundWins = 0;
+  int totalUserFound = 0;
+  int totalBotFound = 0;
+  int pausesUsed = 0;
   String? feedback;
   bool feedbackOk = true;
   String? errorMessage;
@@ -56,6 +65,7 @@ class TeamRaceController extends ChangeNotifier {
   List<Player> suggestions = const <Player>[];
 
   Timer? _countdownTimer;
+  Timer? _roundTimer;
   Timer? _botTimer;
   Timer? _feedbackTimer;
   TeamRacePhase? _pausedFrom;
@@ -65,13 +75,18 @@ class TeamRaceController extends ChangeNotifier {
 
   List<Player> get matchingPlayers =>
       session?.matchingPlayers ?? const <Player>[];
+  List<Player> get searchablePlayers =>
+      session?.searchablePlayers ?? const <Player>[];
   List<Player> get userFound => List.unmodifiable(_userFound);
   List<Player> get botFound => List.unmodifiable(_botFound);
   Set<int> get foundByUser => Set.unmodifiable(_foundByUser);
   Set<int> get foundByBot => Set.unmodifiable(_foundByBot);
   Set<int> get allFoundIds => <int>{..._foundByUser, ..._foundByBot};
-  int get remainingCount =>
-      matchingPlayers.where((p) => !allFoundIds.contains(p.id)).length;
+  int get roundTarget =>
+      session == null ? 0 : min(session!.roundTarget, matchingPlayers.length);
+  int get remainingCount => max(0, roundTarget - allFoundIds.length);
+  int get pausesLeft => max(0, maxPauses - pausesUsed);
+  bool get canPause => isInRound && pausesLeft > 0;
   bool get isInRound =>
       phase == TeamRacePhase.countdown ||
       phase == TeamRacePhase.racing ||
@@ -86,6 +101,10 @@ class TeamRaceController extends ChangeNotifier {
     if (resetSeries) {
       userRoundWins = 0;
       botRoundWins = 0;
+      roundNumber = 1;
+      totalUserFound = 0;
+      totalBotFound = 0;
+      pausesUsed = 0;
     }
     phase = TeamRacePhase.loading;
     errorMessage = null;
@@ -114,9 +133,14 @@ class TeamRaceController extends ChangeNotifier {
     }
   }
 
-  void pause() {
-    if (_disposed || (phase != TeamRacePhase.countdown && phase != TeamRacePhase.racing)) {
+  void pause({bool consumeAllowance = true}) {
+    if (_disposed ||
+        (phase != TeamRacePhase.countdown && phase != TeamRacePhase.racing)) {
       return;
+    }
+    if (consumeAllowance) {
+      if (pausesUsed >= maxPauses) return;
+      pausesUsed++;
     }
     _pausedFrom = phase;
     _cancelTimers();
@@ -133,8 +157,14 @@ class TeamRaceController extends ChangeNotifier {
     if (restore == TeamRacePhase.countdown) {
       _startCountdown(_generation);
     } else {
+      _startRoundTimer(_generation);
       _scheduleBotMove();
     }
+  }
+
+  void endRound() {
+    if (_disposed || phase != TeamRacePhase.racing) return;
+    _finishRound(reason: 'Turu bitirdin.');
   }
 
   void updateSuggestions(String query) {
@@ -144,9 +174,10 @@ class TeamRaceController extends ChangeNotifier {
       return;
     }
     suggestions = SearchService.suggestions(
-      players: matchingPlayers,
+      players: searchablePlayers,
       query: query,
       excludedPlayerIds: allFoundIds,
+      useGlobalIndex: false,
     );
     notifyListeners();
   }
@@ -180,7 +211,7 @@ class TeamRaceController extends ChangeNotifier {
   bool submitAnswer(String answer) {
     if (_disposed || phase != TeamRacePhase.racing) return false;
     final resolved = SearchService.resolve(
-      players: matchingPlayers,
+      players: searchablePlayers,
       answer: answer,
       excludedPlayerIds: allFoundIds,
     );
@@ -197,6 +228,7 @@ class TeamRaceController extends ChangeNotifier {
 
   void nextRound() {
     if (_disposed || phase != TeamRacePhase.roundOver) return;
+    roundNumber++;
     unawaited(prepare());
   }
 
@@ -227,10 +259,29 @@ class TeamRaceController extends ChangeNotifier {
         countdownLeft = 0;
         phase = TeamRacePhase.racing;
         notifyListeners();
+        _startRoundTimer(generation);
         _scheduleBotMove();
         return;
       }
       countdownLeft--;
+      notifyListeners();
+    });
+  }
+
+  void _startRoundTimer(int generation) {
+    _roundTimer?.cancel();
+    _roundTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_disposed || generation != _generation || phase != TeamRacePhase.racing) {
+        timer.cancel();
+        return;
+      }
+      if (roundSecondsLeft <= 1) {
+        timer.cancel();
+        roundSecondsLeft = 0;
+        _finishRound(reason: 'Süre doldu.');
+        return;
+      }
+      roundSecondsLeft--;
       notifyListeners();
     });
   }
@@ -272,20 +323,36 @@ class TeamRaceController extends ChangeNotifier {
 
   void _checkRoundEnd() {
     if (remainingCount > 0) return;
-    _botTimer?.cancel();
+    _finishRound();
+  }
 
+  void _finishRound({String? reason}) {
+    _botTimer?.cancel();
+    _roundTimer?.cancel();
+    _botTimer = null;
+    _roundTimer = null;
+    suggestions = const <Player>[];
+
+    totalUserFound += userScore;
+    totalBotFound += botScore;
     if (userScore > botScore) {
       userRoundWins++;
     } else if (botScore > userScore) {
       botRoundWins++;
     }
-    final matchOver = userRoundWins >= 3 || botRoundWins >= 3;
+    if (reason != null) {
+      feedback = reason;
+      feedbackOk = true;
+    }
+    final matchOver =
+        userRoundWins >= 3 || botRoundWins >= 3 || roundNumber >= maxRounds;
     phase = matchOver ? TeamRacePhase.finished : TeamRacePhase.roundOver;
     notifyListeners();
   }
 
   void _resetRound() {
     countdownLeft = 3;
+    roundSecondsLeft = roundDurationSeconds;
     userScore = 0;
     botScore = 0;
     _foundByUser.clear();
@@ -310,9 +377,11 @@ class TeamRaceController extends ChangeNotifier {
 
   void _cancelTimers() {
     _countdownTimer?.cancel();
+    _roundTimer?.cancel();
     _botTimer?.cancel();
     _feedbackTimer?.cancel();
     _countdownTimer = null;
+    _roundTimer = null;
     _botTimer = null;
     _feedbackTimer = null;
   }

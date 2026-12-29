@@ -4,6 +4,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
 const S = require("../bot_support");
+const {countryListTr} = require("../support_helpers");
 let seq = 61000;
 const id = () => (++seq).toString(16).padStart(32, "0");
 const root = "economyState/alice/botSupport";
@@ -44,20 +45,31 @@ test("loto: no ad source offered; the shown player's facts", async () => {
     target: r.index}), {code: "permission-denied"});
   const pid = raw(h, r).board.queue[r.index];
   r = await hint(h, r, "milliyet", r.index);
-  assert.equal(result(r, "milliyet"), `Bu oyuncunun milliyeti: ${player(pid).countries.join(" / ")}`);
+  assert.equal(result(r, "milliyet"), `Bu oyuncunun milliyeti: ${countryListTr(player(pid).countries)}`);
   r = await hint(h, r, "uygun_kutu", r.index);
   const criteria = raw(h, r).board.criteria.map((k) => S.catalog.criteria[k]);
   assert.ok(criteria.some((k) => S.matches(pid, k.id) && result(r, "uygun_kutu").includes(k.label)));
 });
 
-test("team race: a remaining shared player; once per game", async () => {
+test("team race: no ad source; a remaining shared player; scoped per round", async () => {
   const h = setup({hint_isim: 2}); let r = await start(h, "bot_team_race");
+  assert.equal(r.hintMenu.ads.allowed, false);
+  const service = h.context.lbBotSupportService();
+  await assert.rejects(service.prepareHint("alice", "bot_support_hint", {sessionId: r.id, itemId: "ilk_harf",
+    target: r.round}), {code: "permission-denied"});
   r = await hint(h, r, "ilk_harf", r.round);
   const race = raw(h, r).race;
   const rest = race.players.filter((x) => !race.found?.[x]);
   assert.ok(rest.some((x) => result(r, "ilk_harf").endsWith(": " + [...player(x).name].find((c) => /\p{L}/u.test(c)))));
   await assert.rejects(hint(h, r, "ilk_harf", r.round), {code: "already-exists"});
   assert.equal(qty(h, "hint_isim"), 1);
+  // Per-round board scoping (${id}:${round}): next round can use ilk_harf again.
+  h.setTime(r.startsAt + 1);
+  r = await act(h, r, "end_round", {round: r.round});
+  r = await act(h, r, "next", {});
+  assert.equal(r.round, 1);
+  r = await hint(h, r, "ilk_harf", r.round);
+  assert.equal(qty(h, "hint_isim"), 0);
 });
 
 test("cinko: byTarget per playable cell; nationality is not offered on a country cell", async () => {

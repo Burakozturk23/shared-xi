@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_xi/screens/supported_bot_page.dart';
+import 'package:shared_xi/widgets/five_slot_reel.dart';
 import 'package:shared_xi/widgets/hint_panel.dart';
 import 'package:shared_xi/services/energy_service.dart';
 import 'package:shared_xi/services/story_support_service.dart';
@@ -845,6 +846,364 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await t.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('Team Race 3->0 pre-countdown transition rebuilds immediately without waiting for poll', (t) async {
+    t.view.physicalSize = const Size(420, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    var fakeNow = 1000000;
+    final wire = _CustomWire((name, input) async {
+      final mode = input['mode'] as String;
+      return {
+        'legacy': false,
+        'availability': true,
+        'version': 'v',
+        'session': {
+          'id': 'run-cd',
+          'version': 'v',
+          'mode': mode,
+          'revision': 0,
+          'finished': false,
+          'completed': false,
+          'turn': 'user',
+          'userScore': 0,
+          'botScore': 0,
+          'serverNow': fakeNow,
+          'round': 0,
+          'club': {'id': 'club:141', 'label': 'Galatasaray'},
+          'opponent': {'id': 'club:36', 'label': 'Fenerbahçe'},
+          'startsAt': fakeNow + 3000,
+          'endsAt': fakeNow + 73000,
+          'over': false,
+          'total': 10,
+          'remaining': 10,
+          'userFound': 0,
+          'botFound': 0,
+          'found': const [],
+          'rules': 2,
+          'botAt': fakeNow + 10000,
+          'maxRounds': 5,
+          'pausesLeft': 2,
+          'pauses': 2,
+          'finds': {'user': 0, 'bot': 0},
+        },
+      };
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_team_race',
+          legacy: const Text('Eski'),
+          nowMs: () => fakeNow,
+          service: StorySupportService(
+            transport: wire,
+            currentUser: () => 'alice',
+            useCallable: 'actBotSupport',
+            loadCallable: 'getBotSupport',
+            watchPlacement: 'bot_support_hint',
+          ),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+    await t.pump();
+    expect(find.textContaining('tur 3 sn sonra başlıyor'), findsOneWidget);
+    expect(find.byKey(const ValueKey('race-input')), findsNothing);
+    expect(find.byKey(const ValueKey('race-end')), findsNothing);
+
+    final loadsBefore = wire.calls.where((c) => c['callable'] == 'getBotSupport').length;
+    fakeNow += 3000;
+    await t.pump(const Duration(milliseconds: 1050));
+    await t.pump();
+    // Must flip immediately without a server refresh.
+    expect(wire.calls.where((c) => c['callable'] == 'getBotSupport').length, loadsBefore);
+    expect(find.text('İki kulüpte de oynamış futbolcuları yaz.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('race-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('race-end')), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Team Race hides Pause when round is over and ignores background auto-pause', (t) async {
+    t.view.physicalSize = const Size(420, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final wire = _CustomWire((name, input) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      return {
+        'legacy': false,
+        'availability': true,
+        'version': 'v',
+        'session': {
+          'id': 'run-over',
+          'version': 'v',
+          'mode': 'bot_team_race',
+          'revision': 1,
+          'finished': false,
+          'completed': false,
+          'turn': 'user',
+          'userScore': 1,
+          'botScore': 0,
+          'serverNow': now,
+          'round': 0,
+          'club': {'id': 'club:141', 'label': 'Galatasaray'},
+          'opponent': {'id': 'club:36', 'label': 'Fenerbahçe'},
+          'startsAt': now - 5000,
+          'endsAt': now - 100,
+          'over': true,
+          'total': 10,
+          'remaining': 4,
+          'userFound': 4,
+          'botFound': 2,
+          'found': const [],
+          'rules': 2,
+          'maxRounds': 5,
+          'pausesLeft': 2,
+          'pauses': 2,
+          'finds': {'user': 4, 'bot': 2},
+        },
+      };
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_team_race',
+          legacy: const Text('Eski'),
+          service: StorySupportService(
+            transport: wire,
+            currentUser: () => 'alice',
+            useCallable: 'actBotSupport',
+            loadCallable: 'getBotSupport',
+            watchPlacement: 'bot_support_hint',
+          ),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+    await t.pump();
+    expect(find.byTooltip('Duraklat · 2 hak'), findsNothing);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await t.pump();
+    expect(wire.calls.where((c) => c['action'] == 'pause'), isEmpty);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('finished Team Race shows difficulty selector and Takımı değiştir', (t) async {
+    t.view.physicalSize = const Size(420, 2200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    var changedClub = false;
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_team_race',
+          difficulty: 'easy',
+          clubId: 'club:141',
+          clubName: 'Galatasaray',
+          legacy: const Text('Eski'),
+          service: _service(BotWire()..finished = true),
+          onChangeClub: () => changedClub = true,
+          rewardCard: (_) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+    await t.pump();
+    expect(find.text('Sonraki maç için bot seviyesi'), findsOneWidget);
+    final changeBtn = find.byKey(const ValueKey('race-change-club'));
+    expect(changeBtn, findsOneWidget);
+    await t.ensureVisible(changeBtn);
+    await t.tap(changeBtn);
+    await t.pump();
+    expect(changedClub, isTrue);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('search error in Team Race does not lock the board', (t) async {
+    t.view.physicalSize = const Size(420, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final base = BotWire();
+    final wire = _CustomWire((name, input) async {
+      if (name == 'searchBotSupport') {
+        throw FirebaseFunctionsException(
+          code: 'unavailable',
+          message: 'Arama geçici olarak kullanılamıyor.',
+        );
+      }
+      return base.call(name, input);
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_team_race',
+          legacy: const Text('Eski'),
+          service: StorySupportService(
+            transport: wire,
+            currentUser: () => 'alice',
+            useCallable: 'actBotSupport',
+            loadCallable: 'getBotSupport',
+            watchPlacement: 'bot_support_hint',
+          ),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'arda');
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pump();
+    expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+    expect(find.byKey(const ValueKey('race-end')), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('v2 hint hides legacy Temel destek text and Loto notice omits misleading suffix', (t) async {
+    t.view.physicalSize = const Size(400, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final wire = BotWire()
+      ..v2 = true
+      ..pausesLeft = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_loto',
+          legacy: const Text('Eski'),
+          service: _service(wire),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+    await t.pump();
+    expect(find.textContaining('Temel destek'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+
+    final failPause = _CustomWire((name, input) async {
+      if (input['action'] == 'pause') {
+        throw FirebaseFunctionsException(
+          code: 'failed-precondition',
+          message: 'Duraklatma hakkın bitti.',
+        );
+      }
+      return BotWire().call(name, input);
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_loto',
+          legacy: const Text('Eski'),
+          service: StorySupportService(
+            transport: failPause,
+            currentUser: () => 'alice',
+            useCallable: 'actBotSupport',
+            loadCallable: 'getBotSupport',
+            watchPlacement: 'bot_support_hint',
+          ),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+    await t.pump();
+    await t.tap(find.byTooltip('Duraklat · 2 hak'));
+    await t.pump();
+    await t.pump();
+    expect(find.text('Duraklatma hakkın bitti.'), findsOneWidget);
+    expect(find.textContaining('Yeni futbolcuya bak.'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('FiveSlotReel falls back to popular decoy clubs in Round 1 when history is empty', (t) async {
+    await t.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: FiveSlotReel(
+            round: 0,
+            clubs: [
+              {'id': 'club:1', 'label': 'Club 1'},
+              {'id': 'club:2', 'label': 'Club 2'},
+              {'id': 'club:3', 'label': 'Club 3'},
+              {'id': 'club:4', 'label': 'Club 4'},
+              {'id': 'club:5', 'label': 'Club 5'},
+            ],
+            decoys: [],
+          ),
+        ),
+      ),
+    );
+    // Mid-spin: fallback decoy clubs should be visible before landing.
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Club 1'), findsNothing);
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('Club 1'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Initial network error offers retry and offline local fallback', (t) async {
+    final service = StorySupportService(
+      transport: _OfflineWire(),
+      currentUser: () => 'alice',
+      useCallable: 'actBotSupport',
+      loadCallable: 'getBotSupport',
+      watchPlacement: 'bot_support_hint',
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_cinko',
+          legacy: const Text('Yerel Cinko Açıldı'),
+          service: service,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('offline-retry-btn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('offline-local-btn')), findsOneWidget);
+    expect(find.text('Çevrimdışı (yerel) oyna'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('offline-local-btn')));
+    await t.pumpAndSettle();
+    expect(find.text('Yerel Cinko Açıldı'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Initial network error hides local fallback when legacy is SizedBox', (t) async {
+    final service = StorySupportService(
+      transport: _OfflineWire(),
+      currentUser: () => 'alice',
+      useCallable: 'actBotSupport',
+      loadCallable: 'getBotSupport',
+      watchPlacement: 'bot_support_hint',
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedBotPage(
+          mode: 'bot_cinko',
+          legacy: const SizedBox.shrink(),
+          service: service,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('offline-local-btn')), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+}
+
+class _CustomWire extends EnergyService {
+  _CustomWire(this.handler);
+  final Future<Map<String, dynamic>> Function(String name, Map<String, dynamic> input) handler;
+  final calls = <Map<String, dynamic>>[];
+  @override
+  Future<Map<String, dynamic>> call(String name, [Map<String, dynamic> input = const {}]) {
+    calls.add({'callable': name, ...input});
+    return handler(name, input);
+  }
 }
 
 class _UnauthWire extends EnergyService {
@@ -859,4 +1218,10 @@ class _NoSession extends EnergyService {
   @override
   Future<Map<String, dynamic>> call(String name, [Map<String, dynamic> input = const {}]) async =>
       {...await inner.call(name, input), 'session': null};
+}
+
+class _OfflineWire extends EnergyService {
+  @override
+  Future<Map<String, dynamic>> call(String name, [Map<String, dynamic> input = const {}]) =>
+      Future.error(FirebaseFunctionsException(code: 'unavailable', message: 'Offline'));
 }

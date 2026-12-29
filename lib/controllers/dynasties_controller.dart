@@ -3,6 +3,7 @@ import '../app/app_feedback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../models/dynasty_task.dart';
+import '../models/story_rewards.dart';
 import '../services/dynasties_service.dart';
 import '../services/game_error.dart';
 
@@ -14,6 +15,11 @@ class DynastiesController extends ChangeNotifier {
   Map<String, dynamic> hints = {}, seals = {};
   bool pro = false;
   Map<String, dynamic> drafts = {}, results = {}, rewards = {}, pending = {};
+  Map<String, dynamic> expansionFinal = {};
+  static const _domainCodes = {'resource-exhausted', 'failed-precondition', 'permission-denied', 'invalid-argument'};
+  bool get expansionFinalEarned => expansionFinal['earned'] == true || rewards.containsKey('expansion_final');
+  int get expansionFinalCoins => (expansionFinal['coins'] as num?)?.toInt() ?? storyFinals['dynasties']!.coins;
+  int get expansionFinalXp => (expansionFinal['xp'] as num?)?.toInt() ?? storyFinals['dynasties']!.xp;
   String? activeId;
   String phase = 'archive';
   String message = '';
@@ -36,6 +42,7 @@ class DynastiesController extends ChangeNotifier {
   Map<String, dynamic> _snapshot() => dyMap(jsonDecode(jsonEncode({'storageVersion': catalog.storageVersion,
     'seals': seals, 'drafts': Map<String, dynamic>.from(drafts), 'results': Map<String, dynamic>.from(results),
     'rewards': Map<String, dynamic>.from(rewards), 'pending': Map<String, dynamic>.from(pending),
+    'expansionFinal': Map<String, dynamic>.from(expansionFinal),
     'activeId': activeId, 'phase': phase, 'hintOpen': hintOpen, 'rewardEligible': rewardEligible, 'hints': hints, 'pro': pro})));
   Future<void> _save() {
     final snapshot = _snapshot();
@@ -65,6 +72,7 @@ class DynastiesController extends ChangeNotifier {
       }
       results = dyMap(s['results'])..removeWhere((id, v) => !validIds.contains(id) || v is! Map);
       rewards = dyMap(s['rewards']);
+      expansionFinal = dyMap(s['expansionFinal']);
       pending = dyMap(s['pending'])..removeWhere((id, v) => !validIds.contains(id));
       activeId = validIds.contains(s['activeId']) ? s['activeId'] as String : null;
       phase = activeId != null && ['intro','task','result'].contains(s['phase']) ? s['phase'] as String : 'archive';
@@ -133,11 +141,12 @@ class DynastiesController extends ChangeNotifier {
     results = dyMap(response['results'])..removeWhere((k, v) => !allowed.contains(k) || v is! Map);
     seals = dyMap(response['seals'])..removeWhere((id, v) => !catalog.dynasties.any((d) => d.id == id) || v is! Map);
     rewards = dyMap(response['rewards']); hints = dyMap(response['hints']); pro = response['pro'] == true;
+    expansionFinal = dyMap(response['expansionFinal']);
     rewardEligible = response['rewardEligible'] == true;
   }
   String _error(Object e) {
     if (e is StateError) return e.message;
-    if (e is FirebaseFunctionsException && ['failed-precondition','permission-denied'].contains(e.code)) {
+    if (e is FirebaseFunctionsException && _domainCodes.contains(e.code)) {
       return gameErrorMessage(e);
     }
     return 'Şu an sunucuya ulaşılamıyor. Seçimlerin saklandı; bağlantı gelince “Eşitle” ile devam et.';
@@ -157,8 +166,13 @@ class DynastiesController extends ChangeNotifier {
         message = 'Görev kaydedildi. Tekrar oynamak ikinci bir ödül vermez.';
       } else { message = 'Henüz doğru değil. İpucuna bakıp yeniden deneyebilirsin.'; }
       pending.remove(id); await _save();
-    } catch (e) { if (!_disposed) message = _error(e); }
-    finally { busy = false; _notify(); }
+    } catch (e) {
+      if (e is FirebaseFunctionsException && _domainCodes.contains(e.code)) {
+        pending.remove(id);
+        await _save().catchError((Object _) {});
+      }
+      if (!_disposed) message = _error(e);
+    } finally { busy = false; _notify(); }
   }
   Future<void> sync() async {
     if (busy || _disposed) return;
@@ -168,7 +182,16 @@ class DynastiesController extends ChangeNotifier {
       if (_disposed) return;
       _merge(response); message = '';
       for (final id in List<String>.from(pending.keys)) {
-        final reply = await gateway.call('submit', {'version': catalog.version, 'taskId': id, 'answers': pending[id]});
+        final Map<String, dynamic> reply;
+        try {
+          reply = await gateway.call('submit', {'version': catalog.version, 'taskId': id, 'answers': pending[id]});
+        } on FirebaseFunctionsException catch (e) {
+          if (_domainCodes.contains(e.code)) {
+            pending.remove(id);
+            await _save().catchError((Object _) {});
+          }
+          rethrow;
+        }
         if (_disposed) return;
         if (reply['correct'] == true) {
           _merge(reply);

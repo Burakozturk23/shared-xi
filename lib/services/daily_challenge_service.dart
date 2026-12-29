@@ -34,6 +34,11 @@ class DailyChallengeService {
   static bool hasEnoughAnswers(int count, FootballCalendarTheme theme) =>
       count >= max(minQualityCommons, theme.targetFinds);
 
+  static DateTime istanbulNow([DateTime? now]) =>
+      (now ?? DateTime.now()).toUtc().add(const Duration(hours: 3));
+
+  static String todayKey([DateTime? now]) => dateKeyFor(istanbulNow(now));
+
   static String dateKeyFor(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
@@ -49,7 +54,7 @@ class DailyChallengeService {
   }
 
   static FootballCalendarTheme themeFor([DateTime? date]) =>
-      FootballCalendarTheme.forDate(date ?? DateTime.now());
+      FootballCalendarTheme.forDate(date ?? istanbulNow());
 
   static ({MatchEntity entity1, MatchEntity entity2, String label})
   getMatchupForDate(DateTime date) {

@@ -3,9 +3,10 @@
 // Gizemli Futbolcu already shows nationality and position, so its menu is the
 // puzzle's own verified clues (catalog `hints`) that are not on screen yet.
 const {graphOf, remaining} = require("../mystery_chain_graph");
+const {countryTr} = require("../countries_tr");
 
 const MYSTERY = [
-  {id: "sonraki_durak", label: "Bir başka kulübü", type: "kulup", why: "Kariyerinden bir durak daha."},
+  {id: "sonraki_durak", label: "Bir başka kulübü", type: "kulup", why: "Kariyerinden gizli bir kulüp daha."},
   {id: "donem", label: "Bir dönemi", type: "donem", why: "Bir kulüpteki yılları."},
   {id: "profil", label: "Profil", type: "mevki", why: "Boy, ayak ve milli maç."},
   {id: "ilk_harf", label: "İlk harf", type: "isim", why: "Neredeyse çözdürür."},
@@ -42,7 +43,8 @@ function make({catalog}) {
   }
   const chainText = {
     kopru_kulup: (n) => `Sıradaki köprü kulübü: ${n.club.name}`,
-    kopru_milliyet: (n) => n.player.country && `Sıradaki köprü futbolcusunun ülkesi: ${n.player.country}`,
+    kopru_milliyet: (n) => n.player.country &&
+      `Sıradaki köprü futbolcusunun ülkesi: ${countryTr(n.player.country)}`,
     kopru_ad: (n) => `Sıradaki köprü futbolcusu: ${n.player.name}`,
   };
   const reveal = (r, id, ctx = {}) => {
@@ -66,7 +68,18 @@ function make({catalog}) {
   return {
     modes: ["mystery", "mastermind"],
     catalog: {mystery: MYSTERY, mastermind: CHAIN},
-    board: (r) => r.mode === "mystery" ? r.id : r.puzzle.id,
+    board: (r) => r.mode === "mystery" ? r.id : `${r.id}:${(r.path || []).map((x) => x.clubId).join("_")}`,
+    useKey: (r, id) => {
+      if (r.mode === "mystery" && id === "sonraki_durak") {
+        const h = clue(r, id);
+        return h ? `sonraki_durak:${h.id}` : null;
+      }
+      return id;
+    },
+    itemUsed: (r, id, uses) => {
+      if (r.mode === "mystery" && id === "sonraki_durak") return !clue(r, id);
+      return !!uses[id];
+    },
     items: (r, ctx) => (r.mode === "mystery" ? MYSTERY : CHAIN).filter((i) => {
       try {
         return !!reveal(r, i.id, ctx);

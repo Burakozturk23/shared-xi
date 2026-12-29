@@ -264,7 +264,7 @@ void main() {
     'Concurrent purchases cannot double-charge or overdraw the career',
     () async {
       var career = await store.startIfNeeded(difficulty);
-      await store.save(career.copyWith(budgetLink: 40));
+      await store.save(career.copyWith(budgetLink: 90));
       career = await store.prepareMarket(
         difficulty: difficulty,
         marketKey: career.currentMarketKey,
@@ -276,7 +276,7 @@ void main() {
           ),
           ManagerTransferOffer(
             player: roster.byId[1002]!,
-            askLink: 22,
+            askLink: 72,
             note: 'B',
           ),
         ],
@@ -294,12 +294,12 @@ void main() {
       ]);
       expect(results.whereType<StateError>().length, 1);
       final saved = await store.load(difficulty);
-      expect(saved.budgetLink, 10);
+      expect(saved.budgetLink, 60);
       expect(saved.benchPlayerIds, [1001]);
       expect(saved.ownedIds.length, 1);
       // An error must not poison the mutation queue.
       final sold = await store.sellReserve(difficulty, roster.byId[1001]!);
-      expect(sold.budgetLink, 22);
+      expect(sold.budgetLink, 72);
       await expectLater(
         store.sellReserve(difficulty, roster.byId[1001]!),
         throwsStateError,
@@ -450,6 +450,80 @@ void main() {
       expect(next.squadPlayerIds, career.squadPlayerIds);
       expect(next.matchesPlayed, 38);
       expect(next.seasonNumber, 2);
+    },
+  );
+
+  test(
+    'Soft-lock protection blocks selling reserves when 11 players or last GK cannot be replaced',
+    () async {
+      final base = await ready();
+      final draft = ManagerSquadDraft(
+        career: base,
+        formation: formation,
+        roster: roster,
+      );
+      final benched = draft.assignments['ST']!;
+      draft.remove('ST');
+      final elevenWithBench = await store.saveSquad(
+        difficulty: difficulty,
+        seasonId: base.season!.id,
+        formation: formation,
+        assignments: draft.assignments,
+      );
+      await store.save(elevenWithBench.copyWith(budgetLink: 0));
+      expect((await store.load(difficulty)).ownedIds.length, 11);
+      await expectLater(
+        store.sellReserve(difficulty, benched, rosterById: roster.byId),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            ManagerCareerStore.sellBlockedMessage,
+          ),
+        ),
+      );
+      final afterBlocked = await store.load(difficulty);
+      expect(afterBlocked.ownedIds.length, 11);
+      expect(afterBlocked.budgetLink, 0);
+
+      // 12 players with only 1 GK (benched) and 0 LINK: selling the only GK is blocked.
+      final full = await ready();
+      final extraAtt = roster.byId.values.firstWhere(
+        (p) => p.positionGroup == 'ATT' && !full.ownedIds.contains(p.playerId),
+      );
+      final gkDraft = ManagerSquadDraft(
+        career: full,
+        formation: formation,
+        roster: roster,
+      );
+      final onlyGk = gkDraft.assignments['GK']!;
+      gkDraft.remove('GK');
+      final twelveNoGkInXi = await store.saveSquad(
+        difficulty: difficulty,
+        seasonId: full.season!.id,
+        formation: formation,
+        assignments: gkDraft.assignments,
+      );
+      await store.save(
+        twelveNoGkInXi.copyWith(
+          budgetLink: 0,
+          benchPlayerIds: [...twelveNoGkInXi.benchPlayerIds, extraAtt.playerId],
+        ),
+      );
+      await expectLater(
+        store.sellReserve(difficulty, onlyGk, rosterById: roster.byId),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            ManagerCareerStore.sellBlockedMessage,
+          ),
+        ),
+      );
+      expect(
+        (await store.load(difficulty)).benchPlayerIds,
+        contains(onlyGk.playerId),
+      );
     },
   );
 }

@@ -171,4 +171,120 @@ void main() {
       reason: 'open spell runs to the data year',
     );
   });
+
+  test('low block lowers opponent xG compared to high press', () {
+    const opp = ManagerOpponent(
+      name: 'Rakip',
+      leagueHint: '',
+      style: OpponentStyle.balanced,
+      basePower: 70,
+    );
+    var lowXgA = 0.0;
+    var highXgA = 0.0;
+    for (var seed = 0; seed < 300; seed++) {
+      final low = service.simulate(
+        xi: xi,
+        difficulty: ManagerDifficulty.medium,
+        budgetLink: 0,
+        chargeSquadCost: false,
+        tactics: const ManagerTactics(press: 0.0, tempo: 0.2, width: 0.5),
+        opponent: opp,
+        seed: seed,
+      );
+      final high = service.simulate(
+        xi: xi,
+        difficulty: ManagerDifficulty.medium,
+        budgetLink: 0,
+        chargeSquadCost: false,
+        tactics: const ManagerTactics(press: 1.0, tempo: 0.8, width: 0.5),
+        opponent: opp,
+        seed: seed,
+      );
+      lowXgA += low.stats.xgAway;
+      highXgA += high.stats.xgAway;
+    }
+    expect(lowXgA, lessThan(highXgA));
+  });
+
+  test('high press is not unconditionally superior against every style', () {
+    const lowPlan = ManagerTactics(press: 0.0, tempo: 0.0, width: 0.0);
+    const highPlan = ManagerTactics(press: 1.0, tempo: 1.0, width: 0.5);
+    int wins(OpponentStyle style, ManagerTactics tactics) {
+      var w = 0;
+      for (var seed = 0; seed < 400; seed++) {
+        final r = service.simulate(
+          xi: xi,
+          difficulty: ManagerDifficulty.medium,
+          budgetLink: 0,
+          chargeSquadCost: false,
+          tactics: tactics,
+          opponent: ManagerOpponent(
+            name: 'Rakip',
+            leagueHint: '',
+            style: style,
+            basePower: home,
+          ),
+          seed: seed,
+        );
+        if (r.isWin) w++;
+      }
+      return w;
+    }
+
+    expect(
+      wins(OpponentStyle.highPress, lowPlan),
+      greaterThan(wins(OpponentStyle.highPress, highPlan)),
+    );
+    expect(
+      wins(OpponentStyle.counter, lowPlan),
+      greaterThan(wins(OpponentStyle.counter, highPlan)),
+    );
+    expect(
+      wins(OpponentStyle.possession, highPlan),
+      greaterThan(wins(OpponentStyle.possession, lowPlan)),
+    );
+  });
+
+  test('every opponent style has neutral default, >= 1.03 counter and <= 0.96 risk band', () {
+    final op = ManagerOpponentService.instance;
+    const cases = {
+      OpponentStyle.lowBlock: (
+        good: ManagerTactics(press: 0.0, tempo: 1.0, width: 1.0),
+        bad: ManagerTactics(press: 1.0, tempo: 0.0, width: 0.0),
+      ),
+      OpponentStyle.highPress: (
+        good: ManagerTactics(press: 0.0, tempo: 0.0, width: 0.5),
+        bad: ManagerTactics(press: 1.0, tempo: 1.0, width: 0.5),
+      ),
+      OpponentStyle.possession: (
+        good: ManagerTactics(press: 1.0, tempo: 1.0, width: 0.5),
+        bad: ManagerTactics(press: 0.0, tempo: 0.0, width: 0.5),
+      ),
+      OpponentStyle.counter: (
+        good: ManagerTactics(press: 0.0, tempo: 0.0, width: 0.0),
+        bad: ManagerTactics(press: 1.0, tempo: 1.0, width: 1.0),
+      ),
+      OpponentStyle.balanced: (
+        good: ManagerTactics(press: 1.0, tempo: 1.0, width: 1.0),
+        bad: ManagerTactics(press: 1.0, tempo: 0.0, width: 1.0),
+      ),
+    };
+    for (final style in OpponentStyle.values) {
+      expect(
+        op.matchupMultiplier(const ManagerTactics(), style),
+        inInclusiveRange(0.99, 1.01),
+        reason: '$style default should be neutral',
+      );
+      expect(
+        op.matchupMultiplier(cases[style]!.good, style),
+        greaterThanOrEqualTo(1.03),
+        reason: '$style good counter should reach green band',
+      );
+      expect(
+        op.matchupMultiplier(cases[style]!.bad, style),
+        lessThanOrEqualTo(0.96),
+        reason: '$style bad plan should reach red risk band',
+      );
+    }
+  });
 }

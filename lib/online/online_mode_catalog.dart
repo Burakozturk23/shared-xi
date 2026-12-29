@@ -68,7 +68,7 @@ extension OnlinePlayModeX on OnlinePlayMode {
       case OnlinePlayMode.fakeClubDuel: return '10 soru · sahte kulübü bul';
       case OnlinePlayMode.mysteryDuel: return '5 futbolcu · eş zamanlı ipuçları';
       case OnlinePlayMode.careerRace: return '6 tur · eksik kulüp, kronoloji ve gizemli kariyer';
-      case OnlinePlayMode.transferDuel: return '5 transfer · doğruluk ve hız yarışı';
+      case OnlinePlayMode.transferDuel: return '6 transfer · 45 sn/tur · 4 kademeli ipucu';
       case OnlinePlayMode.sharedXi:
         return 'İki takımın ortak oyuncularını bul';
       case OnlinePlayMode.clubCountry:

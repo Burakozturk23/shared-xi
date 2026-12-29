@@ -43,7 +43,7 @@ class __LegacyLotoBotPageState extends State<_LegacyLotoBotPage> with WidgetsBin
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground) _c.pause();
+    if (!_foreground && _c.canPause) _c.pause();
     // Resume controls must become enabled after returning to the foreground.
     if (mounted) setState(() {});
   }
@@ -80,7 +80,7 @@ class __LegacyLotoBotPageState extends State<_LegacyLotoBotPage> with WidgetsBin
     if (_exitDialog) return;
     _exitDialog = true;
     final wasPlaying = _c.phase == LotoBotPhase.playing;
-    _c.pause();
+    _c.pause(consumeAllowance: false);
     final leave = await showDialog<bool>(context: context,
       builder: (context) => AlertDialog(
         title: const Text('Maçtan çıkılsın mı?'),
@@ -114,8 +114,13 @@ class __LegacyLotoBotPageState extends State<_LegacyLotoBotPage> with WidgetsBin
       child: Scaffold(
         appBar: AppBar(title: const Text('Football Loto'), actions: [
           if (_c.phase == LotoBotPhase.playing)
-            IconButton(tooltip: 'Maçı duraklat', onPressed: _c.pause,
-              icon: const Icon(Icons.pause_rounded)),
+            IconButton(
+              tooltip: _c.canPause
+                  ? 'Duraklat · ${_c.pausesLeft} hak'
+                  : 'Duraklatma hakkı bitti',
+              onPressed: _c.canPause ? _c.pause : null,
+              icon: const Icon(Icons.pause_rounded),
+            ),
         ]),
         body: SafeArea(top: false, child: switch (_c.phase) {
           LotoBotPhase.setup => _setup(),

@@ -88,7 +88,7 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
     final text = Theme.of(context).textTheme;
     final amber = dark ? PitchColors.goldBright : colors.gold;
     final glassFill = dark
-        ? const Color(0xFF131F26).withValues(alpha: 0.84)
+        ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
         : colors.surface.withValues(alpha: 0.94);
 
     return StadiumBackdrop(
@@ -422,9 +422,7 @@ class _LinkballSignInPageState extends State<LinkballSignInPage> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: dark
-                                        ? const Color(
-                                            0xFF131F26,
-                                          ).withValues(alpha: 0.86)
+                                        ? PitchColors.vipGlassSurface.withValues(alpha: 0.86)
                                         : colors.tint,
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(

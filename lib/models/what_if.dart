@@ -6,7 +6,7 @@ class WhatIfTask {
   WhatIfTask(Map<String, dynamic> j)
     : id = j['id'] as String, type = j['type'] as String,
       prompt = j['prompt'] as String, hint = j['hint'] as String,
-      strongHint = j['strongHint'] as String, explanation = j['explanation'] as String? ?? '',
+      strongHint = j['strongHint'] as String? ?? '', explanation = j['explanation'] as String? ?? '',
       options = {for (final o in j['options'] as List) o['key'] as String: o['label'] as String},
       answers = List<String>.from(j['answerKeys'] as List? ?? []),
       serverValidated = j['serverValidated'] == true,

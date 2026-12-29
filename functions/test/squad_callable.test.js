@@ -58,6 +58,8 @@ function harness(initial = wallet()) {
       return engine;
     },
     economyConfig: require("../economy_config"),
+    ...require("../economy_diff"),
+    lbRecordSoloRunMission: async () => {},
     lbGetEconomyConfig: async () => require("../economy_config").DEFAULT_CONFIG,
     httpsV2: {HttpsError, onCall: (options, handler) => ({options, handler})},
     getDatabase: () => db,

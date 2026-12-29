@@ -203,3 +203,41 @@ test("48 h wait: a new purchase waits, a subscriber who opened last month's Kasa
   assert.equal(C.previousMonth("2027-01"), "2026-12");
 });
 
+test("getProCrate returns v1 or v2 contents without nesting metaBoosts inside contents", async () => {
+  const hV1 = harness({
+    runtimeConfig: {proCrate: {enabled: true, public: true}},
+    premiumState: {alice: {plan: "lifetime", verified: true, entitled: true}},
+  });
+  hV1.setTime("2026-11-10T09:00:00Z");
+  const s1 = await hV1.call("getProCrate");
+  assert.deepEqual({...s1.contents}, {...C.CRATE, avatarTier: C.CRATE_TIER});
+  assert.equal(s1.contents.metaBoosts, undefined);
+  assert.deepEqual({...s1.metaBoostContents}, {...C.CRATE_META_BOOSTS});
+
+  // Account already migrated to hintsVersion: 2
+  const hV2Wallet = harness({
+    runtimeConfig: {proCrate: {enabled: true, public: true}},
+    premiumState: {alice: {plan: "lifetime", verified: true, entitled: true}},
+    economyState: {alice: {balances: {coins: 0}, hintsVersion: 2}},
+  });
+  hV2Wallet.setTime("2026-11-10T09:00:00Z");
+  const s2 = await hV2Wallet.call("getProCrate");
+  assert.deepEqual({...s2.contents}, {...C.CRATE_V2, avatarTier: C.CRATE_TIER});
+  assert.equal(s2.contents.metaBoosts, undefined);
+  assert.deepEqual({...s2.metaBoostContents}, {...C.CRATE_META_BOOSTS});
+
+  // Account not yet migrated, but hints v2 is live for alice via runtimeConfig
+  const hV2Live = harness({
+    runtimeConfig: {
+      proCrate: {enabled: true, public: true},
+      boosts: {enabled: true, version: 2, betaUids: {alice: true}},
+    },
+    premiumState: {alice: {plan: "lifetime", verified: true, entitled: true}},
+  });
+  hV2Live.setTime("2026-11-10T09:00:00Z");
+  const s3 = await hV2Live.call("getProCrate");
+  assert.deepEqual({...s3.contents}, {...C.CRATE_V2, avatarTier: C.CRATE_TIER});
+  assert.equal(s3.contents.metaBoosts, undefined);
+  assert.deepEqual({...s3.metaBoostContents}, {...C.CRATE_META_BOOSTS});
+});
+

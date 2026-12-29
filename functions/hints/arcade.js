@@ -28,6 +28,27 @@ function arcade({E}) {
     }
     return null;
   }
+  const pyramidLimit = (r) => r.difficulty === "hard" ? 1 : 2;
+  const pyramidExhausted = (r) => r.finished || (r.hints || 0) >= pyramidLimit(r);
+  const readySlots = (r) => (r.board?.slots || []).filter((s) =>
+    !r.filled?.[s.id] && s.supports?.length === 2 && s.supports.every((n) => r.filled?.[n]));
+  function hasMatchingPair(r) {
+    if (r.finished || (r.hints || 0) >= 1) return false;
+    const player = r.board?.cards?.find((x) => x.type === "player" && !(r.matched || []).includes(x.pair));
+    const club = player && r.board.cards.find((x) => x.type === "club" && x.pair === player.pair);
+    const career = player && r.board.pairs?.[player.pair];
+    return Boolean(club && career?.playerId === player.entityId && career.clubId === club.entityId &&
+      career.sources?.length);
+  }
+  function burstHasCandidate(r, c, kind) {
+    if (r.finished || r.style !== "survival" || !r.question || !c) return false;
+    const found = new Set(r.found || []);
+    const hinted = r.hinted || [];
+    const times = (id) => hinted.filter((x) => x === id).length;
+    const open = (r.question.answers || []).filter((id) => !found.has(id) && c.players[id]?.countryId);
+    return kind === "country" ? open.some((x) => times(x) === 0) :
+      open.some((x) => times(x) === 1 || times(x) === 0);
+  }
   function reveal(r, id, ctx = {}) {
     const it = menu(r)?.find((x) => x.id === id);
     if (!it || !ctx.c) throw new Error("not in this mode");
@@ -45,14 +66,53 @@ function arcade({E}) {
     modes: ["burst_survival", "pyramid", "matching"],
     catalog: {burst_survival: MENUS.burst, pyramid: MENUS.pyramid, matching: MENUS.matching},
     board: (r) => r.mode === "burst" ? r.question?.id : r.id,
-    // A view lists the menu; a hint request checks the one item against the engine.
-    items: (r, ctx = {}) => !ctx.c ? menu(r) : menu(r).filter((x) => {
-      try {
-        return !!reveal(r, x.id, ctx);
-      } catch (_) {
-        return false;
+    useKey(r, id, ctx = {}) {
+      if (r.mode === "pyramid") {
+        const slotId = ctx.input?.slotId != null ? String(ctx.input.slotId) : null;
+        return slotId ? `${id}@${slotId}` : null;
       }
-    }),
+      return id;
+    },
+    itemUsed(r, id, uses = {}) {
+      if (r.mode === "pyramid") {
+        if (pyramidExhausted(r)) return true;
+        const slots = readySlots(r);
+        return !slots.some((s) => !uses[`${id}@${s.id}`]);
+      }
+      if (r.mode === "matching") {
+        return !!uses[id] || (id === "dogru_cift" && (r.hints || 0) >= 1);
+      }
+      return !!uses[id];
+    },
+    availability(r) {
+      if (r.mode !== "pyramid") return null;
+      const uses = r.hintUses?.[r.id] || {};
+      const exhausted = pyramidExhausted(r);
+      return Object.fromEntries((r.board?.slots || []).map((s) => {
+        const ready = !exhausted && !r.filled?.[s.id] && s.supports?.length === 2 &&
+          s.supports.every((n) => r.filled?.[n]);
+        return [s.id, ready ? MENUS.pyramid.filter((x) => !uses[`${x.id}@${s.id}`]).map((x) => x.id) : []];
+      }));
+    },
+    items(r, ctx = {}) {
+      if (r.finished) return [];
+      if (r.mode === "pyramid") {
+        if (pyramidExhausted(r)) return [];
+        const uses = r.hintUses?.[r.id] || {};
+        if (ctx.input?.slotId != null) {
+          const slotId = String(ctx.input.slotId);
+          return MENUS.pyramid.filter((x) => !uses[`${x.id}@${slotId}`]);
+        }
+        const slots = readySlots(r);
+        return MENUS.pyramid.filter((x) => slots.some((s) => !uses[`${x.id}@${s.id}`]));
+      }
+      if (r.mode === "matching") {
+        return MENUS.matching.filter((x) =>
+          x.id === "yanlis_eslesme" ? (!ctx.c || !!wrongPair(r, ctx.c)) : hasMatchingPair(r));
+      }
+      if (!ctx.c) return MENUS.burst;
+      return MENUS.burst.filter((x) => burstHasCandidate(r, ctx.c, x.kind));
+    },
     reveal,
   };
 }

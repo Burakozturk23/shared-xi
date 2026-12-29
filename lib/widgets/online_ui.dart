@@ -161,7 +161,7 @@ class OnlineModeTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF10202A).withValues(alpha: 0.88)
+            ? PitchColors.vipGlassRaised.withValues(alpha: 0.88)
             : accent.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(

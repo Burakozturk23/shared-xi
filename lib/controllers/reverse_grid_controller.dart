@@ -79,6 +79,10 @@ class ReverseGridController extends ChangeNotifier {
       }
     }
 
+    if (!_usingRuntimeV3 && !Repository.instance.isInitialized) {
+      await Repository.instance.initialize();
+    }
+
     if (_disposed) return;
     _buildPuzzle();
   }

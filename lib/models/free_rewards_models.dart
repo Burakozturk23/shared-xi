@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'rewarded_ad_models.dart';
+
 Map<String, dynamic> _asMap(Object? raw) =>
     raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
 
@@ -251,6 +253,7 @@ class FreeRewardsSnapshot {
     required this.dailyBonus,
     required this.dailyWheel,
     required this.readyCount,
+    this.pendingTicket,
   });
 
   final String dayKey;
@@ -261,6 +264,7 @@ class FreeRewardsSnapshot {
   final DailyBonusAdState dailyBonus;
   final DailyWheelState dailyWheel;
   final int readyCount;
+  final RewardedAdTicket? pendingTicket;
 
   factory FreeRewardsSnapshot.fromMap(Map<String, dynamic> map) {
     final fg = FreeGiftState.fromMap(_asMap(map['freeGift']));
@@ -281,6 +285,9 @@ class FreeRewardsSnapshot {
       dailyBonus: db,
       dailyWheel: dw,
       readyCount: map['readyCount'] == null ? computedReady : _asInt(map['readyCount']),
+      pendingTicket: map['pendingTicket'] is Map
+          ? RewardedAdTicket.fromMap(_asMap(map['pendingTicket']))
+          : null,
     );
   }
 }

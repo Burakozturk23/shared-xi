@@ -2,13 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_xi/controllers/journey_rewards_controller.dart';
 import 'package:shared_xi/controllers/journey_v2_controller.dart';
 import 'package:shared_xi/models/journey_task.dart';
+import 'package:shared_xi/screens/story_mode_selection_page.dart';
 import 'package:shared_xi/services/journey_gateway.dart';
 import 'package:shared_xi/services/journey_v2_store.dart';
 import 'package:shared_xi/services/player_journey_progress_service.dart';
+import 'package:shared_xi/widgets/journey_reward_card.dart';
 
 /// Full chapters with answers: the app assets carry none (server-validated),
 /// so local-validation logic is exercised against the build source.
@@ -375,6 +380,106 @@ void main() {
       expect(restored.selected, isEmpty);
     },
   );
+  test(
+    'JourneyRewardsController.verify and JourneyV2Controller preserve resource-exhausted messages',
+    () async {
+      final journey = _redacted.values.first;
+      for (final msg in [
+        'Art arda yanlış denemeler: 30 sn sonra yeniden dene.',
+        'Bu oyun için 1 enerji gerekli.',
+      ]) {
+        final rewards = JourneyRewardsController(
+          gateway: _ThrowingJourneyGateway(
+            FirebaseFunctionsException(code: 'resource-exhausted', message: msg),
+          ),
+          userId: 'alice',
+        );
+        addTearDown(rewards.dispose);
+        await expectLater(
+          rewards.verify(journey.id, journey.tasks.first, ['o0']),
+          throwsA(
+            isA<StateError>().having((e) => e.message, 'message', msg),
+          ),
+        );
+        final game = JourneyV2Controller(
+          journey: journey,
+          store: MemoryJourneyStore(),
+          verify: (task, ans) => rewards.verify(journey.id, task, ans),
+        );
+        addTearDown(game.dispose);
+        await game.initialize();
+        game.choose(journey.tasks.first.options.first.key);
+        await game.submit();
+        expect(game.message, msg);
+      }
+    },
+  );
+  testWidgets(
+    'JourneyRewardCard shows expansionFinal and StoryModeSelectionPage searches aliases and live counts',
+    (t) async {
+      final rewards = JourneyRewardsController(
+        gateway: SourceJourneyGateway(),
+        userId: 'alice',
+      );
+      addTearDown(rewards.dispose);
+      rewards.data = {
+        'rewards': <String, dynamic>{},
+        'expansionFinal': {'coins': 40, 'xp': 100, 'earned': true},
+      };
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: JourneyRewardCard(
+              rewards: rewards,
+              journeyId: 'messi',
+              chapter: 1,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('journey-expansion-final')), findsOneWidget);
+      expect(
+        find.text('✓ 40 kariyer tam finali: +40 Coin · +100 XP'),
+        findsOneWidget,
+      );
+
+      await t.pumpWidget(
+        const MaterialApp(home: StoryModeSelectionPage()),
+      );
+      await t.pumpAndSettle();
+      for (final (query, expectedTitle) in [
+        ('37 gece', 'UCL Moments'),
+        ('40 kariyer', 'Player Journey'),
+        ('Oyuncu Yolculuğu', 'Player Journey'),
+        ('Hanedanlar', 'Dynasties'),
+        ('Futbol Belgeseli', 'Football Docu-Series'),
+        ('Derbi Günü', 'Derby Day'),
+        ('Türkiye Nostaljisi', 'Türk Futbolu: Nostalji'),
+        ('Uluslararası Zafer', 'International Glory'),
+        ('Şampiyonlar Ligi', 'UCL Moments'),
+      ]) {
+        await t.enterText(find.byType(TextField), query);
+        await t.pumpAndSettle();
+        expect(find.text(expectedTitle), findsWidgets, reason: query);
+      }
+    },
+  );
+}
+
+class _ThrowingJourneyGateway implements JourneyGateway {
+  _ThrowingJourneyGateway(this.error);
+  final FirebaseFunctionsException error;
+  @override
+  Future<Map<String, dynamic>> call(
+    String action, [
+    Map<String, dynamic> input = const {},
+  ]) async => throw error;
+  @override
+  Future<void> watch(
+    String placement, {
+    Map<String, dynamic> context = const {},
+  }) async {}
 }
 
 final _redacted = {

@@ -36,6 +36,8 @@ class SupportedBotPage extends StatefulWidget {
     this.clubName,
     this.service,
     this.rewardCard,
+    this.onChangeClub,
+    @visibleForTesting this.nowMs,
   });
   final String mode;
   final String? difficulty, clubId, clubName;
@@ -44,6 +46,12 @@ class SupportedBotPage extends StatefulWidget {
 
   /// End-of-match coin bonus; defaults to the real ad card outside tests.
   final Widget Function(String placement)? rewardCard;
+
+  /// Optional override when returning to club selection after Team Race ends.
+  final VoidCallback? onChangeClub;
+
+  /// Optional clock override for deterministic countdown tests.
+  final int Function()? nowMs;
   @override
   State<SupportedBotPage> createState() => _SupportedBotPageState();
 }
@@ -55,13 +63,17 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   Map<String, dynamic> _data = {}, _run = {};
   List<Map<String, dynamic>> _suggestions = [];
   final Set<int> _cells = {};
-  int? _hintCell;
   late String _difficulty = widget.difficulty ?? 'medium';
   bool _busy = false,
       _legacy = false,
       _accountChanged = false,
-      _watching = false;
-  String? _error, _owner;
+      _watching = false,
+      _searching = false,
+      _noMatch = false,
+      _wasPreCountdown = false,
+      _loadNetworkError = false;
+  String? _error, _owner, _searchError, _hintBoard;
+  final Map<String, ({String target, String? label})> _hintTargets = {};
 
   /// A real-time move the server's clock overtook ("next player"): shown briefly,
   /// never blocks play or the refresh the way an error does.
@@ -82,6 +94,8 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   bool get _realtime => _kind == 'loto' || _kind == 'team_race';
   bool get _active => _run.isNotEmpty && _run['finished'] != true;
   bool get _paused => _run['paused'] == true;
+  bool get _canPauseNow =>
+      _realtime && _active && !(_kind == 'team_race' && _run['over'] == true);
   bool get _canPlay =>
       _active &&
       !_busy &&
@@ -95,7 +109,8 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     'cinko': 'Futbol Çinko',
     'random_five': 'Rastgele Beşler',
   }[_kind]!;
-  int get _now => DateTime.now().millisecondsSinceEpoch + _offset;
+  int get _now =>
+      (widget.nowMs?.call() ?? DateTime.now().millisecondsSinceEpoch) + _offset;
   @override
   void initState() {
     super.initState();
@@ -154,8 +169,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     if (_legacy || _accountChanged || _watching) return;
     // Real-time clocks pause in the background exactly like the legacy controllers.
     if (state == AppLifecycleState.paused &&
-        _realtime &&
-        _active &&
+        _canPauseNow &&
         !_paused &&
         (_run['pausesLeft'] == null || _pausesLeft > 0)) {
       _act('pause');
@@ -176,19 +190,30 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   }
 
   String _message(Object e) => gameErrorMessage(e);
-  Future<void> _work(Future<void> Function() task) async {
+  Future<void> _work(
+    Future<void> Function() task, {
+    bool initialLoad = false,
+  }) async {
     if (_busy || _accountChanged) return;
     _actions++;
     setState(() {
       _busy = true;
       _error = null;
+      _loadNetworkError = false;
       _notice = null;
+      _searchError = null;
+      _searching = false;
+      _noMatch = false;
     });
     var stale = false;
     try {
       await task();
     } catch (e) {
       if (mounted && !_accountChanged) {
+        final isAuthError =
+            e is FirebaseFunctionsException &&
+            (e.code == 'unauthenticated' || e.code == 'permission-denied');
+        final networkFallback = initialLoad && _run.isEmpty && !isAuthError;
         // The server clock moved on (next Loto player, closed round, no pause left).
         // A sticky error would stop the refresh and lock the board while the clock runs.
         stale =
@@ -196,7 +221,14 @@ class _SupportedBotPageState extends State<SupportedBotPage>
             e is FirebaseFunctionsException &&
             (e.code == 'failed-precondition' || e.code == 'invalid-argument');
         _noticeRefresh = stale && e.code == 'failed-precondition';
-        setState(() => stale ? _notice = _message(e) : _error = _message(e));
+        setState(() {
+          if (stale) {
+            _notice = _message(e);
+          } else {
+            _error = _message(e);
+            _loadNetworkError = networkFallback;
+          }
+        });
         // Long enough to read after the next player arrives; the next move clears it too.
         if (stale) {
           _noticeTimer?.cancel();
@@ -233,7 +265,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
         eventId: 'bot:${_run['id']}:cd:${_run['index']}:$left',
       );
     }
-    if (left > 0 && preCountdown == 0) {
+    final exitedPreCountdown = _wasPreCountdown && preCountdown == 0;
+    _wasPreCountdown = preCountdown > 0;
+    if (left > 0 && preCountdown == 0 && !exitedPreCountdown) {
       _clockTick.value++;
     } else {
       setState(() {});
@@ -303,16 +337,26 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       final previous = _run;
       _data = data;
       _legacy = data['legacy'] == true;
+      _loadNetworkError = false;
       _run = rewardMap(data['session']);
       if (_run['serverNow'] is num) {
         _offset =
             (_run['serverNow'] as num).toInt() -
-            DateTime.now().millisecondsSinceEpoch;
+            (widget.nowMs?.call() ?? DateTime.now().millisecondsSinceEpoch);
       }
+      _wasPreCountdown = _kind == 'team_race' && _seconds('startsAt') > 0;
       _lastSync = _now;
+      final board = rewardMap(_run['hintMenu'])['board']?.toString();
+      if (previous['id'] != _run['id'] || board != _hintBoard) {
+        _hintTargets.clear();
+        _hintBoard = board;
+      }
       if (_run['revision'] != previous['revision'] ||
           _run['round'] != previous['round']) {
         _suggestions = [];
+        _searching = false;
+        _noMatch = false;
+        _searchError = null;
         _searchEpoch++;
         if (_kind != 'cinko') _cells.clear();
       }
@@ -327,10 +371,6 @@ class _SupportedBotPageState extends State<SupportedBotPage>
             return (c['owner'] as num? ?? 0) != 0 || c['playable'] != true;
           });
         }
-      }
-      if (_hintCell != null &&
-          rewardMap(_cellsOf(_hintCell!))['playable'] != true) {
-        _hintCell = null;
       }
       if (!_legacy) _sounds(previous, _run, action);
     });
@@ -367,32 +407,50 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       sw.elapsedMilliseconds,
       mode: widget.mode,
     );
-  });
-  Future<void> _act(String action, [Map<String, dynamic> extra = const {}]) =>
-      _work(() async {
-        final sw = Stopwatch()..start();
-        final data = await _service.use({
-          'mode': widget.mode,
-          'targetId': widget.mode,
-          'action': action,
-          'sessionId': _run['id'],
-          'revision': _run['revision'],
-          'version': action == 'start' ? _data['version'] : _run['version'],
-          if (action == 'start') 'difficulty': _difficulty,
-          if (action == 'start' && widget.clubId != null)
-            'clubId': widget.clubId,
-          ...extra,
-        });
-        TelemetryService.recordLatency(
-          'move_rtt_ms',
-          sw.elapsedMilliseconds,
-          mode: '${widget.mode}:$action',
+  }, initialLoad: true);
+  Future<void> _act(
+    String action, [
+    Map<String, dynamic> extra = const {},
+    String? hintTargetLabel,
+  ]) => _work(() async {
+    final sw = Stopwatch()..start();
+    final clubId = widget.clubId ?? rewardMap(_run['club'])['id']?.toString();
+    final data = await _service.use({
+      'mode': widget.mode,
+      'targetId': widget.mode,
+      'action': action,
+      'sessionId': _run['id'],
+      'revision': _run['revision'],
+      'version': action == 'start' ? _data['version'] : _run['version'],
+      if (action == 'start') 'difficulty': _difficulty,
+      if (action == 'start' && clubId != null && clubId.isNotEmpty)
+        'clubId': clubId,
+      ...extra,
+    });
+    TelemetryService.recordLatency(
+      'move_rtt_ms',
+      sw.elapsedMilliseconds,
+      mode: '${widget.mode}:$action',
+    );
+    _accept(data, action);
+    if (mounted &&
+        action == 'hint' &&
+        extra['itemId'] != null &&
+        extra['target'] != null) {
+      setState(() {
+        _hintTargets['${extra['itemId']}'] = (
+          target: '${extra['target']}',
+          label: hintTargetLabel,
         );
-        _accept(data, action);
-        _searchEpoch++;
-        _suggestions = [];
-        _answer.clear();
       });
+    }
+    _searchEpoch++;
+    _suggestions = [];
+    _searching = false;
+    _noMatch = false;
+    _searchError = null;
+    _answer.clear();
+  });
   Future<void> _watch(Object target, {String? itemId}) => _work(() async {
     _watching = true;
     try {
@@ -413,17 +471,32 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     _search?.cancel();
     final trimmed = query.trim();
     if (trimmed.length < 2 || !_canPlay) {
-      setState(() => _suggestions = []);
+      setState(() {
+        _suggestions = [];
+        _searching = false;
+        _noMatch = false;
+        _searchError = null;
+      });
       return;
     }
     final revision = _run['revision'];
     final cacheKey = '${_run['id']}:$revision:${trimmed.toLowerCase()}';
     final cached = _searchCache[cacheKey];
     if (cached != null) {
-      setState(() => _suggestions = cached);
+      setState(() {
+        _suggestions = cached;
+        _searching = false;
+        _noMatch = cached.isEmpty;
+        _searchError = null;
+      });
       return;
     }
-    setState(() => _suggestions = []);
+    setState(() {
+      _suggestions = [];
+      _searching = true;
+      _noMatch = false;
+      _searchError = null;
+    });
     _search = Timer(const Duration(milliseconds: 160), () async {
       final sw = Stopwatch()..start();
       try {
@@ -448,10 +521,19 @@ class _SupportedBotPageState extends State<SupportedBotPage>
             .toList();
         if (_searchCache.length >= 40) _searchCache.clear();
         _searchCache[cacheKey] = items;
-        setState(() => _suggestions = items);
+        setState(() {
+          _suggestions = items;
+          _searching = false;
+          _noMatch = items.isEmpty;
+          _searchError = null;
+        });
       } catch (e) {
         if (mounted && epoch == _searchEpoch) {
-          setState(() => _error = _message(e));
+          setState(() {
+            _searching = false;
+            _noMatch = false;
+            _searchError = _message(e);
+          });
         }
       }
     });
@@ -512,7 +594,8 @@ class _SupportedBotPageState extends State<SupportedBotPage>
   @override
   Widget build(BuildContext context) {
     if (_legacy) return widget.legacy;
-    final threeActions = _run.isNotEmpty && _realtime && _active;
+    final showPause = _canPauseNow || (_realtime && _active && _paused);
+    final threeActions = _run.isNotEmpty && showPause;
     final iconSize = threeActions ? 40.0 : 44.0;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
     return PopScope(
@@ -532,7 +615,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
                     subtitle: _subtitle,
                     canPop: !_busy,
                     actions: [
-                      if (_realtime && _active)
+                      if (showPause)
                         ArenaIconButton(
                           size: iconSize,
                           tooltip: _paused
@@ -579,13 +662,62 @@ class _SupportedBotPageState extends State<SupportedBotPage>
                         if (_error != null)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: ArenaNote(
-                              text: _error!,
-                              icon: Icons.error_outline_rounded,
-                              color: _p.error,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ArenaNote(
+                                  text: _error!,
+                                  icon: Icons.error_outline_rounded,
+                                  color: _p.error,
+                                ),
+                                if (_run.isEmpty &&
+                                    _loadNetworkError &&
+                                    !_busy &&
+                                    !_accountChanged &&
+                                    widget.legacy is! SizedBox) ...[
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 10,
+                                    children: [
+                                      OutlinedButton.icon(
+                                        key: const ValueKey(
+                                          'offline-retry-btn',
+                                        ),
+                                        onPressed: _load,
+                                        icon: const Icon(
+                                          Icons.refresh_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Yeniden dene'),
+                                      ),
+                                      FilledButton.icon(
+                                        key: const ValueKey(
+                                          'offline-local-btn',
+                                        ),
+                                        onPressed: () => setState(() {
+                                          _error = null;
+                                          _loadNetworkError = false;
+                                          _legacy = true;
+                                        }),
+                                        icon: const Icon(
+                                          Icons.wifi_off_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text(
+                                          'Çevrimdışı (yerel) oyna',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                        if (_run.isEmpty && !_busy && !_accountChanged)
+                        if (_run.isEmpty &&
+                            !_busy &&
+                            !_accountChanged &&
+                            !_loadNetworkError)
                           ..._setup(),
                         if (_notice != null &&
                             !(['loto', 'cinko'].contains(_kind) && _active))
@@ -660,7 +792,8 @@ class _SupportedBotPageState extends State<SupportedBotPage>
                                 enabled: !_accountChanged,
                               ),
                             ),
-                            if (widget.difficulty == null) ...[
+                            if (widget.difficulty == null ||
+                                _kind == 'team_race') ...[
                               const SizedBox(height: 12),
                               _postMatchDifficultyCard(),
                             ],
@@ -672,6 +805,25 @@ class _SupportedBotPageState extends State<SupportedBotPage>
                                   ? null
                                   : () => _act('start'),
                             ),
+                            if (_kind == 'team_race') ...[
+                              const SizedBox(height: 8),
+                              ArenaSecondaryButton(
+                                key: const ValueKey('race-change-club'),
+                                label: 'Takımı değiştir',
+                                icon: Icons.shield_outlined,
+                                onPressed: _busy
+                                    ? null
+                                    : () {
+                                        if (widget.onChangeClub != null) {
+                                          widget.onChangeClub!();
+                                        } else if (Navigator.of(
+                                          context,
+                                        ).canPop()) {
+                                          Navigator.of(context).pop();
+                                        }
+                                      },
+                              ),
+                            ],
                           ],
                         ],
                       ],
@@ -769,6 +921,14 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       'medium': 'Bot çoğunlukla 3, ara sıra 4 kulübe uyan ismi bulur.',
       'hard': 'Bot bildiği en yüksek puanlı cevabı seçer.',
     }[_difficulty],
+    'team_race' => const {
+      'easy':
+          'En tanınmış ortak futbolcular gelir; bot yalnız çok bilinenleri, yavaş bulur.',
+      'medium':
+          'Tanınmış ortak futbolcular gelir; bot bilinenleri orta hızda bulur.',
+      'hard':
+          'Daha az bilinen ortak futbolcular da gelir; bot herkesi bilir ve hızlı bulur.',
+    }[_difficulty],
     _ => null,
   };
 
@@ -780,7 +940,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       selected: selected,
       showCheckmark: false,
       backgroundColor: dark
-          ? const Color(0xFF10202A).withValues(alpha: 0.90)
+          ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
           : _p.surface,
       selectedColor: _p.accent.withValues(alpha: dark ? 0.24 : 0.16),
       side: BorderSide(
@@ -928,32 +1088,37 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     String key,
     String about, {
     bool enabled = true,
+    String? targetLabel,
   }) {
     final text = rewardMap(_run['hints'])[key];
+    final v2Entry = hintEntry(
+      _run,
+      target: target,
+      targetLabel: targetLabel,
+      openedTargets: _hintTargets,
+      disabled: !_canPlay || !enabled,
+      send: (p) => _act('hint', {'target': target, ...p}, targetLabel),
+      watch: (id) => _watch(target, itemId: id),
+    );
     return ArenaHintCard(
       children: [
         if (text != null)
           Text('$text', style: _text.bodyMedium)
+        else if (v2Entry != null)
+          v2Entry
         else ...[
           Text(about),
           const Text('Kullanılırsa sonuç Yardımlı olarak kaydolur.'),
           const SizedBox(height: 10),
-          hintEntry(
-                _run,
-                target: target,
-                disabled: !_canPlay || !enabled,
-                send: (p) => _act('hint', {'target': target, ...p}),
-                watch: (id) => _watch(target, itemId: id),
-              ) ??
-              PaidHintButton(
-                session: _run,
-                sku: 'boost_basic',
-                label: 'Temel bilgi',
-                disabled: !_canPlay || !enabled,
-                onUse: (payment) =>
-                    _act('hint', {'target': target, ...payment}),
-                onWatch: () => _watch(target),
-              ),
+          PaidHintButton(
+            session: _run,
+            sku: 'boost_basic',
+            label: 'Temel bilgi',
+            disabled: !_canPlay || !enabled,
+            onUse: (payment) =>
+                _act('hint', {'target': target, ...payment}),
+            onWatch: () => _watch(target),
+          ),
         ],
       ],
     );
@@ -1082,6 +1247,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
           'player_$index',
           'Temel destek oyuncunun milliyetini ve mevki grubunu verir. '
               'Saat durmaz; süreli oyunda reklamla alınamaz.',
+          targetLabel: '${current['name']}',
         ),
       ],
       if (_active) ...[
@@ -1190,13 +1356,19 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     final dark = Theme.of(context).brightness == Brightness.dark;
     final current = rewardMap(_run['current']);
     final open = _lotoOpen;
+    final noticeText = _notice == null
+        ? null
+        : (_notice!.contains('Sıradaki oyuncu') ||
+              _notice!.contains('sırası geçti'))
+        ? '$_notice Yeni futbolcuya bak.'
+        : _notice!;
     final (String label, Color tone) = _paused
         ? (
             'Oyun duraklatıldı · devam edince saat kaldığı yerden işler',
             _p.muted,
           )
-        : _notice != null
-        ? ('$_notice Yeni futbolcuya bak.', hubAmber(context))
+        : noticeText != null
+        ? (noticeText, hubAmber(context))
         : !open
         ? ('Sıradaki futbolcu geliyor…', _p.muted)
         : ('${current['name']} · kartında uyduğu kutuya dokun', Arena.lime);
@@ -1360,6 +1532,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
           round,
           'round_$round',
           'Temel destek kalan ortak oyunculardan birinin milliyetini ve mevkisini verir.',
+          targetLabel: 'Tur ${round + 1}',
         ),
       ],
     ];
@@ -1447,8 +1620,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     onPick: (p) => _act('guess', {'round': _run['round'], 'playerId': p['id']}),
     onSend: () {},
     selected: null,
-    searching: false,
-    noMatch: false,
+    searching: _searching,
+    noMatch: _noMatch,
+    searchError: _searchError,
     lockSeconds: 0,
     outOfWrong: false,
     sending: _busy,
@@ -1571,6 +1745,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
             one,
             'cell_$one',
             '${_label(_cellsOf(one))} kutusu için kullanılmamış bir adayın bilgisi.',
+            targetLabel: _label(_cellsOf(one)),
           )
         else
           const ArenaNote(
@@ -1872,8 +2047,9 @@ class _SupportedBotPageState extends State<SupportedBotPage>
     onPick: _cinkoSend,
     onSend: () {},
     selected: null,
-    searching: false,
-    noMatch: false,
+    searching: _searching,
+    noMatch: _noMatch,
+    searchError: _searchError,
     lockSeconds: 0,
     outOfWrong: false,
     sending: _busy,
@@ -1932,7 +2108,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
             color: dark
                 ? (current
                       ? const Color(0xFF13262E).withValues(alpha: 0.94)
-                      : const Color(0xFF0E1A22).withValues(alpha: 0.88))
+                      : PitchColors.vipGlass.withValues(alpha: 0.88))
                 : (current ? _p.limeTint : _p.surface),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
@@ -2023,10 +2199,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
       FiveSlotReel(
         round: round,
         clubs: clubs,
-        decoys: [
-          for (final h in history)
-            for (final k in _list2(h['clubs'])) rewardMap(k),
-        ],
+        decoys: _fiveDecoys(history),
         marks: marks,
       ),
       const SizedBox(height: 4),
@@ -2092,6 +2265,7 @@ class _SupportedBotPageState extends State<SupportedBotPage>
           round,
           'round_$round',
           'Temel destek bir adayın beş kulüpten kaçına uyduğunu, milliyetini ve mevkisini verir.',
+          targetLabel: 'Beşli ${round + 1}',
         ),
       ],
       if (_active && _run['turn'] == 'result') ...[
@@ -2447,9 +2621,75 @@ class _SupportedBotPageState extends State<SupportedBotPage>
           round,
           'round_$round',
           'Temel destek bir adayın beş kulüpten kaçına uyduğunu, milliyetini ve mevkisini verir.',
+          targetLabel: 'Beşli ${round + 1}',
         ),
       ],
     ];
+  }
+
+  static const _popularDecoyNames = <String, String>{
+    'club:141': 'Galatasaray',
+    'club:36': 'Fenerbahçe',
+    'club:114': 'Beşiktaş',
+    'club:449': 'Trabzonspor',
+    'club:418': 'Real Madrid',
+    'club:131': 'Barcelona',
+    'club:13': 'Atlético Madrid',
+    'club:11': 'Arsenal',
+    'club:31': 'Liverpool',
+    'club:631': 'Chelsea',
+    'club:281': 'Manchester City',
+    'club:985': 'Manchester United',
+    'club:27': 'Bayern Münih',
+    'club:16': 'Borussia Dortmund',
+    'club:5': 'AC Milan',
+    'club:46': 'Inter',
+    'club:506': 'Juventus',
+    'club:583': 'PSG',
+    'club:610': 'Ajax',
+    'club:720': 'Porto',
+    'club:294': 'Benfica',
+  };
+
+  List<Map<String, dynamic>> _fiveDecoys(List<Map<String, dynamic>> history) {
+    final seen = <String>{};
+    final out = <Map<String, dynamic>>[];
+    void add(Map<String, dynamic> c) {
+      final id = c['id']?.toString() ?? '';
+      if (id.isNotEmpty && seen.add(id)) out.add(c);
+    }
+
+    for (final h in history) {
+      for (final raw in _list2(h['clubs'])) {
+        add(rewardMap(raw));
+      }
+    }
+    if (out.length < 10) {
+      final serverIds = (_data['clubIds'] as List? ?? const []);
+      for (final raw in serverIds) {
+        final id = raw.toString();
+        final label = _popularDecoyNames[id];
+        if (label != null) {
+          add({
+            'id': id,
+            'type': 'club',
+            'value': id.replaceFirst('club:', ''),
+            'label': label,
+          });
+        }
+      }
+    }
+    if (out.length < 10) {
+      for (final e in _popularDecoyNames.entries) {
+        add({
+          'id': e.key,
+          'type': 'club',
+          'value': e.key.replaceFirst('club:', ''),
+          'label': e.value,
+        });
+      }
+    }
+    return out;
   }
 
   List<dynamic> _list2(dynamic raw) => raw is List ? raw : const [];
@@ -2480,7 +2720,7 @@ class _CompactBotScoreStrip extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            ? PitchColors.vipGlass.withValues(alpha: 0.90)
             : p.surface.withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
@@ -2593,7 +2833,7 @@ class _CollapsibleRuleStripState extends State<_CollapsibleRuleStrip> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+            ? PitchColors.vipGlass.withValues(alpha: 0.84)
             : p.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(

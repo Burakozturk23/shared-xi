@@ -45,11 +45,57 @@ async function lbAppCheckGate(request) {
         "Uygulama doğrulanamadı. Linkball'u Play Store'dan güncelleyip yeniden dene.");
   }
 }
+// Single-point deployment switch for native App Check on all lbGuardedOnCall
+// functions once Play Integrity is verified (set LB_ENFORCE_NATIVE_APP_CHECK=true
+// or flip the default below).
+const LB_GUARDED_NATIVE_APP_CHECK =
+  typeof process !== "undefined" && process.env?.LB_ENFORCE_NATIVE_APP_CHECK === "true";
+const lbGuardedOpts = (options) =>
+  (LB_GUARDED_NATIVE_APP_CHECK ? {enforceAppCheck: true, ...options} : options);
 function lbGuardedOnCall(options, handler) {
-  return httpsV2.onCall(options, async (request) => {
+  return httpsV2.onCall(lbGuardedOpts(options), async (request) => {
     await lbAppCheckGate(request);
     return handler(request);
   });
+}
+const {economySnapshot, economyDiff} = require("./economy_diff");
+const LB_RC_TEMPLATE_TTL_MS = 20 * 60 * 1000;
+const lbRemoteConfigFlagCache = new Map();
+let lbSharedRcTemplateCache = null;
+let lbSharedRcTemplateInFlight = null;
+async function lbGetSharedRemoteConfigTemplate() {
+  const now = Date.now();
+  if (lbSharedRcTemplateCache && now < lbSharedRcTemplateCache.expiresAt) {
+    return lbSharedRcTemplateCache.template;
+  }
+  if (lbSharedRcTemplateInFlight) return lbSharedRcTemplateInFlight;
+  lbSharedRcTemplateInFlight = getRemoteConfig().getServerTemplate({
+    defaultConfig: {
+      [economyConfig.PARAMETER]: JSON.stringify(economyConfig.defaults),
+      [priceConfig.PARAMETER]: JSON.stringify(priceConfig.defaults),
+      linkball_pro_sales_enabled: "false",
+      linkball_coin_sales_enabled: "false",
+    },
+  }).then((template) => {
+    lbSharedRcTemplateCache = {
+      template,
+      expiresAt: Date.now() + LB_RC_TEMPLATE_TTL_MS,
+    };
+    return template;
+  }).finally(() => {
+    lbSharedRcTemplateInFlight = null;
+  });
+  return lbSharedRcTemplateInFlight;
+}
+async function lbGetCachedRemoteConfigBool(paramName, defaultValue = false) {
+  const now = Date.now();
+  const cached = lbRemoteConfigFlagCache.get(paramName);
+  if (cached && now < cached.expiresAt) return cached.value;
+  const template = await lbGetSharedRemoteConfigTemplate();
+  const raw = template.evaluate().getString(paramName);
+  const value = raw ? raw === "true" : defaultValue;
+  lbRemoteConfigFlagCache.set(paramName, {value, expiresAt: now + LB_RC_TEMPLATE_TTL_MS});
+  return value;
 }
 const httpsV2 = require("firebase-functions/v2/https");
 const {onValueWritten} = require("firebase-functions/v2/database");
@@ -59,30 +105,28 @@ const {getRemoteConfig} = require("firebase-admin/remote-config");
 const economyConfig = require("./economy_config");
 const lbGetEconomyConfig = economyConfig.createProvider({
   fetch: async () => {
-    const template = await getRemoteConfig().getServerTemplate({
-      defaultConfig: {[economyConfig.PARAMETER]: JSON.stringify(economyConfig.defaults)},
-    });
+    const template = await lbGetSharedRemoteConfigTemplate();
     return template.evaluate().getString(economyConfig.PARAMETER);
   },
   warn: (message, detail) => logger.warn(message, detail),
+  ttlMs: LB_RC_TEMPLATE_TTL_MS,
 });
 const priceConfig = require("./price_config");
 const dailyReturn = require("./daily_return");
 const lbGetPrices = economyConfig.createProvider({
   fetch: async () => {
-    const template = await getRemoteConfig().getServerTemplate({
-      defaultConfig: {[priceConfig.PARAMETER]: JSON.stringify(priceConfig.defaults)},
-    });
+    const template = await lbGetSharedRemoteConfigTemplate();
     return template.evaluate().getString(priceConfig.PARAMETER);
   },
   warn: (message, detail) => logger.warn(message, detail),
   validate: priceConfig.validatePrices, initial: priceConfig.DEFAULT_PRICES,
+  ttlMs: LB_RC_TEMPLATE_TTL_MS,
 });
 require("./boosts").usePrices(lbGetPrices);
 if (typeof process !== "undefined" && process.env?.K_SERVICE) require("./boosts").usePolicyCache(30000);
 
 initializeApp();
-setGlobalOptions({maxInstances: 10});
+setGlobalOptions({maxInstances: 5});
 
 const apiKey = defineSecret("GOAL_API_KEY");
 
@@ -99,16 +143,28 @@ async function lbFixtureSync(mode) {
   }
   logger.info("Daily fixture sync", mode, result);
 }
+function lbIstanbulClock(now = Date.now()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Istanbul",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(now));
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return {hour, minute};
+}
 exports.syncDailyFixtures = onSchedule(
-    {region: "europe-west1", schedule: "5 0 * * *", timeZone: "Europe/Istanbul", secrets: [apiKey], memory: "256MiB",
-      timeoutSeconds: 120, retryCount: 0},
-    () => lbFixtureSync("day"),
-);
-exports.syncLiveFixtures = onSchedule(
-    {region: "europe-west1", schedule: "*/30 13-23 * * *", timeZone: "Europe/Istanbul", secrets: [apiKey],
-      memory: "256MiB",
-      timeoutSeconds: 120, retryCount: 0},
-    () => lbFixtureSync("live"),
+    {region: "europe-west1", schedule: "*/30 0,13-23 * * *", timeZone: "Europe/Istanbul", secrets: [apiKey],
+      memory: "256MiB", timeoutSeconds: 120, retryCount: 0},
+    async () => {
+      const {hour, minute} = lbIstanbulClock(Date.now());
+      if (hour === 0 && minute < 30) {
+        await lbFixtureSync("day");
+      } else if (hour >= 13 && hour <= 23) {
+        await lbFixtureSync("live");
+      }
+    },
 );
 // LINKBALL_05B_DAILY_AUTHORITY_START
 
@@ -247,7 +303,7 @@ async function lbDailyPublicIdentity(uid) {
 }
 
 exports.startDailyScoreSession = lbGuardedOnCall(
-    {region: "europe-west1", maxInstances: 30},
+    {region: "europe-west1", maxInstances: 10},
     async (request) => {
       if (!request.auth || !request.auth.uid) {
         throw new httpsV2.HttpsError("unauthenticated", "Authentication is required.");
@@ -284,7 +340,7 @@ exports.startDailyScoreSession = lbGuardedOnCall(
 );
 
 exports.submitDailyScore = lbGuardedOnCall(
-    {region: "europe-west1", maxInstances: 30},
+    {region: "europe-west1", maxInstances: 10},
     async (request) => {
       if (!request.auth || !request.auth.uid) {
         throw new httpsV2.HttpsError("unauthenticated", "Authentication is required.");
@@ -425,6 +481,7 @@ exports.submitDailyScore = lbGuardedOnCall(
         lastSubmittedScore: Number(saved.score || score),
         lastSubmittedSecondsLeft: Number(saved.secondsLeft ?? secondsLeft),
       });
+      await lbApplyDailyScoreSideEffects(db, uid, dateStr, saved, weeklySaved);
       // No per-submission log: the result is stored above, and a log line per play
       // (with the uid) only adds Cloud Logging volume.
       return {
@@ -881,6 +938,7 @@ function lbRankedLeaderboardProjection(user, trusted, now) {
     losses: trusted.losses,
     draws: trusted.draws,
     played: trusted.wins + trusted.losses + trusted.draws,
+    seasonId: trusted.seasonId || "",
     updatedAt: now,
     serverValidated: true,
     validationVersion: LB_RANKED_VALIDATION_VERSION,
@@ -890,7 +948,7 @@ function lbRankedLeaderboardProjection(user, trusted, now) {
 exports.submitRankedResult = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -1030,87 +1088,38 @@ exports.submitRankedResult = lbGuardedOnCall(
       const user2 = userSnaps[1].exists() ? userSnaps[1].val() : {};
       const now = Date.now();
 
-      const stateRef = db.ref("rankedState");
-      const tx = await stateRef.transaction((current) => {
-        const state = current && typeof current === "object" ?
-          {...current} : {};
-        const profiles = state.profiles &&
-            typeof state.profiles === "object" ?
-          {...state.profiles} : {};
-        const settlements = state.settlements &&
-            typeof state.settlements === "object" ?
-          {...state.settlements} : {};
-        const modeSettlements = settlements[mode] &&
-            typeof settlements[mode] === "object" ?
-          {...settlements[mode]} : {};
-
-        if (modeSettlements[matchId]) {
-          return;
-        }
-
-        const p1 = lbRankedProfile(profiles[facts.player1Uid]);
-        const p2 = lbRankedProfile(profiles[facts.player2Uid]);
-        const p1Result = lbRankedResultName(
-            facts.player1Uid,
-            facts.winnerUid,
-        );
-        const p2Result = lbRankedResultName(
-            facts.player2Uid,
-            facts.winnerUid,
-        );
-
-        const p1After = lbRankedNextElo(
-            p1.elo,
-            p2.elo,
-            lbRankedResultScore(p1Result),
-        );
-        const p2After = lbRankedNextElo(
-            p2.elo,
-            p1.elo,
-            lbRankedResultScore(p2Result),
-        );
-
-        const next1 = lbRankedNextProfile(
-            p1,
-            p1Result,
-            mode,
-            p1After,
-            now,
-        );
-        const next2 = lbRankedNextProfile(
-            p2,
-            p2Result,
-            mode,
-            p2After,
-            now,
-        );
-
-        profiles[facts.player1Uid] = next1;
-        profiles[facts.player2Uid] = next2;
-
-        modeSettlements[matchId] = {
-          matchId,
-          mode,
-          player1Uid: facts.player1Uid,
-          player2Uid: facts.player2Uid,
-          winnerUid: facts.winnerUid,
-          player1Result: p1Result,
-          player2Result: p2Result,
-          player1EloBefore: p1.elo,
-          player2EloBefore: p2.elo,
-          player1EloAfter: p1After,
-          player2EloAfter: p2After,
-          player1EloDelta: p1After - p1.elo,
-          player2EloDelta: p2After - p2.elo,
-          settledAt: now,
-          serverValidated: true,
-          validationVersion: LB_RANKED_VALIDATION_VERSION,
-        };
-
-        settlements[mode] = modeSettlements;
-        state.profiles = profiles;
-        state.settlements = settlements;
-        return state;
+      const [p1Snap, p2Snap] = await Promise.all([
+        db.ref("rankedState/profiles/" + facts.player1Uid).get(),
+        db.ref("rankedState/profiles/" + facts.player2Uid).get(),
+      ]);
+      const p1 = lbRankedProfile(p1Snap.val());
+      const p2 = lbRankedProfile(p2Snap.val());
+      const p1Result = lbRankedResultName(facts.player1Uid, facts.winnerUid);
+      const p2Result = lbRankedResultName(facts.player2Uid, facts.winnerUid);
+      const p1After = lbRankedNextElo(p1.elo, p2.elo, lbRankedResultScore(p1Result));
+      const p2After = lbRankedNextElo(p2.elo, p1.elo, lbRankedResultScore(p2Result));
+      const draftSettlement = {
+        matchId,
+        mode,
+        player1Uid: facts.player1Uid,
+        player2Uid: facts.player2Uid,
+        winnerUid: facts.winnerUid,
+        player1Result: p1Result,
+        player2Result: p2Result,
+        player1EloBefore: p1.elo,
+        player2EloBefore: p2.elo,
+        player1EloAfter: p1After,
+        player2EloAfter: p2After,
+        player1EloDelta: p1After - p1.elo,
+        player2EloDelta: p2After - p2.elo,
+        settledAt: now,
+        serverValidated: true,
+        validationVersion: LB_RANKED_VALIDATION_VERSION,
+      };
+      const settleRef = db.ref("rankedState/settlements/" + mode + "/" + matchId);
+      const tx = await settleRef.transaction((current) => {
+        if (current) return;
+        return draftSettlement;
       });
 
       let settlement;
@@ -1118,13 +1127,39 @@ exports.submitRankedResult = lbGuardedOnCall(
       let trusted2;
 
       if (tx.committed) {
-        const state = tx.snapshot.val() || {};
-        settlement =
-          (((state.settlements || {})[mode] || {})[matchId]) || null;
-        trusted1 = (state.profiles || {})[facts.player1Uid] || null;
-        trusted2 = (state.profiles || {})[facts.player2Uid] || null;
+        settlement = tx.snapshot.val() || draftSettlement;
+        [trusted1, trusted2] = await Promise.all([
+          lbUpdateRankedProfile(db, facts.player1Uid, p1Result, mode, p1After, now),
+          lbUpdateRankedProfile(db, facts.player2Uid, p2Result, mode, p2After, now),
+        ]);
+        await Promise.all([
+          lbRecordUserSettlement(db, facts.player1Uid, matchId, {
+            mode,
+            result: p1Result,
+            eloAfter: p1After,
+            settledAt: now,
+            participated: true,
+            forfeit: false,
+            coins: 0,
+            xp: 0,
+          }),
+          lbRecordUserSettlement(db, facts.player2Uid, matchId, {
+            mode,
+            result: p2Result,
+            eloAfter: p2After,
+            settledAt: now,
+            participated: true,
+            forfeit: false,
+            coins: 0,
+            xp: 0,
+          }),
+        ]);
+        await lbApplyRankedSideEffects(db, mode, matchId, settlement, {
+          [facts.player1Uid]: trusted1,
+          [facts.player2Uid]: trusted2,
+        });
       } else {
-        const settledSnap = await settlementRef.get();
+        const settledSnap = await settleRef.get();
         settlement = settledSnap.val();
 
         const trustedSnaps = await Promise.all([
@@ -1198,6 +1233,115 @@ exports.submitRankedResult = lbGuardedOnCall(
 );
 
 // LINKBALL_16_3C_TRUSTED_RANKED_AUTHORITY_END
+
+exports.syncMyRankedSeason = lbGuardedOnCall(
+    {
+      region: "europe-west1",
+      maxInstances: 5,
+    },
+    async (request) => {
+      if (!request.auth || !request.auth.uid) {
+        throw new httpsV2.HttpsError(
+            "unauthenticated",
+            "Authentication is required.",
+        );
+      }
+
+      const uid = request.auth.uid;
+      const db = getDatabase();
+      const now = Date.now();
+      const rankedSeason = require("./ranked_season");
+
+      const [profileSnap, userSnap, lbSnap] = await Promise.all([
+        db.ref("rankedState/profiles/" + uid).get(),
+        db.ref("users/" + uid).get(),
+        db.ref("globalLeaderboard/" + uid).get(),
+      ]);
+
+      const user = userSnap.exists() && userSnap.val() ? userSnap.val() : null;
+      const lb = lbSnap.exists() && lbSnap.val() ? lbSnap.val() : null;
+
+      if (!profileSnap.exists() || !profileSnap.val()) {
+        const current = rankedSeason.seasonInfoAt(now);
+        const elo = Number.isFinite(Number(user && user.elo)) ?
+          Math.round(Number(user.elo)) : LB_RANKED_DEFAULT_ELO;
+        const tier = rankedSeason.tierForElo(elo);
+        return {
+          ok: true,
+          rolledOver: false,
+          synced: false,
+          seasonId: current.id,
+          elo: elo,
+          tier: {id: tier.id, title: tier.title},
+          seasonBadges: rankedSeason.normalizeBadges(user && user.seasonBadges),
+        };
+      }
+
+      const rawProfile = profileSnap.val();
+      const prevSeasonId = typeof rawProfile.seasonId === "string" ?
+        rawProfile.seasonId : "";
+      const prevElo = Number.isFinite(Number(rawProfile.elo)) ?
+        Math.round(Number(rawProfile.elo)) : LB_RANKED_DEFAULT_ELO;
+      const prevBadgesJson = JSON.stringify(
+          rankedSeason.normalizeBadges(rawProfile.seasonBadges),
+      );
+
+      const rolled = lbRankedProfile(rawProfile, now);
+      const rolledBadges = rolled.seasonBadges || {};
+      const rolledBadgesJson = JSON.stringify(rolledBadges);
+      const rolledOver = Boolean(prevSeasonId && rolled.seasonId !== prevSeasonId);
+      const profileChanged =
+        rolled.seasonId !== prevSeasonId ||
+        rolled.elo !== prevElo ||
+        Number(rawProfile.seasonPeakElo) !== rolled.seasonPeakElo ||
+        rolledBadgesJson !== prevBadgesJson;
+
+      const updates = {};
+      if (profileChanged) {
+        updates["rankedState/profiles/" + uid] = {
+          ...rolled,
+          updatedAt: now,
+        };
+      }
+
+      if (user) {
+        const userBadgesJson = JSON.stringify(
+            rankedSeason.normalizeBadges(user.seasonBadges),
+        );
+        if (user.elo !== rolled.elo ||
+            user.seasonId !== rolled.seasonId ||
+            userBadgesJson !== rolledBadgesJson) {
+          updates["users/" + uid + "/elo"] = rolled.elo;
+          updates["users/" + uid + "/seasonId"] = rolled.seasonId;
+          updates["users/" + uid + "/seasonBadges"] = rolledBadges;
+          updates["users/" + uid + "/updatedAt"] = now;
+        }
+      }
+
+      if (lb && (lb.elo !== rolled.elo || lb.seasonId !== rolled.seasonId)) {
+        updates["globalLeaderboard/" + uid + "/elo"] = rolled.elo;
+        updates["globalLeaderboard/" + uid + "/seasonId"] = rolled.seasonId;
+        updates["globalLeaderboard/" + uid + "/updatedAt"] = now;
+      }
+
+      const synced = Object.keys(updates).length > 0;
+      if (synced) {
+        await db.ref().update(updates);
+        await lbSocialSyncPublicProfile(db, uid).catch(() => {});
+      }
+
+      const tier = rankedSeason.tierForElo(rolled.elo);
+      return {
+        ok: true,
+        rolledOver: rolledOver,
+        synced: synced,
+        seasonId: rolled.seasonId,
+        elo: rolled.elo,
+        tier: {id: tier.id, title: tier.title},
+        seasonBadges: rolledBadges,
+      };
+    },
+);
 
 
 // LINKBALL_16_4B_FRIENDS_FOUNDATION_START
@@ -1668,7 +1812,7 @@ exports.syncPublicProfileProjection = onValueWritten(
 exports.syncMyPublicProfile = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -1694,7 +1838,7 @@ exports.syncMyPublicProfile = lbGuardedOnCall(
 exports.searchFriendByNickname = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -1778,7 +1922,7 @@ exports.searchFriendByNickname = lbGuardedOnCall(
 exports.sendFriendRequest = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -1923,7 +2067,7 @@ exports.sendFriendRequest = lbGuardedOnCall(
 exports.respondFriendRequest = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -2016,6 +2160,12 @@ exports.respondFriendRequest = lbGuardedOnCall(
 
       await lbSocialSyncPublicProfile(db, uid);
       await lbSocialSyncPublicProfile(db, senderUid);
+      if (accept) {
+        await Promise.all([
+          lbApplyFriendAchievement(db, uid),
+          lbApplyFriendAchievement(db, senderUid),
+        ]);
+      }
 
       return {
         ok: true,
@@ -2027,7 +2177,7 @@ exports.respondFriendRequest = lbGuardedOnCall(
 exports.cancelFriendRequest = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -2087,7 +2237,7 @@ exports.cancelFriendRequest = lbGuardedOnCall(
 exports.removeFriend = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -2147,7 +2297,7 @@ exports.removeFriend = lbGuardedOnCall(
 exports.blockUser = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -2215,7 +2365,7 @@ exports.blockUser = lbGuardedOnCall(
 exports.unblockUser = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -2283,7 +2433,7 @@ exports.unblockUser = lbGuardedOnCall(
 
 // LINKBALL_16_4D_FRIEND_MATCH_INVITES_START
 
-const LB_SOCIAL_INVITE_TTL_MS = 10 * 60 * 1000;
+const LB_SOCIAL_INVITE_TTL_MS = 5 * 60 * 1000;
 const LB_SOCIAL_MAX_INCOMING_MATCH_INVITES = 20;
 const LB_SOCIAL_INVITE_MODES = new Set([
   "career_race", "transfer_duel", "mystery_duel", "fake_club_duel",
@@ -2370,143 +2520,36 @@ async function lbSocialRequireFriends(
  * @param {string} uid
  * @param {string} mode
  * @param {string} roomCode
- * @param {Object} senderProfile
- * @return {Promise<void>}
+ * @return {Promise<Object>}
  */
 async function lbSocialValidateInviteRoom(
     db,
     uid,
     mode,
     roomCode,
-    senderProfile,
 ) {
   if (require("./pvp_engine").MODES.includes(mode)) {
     const room = (await db.ref(`pvpV1/${mode}/rooms/${roomCode}`).get()).val();
+    const roomExpiresAt = Number(room?.createdAt || 0) + 300000;
     if (!room || room.host !== uid || room.playKind !== "friend" || room.status !== "waiting" ||
-      room.guest || room.createdAt + 300000 <= Date.now()) {
+      room.guest || roomExpiresAt <= Date.now()) {
       throw new httpsV2.HttpsError("failed-precondition", "Bu moda ait açık bir arkadaş odası gerekli.");
     }
-    return;
+    return {engine: "pvp", roomExpiresAt};
   }
   if (["career_race", "transfer_duel", "mystery_duel", "fake_club_duel"].includes(mode)) {
     const room = (await db.ref(`careerTransferOnline/${mode}/rooms/${roomCode}`).get()).val();
+    const roomExpiresAt = Number(room?.createdAt || 0) + 300000;
     if (!room || room.host !== uid || room.ranked || room.status !== "waiting" ||
-        room.createdAt + 300000 <= Date.now()) {
+        room.guest || roomExpiresAt <= Date.now()) {
       throw new httpsV2.HttpsError("failed-precondition", "Arkadaş odası açık değil.");
     }
-    return;
+    return {engine: "career_transfer", roomExpiresAt};
   }
-  if (mode === "club_club" ||
-      mode === "club_country" ||
-      mode === "loto") {
-    const snap = await db.ref(
-        "rooms/" + roomCode,
-    ).get();
-    const room = snap.exists() && snap.val() ?
-      snap.val() : null;
-
-    const ownsRoom =
-      room &&
-      (
-        room.hostUid === uid ||
-        (
-          !room.hostUid &&
-          room.host === senderProfile.displayName
-        )
-      );
-
-    if (!room ||
-        !ownsRoom ||
-        room.status !== "waiting" ||
-        room.matchType !== mode) {
-      throw new httpsV2.HttpsError(
-          "failed-precondition",
-          "Friend match room is no longer available.",
-      );
-    }
-
-    return;
-  }
-
-  if (mode === "club_manager") {
-    const snap = await db.ref(
-        "rooms/" + roomCode,
-    ).get();
-    const room = snap.exists() && snap.val() ?
-      snap.val() : null;
-
-    const ownsRoom =
-      room &&
-      (
-        room.hostUid === uid ||
-        (
-          !room.hostUid &&
-          room.host === senderProfile.displayName
-        )
-      );
-    const players = room &&
-      room.players &&
-      typeof room.players === "object" ?
-      room.players : {};
-    const statusAllowed =
-      room &&
-      (
-        room.status === "waiting" ||
-        room.status === "squad"
-      );
-
-    if (!room ||
-        !ownsRoom ||
-        room.mode !== "clubManager" ||
-        !statusAllowed ||
-        Object.keys(players).length >= 2) {
-      throw new httpsV2.HttpsError(
-          "failed-precondition",
-          "Club Manager room is no longer available.",
-      );
-    }
-
-    return;
-  }
-
-  let root = "";
-  if (mode.startsWith("grid_")) root = "gridMatches";
-  if (mode === "random_five") root = "fiveMatches";
-  if (mode === "cinko") root = "cinkoMatches";
-
-  if (!root) {
-    throw new httpsV2.HttpsError(
-        "invalid-argument",
-        "Unsupported friend match mode.",
-    );
-  }
-
-  const snap = await db.ref(
-      root + "/" + roomCode,
-  ).get();
-  const match = snap.exists() && snap.val() ?
-    snap.val() : null;
-
-  if (!match ||
-      match.status !== "waiting" ||
-      match.player1Uid !== uid ||
-      match.player2Uid != null) {
-    throw new httpsV2.HttpsError(
-        "failed-precondition",
-        "Friend match room is no longer available.",
-    );
-  }
-
-  if (mode.startsWith("grid_")) {
-    const expectedSubtype = mode.substring("grid_".length);
-
-    if (String(match.subType || "") !== expectedSubtype) {
-      throw new httpsV2.HttpsError(
-          "failed-precondition",
-          "Grid invite mode does not match the room.",
-      );
-    }
-  }
+  throw new httpsV2.HttpsError(
+      "invalid-argument",
+      "Unsupported friend match mode.",
+  );
 }
 
 /**
@@ -2540,7 +2583,7 @@ async function lbSocialLoadInvite(
 exports.sendFriendMatchInvite = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -2580,12 +2623,11 @@ exports.sendFriendMatchInvite = lbGuardedOnCall(
         );
       }
 
-      await lbSocialValidateInviteRoom(
+      const roomMeta = await lbSocialValidateInviteRoom(
           db,
           uid,
           mode,
           roomCode,
-          senderProfile,
       );
 
       await lbSocialRequireBelowLimit(
@@ -2627,7 +2669,7 @@ exports.sendFriendMatchInvite = lbGuardedOnCall(
         mode: mode,
         roomCode: roomCode,
         createdAt: now,
-        expiresAt: now + LB_SOCIAL_INVITE_TTL_MS,
+        expiresAt: Math.min(now + LB_SOCIAL_INVITE_TTL_MS, roomMeta.roomExpiresAt),
       };
 
       const updates = {};
@@ -2651,7 +2693,7 @@ exports.sendFriendMatchInvite = lbGuardedOnCall(
 exports.acceptFriendMatchInvite = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -2715,13 +2757,23 @@ exports.acceptFriendMatchInvite = lbGuardedOnCall(
         );
       }
 
-      await lbSocialValidateInviteRoom(
-          db,
-          senderUid,
-          String(invite.mode || ""),
-          String(invite.roomCode || ""),
-          senderProfile,
-      );
+      try {
+        await lbSocialValidateInviteRoom(
+            db,
+            senderUid,
+            String(invite.mode || ""),
+            String(invite.roomCode || ""),
+        );
+      } catch (err) {
+        const cleanup = {};
+        cleanup["matchInvites/" + uid + "/" + inviteId] = null;
+        cleanup["socialState/userInvites/" + senderUid + "/" + inviteId] = null;
+        await db.ref().update(cleanup);
+        throw new httpsV2.HttpsError(
+            "failed-precondition",
+            "Oda kapalı, dolu, başlamış veya süresi dolduğu için davet kaldırıldı.",
+        );
+      }
 
       const updates = {};
       updates[
@@ -2746,7 +2798,7 @@ exports.acceptFriendMatchInvite = lbGuardedOnCall(
 exports.declineFriendMatchInvite = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -2786,6 +2838,70 @@ exports.declineFriendMatchInvite = lbGuardedOnCall(
       return {
         ok: true,
       };
+    },
+);
+
+exports.resolveFriendRoomCode = lbGuardedOnCall(
+    {
+      region: "europe-west1",
+      maxInstances: 5,
+    },
+    async (request) => {
+      lbRequireGoogleLinked(request);
+
+      const code = String((request.data || {}).code || "").trim().toUpperCase();
+      if (!/^[A-F0-9]{8}$/.test(code)) {
+        throw new httpsV2.HttpsError(
+            "invalid-argument",
+            "Oda kodu 8 karakterli geçerli bir kod olmalı.",
+        );
+      }
+
+      const db = getDatabase();
+      const now = Date.now();
+      const pvpModes = require("./pvp_engine").MODES;
+      const duelModes = ["career_race", "transfer_duel", "mystery_duel", "fake_club_duel"];
+      const targets = [
+        ...pvpModes.map((mode) => ({engine: "pvp", mode, path: `pvpV1/${mode}/rooms/${code}`})),
+        ...duelModes.map((mode) => ({engine: "career_transfer", mode,
+          path: `careerTransferOnline/${mode}/rooms/${code}`})),
+      ];
+      const snaps = await Promise.all(targets.map((t) => db.ref(t.path).get()));
+
+      let foundClosedFriendRoom = false;
+      for (let i = 0; i < targets.length; i++) {
+        const room = snaps[i].exists() ? snaps[i].val() : null;
+        if (!room || typeof room !== "object") continue;
+        const target = targets[i];
+        const isFriend = target.engine === "pvp" ? room.playKind === "friend" : !room.ranked;
+        if (!isFriend) continue;
+        const roomExpiresAt = Number(room.createdAt || 0) + 300000;
+        const open = room.status === "waiting" && !room.guest && roomExpiresAt > now;
+        if (open) {
+          return {
+            ok: true,
+            engine: target.engine,
+            mode: target.mode,
+            roomId: String(room.id || code),
+            code: String(room.code || code),
+            hostUid: room.host || null,
+            hostName: room.names?.[room.host] || null,
+            expiresAt: roomExpiresAt,
+          };
+        }
+        foundClosedFriendRoom = true;
+      }
+
+      if (foundClosedFriendRoom) {
+        throw new httpsV2.HttpsError(
+            "failed-precondition",
+            "Bu oda dolu, başlamış, kapalı veya süresi dolmuş.",
+        );
+      }
+      throw new httpsV2.HttpsError(
+          "not-found",
+          "Bu oda koduna ait açık bir arkadaş odası bulunamadı.",
+      );
     },
 );
 
@@ -3127,7 +3243,7 @@ function lbSafetyReportProjection(report) {
 exports.reportPlayer = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -3232,7 +3348,7 @@ exports.reportPlayer = lbGuardedOnCall(
 exports.getMyPlayerReports = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -3796,7 +3912,7 @@ async function lbNicknameSyncProfile(db, uid, profile, now) {
 exports.checkNicknameAvailability = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       const uid = lbNicknameRequireAuth(request);
@@ -3819,7 +3935,7 @@ exports.checkNicknameAvailability = lbGuardedOnCall(
 exports.syncMyNickname = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       const uid = lbNicknameRequireAuth(request);
@@ -3859,7 +3975,7 @@ exports.syncMyNickname = lbGuardedOnCall(
 exports.setMyNickname = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 30,
+      maxInstances: 5,
     },
     async (request) => {
       const uid = lbNicknameRequireAuth(request);
@@ -3913,6 +4029,15 @@ exports.setMyNickname = lbGuardedOnCall(
               nickname.displayName,
           );
           await lbSocialSyncPublicProfile(db, uid);
+          const lbRef = db.ref("globalLeaderboard/" + uid);
+          const lbSnap = await lbRef.get().catch(() => null);
+          if (lbSnap?.exists() && lbSnap.val()) {
+            await lbRef.update({
+              displayName: nickname.displayName,
+              normalizedName: nickname.normalizedName,
+              updatedAt: now,
+            }).catch(() => {});
+          }
 
           return {
             ok: true,
@@ -4009,6 +4134,15 @@ exports.setMyNickname = lbGuardedOnCall(
             nickname.displayName,
         );
         await lbSocialSyncPublicProfile(db, uid);
+        const lbRef = db.ref("globalLeaderboard/" + uid);
+        const lbSnap = await lbRef.get().catch(() => null);
+        if (lbSnap?.exists() && lbSnap.val()) {
+          await lbRef.update({
+            displayName: nickname.displayName,
+            normalizedName: nickname.normalizedName,
+            updatedAt: now,
+          }).catch(() => {});
+        }
 
         return {
           ok: true,
@@ -4409,112 +4543,152 @@ function lbAchievementRankedSignals(profile) {
   };
 }
 
-exports.syncRankedAchievements = onValueWritten(
+const LB_USER_SETTLEMENT_CAP = 200;
+async function lbRecordUserSettlement(db, uid, matchId, entry) {
+  const ref = db.ref("rankedState/userSettlements/" + uid);
+  await ref.transaction((raw) => {
+    const map = raw && typeof raw === "object" ? {...raw} : {};
+    map[matchId] = entry;
+    const keys = Object.keys(map);
+    if (keys.length > LB_USER_SETTLEMENT_CAP) {
+      keys.sort((a, b) => Number(map[a]?.settledAt || 0) - Number(map[b]?.settledAt || 0));
+      const drop = keys.length - LB_USER_SETTLEMENT_CAP;
+      for (let i = 0; i < drop; i++) delete map[keys[i]];
+    }
+    return map;
+  });
+}
+async function lbReadDailyRankedCounters(db, uid, day) {
+  const [dailySnap, userSettleSnap] = await Promise.all([
+    db.ref(`rankedState/pvpDaily/${uid}/${day}`).get(),
+    db.ref(`rankedState/userSettlements/${uid}`).get(),
+  ]);
+  const daily = dailySnap.val() || {};
+  let count = Number(daily.count || 0);
+  let coins = Number(daily.coins || 0);
+  let xp = Number(daily.xp || 0);
+  let userCount = 0;
+  let userCoins = 0;
+  let userXp = 0;
+  const rows = userSettleSnap.val() || {};
+  const dayKeyFn = require("./rewarded_ads").dayKey;
+  for (const row of Object.values(rows)) {
+    if (!row || typeof row !== "object") continue;
+    if (dayKeyFn(row.settledAt) !== day) continue;
+    if (row.participated === false) continue;
+    if (row.forfeit === true && !((row.coins || 0) > 0 || (row.xp || 0) > 0)) continue;
+    userCount += 1;
+    userCoins += Number(row.coins || 0);
+    userXp += Number(row.xp || 0);
+  }
+  count = Math.max(count, userCount);
+  coins = Math.max(coins, userCoins);
+  xp = Math.max(xp, userXp);
+  return {count, coins, xp, rawCount: Number(daily.count || 0)};
+}
+async function lbApplyDailyRankedCounter(db, uid, day, addCount, addCoins, addXp) {
+  await db.ref(`rankedState/pvpDaily/${uid}/${day}`).transaction((raw) => {
+    const d = raw && typeof raw === "object" ? {...raw} : {count: 0, coins: 0, xp: 0};
+    d.count = Number(d.count || 0) + addCount;
+    d.coins = Number(d.coins || 0) + addCoins;
+    d.xp = Number(d.xp || 0) + addXp;
+    return d;
+  });
+}
+async function lbUpdateRankedProfile(db, uid, result, mode, eloAfter, time) {
+  const tx = await db.ref("rankedState/profiles/" + uid).transaction((raw) => {
+    const cur = lbRankedProfile(raw);
+    return lbRankedNextProfile(cur, result, mode, eloAfter, time);
+  });
+  return tx.snapshot.val();
+}
+async function lbApplyRankedSideEffects(db, mode, matchId, settlement, profilesByUid) {
+  const participants = [
     {
-      ref: "/rankedState/profiles/{uid}",
-      instance: "sharedix-default-rtdb",
-      region: "europe-west1",
+      uid: String(settlement.player1Uid || ""),
+      result: String(settlement.player1Result ||
+        settlement.rewards?.[settlement.player1Uid]?.result || ""),
     },
-    async (event) => {
-      if (!event.data.after.exists()) return;
-
-      const uid = event.params.uid;
-      const db = getDatabase();
-
-      if (!await lbAchievementEligible(db, uid)) return;
-
+    {
+      uid: String(settlement.player2Uid || ""),
+      result: String(settlement.player2Result ||
+        settlement.rewards?.[settlement.player2Uid]?.result || ""),
+    },
+  ];
+  for (const participant of participants) {
+    if (!participant.uid) continue;
+    try {
+      if (!await lbAchievementEligible(db, participant.uid)) continue;
+      const profile = profilesByUid?.[participant.uid];
+      if (profile) {
+        await lbAchievementMergeSignals(
+            db,
+            participant.uid,
+            lbAchievementRankedSignals(profile),
+            "ranked",
+        );
+      }
+      if (settlement.serverValidated === true && settlement.forfeit !== true &&
+          settlement.rankedEligible !== false &&
+          settlement.participants?.[participant.uid] !== false &&
+          ["win", "draw", "loss"].includes(participant.result)) {
+        await lbMissionRecordRanked(
+            db,
+            participant.uid,
+            mode,
+            matchId,
+            participant.result,
+            lbProgressionNumber(settlement.settledAt),
+        );
+      }
+    } catch (error) {
+      logger.warn("Inline ranked side effect failed", {
+        uid: participant.uid, mode, matchId, error: String(error?.message || error),
+      });
+    }
+  }
+}
+async function lbApplyDailyScoreSideEffects(db, uid, dateKey, dailyRow, weeklyRow) {
+  try {
+    if (!uid || !await lbAchievementEligible(db, uid)) return;
+    if (dailyRow && dailyRow.serverValidated === true) {
+      await lbAchievementRecordDaily(db, uid, dateKey, dailyRow);
+      await lbMissionRecordDailyChallenge(db, uid, dateKey);
+    }
+    if (weeklyRow && weeklyRow.serverValidated === true) {
       await lbAchievementMergeSignals(
           db,
           uid,
-          lbAchievementRankedSignals(event.data.after.val()),
-          "ranked",
-      );
-    },
-);
-
-exports.syncDailyAchievements = onValueWritten(
-    {
-      ref: "/dailyLeaderboard/{dateKey}/{uid}",
-      instance: "sharedix-default-rtdb",
-      region: "europe-west1",
-    },
-    async (event) => {
-      if (!event.data.after.exists()) return;
-
-      const uid = event.params.uid;
-      const dateKey = event.params.dateKey;
-      const row = event.data.after.val() || {};
-
-      if (row.serverValidated !== true) return;
-
-      const db = getDatabase();
-      if (!await lbAchievementEligible(db, uid)) return;
-
-      await lbAchievementRecordDaily(
-          db,
-          uid,
-          dateKey,
-          row,
-      );
-    },
-);
-
-exports.syncWeeklyAchievements = onValueWritten(
-    {
-      ref: "/weeklyLeaderboard/{weekKey}/{uid}",
-      instance: "sharedix-default-rtdb",
-      region: "europe-west1",
-    },
-    async (event) => {
-      if (!event.data.after.exists()) return;
-
-      const uid = event.params.uid;
-      const row = event.data.after.val() || {};
-
-      if (row.serverValidated !== true) return;
-
-      const db = getDatabase();
-      if (!await lbAchievementEligible(db, uid)) return;
-
-      await lbAchievementMergeSignals(
-          db,
-          uid,
-          {
-            weekly_days: lbAchievementNumber(row.daysPlayed),
-          },
+          {weekly_days: lbAchievementNumber(weeklyRow.daysPlayed)},
           "weekly",
       );
-    },
-);
-
-exports.syncFriendAchievements = onValueWritten(
-    {
-      ref: "/friends/{uid}/{friendUid}",
-      instance: "sharedix-default-rtdb",
-      region: "europe-west1",
-    },
-    async (event) => {
-      const uid = event.params.uid;
-      const db = getDatabase();
-
-      if (!await lbAchievementEligible(db, uid)) return;
-
-      const friendsSnap = await db.ref("friends/" + uid).get();
-      const friends = friendsSnap.exists() && friendsSnap.val() ?
-        friendsSnap.val() : {};
-      const count = friends && typeof friends === "object" ?
-        Object.keys(friends).length : 0;
-
-      await lbAchievementMergeSignals(
-          db,
-          uid,
-          {
-            friend_count_peak: count,
-          },
-          "social",
-      );
-    },
-);
+    }
+  } catch (error) {
+    logger.warn("Inline daily score side effect failed", {
+      uid, dateKey, error: String(error?.message || error),
+    });
+  }
+}
+async function lbApplyFriendAchievement(db, uid) {
+  try {
+    if (!uid || !await lbAchievementEligible(db, uid)) return;
+    const friendsSnap = await db.ref("friends/" + uid).get();
+    const friends = friendsSnap.exists() && friendsSnap.val() ?
+      friendsSnap.val() : {};
+    const count = friends && typeof friends === "object" ?
+      Object.keys(friends).length : 0;
+    await lbAchievementMergeSignals(
+        db,
+        uid,
+        {friend_count_peak: count},
+        "social",
+    );
+  } catch (error) {
+    logger.warn("Inline friend achievement failed", {
+      uid, error: String(error?.message || error),
+    });
+  }
+}
 
 const LB_ACHIEVEMENT_BACKFILL_VERSION = 2;
 const LB_ACHIEVEMENT_HISTORY_BATCH = 24;
@@ -4554,10 +4728,11 @@ async function lbAchievementReadPaths(db, paths) {
  */
 function lbAchievementMergeModeStats(base, historical) {
   const merged = lbRankedModeStats(base);
+  const hist = historical && typeof historical === "object" ? historical : {};
 
-  for (const mode of Object.keys(LB_RANKED_MODES)) {
+  for (const mode of Object.keys(lbRankedModeStats(null))) {
     const current = lbRankedModeStat(merged[mode]);
-    const old = lbRankedModeStat(historical[mode]);
+    const old = lbRankedModeStat(hist[mode]);
 
     merged[mode] = {
       wins: Math.max(current.wins, old.wins),
@@ -4579,49 +4754,22 @@ async function lbAchievementRankedHistory(db, uid, rawProfile) {
   const profile = lbRankedProfile(rawProfile);
   const modeStats = lbRankedModeStats(null);
   const rows = [];
-  const settlementsSnap = await db.ref(
-      "rankedState/settlements",
+  const userSettlementsSnap = await db.ref(
+      "rankedState/userSettlements/" + uid,
   ).get();
 
-  if (settlementsSnap.exists() && settlementsSnap.val()) {
-    for (const [mode, rawMatches] of Object.entries(
-        settlementsSnap.val(),
+  if (userSettlementsSnap.exists() && userSettlementsSnap.val()) {
+    for (const [matchId, rawEntry] of Object.entries(
+        userSettlementsSnap.val(),
     )) {
-      if (!rawMatches || typeof rawMatches !== "object") continue;
-
-      for (const [matchId, rawSettlement] of Object.entries(
-          rawMatches,
-      )) {
-        if (!rawSettlement ||
-            typeof rawSettlement !== "object" ||
-            rawSettlement.serverValidated !== true) {
-          continue;
-        }
-
-        const isPlayer1 = rawSettlement.player1Uid === uid;
-        const isPlayer2 = rawSettlement.player2Uid === uid;
-
-        if (!isPlayer1 && !isPlayer2) continue;
-
-        const result = String(
-            rawSettlement[
-                isPlayer1 ? "player1Result" : "player2Result"
-            ] || "draw",
-        );
-        const eloAfter = lbAchievementNumber(
-            rawSettlement[
-                isPlayer1 ? "player1EloAfter" : "player2EloAfter"
-            ],
-        );
-
-        rows.push({
-          matchId: matchId,
-          mode: mode,
-          result: result,
-          eloAfter: eloAfter,
-          settledAt: lbAchievementNumber(rawSettlement.settledAt),
-        });
-      }
+      if (!rawEntry || typeof rawEntry !== "object") continue;
+      rows.push({
+        matchId: matchId,
+        mode: String(rawEntry.mode || ""),
+        result: String(rawEntry.result || "draw"),
+        eloAfter: lbAchievementNumber(rawEntry.eloAfter),
+        settledAt: lbAchievementNumber(rawEntry.settledAt),
+      });
     }
   }
 
@@ -4912,9 +5060,9 @@ async function lbAchievementBackfillHistory(
 exports.syncMyAchievements = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 10,
-      timeoutSeconds: 120,
-      memory: "512MiB",
+      maxInstances: 5,
+      timeoutSeconds: 30,
+      memory: "256MiB",
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -5194,7 +5342,7 @@ async function lbPremiumWriteProjection(db, uid, projection) {
 exports.getMyPremiumStatus = httpsV2.onCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
       enforceAppCheck: true,
     },
     async (request) => {
@@ -5208,12 +5356,10 @@ exports.getMyPremiumStatus = httpsV2.onCall(
 
       let salesEnabled = false;
       try {
-        const template = await getRemoteConfig().getServerTemplate({
-          defaultConfig: {linkball_pro_sales_enabled: "false"},
-        });
-        salesEnabled =
-          template.evaluate().getString("linkball_pro_sales_enabled") ===
-          "true";
+        salesEnabled = await lbGetCachedRemoteConfigBool(
+            "linkball_pro_sales_enabled",
+            false,
+        );
       } catch (error) {
         logger.warn("Linkball Pro sales config unavailable; keeping sales off", {
           reason: String(error && error.message || error),
@@ -5744,93 +5890,84 @@ function lbPlayThrowVerificationError(error) {
   );
 }
 
-exports.reconcilePremiumSubscriptions = onSchedule(
-    {
-      schedule: "every 30 minutes",
-      region: "europe-west1",
-      timeZone: "Europe/Istanbul",
-      maxInstances: 1,
-      timeoutSeconds: 540,
-    },
-    async () => {
-      const db = getDatabase();
-      const cursorRef = db.ref("premiumReconciliation/cursor");
-      const cursor = (await cursorRef.get()).val();
-      let query = db.ref("premiumPurchaseOwners").orderByKey();
-      if (typeof cursor === "string" && cursor) query = query.startAfter(cursor);
-      const ownersSnap = await query.limitToFirst(500).get();
-      const owners = ownersSnap.exists() && ownersSnap.val() &&
-          typeof ownersSnap.val() === "object" ? ownersSnap.val() : {};
-      let checked = 0;
-      let refreshed = 0;
+async function lbReconcilePremiumSubscriptions() {
+  const db = getDatabase();
+  const cursorRef = db.ref("premiumReconciliation/cursor");
+  const cursor = (await cursorRef.get()).val();
+  let query = db.ref("premiumPurchaseOwners").orderByKey();
+  if (typeof cursor === "string" && cursor) query = query.startAfter(cursor);
+  const ownersSnap = await query.limitToFirst(100).get();
+  const owners = ownersSnap.exists() && ownersSnap.val() &&
+      typeof ownersSnap.val() === "object" ? ownersSnap.val() : {};
+  let checked = 0;
+  let refreshed = 0;
 
-      const keys = Object.keys(owners).sort();
-      const scanStartedAt = Date.now();
-      let lastKey = "";
-      for (const tokenHash of keys) {
-        if (Date.now() - scanStartedAt >= 480000) break;
-        lastKey = tokenHash;
-        const raw = owners[tokenHash];
-        const owner = raw && typeof raw === "object" ? raw : {};
-        const uid = lbPlayText(owner.uid);
-        const productId = lbPlayText(owner.productId);
-        const purchaseToken = lbPlayText(owner.purchaseToken);
-        if (!uid ||
-            !LB_PLAY_PREMIUM_PRODUCTS.has(productId) ||
-            purchaseToken.length < 16 ||
-            purchaseToken.length > 4096) {
-          continue;
-        }
-        checked += 1;
-        try {
-          const verified = await lbPlayVerifyWithGoogle(
-              productId,
-              purchaseToken,
-          );
-          const canonicalHash = lbPlayPurchaseTokenHash(
-              purchaseToken,
-          );
-          if (canonicalHash !== tokenHash) {
-            logger.warn("Linkball Pro token hash mismatch", {
-              uid: uid,
-              productId: productId,
-            });
-            continue;
-          }
-          await lbPremiumApplyAndAcknowledge(
-              db,
-              uid,
-              productId,
-              tokenHash,
-              purchaseToken,
-              verified,
-          );
-        } catch (error) {
-          logger.warn("Linkball Pro scheduled reconciliation deferred", {
-            uid: uid,
-            productId: productId,
-            reason: String(error && error.message || error),
-          });
-          continue;
-        }
-        refreshed += 1;
+  const keys = Object.keys(owners).sort();
+  const scanStartedAt = Date.now();
+  let lastKey = "";
+  for (const tokenHash of keys) {
+    if (Date.now() - scanStartedAt >= 90000) break;
+    lastKey = tokenHash;
+    const raw = owners[tokenHash];
+    const owner = raw && typeof raw === "object" ? raw : {};
+    const uid = lbPlayText(owner.uid);
+    const productId = lbPlayText(owner.productId);
+    const purchaseToken = lbPlayText(owner.purchaseToken);
+    if (!uid ||
+        !LB_PLAY_PREMIUM_PRODUCTS.has(productId) ||
+        purchaseToken.length < 16 ||
+        purchaseToken.length > 4096) {
+      continue;
+    }
+    checked += 1;
+    try {
+      const verified = await lbPlayVerifyWithGoogle(
+          productId,
+          purchaseToken,
+      );
+      const canonicalHash = lbPlayPurchaseTokenHash(
+          purchaseToken,
+      );
+      if (canonicalHash !== tokenHash) {
+        logger.warn("Linkball Pro token hash mismatch", {
+          uid: uid,
+          productId: productId,
+        });
+        continue;
       }
-
-      // Advance even past invalid/temporarily failing receipts. They are
-      // retried on the next full sweep; a bad token cannot starve later pages.
-      const more = keys.length === 500 || (keys.length > 0 && lastKey !== keys.at(-1));
-      await cursorRef.set(more ? lastKey : "");
-      logger.info("Linkball Pro reconciliation complete", {
-        checked: checked,
-        refreshed: refreshed,
+      await lbPremiumApplyAndAcknowledge(
+          db,
+          uid,
+          productId,
+          tokenHash,
+          purchaseToken,
+          verified,
+      );
+    } catch (error) {
+      logger.warn("Linkball Pro scheduled reconciliation deferred", {
+        uid: uid,
+        productId: productId,
+        reason: String(error && error.message || error),
       });
-    },
-);
+      continue;
+    }
+    refreshed += 1;
+  }
+
+  // Advance even past invalid/temporarily failing receipts. They are
+  // retried on the next full sweep; a bad token cannot starve later pages.
+  const more = keys.length === 100 || (keys.length > 0 && lastKey !== keys.at(-1));
+  await cursorRef.set(more ? lastKey : "");
+  logger.info("Linkball Pro reconciliation complete", {
+    checked: checked,
+    refreshed: refreshed,
+  });
+}
 
 exports.verifyPremiumPurchase = httpsV2.onCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
       enforceAppCheck: true,
     },
     async (request) => {
@@ -6071,11 +6208,64 @@ function lbEconomyInventoryProjection(item) {
  * @param {Object} state
  * @return {Promise<void>}
  */
-async function lbEconomyProject(db, uid, state) {
+async function lbEconomyProject(db, uid, state, options = null) {
   const updates = {
     ["walletBalances/" + uid]: lbEconomyWalletProjection(state),
     ["metaBoosts/" + uid]: require("./meta_boosts").projection(state, Date.now()),
   };
+
+  if (options && options.full !== true) {
+    if (options.walletOnly === true) {
+      await db.ref().update(updates);
+      return;
+    }
+
+    const claimIds = new Set(options.claimIds || []);
+    const purchaseIds = new Set(options.purchaseIds || []);
+    const itemIds = new Set(options.itemIds || []);
+    const txIds = new Set(options.txIds || []);
+
+    for (const claimId of claimIds) {
+      const claim = state.claims[claimId];
+      if (!claim || typeof claim !== "object" || !claim.txId) continue;
+      updates["rewardClaims/" + uid + "/" + claimId] = lbEconomyClaimProjection(claim);
+      updates["economyLedger/" + uid + "/" + claim.txId] = lbEconomyLedgerProjection(claim);
+    }
+
+    if (txIds.size > 0) {
+      for (const [claimId, claim] of Object.entries(state.claims)) {
+        if (!claim || typeof claim !== "object" || !claim.txId || !txIds.has(claim.txId)) continue;
+        updates["rewardClaims/" + uid + "/" + claimId] = lbEconomyClaimProjection(claim);
+        updates["economyLedger/" + uid + "/" + claim.txId] = lbEconomyLedgerProjection(claim);
+      }
+    }
+
+    for (const purchaseId of purchaseIds) {
+      const purchase = state.purchases[purchaseId];
+      if (!purchase || typeof purchase !== "object" || !purchase.txId) continue;
+      updates["economyLedger/" + uid + "/" + purchase.txId] = lbEconomySpendLedgerProjection(purchase);
+    }
+
+    if (purchaseIds.size > 0 || txIds.size > 0) {
+      for (const purchase of Object.values(state.purchases)) {
+        if (!purchase || typeof purchase !== "object" || !purchase.txId) continue;
+        if (!purchaseIds.has(purchase.txId) && !txIds.has(purchase.txId)) continue;
+        updates["economyLedger/" + uid + "/" + purchase.txId] = lbEconomySpendLedgerProjection(purchase);
+      }
+    }
+
+    for (const itemId of itemIds) {
+      const item = state.inventory[itemId];
+      if (!item || typeof item !== "object") continue;
+      updates["inventory/" + uid + "/" + itemId] = lbEconomyInventoryProjection(item);
+      if (item.itemType === "avatar" && LB_SOCIAL_AVATAR_IDS.has(itemId)) {
+        updates["users/" + uid + "/ownedAvatars/" + itemId] = true;
+      }
+    }
+
+    await db.ref().update(updates);
+    return;
+  }
 
   for (const [claimId, claim] of Object.entries(state.claims)) {
     if (!claim || typeof claim !== "object" || !claim.txId) {
@@ -6125,7 +6315,7 @@ async function lbEconomyProject(db, uid, state) {
  * @param {string} uid
  * @return {Promise<Object>}
  */
-async function lbEconomyEnsure(db, uid) {
+async function lbEconomyEnsure(db, uid, {full = false} = {}) {
   const ref = db.ref("economyState/" + uid);
   const now = Date.now();
 
@@ -6144,7 +6334,7 @@ async function lbEconomyEnsure(db, uid) {
   });
 
   const state = lbEconomyState(tx.snapshot.val());
-  await lbEconomyProject(db, uid, state);
+  await lbEconomyProject(db, uid, state, full ? {full: true} : {walletOnly: true});
   return state;
 }
 
@@ -6179,7 +6369,7 @@ async function lbEconomyClaimAchievement(db, uid, achievementId, amount, config)
   const state = lbEconomyState(tx.snapshot.val());
   const claim = state.claims[claimId];
   if (!claim) throw new httpsV2.HttpsError("failed-precondition", "Achievement rewards are paused.");
-  await lbEconomyProject(db, uid, state);
+  await lbEconomyProject(db, uid, state, {claimIds: [claimId]});
   return {granted: claim.nonce === nonce, state, claim};
 }
 
@@ -6255,14 +6445,14 @@ async function lbEconomyPurchaseOffer(db, uid, offer) {
     }
     throw new httpsV2.HttpsError("failed-precondition", "Insufficient coin balance.");
   }
-  await lbEconomyProject(db, uid, state);
+  await lbEconomyProject(db, uid, state, {purchaseIds: [offer.itemId], itemIds: [offer.itemId]});
   const purchased = !!purchase && purchase.nonce === nonce;
   return {purchased, alreadyOwned: !purchased, state, item, priceCoins: purchase ? purchase.priceCoins : 0};
 }
 
 // LINKBALL_16_6C_ECONOMY_TRANSACTIONS_END
 
-exports.getEconomyContract = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.getEconomyContract = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return {ok: true, economy: economyConfig.publicContract(await lbGetEconomyConfig())};
 });
@@ -6270,7 +6460,7 @@ exports.getEconomyContract = lbGuardedOnCall({region: "europe-west1", maxInstanc
 exports.syncMyWallet = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -6278,7 +6468,7 @@ exports.syncMyWallet = lbGuardedOnCall(
       const uid = request.auth.uid;
       const db = getDatabase();
       await lbRewardedService().settle(uid);
-      const state = await lbEconomyEnsure(db, uid);
+      const state = await lbEconomyEnsure(db, uid, {full: true});
 
       return {
         ok: true,
@@ -6291,7 +6481,7 @@ exports.syncMyWallet = lbGuardedOnCall(
 exports.claimAchievementReward = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -6350,7 +6540,7 @@ exports.claimAchievementReward = lbGuardedOnCall(
 exports.getStoreCatalog = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -6416,14 +6606,16 @@ exports.getStoreCatalog = lbGuardedOnCall(
 async function lbHintStoreCatalog(db, uid, config, policy) {
   const H = require("./hints"); const HI = require("./hints/index");
   let legacyConverted = null;
+  let beforeEcon = null;
   const tx = await db.ref("economyState/" + uid).transaction((raw) => {
     const e = lbEconomyState(raw); legacyConverted = null;
+    beforeEcon = economySnapshot(e);
     const r = H.convertLegacy(e, Date.now());
     if (r.added) legacyConverted = r.gained;
     return e;
   });
   const state = lbEconomyState(tx.snapshot.val());
-  await lbEconomyProject(db, uid, state);
+  await lbEconomyProject(db, uid, state, economyDiff(beforeEcon, state));
   const prices = priceConfig.hintPrices(await lbGetPrices());
   const profile = (await db.ref("users/" + uid).get()).val() || {};
   return {
@@ -6460,7 +6652,7 @@ async function lbHintStoreCatalog(db, uid, config, policy) {
 exports.purchaseEconomyOffer = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -6745,7 +6937,7 @@ function lbCommunityProjection(record) {
 exports.submitCommunityRequest = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 10,
+      maxInstances: 5,
     },
     async (request) => {
       const uid = lbCommunityRequireAuth(request);
@@ -6826,7 +7018,7 @@ exports.submitCommunityRequest = lbGuardedOnCall(
 exports.getMyCommunityRequests = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 10,
+      maxInstances: 5,
     },
     async (request) => {
       const uid = lbCommunityRequireAuth(request);
@@ -7341,7 +7533,7 @@ async function lbProgressionGrantCoins(
     );
   }
 
-  await lbEconomyProject(db, uid, state);
+  await lbEconomyProject(db, uid, state, {claimIds: [claimId]});
 
   return {
     granted: tx.committed === true,
@@ -7369,7 +7561,10 @@ async function lbSettleDailySupport(db, uid, state, onlyMissing = false) {
         claim.dateKey, Date.now());
     return e;
   });
-  await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
+  await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()), {
+    itemIds: [claim.supportItemId],
+    claimIds: ["support_overflow__daily_reward__" + claim.dateKey],
+  });
   return {itemId: claim.supportItemId, granted: result.granted, full: result.receipt.full === true,
     coins: result.receipt.coins || 0};
 }
@@ -7387,7 +7582,10 @@ async function lbGrantAllMissionsBonus(db, uid, dayKey) {
     return e;
   });
   if (!result) return {itemId: dailyReturn.BONUS_ITEM, granted: false, weeklyLimit: true};
-  await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
+  await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()), {
+    itemIds: [dailyReturn.BONUS_ITEM],
+    claimIds: ["support_overflow__all_missions__" + dayKey],
+  });
   return {itemId: dailyReturn.BONUS_ITEM, granted: result.granted, full: result.receipt.full === true,
     coins: result.receipt.coins || 0};
 }
@@ -7491,7 +7689,7 @@ async function lbProgressionClaimDaily(db, uid, benefits) {
 exports.getMyProgression = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -7521,7 +7719,7 @@ exports.getMyProgression = lbGuardedOnCall(
 exports.claimDailyReward = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -8161,97 +8359,12 @@ async function lbMissionClaim(db, uid, missionId, expectedPeriodKey) {
   };
 }
 
-exports.syncRankedMissions = onValueWritten(
-    {
-      ref: "/rankedState/settlements/{mode}/{matchId}",
-      instance: "sharedix-default-rtdb",
-      region: "europe-west1",
-    },
-    async (event) => {
-      if (event.data.before.exists() ||
-          !event.data.after.exists()) {
-        return;
-      }
-
-      const settlement = event.data.after.val() || {};
-
-      if (settlement.serverValidated !== true || settlement.forfeit === true ||
-          settlement.rankedEligible === false) return;
-
-      const db = getDatabase();
-      const mode = String(event.params.mode || "");
-      const matchId = String(event.params.matchId || "");
-      const settledAt = lbProgressionNumber(
-          settlement.settledAt,
-      );
-      const participants = [
-        {
-          uid: String(settlement.player1Uid || ""),
-          result: String(settlement.player1Result ||
-            settlement.rewards?.[settlement.player1Uid]?.result || ""),
-        },
-        {
-          uid: String(settlement.player2Uid || ""),
-          result: String(settlement.player2Result ||
-            settlement.rewards?.[settlement.player2Uid]?.result || ""),
-        },
-      ];
-
-      for (const participant of participants) {
-        if (!participant.uid || settlement.participants?.[participant.uid] === false ||
-            !["win", "draw", "loss"].includes(participant.result)) continue;
-        if (!await lbAchievementEligible(
-            db,
-            participant.uid,
-        )) {
-          continue;
-        }
-
-        await lbMissionRecordRanked(
-            db,
-            participant.uid,
-            mode,
-            matchId,
-            participant.result,
-            settledAt,
-        );
-      }
-    },
-);
-
-exports.syncDailyMissions = onValueWritten(
-    {
-      ref: "/dailyLeaderboard/{dateKey}/{uid}",
-      instance: "sharedix-default-rtdb",
-      region: "europe-west1",
-    },
-    async (event) => {
-      if (!event.data.after.exists()) return;
-
-      const row = event.data.after.val() || {};
-
-      if (row.serverValidated !== true) return;
-
-      const uid = String(event.params.uid || "");
-      const dateKey = String(event.params.dateKey || "");
-      const db = getDatabase();
-
-      if (!uid || !await lbAchievementEligible(db, uid)) {
-        return;
-      }
-
-      await lbMissionRecordDailyChallenge(
-          db,
-          uid,
-          dateKey,
-      );
-    },
-);
+// LINKBALL_16_10C_MISSION_ENGINE_DAILY_REMOVED
 
 exports.getMyMissions = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -8277,7 +8390,7 @@ exports.getMyMissions = lbGuardedOnCall(
 exports.claimMissionReward = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 20,
+      maxInstances: 5,
     },
     async (request) => {
       lbRequireGoogleLinked(request);
@@ -8308,15 +8421,16 @@ exports.claimMissionReward = lbGuardedOnCall(
 
 
 // Admin-owned pilot configuration. Missing mode/content readiness fails closed.
-exports.refreshMissionServiceHealth = onSchedule({region: "europe-west1", schedule: "every 5 minutes",
-  maxInstances: 1, timeoutSeconds: 60}, async () => {
-  const db = getDatabase();
+const LB_MISSION_HEALTH_INTERVAL_MS = 60 * 60 * 1000;
+async function lbRefreshMissionServiceHealth(db = getDatabase(), now = Date.now()) {
   const policy = (await db.ref("runtimeConfig/missionsV3").get()).val();
   if (policy?.enabled !== true || !(policy.readyModes?.online || policy.readyModes?.friends)) return;
-  const health = await require("./mission_health").collect();
+  const lastChecked = Number(policy.serviceHealth?.checkedAt || 0);
+  if (lastChecked > 0 && now >= lastChecked && now - lastChecked < LB_MISSION_HEALTH_INTERVAL_MS) return;
+  const health = await require("./mission_health").collect({now: () => now});
   await db.ref("runtimeConfig/missionsV3/serviceHealth").transaction((previous) =>
     previous?.checkedAt > health.checkedAt ? previous : health);
-});
+}
 async function lbMissionV3Policy(db, uid, checkReadiness = false, time = Date.now()) {
   const runtime = (await db.ref("runtimeConfig").get()).val() || {};
   const raw = runtime.missionsV3 || {};
@@ -8405,39 +8519,40 @@ async function lbMissionRecordEvents(db, uid, events) {
   });
   await lbMissionProject(db, uid, lbMissionState(tx.snapshot.val(), now));
 }
-exports.syncSoloMissions = onValueWritten({ref: "/economyState/{uid}/{family}",
-  instance: "sharedix-default-rtdb", region: "europe-west1"}, async (event) => {
-  const {uid, family} = event.params;
-  const events = missionEvents.changedRuns(uid, family, event.data.before.val(), event.data.after.val());
-  await lbMissionRecordEvents(getDatabase(), uid, events);
-});
-exports.syncWordMissions = onValueWritten({ref: "/dailyWordState/{uid}",
-  instance: "sharedix-default-rtdb", region: "europe-west1"}, async (event) => {
-  const {uid} = event.params;
-  await lbMissionRecordEvents(getDatabase(), uid,
-      missionEvents.changedWords(uid, event.data.before.val(), event.data.after.val()));
-});
-async function lbMissionFriendResult(family, event) {
-  const {mode, roomId} = event.params;
-  const events = missionEvents.changedFriends(family, mode, roomId,
-      event.data.before.val(), event.data.after.val());
-  for (const result of events) await lbMissionRecordEvents(getDatabase(), result.uid, [result]);
+async function lbRecordSoloRunMission(db, uid, family, runId, rawRun = undefined) {
+  if (!uid || !family || !runId || !missionEvents.families.includes(family)) return;
+  try {
+    const key = family === "squadChallenge" ? "runs" : "sessions";
+    const run = rawRun !== undefined ? rawRun :
+      (await db.ref(`economyState/${uid}/${family}/${key}/${runId}`).get()).val();
+    const ev = missionEvents.fromRun(uid, family, runId, run);
+    if (ev) await lbMissionRecordEvents(db, uid, [ev]);
+  } catch (error) {
+    logger.warn("Solo mission direct record failed", {uid, family, runId, error: String(error?.message || error)});
+  }
 }
-exports.syncPvpFriendMissions = onValueWritten({ref: "/pvpV1/{mode}/rooms/{roomId}",
-  instance: "sharedix-default-rtdb", region: "europe-west1"}, async (event) => {
-  await lbMissionFriendResult("pvpV1", event);
-});
-exports.syncDuelFriendMissions = onValueWritten({ref: "/careerTransferOnline/{mode}/rooms/{roomId}",
-  instance: "sharedix-default-rtdb", region: "europe-west1"}, async (event) => {
-  await lbMissionFriendResult("careerTransferOnline", event);
-});
-for (const [family] of require("./mission_story_events").definitions) {
-  exports["syncMission_" + family] = onValueWritten({ref: "/" + family + "/{uid}",
-    instance: "sharedix-default-rtdb", region: "europe-west1"}, async (event) => {
-    const {uid} = event.params;
-    await lbMissionRecordEvents(getDatabase(), uid, require("./mission_story_events")
-        .changed(uid, family, event.data.before.val(), event.data.after.val()));
-  });
+async function lbRecordFriendMatchMissions(db, family, mode, roomId, room) {
+  try {
+    const events = missionEvents.friendResult(family, mode, roomId, room);
+    for (const result of events) await lbMissionRecordEvents(db, result.uid, [result]);
+  } catch (error) {
+    logger.warn("Friend mission direct record failed", {family, mode, roomId, error: String(error?.message || error)});
+  }
+}
+async function lbApplyWordMissionSideEffects(db, uid, before, after) {
+  try {
+    await lbMissionRecordEvents(db, uid, missionEvents.changedWords(uid, before, after));
+  } catch (error) {
+    logger.warn("Inline word mission record failed", {uid, error: String(error?.message || error)});
+  }
+}
+async function lbApplyStoryMissionSideEffects(db, family, uid, before, after) {
+  try {
+    const events = require("./mission_story_events").changed(uid, family, before, after);
+    if (events.length) await lbMissionRecordEvents(db, uid, events);
+  } catch (error) {
+    logger.warn("Inline story mission record failed", {uid, family, error: String(error?.message || error)});
+  }
 }
 
 // LINKBALL_16_10C_MISSION_ENGINE_END
@@ -8534,8 +8649,8 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
   let sharedRecordsScrubbed = 0;
 
   const profileSnap = await db.ref("users/" + uid).get();
-  if (profileSnap.exists() && profileSnap.val()) {
-    const profile = profileSnap.val();
+  const profile = profileSnap.exists() && profileSnap.val() ? profileSnap.val() : null;
+  if (profile) {
     let normalizedName = "";
 
     if (typeof profile.normalizedName === "string") {
@@ -8556,6 +8671,9 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
   updates["dailyScoreSessions/" + uid] = null;
   updates["globalLeaderboard/" + uid] = null;
   updates["rankedState/profiles/" + uid] = null;
+  updates["rankedState/userSettlements/" + uid] = null;
+  updates["rankedState/pvpDaily/" + uid] = null;
+  updates["pvpHistory/" + uid] = null;
 
   updates["achievementState/" + uid] = null;
   updates["achievementProgress/" + uid] = null;
@@ -8571,6 +8689,8 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
   updates["coinPurchaseRate/" + uid] = null;
 
   updates["economyState/" + uid] = null;
+  updates["dailyStreakState/" + uid] = null;
+  updates["storyAttempts/" + uid] = null;
   updates["dailyQuestionState/" + uid] = null;
   updates["dailyWordState/" + uid] = null;
   updates["rewardedAdState/" + uid] = null;
@@ -8691,21 +8811,39 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
   updates["friendRequestsOutgoing/" + uid] = null;
   updates["friends/" + uid] = null;
   // Online rooms carry the player's nickname and history: the duels and the
-  // ten pvp modes alike lose every room, pointer, request and pair record.
+  // pvp modes alike lose every room, pointer, signal, request and pair record.
+  const directOpponentMatches = new Map();
+  const trackOpponentMatch = (otherUid, matchId) => {
+    if (!otherUid || typeof otherUid !== "string") return;
+    if (otherUid === uid || otherUid.startsWith("bot:")) return;
+    if (!matchId || typeof matchId !== "string") return;
+    let ids = directOpponentMatches.get(otherUid);
+    if (!ids) {
+      ids = new Set();
+      directOpponentMatches.set(otherUid, ids);
+    }
+    ids.add(matchId);
+  };
   const onlineRoots = [
-    ...["career_race", "transfer_duel", "mystery_duel", "fake_club_duel"].map((m) => `careerTransferOnline/${m}`),
-    ...require("./pvp_engine").MODES.map((m) => `pvpV1/${m}`),
+    ...["career_race", "transfer_duel", "mystery_duel", "fake_club_duel"]
+        .map((mode) => ({mode, root: `careerTransferOnline/${mode}`})),
+    ...require("./pvp_engine").MODES
+        .map((mode) => ({mode, root: `pvpV1/${mode}`})),
   ];
-  for (const root of onlineRoots) {
+  for (const {mode, root} of onlineRoots) {
     const online = (await db.ref(root).get()).val() || {};
     updates[`${root}/active/${uid}`] = null;
     updates[`${root}/queue/${uid}`] = null;
     const removed = new Set();
     for (const [id, room] of Object.entries(online.rooms || {})) {
+      if (!room || typeof room !== "object") continue;
       if ([room.host, room.guest].includes(uid)) {
         updates[`${root}/rooms/${id}`] = null;
         updates[`${root}/open/${id}`] = null;
+        updates[`pvpSignals/${mode}/${id}`] = null;
         removed.add(id);
+        affectedMatchIds.add(id);
+        trackOpponentMatch(room.host === uid ? room.guest : room.host, id);
       }
     }
     for (const [key, request] of Object.entries(online.requests || {})) {
@@ -8785,39 +8923,42 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
 
   updates["leaderboardState/weeklyUserIndex/" + uid] = null;
 
-  const rankedSettlementsSnap =
-    await db.ref("rankedState/settlements").get();
+  const userSettlementsSnap =
+    await db.ref("rankedState/userSettlements/" + uid).get();
 
-  if (rankedSettlementsSnap.exists() && rankedSettlementsSnap.val()) {
-    const modes = rankedSettlementsSnap.val();
+  if (userSettlementsSnap.exists() && userSettlementsSnap.val()) {
+    const entries = Object.entries(userSettlementsSnap.val());
+    const refs = entries.map(([matchId, rawEntry]) => {
+      const mode = String(rawEntry?.mode || "");
+      return mode ? {matchId, mode, ref: db.ref("rankedState/settlements/" + mode + "/" + matchId)} : null;
+    }).filter(Boolean);
+    const snaps = await Promise.all(refs.map((item) => item.ref.get()));
+    for (let i = 0; i < refs.length; i++) {
+      const rawSettlement = snaps[i].val();
+      if (!rawSettlement || typeof rawSettlement !== "object") continue;
+      const {mode, matchId} = refs[i];
+      const settlement = {...rawSettlement};
+      let changed = false;
 
-    for (const [mode, rawMatches] of Object.entries(modes)) {
-      if (!rawMatches || typeof rawMatches !== "object") continue;
+      if (settlement.player1Uid === uid) {
+        trackOpponentMatch(rawSettlement.player2Uid, matchId);
+        affectedMatchIds.add(matchId);
+        settlement.player1Uid = null;
+        changed = true;
+      }
+      if (settlement.player2Uid === uid) {
+        trackOpponentMatch(rawSettlement.player1Uid, matchId);
+        affectedMatchIds.add(matchId);
+        settlement.player2Uid = null;
+        changed = true;
+      }
+      if (settlement.winnerUid === uid) {
+        settlement.winnerUid = null;
+        changed = true;
+      }
 
-      for (const [matchId, rawSettlement] of Object.entries(rawMatches)) {
-        if (!rawSettlement || typeof rawSettlement !== "object") continue;
-
-        const settlement = {...rawSettlement};
-        let changed = false;
-
-        if (settlement.player1Uid === uid) {
-          settlement.player1Uid = null;
-          changed = true;
-        }
-        if (settlement.player2Uid === uid) {
-          settlement.player2Uid = null;
-          changed = true;
-        }
-        if (settlement.winnerUid === uid) {
-          settlement.winnerUid = null;
-          changed = true;
-        }
-
-        if (changed) {
-          updates[
-              "rankedState/settlements/" + mode + "/" + matchId
-          ] = settlement;
-        }
+      if (changed) {
+        updates["rankedState/settlements/" + mode + "/" + matchId] = settlement;
       }
     }
   }
@@ -8861,53 +9002,77 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
     updates[queuePath] = scrubbed;
   }
 
-  const leaderboardSnap = await db.ref("dailyLeaderboard").get();
-  if (leaderboardSnap.exists() && leaderboardSnap.val()) {
-    const days = leaderboardSnap.val();
-    for (const dateKey of Object.keys(days)) {
-      const day = days[dateKey];
-      if (!day || typeof day !== "object") continue;
-      if (!Object.prototype.hasOwnProperty.call(day, uid)) continue;
-      updates["dailyLeaderboard/" + dateKey + "/" + uid] = null;
+  const leaderboardDateKeys = new Set();
+  const todayKey = lbDailyDateKey(new Date(Date.now()));
+  for (let delta = 1; delta >= -30; delta--) {
+    leaderboardDateKeys.add(lbShiftDailyDate(todayKey, delta));
+  }
+  const [dailySessionsSnap, dailyStreakDaysSnap] = await Promise.all([
+    db.ref("dailyScoreSessions/" + uid).get(),
+    db.ref("dailyStreakState/" + uid + "/days").get(),
+  ]);
+  for (const snap of [dailySessionsSnap, dailyStreakDaysSnap]) {
+    if (!snap.exists() || !snap.val() || typeof snap.val() !== "object") continue;
+    for (const dateKey of Object.keys(snap.val())) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) leaderboardDateKeys.add(dateKey);
+    }
+  }
+  const lbDates = [...leaderboardDateKeys];
+  const lbSnaps = await Promise.all(
+      lbDates.map((dateKey) => db.ref("dailyLeaderboard/" + dateKey + "/" + uid).get()),
+  );
+  for (let i = 0; i < lbDates.length; i++) {
+    if (lbSnaps[i].exists()) {
+      updates["dailyLeaderboard/" + lbDates[i] + "/" + uid] = null;
       leaderboardEntriesRemoved += 1;
     }
   }
 
-  for (const collection of LB_ACCOUNT_SHARED_COLLECTIONS) {
-    const snap = await db.ref(collection).get();
-    if (!snap.exists() || !snap.val()) continue;
-    const records = snap.val();
-
-    for (const [recordId, record] of Object.entries(records)) {
+  const legacyCandidateIds = new Set(affectedMatchIds);
+  if (profile?.matchHistory && typeof profile.matchHistory === "object") {
+    for (const [matchId, entry] of Object.entries(profile.matchHistory)) {
+      if (!matchId) continue;
+      affectedMatchIds.add(matchId);
+      legacyCandidateIds.add(matchId);
+      if (entry && typeof entry === "object") {
+        trackOpponentMatch(entry.opponentUid || entry.otherUid, matchId);
+      }
+    }
+  }
+  for (const matchId of legacyCandidateIds) {
+    const colSnaps = await Promise.all(
+        LB_ACCOUNT_SHARED_COLLECTIONS.map((col) => db.ref(col + "/" + matchId).get()),
+    );
+    for (let i = 0; i < LB_ACCOUNT_SHARED_COLLECTIONS.length; i++) {
+      const snap = colSnaps[i];
+      if (!snap.exists() || !snap.val()) continue;
+      const record = snap.val();
       if (!lbAccountContainsUid(record, uid)) continue;
-      affectedMatchIds.add(recordId);
-      updates[collection + "/" + recordId] =
-        lbAccountScrubUid(record, uid);
+      const collection = LB_ACCOUNT_SHARED_COLLECTIONS[i];
+      updates[collection + "/" + matchId] = lbAccountScrubUid(record, uid);
       sharedRecordsScrubbed += 1;
+      for (const peerUid of [
+        record.player1Uid, record.player2Uid, record.hostUid, record.guestUid, record.host, record.guest,
+        ...(record.players && typeof record.players === "object" ? Object.keys(record.players) : []),
+      ]) {
+        trackOpponentMatch(peerUid, matchId);
+      }
     }
   }
 
-  if (affectedMatchIds.size > 0) {
-    const usersSnap = await db.ref("users").get();
-    if (usersSnap.exists() && usersSnap.val()) {
-      const users = usersSnap.val();
-
-      for (const [otherUid, profile] of Object.entries(users)) {
-        if (otherUid === uid) continue;
-        if (!profile || typeof profile !== "object") continue;
-        const history = profile.matchHistory;
-
-        if (!history || typeof history !== "object") continue;
-        for (const matchId of affectedMatchIds) {
-          if (!Object.prototype.hasOwnProperty.call(history, matchId)) {
-            continue;
-          }
-          updates[
-              "users/" + otherUid + "/matchHistory/" +
-              matchId + "/opponentName"
-          ] = "Silinmiş oyuncu";
-        }
+  for (const [otherUid, matchIds] of directOpponentMatches.entries()) {
+    const histSnap = await db.ref("users/" + otherUid + "/matchHistory").get();
+    if (!histSnap.exists() || !histSnap.val()) continue;
+    const history = histSnap.val();
+    if (typeof history !== "object") continue;
+    for (const matchId of matchIds) {
+      if (!Object.prototype.hasOwnProperty.call(history, matchId)) {
+        continue;
       }
+      updates[
+          "users/" + otherUid + "/matchHistory/" +
+          matchId + "/opponentName"
+      ] = "Silinmiş oyuncu";
     }
   }
 
@@ -8921,7 +9086,7 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
 exports.deleteMyAccount = lbGuardedOnCall(
     {
       region: "europe-west1",
-      maxInstances: 10,
+      maxInstances: 5,
     },
     async (request) => {
       if (!request.auth || !request.auth.uid) {
@@ -8975,7 +9140,7 @@ exports.deleteMyAccount = lbGuardedOnCall(
 function squadCallable(action) {
   return httpsV2.onCall({
     region: "europe-west1",
-    maxInstances: 10,
+    maxInstances: 5,
     enforceAppCheck: true,
   }, async (request) => {
     // Keep the 580 KB Squad catalog out of Firebase CLI's global discovery
@@ -8996,12 +9161,14 @@ function squadCallable(action) {
     const policy = economyConfig.squadPolicy(await lbGetEconomyConfig());
     let response;
     let rejection;
+    let beforeEcon = null;
     try {
       const tx = await db.ref("economyState/" + uid).transaction((current) => {
         rejection = null;
         response = null;
         try {
           const state = lbEconomyState(current);
+          beforeEcon = economySnapshot(state);
           response = engine.apply(state, action, input, now, premium, policy);
           return state;
         } catch (error) {
@@ -9017,7 +9184,12 @@ function squadCallable(action) {
         throw new httpsV2.HttpsError("aborted", "İşlem tamamlanamadı. Yeniden dene.");
       }
       if (rejection) throw rejection;
-      await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
+      const afterState = lbEconomyState(tx.snapshot.val());
+      await lbEconomyProject(db, uid, afterState, economyDiff(beforeEcon, afterState));
+      if (action === "finish" && response?.run?.id && response?.run?.status === "finished") {
+        const rawRun = afterState.squadChallenge?.runs?.[response.run.id];
+        await lbRecordSoloRunMission(db, uid, "squadChallenge", response.run.id, rawRun);
+      }
       return response;
     } catch (error) {
       if (error instanceof engine.SquadError) {
@@ -9047,7 +9219,7 @@ function lbSquadSupportService() {
   return lbSquadSupportInstance;
 }
 function lbSquadSupportCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     try {
       return await lbSquadSupportService()[action](request.auth.uid, request.data || {});
@@ -9139,7 +9311,7 @@ function lbRewardedService() {
   return lbRewardedInstance;
 }
 function lbRewardedCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     const {RewardError} = require("./rewarded_ads");
     const input = request.data || {};
@@ -9171,7 +9343,7 @@ exports.getRewardedAdStatus = lbRewardedCallable("status");
 exports.prepareRewardedAd = lbRewardedCallable("prepare");
 exports.cancelRewardedAd = lbRewardedCallable("cancel");
 exports.admobRewardCallback = httpsV2.onRequest({
-  region: "europe-west1", maxInstances: 10, timeoutSeconds: 30, cors: false, invoker: "public",
+  region: "europe-west1", maxInstances: 5, timeoutSeconds: 30, cors: false, invoker: "public",
 }, async (request, response) => {
   if (request.method !== "GET") return response.status(405).send("Method not allowed");
   response.set("Cache-Control", "no-store");
@@ -9235,16 +9407,13 @@ function lbCoinService() {
     normalize: lbEconomyState, project: lbEconomyProject, ErrorType: httpsV2.HttpsError});
 }
 exports.getCoinPurchaseCatalog = httpsV2.onCall(
-    {region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+    {region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
       lbRequireGoogleLinked(request);
       // Explicit launch switch; unavailable configuration keeps new purchases off
       // (like Linkball Pro) instead of failing the store page.
       let enabled = false;
       try {
-        const template = await getRemoteConfig().getServerTemplate({
-          defaultConfig: {linkball_coin_sales_enabled: "false"},
-        });
-        enabled = template.evaluate().getString("linkball_coin_sales_enabled") === "true";
+        enabled = await lbGetCachedRemoteConfigBool("linkball_coin_sales_enabled", false);
       } catch (error) {
         logger.warn("Coin sales config unavailable; keeping sales off", {
           reason: String(error && error.message || error),
@@ -9254,7 +9423,7 @@ exports.getCoinPurchaseCatalog = httpsV2.onCall(
         products: Object.entries(coinPurchases.PRODUCTS).map(([productId, coins]) => ({productId, coins}))};
     });
 exports.verifyCoinPurchase = httpsV2.onCall(
-    {region: "europe-west1", maxInstances: 20, enforceAppCheck: true}, async (request) => {
+    {region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
       lbRequireGoogleLinked(request);
       try {
         return await lbCoinService().verify(request.auth.uid, request.data?.productId, request.data?.purchaseToken);
@@ -9272,7 +9441,7 @@ async function lbReconcileCoinPurchases() {
   const cursor = (await db.ref("coinPurchaseWorker/cursor").get()).val();
   let query = db.ref("coinPurchaseWork").orderByKey();
   if (typeof cursor === "string" && cursor) query = query.startAfter(cursor);
-  const work = await query.limitToFirst(200).get();
+  const work = await query.limitToFirst(50).get();
   const keys = Object.keys(work.val() || {}).sort();
   let failures = 0;
   for (const key of keys) {
@@ -9282,7 +9451,7 @@ async function lbReconcileCoinPurchases() {
       failures++;
     }
   }
-  await db.ref("coinPurchaseWorker/cursor").set(keys.length === 200 ? keys.at(-1) : "");
+  await db.ref("coinPurchaseWorker/cursor").set(keys.length === 50 ? keys.at(-1) : "");
   if (failures) logger.error("Coin fulfillment requires retry", {count: failures});
   // Rescan the Play retention window; never checkpoint past a failed refund.
   let pageToken = "";
@@ -9299,12 +9468,20 @@ async function lbReconcileCoinPurchases() {
       if ((await db.ref("coinPurchaseTokens/" + key).get()).exists()) await service.revoke(key);
     }
     pageToken = response.tokenPagination?.nextPageToken || "";
-    if (++pages >= 100 && pageToken) throw new Error("Coin refund pagination exceeds budget.");
+    if (++pages >= 20 && pageToken) throw new Error("Coin refund pagination exceeds budget.");
   } while (pageToken);
   await db.ref("coinPurchaseWorker/lastSuccessfulScanAt").set(Date.now());
 }
-exports.reconcileCoinPurchases = onSchedule({region: "europe-west1", schedule: "every 30 minutes",
-  timeoutSeconds: 540, maxInstances: 1}, async () => {
+exports.reconcileBilling = onSchedule({region: "europe-west1", schedule: "every 6 hours",
+  timeZone: "Europe/Istanbul", timeoutSeconds: 120, maxInstances: 1}, async () => {
+  const errors = [];
+  try {
+    await lbReconcilePremiumSubscriptions();
+  } catch (error) {
+    const status = Number(error?.response?.status) || 0;
+    logger.error("Premium reconciliation failed in billing maintenance.", {status});
+    errors.push("Premium reconciliation failed");
+  }
   try {
     await lbReconcileCoinPurchases();
   } catch (error) {
@@ -9313,7 +9490,10 @@ exports.reconcileCoinPurchases = onSchedule({region: "europe-west1", schedule: "
     const status = Number(error?.response?.status) || 0;
     const reason = String(error?.response?.data?.error?.status || "").replace(/[^A-Z_]/g, "").slice(0, 40);
     logger.error("Coin reconciliation failed; check Play API access and worker health.", {status, reason});
-    throw new Error("Coin reconciliation failed (HTTP " + status + (reason ? " " + reason : "") + ").");
+    errors.push("Coin reconciliation failed (HTTP " + status + (reason ? " " + reason : "") + ")");
+  }
+  if (errors.length) {
+    throw new Error(errors.join("; "));
   }
 });
 // MONETIZATION_C_COIN_PURCHASES_END
@@ -9324,16 +9504,16 @@ function lbStoreCollectionService() {
     project: lbEconomyProject, HttpsError: httpsV2.HttpsError, now: () => Date.now(), getPrices: lbGetPrices});
 }
 // Wallet-writing Kasa and conversion calls require App Check, like the Sezon callables.
-const LB_WALLET_APP_CHECK = {region: "europe-west1", maxInstances: 20, enforceAppCheck: true};
+const LB_WALLET_APP_CHECK = {region: "europe-west1", maxInstances: 5, enforceAppCheck: true};
 exports.convertLegacyBoosts = httpsV2.onCall(LB_WALLET_APP_CHECK, async (request) => {
   lbRequireGoogleLinked(request);
   return lbStoreCollectionService().convertLegacy(request.auth.uid);
 });
-exports.consumeStoreBoost = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.consumeStoreBoost = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbStoreCollectionService().consume(request.auth.uid, request.data || {});
 });
-exports.equipStoreItem = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.equipStoreItem = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   const uid = request.auth.uid;
   const res = await lbStoreCollectionService().equip(uid, request.data || {});
@@ -9353,26 +9533,28 @@ exports.equipStoreItem = lbGuardedOnCall({region: "europe-west1", maxInstances: 
 });
 
 function lbCosmeticsStoreService() {
+  const db = getDatabase();
   return cosmeticsStore.createCosmeticsStore({
-    db: getDatabase(),
+    db,
     normalize: lbEconomyState,
     project: lbEconomyProject,
     HttpsError: httpsV2.HttpsError,
+    hintsLive: (uid) => lbHintsLive(db, uid),
     now: () => Date.now(),
   });
 }
 
-exports.purchaseCosmeticItem = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.purchaseCosmeticItem = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbCosmeticsStoreService().purchaseCosmetic(request.auth.uid, request.data || {});
 });
 
-exports.purchaseStoreBundle = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.purchaseStoreBundle = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbCosmeticsStoreService().purchaseBundle(request.auth.uid, request.data || {});
 });
 
-exports.openStoreCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.openStoreCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbCosmeticsStoreService().openCrate(request.auth.uid, request.data || {});
 });
@@ -9399,7 +9581,7 @@ function lbDailyMatchesService() {
   return lbDailyMatchesInstance;
 }
 function lbDailyMatchesCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     const uid = request.auth.uid;
     const input = request.data || {};
@@ -9479,12 +9661,15 @@ function lbSeasonService() {
 // Faz 4: one wallet transaction for a Pro draw (Sezon avatar or the monthly Kasa).
 async function lbProDraw(db, uid, run) {
   let result = null;
+  let beforeEcon = null;
   const tx = await db.ref("economyState/" + uid).transaction((raw) => {
     const e = lbEconomyState(raw);
+    beforeEcon = economySnapshot(e);
     result = run(e, Date.now());
     return e;
   });
-  await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
+  const afterState = lbEconomyState(tx.snapshot.val());
+  await lbEconomyProject(db, uid, afterState, economyDiff(beforeEcon, afterState));
   return result;
 }
 async function lbProCrateStatus(db, uid) {
@@ -9495,6 +9680,7 @@ async function lbProCrateStatus(db, uid) {
   // Fresh entitlement on every read and claim (never a cached flag).
   const premium = lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), now);
   const e = lbEconomyState((await db.ref("economyState/" + uid).get()).val());
+  const v2 = e.hintsVersion === 2 || await lbHintsLive(db, uid);
   const {month, endsOn, daysLeft} = crate.monthOf(day);
   const receipt = e.storeUses["pro_crate__" + month] || null;
   // The 48 h wait guards a new purchase; a continuing subscriber (last month's Kasa opened)
@@ -9503,7 +9689,8 @@ async function lbProCrateStatus(db, uid) {
   return {ok: true, enabled, pro: premium.active, proUntil: premium.expiresAt, month, endsOn, daysLeft,
     remind: !receipt && daysLeft <= 3,
     opened: !!receipt, receipt, openableAt: openAt, canOpen: enabled && premium.active && !receipt && now >= openAt,
-    contents: {...crate.CRATE, avatarTier: crate.CRATE_TIER, metaBoosts: crate.CRATE_META_BOOSTS},
+    contents: {...(v2 ? crate.CRATE_V2 : crate.CRATE), avatarTier: crate.CRATE_TIER},
+    metaBoostContents: {...crate.CRATE_META_BOOSTS},
     odds: crate.odds(e, "crate")};
 }
 exports.getProCrate = httpsV2.onCall(LB_WALLET_APP_CHECK, async (request) => {
@@ -9531,7 +9718,7 @@ exports.claimProCrate = httpsV2.onCall(LB_WALLET_APP_CHECK, async (request) => {
   return {...await lbProCrateStatus(db, uid), granted: result.opened};
 });
 function lbSeasonCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     lbRequireGoogleLinked(request);
     try {
       const service = lbSeasonService();
@@ -9551,15 +9738,15 @@ exports.claimSeasonReward = lbSeasonCallable("claim");
 
 // Player Journey uses server-reviewed answers and durable milestone receipts.
 function lbStoryDocumentRef(db, collection, supportMode) {
+  const mode = supportMode || require("./mission_story_events").definitions.find((d) => d[0] === collection)?.[1];
   const reference = require("./economy_document").create({db, normalize: lbEconomyState, project: lbEconomyProject,
     collection, now: () => Date.now(), shouldMigrate: async (uid) => {
-      const mode = supportMode || require("./mission_story_events").definitions.find((d) => d[0] === collection)?.[1];
       const policy = (await db.ref("runtimeConfig/boosts").get()).val();
       if (!require("./boosts").enabled(policy, uid) || policy.readyModes?.[mode] !== true) return false;
       const user = await getAuth().getUser(uid);
       return !user.disabled && user.providerData.some((p) => p.providerId === "google.com");
-    }});
-  const mode = supportMode || require("./mission_story_events").definitions.find((d) => d[0] === collection)?.[1];
+    },
+    onCommit: (uid, before, after) => lbApplyStoryMissionSideEffects(db, collection, uid, before, after)});
   reference.guardHint = (uid, targetId) => lbStorySupportService().guardLegacy(uid, mode, targetId);
   return reference;
 }
@@ -9574,7 +9761,7 @@ function lbStorySupportService() {
     now: () => Date.now()});
 }
 function lbStorySupportCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth) throw new httpsV2.HttpsError("unauthenticated", "Oturum gerekli.");
     try {
       const input = request.data || {};
@@ -9638,7 +9825,7 @@ function lbJourneyService() {
         throw new (require("./rewarded_ads").RewardError)(
             "failed-precondition", "Bu yardım için 10 coin gerekli.");
       }
-      await lbEconomyProject(db, uid, s);
+      await lbEconomyProject(db, uid, s, {purchaseIds: [key]});
     },
     projectBadges: async (uid, counts) => {
       const signals = {journey_total: counts.reduce((a, b) => a + b, 0)};
@@ -9650,8 +9837,16 @@ function lbJourneyService() {
   });
 }
 function lbJourneyCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
-    lbRequireGoogleLinked(request);
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
+    if (!request.auth || !request.auth.uid) {
+      throw new httpsV2.HttpsError("unauthenticated", "Authentication is required.");
+    }
+    let eligible = true;
+    try {
+      lbRequireGoogleLinked(request);
+    } catch (_) {
+      eligible = false;
+    }
     try {
       if (action === "submit" || action === "hint") {
         await lbEnergyService().requireStory(request.auth.uid, "journey", request.data?.journeyId,
@@ -9660,11 +9855,12 @@ function lbJourneyCallable(action) {
       const uid = request.auth.uid;
       const service = lbJourneyService();
       if (action === "status") {
-        await lbRewardedService().settle(uid);
-        return {...await service.status(uid),
-          pro: lbPremiumState((await getDatabase().ref("premiumState/" + uid).get()).val(), Date.now()).active};
+        if (eligible) await lbRewardedService().settle(uid);
+        return {...await service.status(uid, eligible),
+          pro: eligible && lbPremiumState((await getDatabase().ref("premiumState/" + uid).get()).val(),
+              Date.now()).active};
       }
-      return await service[action](uid, request.data || {});
+      return await service[action](uid, request.data || {}, eligible);
     } catch (error) {
       if (error instanceof require("./rewarded_ads").RewardError) {
         throw new httpsV2.HttpsError(error.code, error.message);
@@ -9718,14 +9914,22 @@ function lbWhatIfService() {
         throw new (require("./rewarded_ads").RewardError)(
             "failed-precondition", "Bu yardım için 10 coin gerekli.");
       }
-      await lbEconomyProject(db, uid, s);
+      await lbEconomyProject(db, uid, s, {purchaseIds: [key]});
     },
     projectBadges: (uid, signals) => lbAchievementMergeSignals(db, uid, signals, "what_if"),
   });
 }
 function lbWhatIfCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
-    lbRequireGoogleLinked(request);
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
+    if (!request.auth || !request.auth.uid) {
+      throw new httpsV2.HttpsError("unauthenticated", "Authentication is required.");
+    }
+    let eligible = true;
+    try {
+      lbRequireGoogleLinked(request);
+    } catch (_) {
+      eligible = false;
+    }
     try {
       if (action === "submit" || action === "hint") {
         await lbEnergyService().requireStory(request.auth.uid, "what_if", request.data?.scenarioId,
@@ -9734,11 +9938,12 @@ function lbWhatIfCallable(action) {
       const uid = request.auth.uid;
       const service = lbWhatIfService();
       if (action === "status") {
-        await lbRewardedService().settle(uid);
-        return {...await service.status(uid),
-          pro: lbPremiumState((await getDatabase().ref("premiumState/" + uid).get()).val(), Date.now()).active};
+        if (eligible) await lbRewardedService().settle(uid);
+        return {...await service.status(uid, eligible),
+          pro: eligible && lbPremiumState((await getDatabase().ref("premiumState/" + uid).get()).val(),
+              Date.now()).active};
       }
-      return await service[action](uid, request.data || {});
+      return await service[action](uid, request.data || {}, eligible);
     } catch (error) {
       if (error instanceof require("./rewarded_ads").RewardError) {
         throw new httpsV2.HttpsError(error.code, error.message);
@@ -9775,7 +9980,7 @@ function lbUclMomentsService() {
   });
 }
 function lbUclCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth) throw new httpsV2.HttpsError("unauthenticated", "Oturum gerekli.");
     let eligible = true;
     try {
@@ -9842,14 +10047,14 @@ function lbNostalgiaService() {
         throw new (require("./rewarded_ads").RewardError)(
             "failed-precondition", "Bu yardım için 6 coin gerekli.");
       }
-      await lbEconomyProject(db, uid, s);
+      await lbEconomyProject(db, uid, s, {purchaseIds: [key]});
     },
     isPro: async (uid) => lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), Date.now()).active,
   });
 }
 
 function lbNostalgiaCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth) throw new httpsV2.HttpsError("unauthenticated", "Oturum gerekli.");
     let eligible = true;
     try {
@@ -9918,13 +10123,13 @@ function lbInternationalGloryService() {
         throw new (require("./rewarded_ads").RewardError)(
             "failed-precondition", "Bu yardım için 6 coin gerekli.");
       }
-      await lbEconomyProject(db, uid, s);
+      await lbEconomyProject(db, uid, s, {purchaseIds: [key]});
     },
     isPro: async (uid) => lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), Date.now()).active,
   });
 }
 function lbInternationalCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth) throw new httpsV2.HttpsError("unauthenticated", "Oturum gerekli.");
     let eligible = true;
     try {
@@ -9995,13 +10200,13 @@ function lbDynastiesService() {
         throw new (require("./rewarded_ads").RewardError)(
             "failed-precondition", "Bu yardım için 6 coin gerekli.");
       }
-      await lbEconomyProject(db, uid, s);
+      await lbEconomyProject(db, uid, s, {purchaseIds: [key]});
     },
     isPro: async (uid) => lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), Date.now()).active,
   });
 }
 function lbDynastiesCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth) throw new httpsV2.HttpsError("unauthenticated", "Oturum gerekli.");
     let eligible = true;
     try {
@@ -10073,13 +10278,13 @@ function lbFootballDocuService() {
         throw new (require("./rewarded_ads").RewardError)(
             "failed-precondition", "Bu yardım için 6 coin gerekli.");
       }
-      await lbEconomyProject(db, uid, s);
+      await lbEconomyProject(db, uid, s, {purchaseIds: [key]});
     },
     isPro: async (uid) => lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), Date.now()).active,
   });
 }
 function lbFootballDocuCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth) throw new httpsV2.HttpsError("unauthenticated", "Oturum gerekli.");
     let eligible = true;
     try {
@@ -10151,13 +10356,13 @@ function lbDerbyDayService() {
         throw new (require("./rewarded_ads").RewardError)(
             "failed-precondition", "Bu yardım için 6 coin gerekli.");
       }
-      await lbEconomyProject(db, uid, s);
+      await lbEconomyProject(db, uid, s, {purchaseIds: [key]});
     },
     isPro: async (uid) => lbPremiumState((await db.ref("premiumState/" + uid).get()).val(), Date.now()).active,
   });
 }
 function lbDerbyDayCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth) throw new httpsV2.HttpsError("unauthenticated", "Oturum gerekli.");
     let eligible = true;
     try {
@@ -10198,7 +10403,7 @@ function lbEnergyService() {
   });
 }
 function lbEnergyCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (action === "purchase") lbRequireGoogleLinked(request);
     try {
@@ -10251,7 +10456,7 @@ function lbDailyQuestionService() {
   });
 }
 function lbDailyQuestionCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     try {
       if (action === "status") await lbRewardedService().settle(request.auth.uid);
@@ -10299,12 +10504,16 @@ function lbThreeModesService() {
   });
 }
 function lbThreeModesCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbThreeModesService)) return {warm: true};
     try {
       if (["status", "resume"].includes(action)) await lbRewardedService().settle(request.auth.uid);
-      return await lbThreeModesService()[action](request.auth.uid, request.data || {});
+      const res = await lbThreeModesService()[action](request.auth.uid, request.data || {});
+      if (action === "act" && res?.session?.finished === true && res?.session?.id) {
+        await lbRecordSoloRunMission(getDatabase(), request.auth.uid, "threeModes", res.session.id);
+      }
+      return res;
     } catch (error) {
       if (error instanceof require("./rewarded_ads").RewardError) {
         throw new httpsV2.HttpsError(error.code, error.message);
@@ -10345,12 +10554,16 @@ function lbCareerTransferService() {
   });
 }
 function lbCareerTransferCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbCareerTransferService)) return {warm: true};
     try {
       if (action === "status") await lbRewardedService().settle(request.auth.uid);
-      return await lbCareerTransferService()[action](request.auth.uid, request.data || {});
+      const res = await lbCareerTransferService()[action](request.auth.uid, request.data || {});
+      if (action === "act" && res?.session?.finished === true && res?.session?.id) {
+        await lbRecordSoloRunMission(getDatabase(), request.auth.uid, "careerTransfer", res.session.id);
+      }
+      return res;
     } catch (error) {
       if (error instanceof require("./rewarded_ads").RewardError) {
         throw new httpsV2.HttpsError(error.code, error.message);
@@ -10366,13 +10579,6 @@ exports.searchCareerTransfer = lbCareerTransferCallable("search");
 
 // The online referee is the only writer of these rooms and settlements.
 // Both new modes share the existing ranked profiles and the first-five counter.
-function lbRankedRewardCount(state, uid, time) {
-  const day = require("./rewarded_ads").dayKey(time);
-  return Object.values(state.settlements || {}).flatMap((m) => Object.values(m || {}))
-      .filter((s) => s.serverValidated === true && s.forfeit !== true &&
-        [s.player1Uid, s.player2Uid].includes(uid) && s.participants?.[uid] !== false &&
-        require("./rewarded_ads").dayKey(s.settledAt) === day).length;
-}
 async function lbCareerTransferGrantXp(uid, id, xp) {
   const db = getDatabase(); const time = Date.now();
   const tx = await db.ref("progressionState/" + uid).transaction((raw) => {
@@ -10388,47 +10594,96 @@ async function lbCareerTransferGrantXp(uid, id, xp) {
 async function lbSettleCareerTransferRanked(room) {
   if (room.bot) {
     if (room.settled || !["finished", "forfeit"].includes(room.status)) return;
-    await lbSettleBotMatch(room, "duel", true);
-    await getDatabase().ref(`careerTransferOnline/${room.mode}`).update({
+    const botRes = await lbSettleBotMatch(room, "duel", true);
+    const botUpdates = {
       [`rooms/${room.id}/settled`]: true,
       [`open/${room.id}`]: null,
-    });
+    };
+    if (botRes?.[room.host]?.awardedCrate) {
+      botUpdates[`rooms/${room.id}/awardedCrates/${room.host}`] = botRes[room.host].awardedCrate;
+    }
+    await getDatabase().ref(`careerTransferOnline/${room.mode}`).update(botUpdates);
     return;
   }
-  if (room.settled || !(room.status === "finished" || room.mode === "fake_club_duel" && room.status === "forfeit") ||
+  if (room.settled || !["finished", "forfeit"].includes(room.status) ||
     !room.ranked || !room.guest || room.host === room.guest) return;
   const db = getDatabase(); const time = Date.now(); const mode = room.mode;
-  const userSnaps = await Promise.all([db.ref("users/" + room.host).get(), db.ref("users/" + room.guest).get()]);
-  const tx = await db.ref("rankedState").transaction((raw) => {
-    const s = {...raw}; s.profiles ||= {}; s.settlements ||= {}; s.settlements[mode] ||= {};
-    if (s.settlements[mode][room.id]) return s;
-    const a = lbRankedProfile(s.profiles[room.host]); const b = lbRankedProfile(s.profiles[room.guest]);
-    const ar = lbRankedResultName(room.host, room.winner); const br = lbRankedResultName(room.guest, room.winner);
-    const ae = lbRankedNextElo(a.elo, b.elo, lbRankedResultScore(ar));
-    const be = lbRankedNextElo(b.elo, a.elo, lbRankedResultScore(br));
-    // No answer in the whole duel: no ranked reward (Elo still settles the result).
-    const participated = (uid) => Object.keys(room.answers?.[uid] || {}).length > 0;
-    const rewardEligible = {[room.host]: room.status === "finished" && participated(room.host) &&
-      lbRankedRewardCount(s, room.host, room.finishedAt) < 5,
-    [room.guest]: room.status === "finished" &&
-      participated(room.guest) && lbRankedRewardCount(s, room.guest, room.finishedAt) < 5};
-    s.profiles[room.host] = lbRankedNextProfile(a, ar, mode, ae, time);
-    s.profiles[room.guest] = lbRankedNextProfile(b, br, mode, be, time);
-    s.settlements[mode][room.id] = {matchId: room.id, mode, player1Uid: room.host, player2Uid: room.guest,
-      winnerUid: room.winner || null, player1Result: ar, player2Result: br, player1EloBefore: a.elo,
-      player2EloBefore: b.elo, player1EloAfter: ae, player2EloAfter: be, player1EloDelta: ae - a.elo,
-      player2EloDelta: be - b.elo, serverValidated: true, validationVersion: 2,
-      settledAt: room.finishedAt, rewardEligible, forfeit: room.status === "forfeit",
-      participants: {[room.host]: participated(room.host), [room.guest]: participated(room.guest)}};
-    return s;
+  const day = require("./rewarded_ads").dayKey(room.finishedAt);
+  const [userSnaps, profileSnaps, counterSnaps] = await Promise.all([
+    Promise.all([db.ref("users/" + room.host).get(), db.ref("users/" + room.guest).get()]),
+    Promise.all([
+      db.ref("rankedState/profiles/" + room.host).get(),
+      db.ref("rankedState/profiles/" + room.guest).get(),
+    ]),
+    Promise.all([
+      lbReadDailyRankedCounters(db, room.host, day),
+      lbReadDailyRankedCounters(db, room.guest, day),
+    ]),
+  ]);
+  const a = lbRankedProfile(profileSnaps[0].val());
+  const b = lbRankedProfile(profileSnaps[1].val());
+  const ar = lbRankedResultName(room.host, room.winner);
+  const br = lbRankedResultName(room.guest, room.winner);
+  const ae = lbRankedNextElo(a.elo, b.elo, lbRankedResultScore(ar));
+  const be = lbRankedNextElo(b.elo, a.elo, lbRankedResultScore(br));
+  // No answer in the whole duel: no ranked reward (Elo still settles the result).
+  const participated = (uid) => Object.keys(room.answers?.[uid] || {}).length > 0;
+  const rewardEligible = {
+    [room.host]: room.status === "finished" && participated(room.host) && counterSnaps[0].count < 5,
+    [room.guest]: room.status === "finished" && participated(room.guest) && counterSnaps[1].count < 5,
+  };
+  const draftSettlement = {
+    matchId: room.id, mode, player1Uid: room.host, player2Uid: room.guest,
+    winnerUid: room.winner || null, player1Result: ar, player2Result: br, player1EloBefore: a.elo,
+    player2EloBefore: b.elo, player1EloAfter: ae, player2EloAfter: be, player1EloDelta: ae - a.elo,
+    player2EloDelta: be - b.elo, serverValidated: true, validationVersion: 2,
+    settledAt: room.finishedAt, rewardEligible, forfeit: room.status === "forfeit",
+    participants: {[room.host]: participated(room.host), [room.guest]: participated(room.guest)},
+  };
+  const settleRef = db.ref(`rankedState/settlements/${mode}/${room.id}`);
+  const tx = await settleRef.transaction((raw) => {
+    if (raw) return;
+    return draftSettlement;
   });
-  const s = tx.snapshot.val(); const settlement = s.settlements[mode][room.id];
-  const totals = require("./career_transfer_online").totals;
+  const settlement = tx.committed ? (tx.snapshot.val() || draftSettlement) : ((await settleRef.get()).val());
   const rewards = {win: [3, 8], draw: [2, 6], loss: [1, 4]};
+  const nextProfiles = {};
+  if (tx.committed) {
+    const [pHost, pGuest] = await Promise.all([
+      lbUpdateRankedProfile(db, room.host, ar, mode, ae, time),
+      lbUpdateRankedProfile(db, room.guest, br, mode, be, time),
+    ]);
+    nextProfiles[room.host] = pHost;
+    nextProfiles[room.guest] = pGuest;
+    const writes = [];
+    for (const [i, uid] of [room.host, room.guest].entries()) {
+      const side = i === 0 ? "player1" : "player2";
+      const res = settlement[side + "Result"];
+      const elig = !!settlement.rewardEligible?.[uid];
+      const [c, x] = elig ? rewards[res] : [0, 0];
+      if (elig) writes.push(lbApplyDailyRankedCounter(db, uid, day, 1, c, x));
+      writes.push(lbRecordUserSettlement(db, uid, room.id, {
+        mode, result: res, eloAfter: settlement[side + "EloAfter"], settledAt: room.finishedAt,
+        participated: settlement.participants?.[uid] !== false, forfeit: room.status === "forfeit",
+        coins: c, xp: x,
+      }));
+    }
+    await Promise.all(writes);
+    await lbApplyRankedSideEffects(db, mode, room.id, settlement, nextProfiles);
+  } else {
+    const [pHost, pGuest] = await Promise.all([
+      db.ref("rankedState/profiles/" + room.host).get(),
+      db.ref("rankedState/profiles/" + room.guest).get(),
+    ]);
+    nextProfiles[room.host] = pHost.val();
+    nextProfiles[room.guest] = pGuest.val();
+  }
+  const totals = require("./career_transfer_online").totals;
+  const awardedCrates = {};
   for (const [i, uid] of [room.host, room.guest].entries()) {
     const other = i === 0 ? room.guest : room.host; const side = i === 0 ? "player1" : "player2";
     const user = userSnaps[i].val() || {}; const result = settlement[side + "Result"];
-    const profile = lbRankedProfile(s.profiles[uid]);
+    const profile = lbRankedProfile(nextProfiles[uid]);
     const mirror = lbRankedUserMirror(user, profile, {matchId: room.id, result,
       opponentName: (userSnaps[1 - i].val() || {}).displayName || "Oyuncu", myScore: totals(room, uid).score,
       opponentScore: totals(room, other).score, now: time,
@@ -10442,12 +10697,26 @@ async function lbSettleCareerTransferRanked(room) {
       await lbProgressionGrantCoins(db, uid, key, "ranked_match", room.id, coins, "ct-ranked-v1");
       await lbCareerTransferGrantXp(uid, key, xp);
     }
+    if (result === "win" && room.status === "finished" && settlement.participants?.[uid] !== false) {
+      const awardedCrate = await lbMatchCratesService().grantMatchCrate(
+          uid,
+          `ct_crate__${mode}__${room.id}__${uid}`,
+          "pvp_win",
+          room.id,
+      );
+      if (awardedCrate) awardedCrates[uid] = awardedCrate;
+    }
+  }
+  const finalUpdates = {
+    [`careerTransferOnline/${mode}/rooms/${room.id}/settled`]: true,
+    [`careerTransferOnline/${mode}/open/${room.id}`]: null,
+  };
+  if (Object.keys(awardedCrates).length > 0) {
+    finalUpdates[`rankedState/settlements/${mode}/${room.id}/awardedCrates`] = awardedCrates;
+    finalUpdates[`careerTransferOnline/${mode}/rooms/${room.id}/awardedCrates`] = awardedCrates;
   }
   // Mark only after both players' mirrors and idempotent payments succeeded.
-  await db.ref(`careerTransferOnline/${mode}`).update({
-    [`rooms/${room.id}/settled`]: true,
-    [`open/${room.id}`]: null,
-  });
+  await db.ref().update(finalUpdates);
 }
 function lbCareerTransferOnlineService() {
   const db = getDatabase();
@@ -10459,6 +10728,7 @@ function lbCareerTransferOnlineService() {
     blocked: async (uid) => new Set(Object.keys((await db.ref("blocks/" + uid).get()).val() || {})),
     getFakePolicy: async () => (await db.ref("runtimeConfig/fakeClub").get()).val() || {},
     settleRanked: lbSettleCareerTransferRanked,
+    onFriendFinish: (room) => lbRecordFriendMatchMissions(db, "careerTransferOnline", room.mode, room.id, room),
     profile: async (uid) => (await db.ref("users/" + uid).get()).val() || {},
     getBotEnabled: lbDuelBotEnabled});
 }
@@ -10491,8 +10761,221 @@ function lbCareerTransferOnlineCallable(action) {
 exports.enterCareerTransferOnline = lbCareerTransferOnlineCallable("enter");
 exports.actCareerTransferOnline = lbCareerTransferOnlineCallable("act");
 
-exports.reconcileCareerTransferOnline = onSchedule({region: "europe-west1", schedule: "every 1 minutes",
-  timeZone: "Europe/Istanbul", memory: "512MiB"}, async () => lbCareerTransferOnlineService().sweep());
+const LB_DAILY_RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const LB_LEGACY_RETENTION_MS = 7 * 86400000;
+const LB_SIGNAL_RETENTION_MS = 7 * 86400000;
+const LB_LEGACY_MAX_DELETES = 200;
+const LB_DAILY_PRIVATE_RETENTION_DAYS = 14;
+const LB_DAILY_LEADERBOARD_RETENTION_DAYS = 60;
+const LB_DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+async function lbCollectOldDateDeletes(db, rootPath, cutoffDateKey, updates, limit = 60) {
+  try {
+    const rootRef = db.ref(rootPath);
+    let snap = null;
+    if (typeof rootRef.orderByKey === "function") {
+      const q = rootRef.orderByKey();
+      if (typeof q.endBefore === "function" && typeof q.limitToFirst === "function") {
+        snap = await q.endBefore(cutoffDateKey).limitToFirst(limit).get();
+      } else if (typeof q.limitToFirst === "function") {
+        snap = await q.limitToFirst(limit).get();
+      }
+    }
+    const rows = snap?.exists() && snap.val() && typeof snap.val() === "object" ? snap.val() : {};
+    for (const dateKey of Object.keys(rows)) {
+      if (LB_DATE_KEY_RE.test(dateKey) && dateKey < cutoffDateKey) {
+        updates[rootPath + "/" + dateKey] = null;
+      }
+    }
+  } catch (error) {
+    logger.warn("Date-key retention skipped", {rootPath, error: String(error?.message || error)});
+  }
+}
+async function lbRunDailyRetentionCleanup(db = getDatabase(), now = Date.now()) {
+  const lastAt = Number((await db.ref("maintenanceState/lastDailyRetentionCleanupAt").get()).val() || 0);
+  if (lastAt > 0 && now >= lastAt && now - lastAt < LB_DAILY_RETENTION_INTERVAL_MS) return false;
+  const todayDate = new Date(now);
+  const cutoff14 = lbShiftDailyDate(lbDailyDateKey(todayDate), -LB_DAILY_PRIVATE_RETENTION_DAYS);
+  const cutoff60 = lbShiftDailyDate(lbDailyDateKey(todayDate), -LB_DAILY_LEADERBOARD_RETENTION_DAYS);
+  const updates = {};
+
+  // 14-day retention for daily fixtures and private daily puzzle banks.
+  await lbCollectOldDateDeletes(db, "daily_fixtures", cutoff14, updates);
+  await lbCollectOldDateDeletes(db, "dailyQuestionPrivate", cutoff14, updates);
+  await lbCollectOldDateDeletes(db, "dailyWordPrivate/daily", cutoff14, updates);
+  await lbCollectOldDateDeletes(db, "dailyWordPrivate", cutoff14, updates);
+
+  // 60-day retention for dailyLeaderboard (never touches weekly/global/season).
+  await lbCollectOldDateDeletes(db, "dailyLeaderboard", cutoff60, updates);
+
+  // 60-day retention for dailyScoreSessions (supports both /{dateKey} and /{uid}/{dateKey}).
+  let nextScoreCursor = "";
+  try {
+    const scoreCursor = String((await db.ref("maintenanceState/scoreSessionsCleanupCursor").get()).val() || "");
+    const scoreRef = db.ref("dailyScoreSessions");
+    if (typeof scoreRef.orderByKey === "function") {
+      let q = scoreRef.orderByKey();
+      if (scoreCursor && typeof q.startAfter === "function") q = q.startAfter(scoreCursor);
+      if (typeof q.limitToFirst === "function") {
+        const snap = await q.limitToFirst(50).get();
+        const rows = snap?.exists() && snap.val() && typeof snap.val() === "object" ? snap.val() : {};
+        const keys = Object.keys(rows).sort();
+        for (const key of keys) {
+          const val = rows[key];
+          if (LB_DATE_KEY_RE.test(key)) {
+            if (key < cutoff60) updates["dailyScoreSessions/" + key] = null;
+          } else if (val && typeof val === "object") {
+            for (const innerKey of Object.keys(val)) {
+              if (LB_DATE_KEY_RE.test(innerKey) && innerKey < cutoff60) {
+                updates[`dailyScoreSessions/${key}/${innerKey}`] = null;
+              }
+            }
+          }
+        }
+        nextScoreCursor = keys.length === 50 ? keys.at(-1) : "";
+      }
+    }
+  } catch (error) {
+    logger.warn("Daily score session retention skipped", {error: String(error?.message || error)});
+  }
+
+  // 7-day retention for pvpSignals/{mode}/{roomId}.
+  const signalCursors = (await db.ref("maintenanceState/signalsCleanupCursor").get()).val() || {};
+  const nextSignalCursors = {};
+  const signalModes = [
+    ...new Set([
+      ...require("./pvp_engine").MODES,
+      ...require("./career_transfer_online").MODES,
+    ]),
+  ];
+  for (const mode of signalModes) {
+    try {
+      const sigRef = db.ref("pvpSignals/" + mode);
+      if (typeof sigRef.orderByKey !== "function") continue;
+      let q = sigRef.orderByKey();
+      const cursor = typeof signalCursors[mode] === "string" ? signalCursors[mode] : "";
+      if (cursor && typeof q.startAfter === "function") q = q.startAfter(cursor);
+      if (typeof q.limitToFirst !== "function") continue;
+      const snap = await q.limitToFirst(100).get();
+      const rows = snap?.exists() && snap.val() && typeof snap.val() === "object" ? snap.val() : {};
+      const keys = Object.keys(rows).sort();
+      for (const roomId of keys) {
+        const row = rows[roomId];
+        if (!row || typeof row !== "object") continue;
+        const ts = Number(row.at || row.updatedAt || 0);
+        if (ts > 0 && ts + LB_SIGNAL_RETENTION_MS < now) {
+          updates[`pvpSignals/${mode}/${roomId}`] = null;
+        }
+      }
+      nextSignalCursors[mode] = keys.length === 100 ? keys.at(-1) : "";
+    } catch (error) {
+      logger.warn("PvP signal retention skipped", {mode, error: String(error?.message || error)});
+    }
+  }
+
+  // 7-day retention for legacy match collections (capped at 200 deletes total per run).
+  const cursorState = (await db.ref("maintenanceState/legacyCleanupCursor").get()).val() || {};
+  const nextCursors = {};
+  let legacyDeleted = 0;
+  for (const collection of LB_ACCOUNT_SHARED_COLLECTIONS) {
+    const prevCursor = typeof cursorState[collection] === "string" ? cursorState[collection] : "";
+    if (legacyDeleted >= LB_LEGACY_MAX_DELETES) {
+      nextCursors[collection] = prevCursor;
+      continue;
+    }
+    try {
+      const colRef = db.ref(collection);
+      if (typeof colRef.orderByKey !== "function") continue;
+      let q = colRef.orderByKey();
+      if (prevCursor && typeof q.startAfter === "function") q = q.startAfter(prevCursor);
+      if (typeof q.limitToFirst !== "function") continue;
+      const snap = await q.limitToFirst(LB_LEGACY_MAX_DELETES).get();
+      const rows = snap?.exists() && snap.val() && typeof snap.val() === "object" ? snap.val() : {};
+      const keys = Object.keys(rows).sort();
+      let lastProcessed = "";
+      let stoppedEarly = false;
+      for (const id of keys) {
+        lastProcessed = id;
+        const record = rows[id];
+        if (!record || typeof record !== "object") continue;
+        const ts = Number(record.finishedAt || record.updatedAt || record.createdAt || 0);
+        const terminal = ["finished", "forfeit", "cancelled", "expired", "abandoned"].includes(record.status);
+        if (terminal && ts > 0 && ts + LB_LEGACY_RETENTION_MS < now) {
+          updates[collection + "/" + id] = null;
+          legacyDeleted += 1;
+          if (legacyDeleted >= LB_LEGACY_MAX_DELETES) {
+            stoppedEarly = true;
+            break;
+          }
+        }
+      }
+      nextCursors[collection] = stoppedEarly ?
+        lastProcessed :
+        (keys.length === LB_LEGACY_MAX_DELETES ? keys.at(-1) : "");
+    } catch (error) {
+      logger.warn("Legacy collection retention skipped", {collection, error: String(error?.message || error)});
+      nextCursors[collection] = prevCursor;
+    }
+  }
+  const LB_CATALOG_RETENTION_MS = 7 * 86400000;
+  const catalogRoots = [
+    "arcadeCatalogs",
+    "choiceCatalogs",
+    "fakeClubCatalogs",
+    "mysteryChainCatalogs",
+    "pvpCatalogs",
+  ];
+  for (const root of catalogRoots) {
+    try {
+      const snap = await db.ref(root).get();
+      const map = snap?.exists() && snap.val() && typeof snap.val() === "object" ? snap.val() : null;
+      if (!map) continue;
+      const entries = Object.entries(map).filter(([, v]) => v && typeof v === "object");
+      if (entries.length <= 1) continue;
+      entries.sort((a, b) => Number(b[1].pinnedAt || 0) - Number(a[1].pinnedAt || 0) || b[0].localeCompare(a[0]));
+      for (let i = 1; i < entries.length; i++) {
+        const [ver, meta] = entries[i];
+        const pinnedAt = Number(meta.pinnedAt || 0);
+        if (pinnedAt > 0 && pinnedAt + LB_CATALOG_RETENTION_MS < now) {
+          updates[`${root}/${ver}`] = null;
+        }
+      }
+    } catch (error) {
+      logger.warn("Catalog retention skipped", {root, error: String(error?.message || error)});
+    }
+  }
+  updates["maintenanceState/lastDailyRetentionCleanupAt"] = now;
+  updates["maintenanceState/legacyCleanupCursor"] = nextCursors;
+  updates["maintenanceState/signalsCleanupCursor"] = nextSignalCursors;
+  updates["maintenanceState/scoreSessionsCleanupCursor"] = nextScoreCursor;
+  await db.ref().update(updates);
+  return true;
+}
+exports.reconcileOnlineMatches = onSchedule({region: "europe-west1", schedule: "every 5 minutes",
+  timeZone: "Europe/Istanbul", maxInstances: 1, memory: "512MiB", timeoutSeconds: 120}, async () => {
+  const db = getDatabase();
+  const errors = [];
+  try {
+    await lbPvpService().sweep();
+  } catch (error) {
+    errors.push(error);
+  }
+  try {
+    await lbCareerTransferOnlineService().sweep();
+  } catch (error) {
+    errors.push(error);
+  }
+  try {
+    await lbRunDailyRetentionCleanup(db, Date.now());
+  } catch (error) {
+    logger.warn("Daily retention cleanup failed", {error: String(error?.message || error)});
+  }
+  try {
+    await lbRefreshMissionServiceHealth(db, Date.now());
+  } catch (error) {
+    logger.warn("Mission service health refresh failed", {error: String(error?.message || error)});
+  }
+  if (errors.length) throw errors[0];
+});
 
 function lbMysteryChainService() {
   const db = getDatabase();
@@ -10508,12 +10991,16 @@ function lbMysteryChainService() {
   });
 }
 function lbMysteryChainCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbMysteryChainService)) return {warm: true};
     try {
       if (action === "status") await lbRewardedService().settle(request.auth.uid);
-      return await lbMysteryChainService()[action](request.auth.uid, request.data || {});
+      const res = await lbMysteryChainService()[action](request.auth.uid, request.data || {});
+      if (action === "act" && res?.session?.finished === true && res?.session?.id) {
+        await lbRecordSoloRunMission(getDatabase(), request.auth.uid, "mysteryChain", res.session.id);
+      }
+      return res;
     } catch (error) {
       if (error instanceof require("./rewarded_ads").RewardError) {
         throw new httpsV2.HttpsError(error.code, error.message);
@@ -10569,12 +11056,16 @@ function lbFakeClubService() {
   });
 }
 function lbFakeClubCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbFakeClubService)) return {warm: true};
     try {
       if (action === "status") await lbRewardedService().settle(request.auth.uid);
-      return await lbFakeClubService()[action](request.auth.uid, request.data || {});
+      const res = await lbFakeClubService()[action](request.auth.uid, request.data || {});
+      if (action === "act" && res?.session?.finished === true && res?.session?.id) {
+        await lbRecordSoloRunMission(getDatabase(), request.auth.uid, "fakeClub", res.session.id);
+      }
+      return res;
     } catch (error) {
       if (error instanceof require("./rewarded_ads").RewardError) {
         throw new httpsV2.HttpsError(error.code, error.message);
@@ -10600,7 +11091,7 @@ function lbWarm(request, load) {
   load(); return true;
 }
 function lbGridSupportCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, memory: "512MiB",
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, memory: "512MiB",
     enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbGridSupportService)) return {warm: true};
@@ -10624,7 +11115,7 @@ function lbBotSupportService() {
     project: lbEconomyProject, isLinked: lbPvpIsLinked, searchLinked: lbFastSearchLinked});
 }
 function lbBotSupportCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, memory: "512MiB",
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, memory: "512MiB",
     enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbBotSupportService)) return {warm: true};
@@ -10649,12 +11140,14 @@ function lbDailyFootballerService() {
     },
     getPolicy: async () => (await db.ref("runtimeConfig/dailyFootballer").get()).val() || {},
     onPlayed: (...args) => lbDailyStreakService().mark(...args),
-    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args), grantXp: lbCareerTransferGrantXp});
+    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args), grantXp: lbCareerTransferGrantXp,
+    onCommit: (uid, before, after) => lbApplyWordMissionSideEffects(db, uid, before, after)});
 }
 function lbDailyFootballerCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     try {
+      if (action === "status") await lbRewardedService().settle(request.auth.uid);
       return await lbDailyFootballerService()[action](request.auth.uid, request.data || {});
     } catch (e) {
       if (e instanceof require("./rewarded_ads").RewardError) throw new httpsV2.HttpsError(e.code, e.message);
@@ -10675,7 +11168,7 @@ function lbAnagramPracticeService() {
     }});
 }
 function lbAnagramPracticeCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbAnagramPracticeService)) return {warm: true};
     try {
@@ -10699,7 +11192,8 @@ function lbDailyWordsService() {
       const user = await getAuth().getUser(uid);
       return !user.disabled && user.providerData.some((p) => p.providerId === "google.com");
     },
-    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args), grantXp: lbCareerTransferGrantXp});
+    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args), grantXp: lbCareerTransferGrantXp,
+    onCommit: (uid, before, after) => lbApplyWordMissionSideEffects(db, uid, before, after)});
 }
 function lbDailyStreakService() {
   const db = getDatabase();
@@ -10727,7 +11221,10 @@ function lbDailyStreakService() {
       dailyReturn.grantSupport(e, key, "boost_basic", "daily_streak", id, now);
       return e;
     });
-    await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
+    await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()), {
+      itemIds: ["boost_basic"],
+      claimIds: ["support_overflow__" + key],
+    });
   },
   grantCrate: async (uid, id, reward) =>
     lbMatchCratesService().grantMatchCrate(uid, "streak_crate__" + id, "streak_milestone", reward?.day || id),
@@ -10740,7 +11237,7 @@ function lbDailyStreakService() {
       return result.consumed && !result.replayed ? e : raw;
     });
     if (result.consumed && !result.replayed) {
-      await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()));
+      await lbEconomyProject(db, uid, lbEconomyState(tx.snapshot.val()), {walletOnly: true});
     }
     return result;
   }});
@@ -10749,14 +11246,14 @@ function lbDailyStreakService() {
 async function lbWithPlayStreak(uid, result) {
   return {...result, playStreak: (await lbDailyStreakService().status(uid)).streak};
 }
-exports.getDailyStreak = httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true},
+exports.getDailyStreak = httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true},
     async (request) => {
       if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
       return await lbDailyStreakService().status(request.auth.uid);
     });
 
 function lbDailyWordsCallable(action, mode) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbDailyWordsService)) return {warm: true};
     try {
@@ -10816,17 +11313,22 @@ function lbArcadeService() {
       const u = await getAuth().getUser(uid);
       return !u.disabled && u.providerData.some((p) => p.providerId === "google.com");
     }, dailyClaim: lbArcadeDailyClaim,
-    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args), grantXp: lbCareerTransferGrantXp});
+    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args), grantXp: lbCareerTransferGrantXp,
+    onCommit: (uid, before, after) => lbApplyWordMissionSideEffects(db, uid, before, after)});
 }
 function lbArcadeCallable(action) {
   // 512MiB: the Arcade catalog is large; at 256MiB prepareArcade ran out of memory in production.
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, memory: "512MiB",
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, memory: "512MiB",
     enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbArcadeService)) return {warm: true};
     try {
       if (action === "status") await lbRewardedService().settle(request.auth.uid);
-      return await lbArcadeService()[action](request.auth.uid, request.data || {});
+      const res = await lbArcadeService()[action](request.auth.uid, request.data || {});
+      if ((action === "act" || action === "replay") && res?.session?.finished === true && res?.session?.id) {
+        await lbRecordSoloRunMission(getDatabase(), request.auth.uid, "arcade", res.session.id);
+      }
+      return res;
     } catch (error) {
       if (error instanceof require("./rewarded_ads").RewardError) {
         throw new httpsV2.HttpsError(error.code,
@@ -10852,14 +11354,20 @@ function lbChoiceService() {
       const u = await getAuth().getUser(uid);
       return !u.disabled && u.providerData.some((p) => p.providerId === "google.com");
     }, dailyClaim: lbArcadeDailyClaim,
-    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args), grantXp: lbCareerTransferGrantXp});
+    grantCoins: (...args) => lbProgressionGrantCoins(db, ...args), grantXp: lbCareerTransferGrantXp,
+    onCommit: (uid, before, after) => lbApplyWordMissionSideEffects(db, uid, before, after)});
 }
 function lbChoiceCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, enforceAppCheck: true}, async (request) => {
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 5, enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, lbChoiceService)) return {warm: true};
     try {
-      return await lbChoiceService()[action](request.auth.uid, request.data || {});
+      if (action === "status") await lbRewardedService().settle(request.auth.uid);
+      const res = await lbChoiceService()[action](request.auth.uid, request.data || {});
+      if ((action === "act" || action === "replay") && res?.session?.finished === true && res?.session?.id) {
+        await lbRecordSoloRunMission(getDatabase(), request.auth.uid, "choice", res.session.id);
+      }
+      return res;
     } catch (error) {
       if (error instanceof require("./rewarded_ads").RewardError) {
         throw new httpsV2.HttpsError(error.code,
@@ -10875,22 +11383,6 @@ exports.prepareChoice = lbChoiceCallable("prepare");
 exports.actChoice = lbChoiceCallable("act");
 exports.replayChoice = lbChoiceCallable("replay");
 
-// Sum reserved, idempotent awards across both server-authoritative ranked generations.
-function lbPvpDailyAwards(state, uid, day) {
-  let coins = 0; let xp = 0;
-  for (const row of Object.values(state.settlements || {}).flatMap((m) => Object.values(m || {}))) {
-    if (!row.serverValidated || require("./rewarded_ads").dayKey(row.settledAt) !== day) continue;
-    const reward = row.rewards?.[uid];
-    if (reward) {
-      coins += reward.coins || 0; xp += reward.xp || 0;
-    } else if (row.rewardEligible?.[uid]) {
-      const result = row[row.player1Uid === uid ? "player1Result" : "player2Result"];
-      const old = {win: [3, 8], draw: [2, 6], loss: [1, 4]}[result] || [0, 0];
-      coins += old[0]; xp += old[1];
-    }
-  }
-  return {coins, xp};
-}
 // Multiplayer V1: server-only rooms; no legacy client attestation grants.
 // Ranked fallback bot match: no Elo; half the ranked reward, at most three rewarded bot
 // matches a day across every ranked mode (its own cap). It is kept in its own collection,
@@ -10908,24 +11400,32 @@ async function lbSettleBotMatch(room, kind, rewarded) {
     Object.keys(room.answers?.[human] || {}).length > 0;
   const result = lbRankedResultName(human, winner || null);
   const day = require("./rewarded_ads").dayKey(room.finishedAt || Date.now());
-  let created = false;
-  const tx = await db.ref("rankedState").transaction((raw) => {
-    const s = {...raw}; s.botSettlements ||= {}; s.botSettlements[mode] ||= {}; s.botDaily ||= {};
-    created = false;
-    if (s.botSettlements[mode][room.id]) return s;
-    created = true;
-    const d = (s.botDaily[human] ||= {})[day] ||= {count: 0};
-    const pay = rewarded && finished && participated && d.count < 3;
-    if (pay) d.count++;
-    const [coins, xp] = pay ? LB_BOT_REWARDS[kind][result] : [0, 0];
-    s.botSettlements[mode][room.id] = {matchId: room.id, mode, bot: true, player1Uid: human,
-      player2Uid: room.guest, winnerUid: winner || null, player1Result: result, serverValidated: finished,
-      validationVersion: 1, settledAt: room.finishedAt || Date.now(), forfeit: room.status === "forfeit",
-      participants: {[human]: participated}, rewards: {[human]: {status: pay ? "verified" : "none", coins, xp,
-        eloDelta: 0, result, bot: true}}};
-    return s;
+  const dailyRef = db.ref(`rankedState/botDaily/${human}/${day}`);
+  const dailySnap = await dailyRef.get();
+  const prevCount = Number(dailySnap.val()?.count || 0);
+  const pay = rewarded && finished && participated && prevCount < 3;
+  const [coins, xp] = pay ? LB_BOT_REWARDS[kind][result] : [0, 0];
+  const draftSettlement = {
+    matchId: room.id, mode, bot: true, player1Uid: human,
+    player2Uid: room.guest, winnerUid: winner || null, player1Result: result, serverValidated: finished,
+    validationVersion: 1, settledAt: room.finishedAt || Date.now(), forfeit: room.status === "forfeit",
+    participants: {[human]: participated}, rewards: {[human]: {status: pay ? "verified" : "none", coins, xp,
+      eloDelta: 0, result, bot: true}},
+  };
+  const settleRef = db.ref(`rankedState/botSettlements/${mode}/${room.id}`);
+  const tx = await settleRef.transaction((raw) => {
+    if (raw) return;
+    return draftSettlement;
   });
-  const settlement = tx.snapshot.val().botSettlements[mode][room.id];
+  const created = !!tx.committed;
+  if (created && pay) {
+    await dailyRef.transaction((raw) => {
+      const d = raw && typeof raw === "object" ? {...raw} : {count: 0};
+      d.count = Number(d.count || 0) + 1;
+      return d;
+    });
+  }
+  const settlement = created ? (tx.snapshot.val() || draftSettlement) : ((await settleRef.get()).val());
   const reward = settlement.rewards[human];
   const id = `bot__${mode}__${room.id}__${human}`;
   await Promise.all([
@@ -10957,7 +11457,9 @@ async function lbSettlePvp(room, policy) {
   }
   const db = getDatabase(); const time = Date.now(); const E = require("./pvp_engine");
   const users = [room.host, room.guest];
-  const valid = room.status === "finished" && room.rankedEligible && room.playKind === "ranked" &&
+  const isForfeit = room.status === "forfeit";
+  const valid = (room.status === "finished" || isForfeit && Boolean(room.winnerUid)) &&
+    room.rankedEligible && room.playKind === "ranked" &&
     users.every(Boolean) && users[0] !== users[1] && room.ruleVersion === E.RULE;
   if (!valid) {
     return Object.fromEntries(users.filter(Boolean).map((u) => [u, {status: "none", coins: 0,
@@ -10972,46 +11474,76 @@ async function lbSettlePvp(room, policy) {
       policy.eloEnabled === true;
   const rewarded = policy.rankedEnabled === true && room.rewardPolicy?.rewardsEnabled === true &&
       policy.rewardsEnabled === true;
-  const tx = await db.ref("rankedState").transaction((raw) => {
-    const s = {...raw}; s.profiles ||= {}; s.settlements ||= {}; s.settlements[mode] ||= {}; s.pvpDaily ||= {};
-    if (s.settlements[mode][room.id]) return s;
-    const profiles = users.map((u) => lbRankedProfile(s.profiles[u])); const rewards = {};
-    for (let i = 0; i < users.length; i++) {
-      const uid = users[i]; const result = lbRankedResultName(uid, room.winnerUid);
-      const after = eligible ? lbRankedNextElo(profiles[i].elo, profiles[1 - i].elo,
-          lbRankedResultScore(result)) : profiles[i].elo;
-      if (eligible) s.profiles[uid] = lbRankedNextProfile(profiles[i], result, mode, after, time);
-      const d = (s.pvpDaily[uid] ||= {})[day] ||= {count: 0, coins: 0, xp: 0};
-      const participated = Object.values(room.audit || {}).some((e) => e.uid === uid && ["answer",
-        "squad", "pick", "plan", "pass", "bid"].includes(e.input?.action));
-      const [coins, xp] = result === "win" ? [3, 6] : result === "draw" ? [1, 3] : [0, 1];
-      const spent = lbPvpDailyAwards(s, uid, day);
-      const canReward = rewarded && participated && lbRankedRewardCount(s, uid, room.finishedAt) < 3 && d.count < 3;
-      const paidCoins = canReward ? Math.max(0, Math.min(coins, Math.min(9,
-          policy.dailyCoinCap ?? 9) - spent.coins)) : 0;
-      const paidXp = canReward ? Math.max(0, Math.min(xp, Math.min(18, policy.dailyXpCap ?? 18) - spent.xp)) : 0;
-      if (canReward) {
-        d.count++; d.coins += paidCoins; d.xp += paidXp;
-      }
-      rewards[uid] = {status: canReward || eligible ? "verified" : "none", coins: paidCoins, xp: paidXp,
-        eloDelta: after - profiles[i].elo, eloBefore: profiles[i].elo, eloAfter: after, result};
-    }
-    s.settlements[mode][room.id] = {matchId: room.id, mode, player1Uid: room.host, player2Uid: room.guest,
-      winnerUid: room.winnerUid, serverValidated: true, validationVersion: 3, ruleVersion: room.ruleVersion,
-      player1Result: rewards[room.host].result, player2Result: rewards[room.guest].result,
-      dataRevision: room.dataRevision, stateSignature: room.resultHash, settledAt: room.finishedAt, rewards,
-      participants: Object.fromEntries(users.map((u) => [u, Object.values(room.audit || {}).some((e) =>
-        e.uid === u && ["answer", "squad", "pick", "plan", "pass"].includes(e.input?.action))]))};
-    return s;
+  const [profileSnaps, counterSnaps] = await Promise.all([
+    Promise.all(users.map((u) => db.ref("rankedState/profiles/" + u).get())),
+    Promise.all(users.map((u) => lbReadDailyRankedCounters(db, u, day))),
+  ]);
+  const profiles = profileSnaps.map((snap) => lbRankedProfile(snap.val()));
+  const rewards = {};
+  const moveActions = ["answer", "squad", "pick", "plan", "pass", "bid"];
+  const acted = (uid) => Object.values(room.audit || {}).some((e) => e.uid === uid &&
+    moveActions.includes(e.input?.action));
+  const participants = Object.fromEntries(users.map((u) => [u, isForfeit ? u === room.winnerUid : acted(u)]));
+  const canRewardByUid = {};
+  for (let i = 0; i < users.length; i++) {
+    const uid = users[i]; const result = lbRankedResultName(uid, room.winnerUid);
+    const after = eligible ? lbRankedNextElo(profiles[i].elo, profiles[1 - i].elo,
+        lbRankedResultScore(result)) : profiles[i].elo;
+    const participated = participants[uid];
+    const [coins, xp] = result === "win" ? [3, 6] : result === "draw" ? [1, 3] : [0, 1];
+    const spent = counterSnaps[i];
+    const canReward = rewarded && participated && spent.count < 3 && spent.rawCount < 3;
+    canRewardByUid[uid] = canReward;
+    const paidCoins = canReward ? Math.max(0, Math.min(coins, Math.min(9,
+        policy.dailyCoinCap ?? 9) - spent.coins)) : 0;
+    const paidXp = canReward ? Math.max(0, Math.min(xp, Math.min(18, policy.dailyXpCap ?? 18) - spent.xp)) : 0;
+    rewards[uid] = {status: canReward || eligible ? "verified" : "none", coins: paidCoins, xp: paidXp,
+      eloDelta: after - profiles[i].elo, eloBefore: profiles[i].elo, eloAfter: after, result};
+  }
+  const draftSettlement = {
+    matchId: room.id, mode, player1Uid: room.host, player2Uid: room.guest,
+    winnerUid: room.winnerUid, serverValidated: true, validationVersion: 3, ruleVersion: room.ruleVersion,
+    player1Result: rewards[room.host].result, player2Result: rewards[room.guest].result,
+    dataRevision: room.dataRevision, stateSignature: room.resultHash, settledAt: room.finishedAt,
+    forfeit: isForfeit, rewards, participants,
+  };
+  const settleRef = db.ref(`rankedState/settlements/${mode}/${room.id}`);
+  const tx = await settleRef.transaction((raw) => {
+    if (raw) return;
+    return draftSettlement;
   });
-  const s = tx.snapshot.val(); const result = s.settlements[mode][room.id].rewards;
+  const settlement = tx.committed ? (tx.snapshot.val() || draftSettlement) : ((await settleRef.get()).val());
+  const nextProfiles = {};
+  if (tx.committed) {
+    const writes = [];
+    for (const uid of users) {
+      const rw = settlement.rewards[uid];
+      if (eligible) {
+        writes.push(lbUpdateRankedProfile(db, uid, rw.result, mode, rw.eloAfter, time)
+            .then((p) => { nextProfiles[uid] = p; }));
+      }
+      if (canRewardByUid[uid]) {
+        writes.push(lbApplyDailyRankedCounter(db, uid, day, 1, rw.coins, rw.xp));
+      }
+      writes.push(lbRecordUserSettlement(db, uid, room.id, {
+        mode, result: rw.result, eloAfter: rw.eloAfter, settledAt: room.finishedAt,
+        participated: settlement.participants?.[uid] !== false, forfeit: isForfeit,
+        coins: rw.coins, xp: rw.xp,
+      }));
+    }
+    await Promise.all(writes);
+  } else {
+    const snaps = await Promise.all(users.map((u) => db.ref("rankedState/profiles/" + u).get()));
+    for (let i = 0; i < users.length; i++) nextProfiles[users[i]] = snaps[i].val();
+  }
+  const result = settlement.rewards;
   const enriched = {};
   for (const uid of users) {
     const reward = result[uid]; const id = `pvp__${mode}__${room.id}__${uid}`;
     if (reward.coins > 0) await lbProgressionGrantCoins(db, uid, id, "ranked_match", room.id, reward.coins, "pvp-v1");
     if (reward.xp > 0) await lbCareerTransferGrantXp(uid, id, reward.xp);
     let awardedCrate = null;
-    if (reward.result === "win" && s.settlements[mode][room.id]?.participants?.[uid] !== false) {
+    if (reward.result === "win" && settlement.participants?.[uid] !== false) {
       awardedCrate = await lbMatchCratesService().grantMatchCrate(
           uid,
           `pvp_crate__${mode}__${room.id}__${uid}`,
@@ -11020,18 +11552,22 @@ async function lbSettlePvp(room, policy) {
       );
     }
     enriched[uid] = {...reward, ...(awardedCrate ? {awardedCrate} : {})};
-    if (s.profiles?.[uid]) {
+    if (nextProfiles[uid]) {
       const user = (await db.ref("users/" + uid).get()).val() || {};
       const latest = lbRankedProfile((await db.ref("rankedState/profiles/" + uid).get()).val());
       const other = uid === room.host ? room.guest : room.host;
       const mirror = lbRankedUserMirror(user, latest, {matchId: room.id, result: reward.result,
-        opponentName: room.names[other], myScore: room.scores[uid], opponentScore: room.scores[other], now: time,
+        opponentName: room.names?.[other] || "Oyuncu", myScore: room.scores?.[uid] || 0,
+        opponentScore: room.scores?.[other] || 0, now: time,
         eloBefore: reward.eloBefore, eloAfter: reward.eloAfter});
       const updates = {};
       for (const [key, value] of Object.entries(mirror)) updates[`users/${uid}/${key}`] = value;
       updates[`globalLeaderboard/${uid}`] = lbRankedLeaderboardProjection(user, latest, time);
       await db.ref().update(updates);
     }
+  }
+  if (tx.committed) {
+    await lbApplyRankedSideEffects(db, mode, room.id, settlement, nextProfiles);
   }
   return enriched;
 }
@@ -11061,10 +11597,11 @@ function lbPvpService() {
     searchLinked: lbFastSearchLinked,
     blocked: async (uid) => new Set(Object.keys((await db.ref("blocks/" + uid).get()).val() || {})),
     profile: async (uid) => (await db.ref("users/" + uid).get()).val() || {},
+    onFriendFinish: (room) => lbRecordFriendMatchMissions(db, "pvpV1", room.mode, room.id, room),
     getPolicy: () => lbGetPvpPolicy(db), settle: lbSettlePvp});
 }
 function lbPvpCallable(action) {
-  return httpsV2.onCall({region: "europe-west1", maxInstances: 20, memory: "512MiB",
+  return httpsV2.onCall({region: "europe-west1", maxInstances: 10, memory: "512MiB",
     enforceAppCheck: true}, async (request) => {
     if (!request.auth?.uid) throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     if (lbWarm(request, () => require("./pvp").warm())) return {warm: true};
@@ -11084,9 +11621,6 @@ exports.getPvp = lbPvpCallable("status");
 exports.enterPvp = lbPvpCallable("enter");
 exports.actPvp = lbPvpCallable("act");
 exports.searchPvp = lbPvpCallable("search");
-exports.reconcilePvp = onSchedule({region: "europe-west1", schedule: "every 1 minutes", maxInstances: 1,
-  memory: "512MiB"},
-async () => lbPvpService().sweep());
 
 function lbFreeRewardsService() {
   const db = getDatabase();
@@ -11114,7 +11648,7 @@ function lbFreeRewardsService() {
 }
 
 function lbFreeRewardsCallable(handler, {requireLinked = true} = {}) {
-  return lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+  return lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
     if (!request.auth?.uid) {
       throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
     }
@@ -11150,6 +11684,7 @@ function lbMatchCratesService() {
     normalizeWallet: lbEconomyState,
     project: lbEconomyProject,
     settlePendingAds: (uid) => lbRewardedService().settle(uid),
+    hintsLive: (uid) => lbHintsLive(db, uid),
     HttpsError: httpsV2.HttpsError,
     now: () => Date.now(),
   });
@@ -11169,37 +11704,102 @@ function lbMetaBoostsService() {
   });
 }
 
-exports.getMetaBoosts = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.getMetaBoosts = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbMetaBoostsService().getMetaBoosts(request.auth.uid);
 });
 
-exports.activateMetaBoost = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.activateMetaBoost = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbMetaBoostsService().activateMetaBoost(request.auth.uid, request.data || {});
 });
 
-exports.getMatchCrates = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.getMatchCrates = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbMatchCratesService().getMatchCrates(request.auth.uid);
 });
 
-exports.startMatchCrateUnlock = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.startMatchCrateUnlock = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbMatchCratesService().startMatchCrateUnlock(request.auth.uid, request.data || {});
 });
 
-exports.openMatchCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.openMatchCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbMatchCratesService().openMatchCrate(request.auth.uid, request.data || {});
 });
 
-exports.instantOpenMatchCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.instantOpenMatchCrate = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbMatchCratesService().instantOpenMatchCrate(request.auth.uid, request.data || {});
 });
 
-exports.speedupMatchCrateWithAd = lbGuardedOnCall({region: "europe-west1", maxInstances: 20}, async (request) => {
+exports.speedupMatchCrateWithAd = lbGuardedOnCall({region: "europe-west1", maxInstances: 5}, async (request) => {
   lbRequireGoogleLinked(request);
   return lbMatchCratesService().speedupMatchCrateWithAd(request.auth.uid, request.data || {});
 });
+
+// Unified Arena bootstrap callable: reads economyState/{uid} and premiumState/{uid} once
+// and aggregates energy, dailyStreak, missions, matchCrates, metaBoosts and seasonPass.
+exports.getHomeBootstrap = httpsV2.onCall(
+    {region: "europe-west1", memory: "256MiB", maxInstances: 10, enforceAppCheck: true},
+    async (request) => {
+      if (!request.auth?.uid) {
+        throw new httpsV2.HttpsError("unauthenticated", "Giriş gerekli.");
+      }
+      const uid = request.auth.uid;
+      const db = getDatabase();
+      const now = Date.now();
+      const linked = Boolean(request.auth.token?.firebase?.identities?.["google.com"]);
+      try {
+        await lbRewardedService().settle(uid);
+      } catch (_) {
+        // Best-effort settlement on bootstrap; never block home rendering.
+      }
+      const [econSnap, premSnap] = await Promise.all([
+        db.ref("economyState/" + uid).get(),
+        db.ref("premiumState/" + uid).get(),
+      ]);
+      const rawWallet = econSnap.exists() ? econSnap.val() : null;
+      const walletState = lbEconomyState(rawWallet);
+      const proActive = lbPremiumState(premSnap.exists() ? premSnap.val() : null, now).active;
+      const safe = (fn) => Promise.resolve().then(fn).catch(() => null);
+      const energy = await safe(() => lbEnergyService().status(uid, {rawWallet, proActive}));
+      if (!linked) {
+        return {
+          ok: true,
+          linked: false,
+          serverNow: now,
+          energy,
+          dailyStreak: null,
+          missions: null,
+          matchCrates: null,
+          metaBoosts: null,
+          seasonPass: null,
+        };
+      }
+      const [dailyStreak, missions, matchCrates, metaBoosts, seasonPass] = await Promise.all([
+        safe(() => lbDailyStreakService().status(uid)),
+        safe(async () => {
+          const state = await lbMissionEnsure(db, uid);
+          await lbSettlePendingRewards(db, uid, "missionState/" + uid);
+          const profile = await lbMissionProject(db, uid, state);
+          return {ok: true, profile, version: LB_MISSION_VERSION};
+        }),
+        safe(() => lbMatchCratesService().getMatchCrates(uid, {walletState, skipSettle: true})),
+        safe(() => lbMetaBoostsService().getMetaBoosts(uid, {walletState, proActive})),
+        safe(() => lbSeasonService().status(uid, {rawWallet, proActive})),
+      ]);
+      return {
+        ok: true,
+        linked: true,
+        serverNow: now,
+        energy,
+        dailyStreak,
+        missions,
+        matchCrates,
+        metaBoosts,
+        seasonPass,
+      };
+    },
+);

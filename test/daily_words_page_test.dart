@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -19,10 +20,22 @@ class WordFixture extends DailyWordsService {
     this.offline = false,
     this.longWord = false,
     this.paid = false,
+    this.useHintV2 = false,
+    this.revisionOverride = 3,
+    this.roundOverrides,
+    this.recordsOverride,
+    this.assistedRecordsOverride,
+    this.onLoad,
   });
   String stage;
-  bool offline, longWord, paid;
+  bool offline, longWord, paid, useHintV2;
+  int revisionOverride;
+  int mutateCalls = 0;
+  Object? mutateError;
   Map<String, dynamic>? sent;
+  final Map<String, dynamic>? roundOverrides;
+  final Map<String, dynamic>? recordsOverride, assistedRecordsOverride;
+  final Future<Map<String, dynamic>> Function(String mode)? onLoad;
   bool hint = false;
   String mixed = 'REGUL';
   final now = DateTime.now().millisecondsSinceEpoch;
@@ -47,7 +60,7 @@ class WordFixture extends DailyWordsService {
           ],
         },
       },
-      'revision': 3,
+      'revision': revisionOverride,
       'serverNow': now,
       'closesAt': now + 86400000,
       'deadline': weekly ? now + 240000 : null,
@@ -124,6 +137,7 @@ class WordFixture extends DailyWordsService {
               'answer': ['GULER', 'DEBRUYNE', 'GRIEZMANN'][i],
               'name': ['Arda Güler', 'Kevin De Bruyne', 'Antoine Griezmann'][i],
             },
+            if (i == 0 && roundOverrides != null) ...roundOverrides!,
           },
         ),
       if (!lingo && !anagram) ...{
@@ -180,57 +194,71 @@ class WordFixture extends DailyWordsService {
   }
 
   @override
-  Future<Map<String, dynamic>> load(String mode) async => {
-    'mode': mode,
-    'period': '2026-10-19',
-    'packId': 'pack-test',
-    'contentVersion': 'dw-test',
-    'serverNow': now,
-    'availability': true,
-    'energyCost': mode == 'anagram_practice' ? 1 : 0,
-    'rewardsEnabled': true,
-    'linked': true,
-    'offline': offline,
-    if (offline) 'notice': 'Çevrimdışısın. Son kayıt gösteriliyor.',
-    'session': stage == 'intro' ? null : session(mode),
-    'dailyCompletion': {
-      'daily_lingo': stage == 'result',
-      'passa_daily': false,
-      'daily_anagram': false,
-    },
-    'archive': {
-      'streak': 4,
-      'days': List.generate(
-        30,
-        (i) => {
-          'day': DateTime(
-            2026,
-            10,
-            19,
-          ).subtract(Duration(days: i)).toIso8601String().substring(0, 10),
-          'status': i < 4 ? 'completed' : 'missed',
-          'results': i < 4
-              ? {
-                  mode: {'medal': 'Altın', 'solved': 3},
-                }
-              : {},
-        },
-      ),
-      'weeks': [
-        {
-          'period': '2026-10-12',
-          'result': {'medal': 'Gümüş'},
-        },
-      ],
-    },
-  };
+  Future<Map<String, dynamic>> load(String mode) async {
+    if (onLoad != null) return onLoad!(mode);
+    return {
+      'mode': mode,
+      'period': '2026-10-19',
+      'packId': 'pack-test',
+      'contentVersion': 'dw-test',
+      'serverNow': now,
+      'availability': true,
+      'energyCost': mode == 'anagram_practice' ? 1 : 0,
+      'rewardsEnabled': true,
+      'linked': true,
+      'offline': offline,
+      if (recordsOverride != null) 'records': recordsOverride,
+      if (assistedRecordsOverride != null)
+        'assistedRecords': assistedRecordsOverride,
+      if (offline) 'notice': 'Çevrimdışısın. Son kayıt gösteriliyor.',
+      'session': stage == 'intro' ? null : session(mode),
+      'dailyCompletion': {
+        'daily_lingo': stage == 'result',
+        'passa_daily': false,
+        'daily_anagram': false,
+      },
+      'archive': {
+        'streak': 4,
+        'days': List.generate(
+          30,
+          (i) => {
+            'day': DateTime(
+              2026,
+              10,
+              19,
+            ).subtract(Duration(days: i)).toIso8601String().substring(0, 10),
+            'status': i < 4 ? 'completed' : 'missed',
+            'results': i < 4
+                ? {
+                    mode: {'medal': 'Altın', 'solved': 3},
+                  }
+                : {},
+          },
+        ),
+        'weeks': [
+          {
+            'period': '2026-10-12',
+            'result': {'medal': 'Gümüş'},
+          },
+        ],
+      },
+    };
+  }
   @override
   Future<Map<String, dynamic>> mutate(Map<String, dynamic> input) async {
+    mutateCalls++;
     sent = input;
-    if (input['action'] == 'start' && input['mode'] == 'anagram_practice')
+    if (mutateError != null) {
+      final err = mutateError!;
+      mutateError = null;
+      throw err;
+    }
+    if (input['action'] == 'start' && input['mode'] == 'anagram_practice') {
       stage = 'game';
+    }
     if (input['action'] == 'hint') hint = true;
     if (input['action'] == 'shuffle') mixed = 'LERUG';
+    if (useHintV2) revisionOverride++;
     return {'session': session('${input['mode']}')};
   }
 
@@ -549,18 +577,42 @@ void main() {
     },
   );
   testWidgets(
-    'Anagram tile input and safe shuffle use the same official session',
+    'Anagram tile input preserves typed text and local shuffle makes zero network calls',
     (t) async {
       final service = WordFixture();
       await mount(t, DailyWordsPage(mode: 'daily_anagram', service: service));
-      await t.tap(find.widgetWithText(OutlinedButton, 'R').first);
+      await t.enterText(find.byType(TextField), 'G');
       await t.pump();
-      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'R');
+      await t.tap(find.widgetWithText(OutlinedButton, 'U').first);
+      await t.pump();
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'GU');
+      // Backspace restores the U tile.
+      await t.enterText(find.byType(TextField), 'G');
+      await t.pump();
+      expect(
+        t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'U').first).onPressed,
+        isNotNull,
+      );
+      String currentLetters() => ['R', 'E', 'G', 'U', 'L']
+          .where((l) => find.widgetWithText(OutlinedButton, l).evaluate().isNotEmpty)
+          .length == 5
+          ? t
+                .widgetList<Text>(
+                  find.descendant(
+                    of: find.byType(OutlinedButton),
+                    matching: find.byType(Text),
+                  ),
+                )
+                .map((w) => w.data ?? '')
+                .join()
+          : '';
+      final before = currentLetters();
       await t.tap(find.text('Yeniden karıştır'));
-      await t.pumpAndSettle();
-      expect(service.sent?['action'], 'shuffle');
-      expect(service.sent?['packId'], 'pack-test');
-      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '');
+      await t.pump();
+      final after = currentLetters();
+      expect(service.mutateCalls, 0);
+      expect(after, isNot(before));
+      expect((after.split('')..sort()).join(), (before.split('')..sort()).join());
     },
   );
   testWidgets(
@@ -593,6 +645,194 @@ void main() {
       expect(find.text('Sekizli Pratik'), findsOneWidget);
       expect(find.text('Günün Anagramı'), findsOneWidget);
       await capture(t, 'anagram_modes');
+    },
+  );
+  testWidgets(
+    'validation error does not lock input and clears when user types',
+    (t) async {
+      final service = WordFixture()
+        ..mutateError = FirebaseFunctionsException(
+          code: 'invalid-argument',
+          message: 'Aynı uzunlukta, kategori sözlüğüne ait bir kelime yaz.',
+        );
+      await mount(t, DailyWordsPage(mode: 'daily_lingo', service: service));
+      await t.enterText(find.byType(TextField), 'ZZZZZ');
+      await t.ensureVisible(find.text('Yanıtla'));
+      await t.tap(find.text('Yanıtla'));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('daily-words-action-error')),
+        findsOneWidget,
+      );
+      expect(t.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+      expect(
+        t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Yanıtla')).onPressed,
+        isNotNull,
+      );
+      await t.enterText(find.byType(TextField), 'D');
+      await t.pump();
+      expect(
+        find.byKey(const ValueKey('daily-words-action-error')),
+        findsNothing,
+      );
+    },
+  );
+  testWidgets(
+    'background _refreshStatus ignores stale revision responses',
+    (t) async {
+      var loads = 0;
+      late final WordFixture service;
+      service = WordFixture(
+        useHintV2: true,
+        revisionOverride: 3,
+        onLoad: (mode) async {
+          loads++;
+          final rev = loads == 1 ? 3 : 3;
+          return {
+            'mode': mode,
+            'period': '2026-10-19',
+            'packId': 'pack-test',
+            'contentVersion': 'dw-test',
+            'serverNow': service.now,
+            'availability': true,
+            'energyCost': 0,
+            'rewardsEnabled': true,
+            'linked': true,
+            'offline': false,
+            'session': {...service.session(mode), 'revision': rev},
+            'dailyCompletion': {},
+            'archive': {'streak': 0, 'days': [], 'weeks': []},
+          };
+        },
+      );
+      await mount(t, DailyWordsPage(mode: 'daily_lingo', service: service));
+      await t.enterText(find.byType(TextField), 'DZEKO');
+      await t.ensureVisible(find.text('Yanıtla'));
+      await t.tap(find.text('Yanıtla'));
+      await t.pumpAndSettle();
+      expect(loads, 2);
+      // Next move must send revision 4, NOT the stale revision 3 from background load.
+      await t.enterText(find.byType(TextField), 'NEUER');
+      await t.ensureVisible(find.text('Yanıtla'));
+      await t.tap(find.text('Yanıtla'));
+      await t.pumpAndSettle();
+      expect(service.sent?['revision'], 4);
+    },
+  );
+  testWidgets(
+    'Lingo input normalizes Turkish characters, limits to word length, and Sil deletes one letter',
+    (t) async {
+      final service = WordFixture();
+      await mount(t, DailyWordsPage(mode: 'daily_lingo', service: service));
+      await t.enterText(find.byType(TextField), 'güler 123!');
+      await t.pump();
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'GULER',
+      );
+      final del = find.text('Sil');
+      await t.scrollUntilVisible(
+        del,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(del);
+      await t.pump();
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'GULE',
+      );
+    },
+  );
+  testWidgets(
+    'Anagram reveal and daily Passaparola skip ask for confirmation before acting',
+    (t) async {
+      final anag = WordFixture();
+      await mount(t, DailyWordsPage(mode: 'daily_anagram', service: anag));
+      final revBtn = find.text('Bu cevabı aç · 0 puan');
+      await t.scrollUntilVisible(
+        revBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(revBtn);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Vazgeç'));
+      await t.pumpAndSettle();
+      expect(anag.mutateCalls, 0);
+      await t.tap(revBtn);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cevabı aç'));
+      await t.pumpAndSettle();
+      expect(anag.sent?['action'], 'reveal');
+      await t.pumpWidget(const SizedBox.shrink());
+
+      final passa = WordFixture();
+      await mount(t, DailyWordsPage(mode: 'passa_daily', service: passa));
+      final skipBtn = find.text('Boş bırak · yanlış');
+      await t.scrollUntilVisible(
+        skipBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(skipBtn);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Vazgeç'));
+      await t.pumpAndSettle();
+      expect(passa.mutateCalls, 0);
+      await t.tap(skipBtn);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Boş bırak'));
+      await t.pumpAndSettle();
+      expect(passa.sent?['action'], 'skip');
+    },
+  );
+  testWidgets(
+    'Anagram result shows İpucu v2 count and penalty, practice shows records, weekly archive hides daily rows',
+    (t) async {
+      final res = WordFixture(
+        stage: 'result',
+        roundOverrides: {
+          'hintCount': 4,
+          'hintPenalty': 40,
+          'hintsUsed': ['milliyet', 'mevki', 'son_harf', 'bir_kulup'],
+        },
+      );
+      await mount(t, DailyWordsPage(mode: 'daily_anagram', service: res));
+      final tile = find.text('Arda Güler · 90 puan');
+      await t.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      expect(find.textContaining('4 ipucu · −40 puan'), findsOneWidget);
+      expect(find.textContaining('Ülke/mevki ipucu: yok'), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+
+      final practice = WordFixture(
+        stage: 'intro',
+        recordsOverride: {'best': 720, 'completed': 3},
+        assistedRecordsOverride: {'best': 650, 'completed': 1},
+      );
+      await mount(
+        t,
+        DailyWordsPage(mode: 'anagram_practice', service: practice),
+      );
+      expect(find.text('Temiz rekor: 720 / 800 · 3 seri'), findsOneWidget);
+      expect(find.text('Yardımlı rekor: 650 / 800 · 1 seri'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+
+      await mount(
+        t,
+        DailyWordsPage(mode: 'passa_weekly', service: WordFixture()),
+      );
+      await t.tap(find.byTooltip('30 günlük arşiv'));
+      await t.pumpAndSettle();
+      expect(find.text('2026-10-12 haftası'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, '2026-10-19'), findsNothing);
+      expect(find.widgetWithText(ListTile, '2026-10-18'), findsNothing);
     },
   );
 }

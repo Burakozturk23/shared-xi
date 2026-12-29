@@ -439,4 +439,213 @@ void main() {
       expect(vault.lastMutation!['clubId'], 1);
     },
   );
+
+  testWidgets(
+    'Harf 11 wrong place keeps selected slot; correct place advances to next empty slot after current',
+    (t) async {
+      final f = _StatefulLetterModes();
+      await open(t, f);
+      // Select slot 3 (first MID slot).
+      await t.tap(find.text('Orta saha').first);
+      await t.pumpAndSettle();
+      // First attempt is wrong: wrong increments, slot stays at 3.
+      f.nextWrong = true;
+      await t.scrollUntilVisible(
+        find.byType(TextField),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.enterText(find.byType(TextField), 'Messi');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Lionel Messi'));
+      await t.tap(find.text('Lionel Messi'));
+      await t.pumpAndSettle();
+      expect(f.sentSlots, [3]);
+
+      // Second attempt is also sent to slot 3 (did not jump back to 0).
+      f.nextWrong = false;
+      await t.enterText(find.byType(TextField), 'Messi');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Lionel Messi'));
+      await t.tap(find.text('Lionel Messi'));
+      await t.pumpAndSettle();
+      expect(f.sentSlots, [3, 3]);
+
+      // After slot 3 is filled, a third placement advances to slot 4 (not 0).
+      await t.enterText(find.byType(TextField), 'Messi');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      final resultTile = find.widgetWithText(ListTile, 'Lionel Messi');
+      await t.ensureVisible(resultTile);
+      await t.tap(resultTile);
+      await t.pumpAndSettle();
+      expect(f.sentSlots, [3, 3, 4]);
+
+      // Select filled slot 3 again: hint button must be disabled with helper note.
+      await t.drag(find.byType(ListView).first, const Offset(0, 700));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Lionel Messi').first);
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(
+        find.text('İpucu için boş bir mevki seç'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('İpucu için boş bir mevki seç'), findsOneWidget);
+      expect(
+        t
+            .widget<FilledButton>(find.byKey(const ValueKey('hint-button')))
+            .onPressed,
+        isNull,
+      );
+    },
+  );
+
+  testWidgets(
+    'collection rows and detail sheet show bestAssisted and hide empty bestFormation',
+    (t) async {
+      await open(t, _AssistedRecordModes('squad_vault'));
+      final vaultArchive = find.text('Kasa arşivi ve ligler');
+      await t.scrollUntilVisible(
+        vaultArchive,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.ensureVisible(vaultArchive);
+      await t.pumpAndSettle();
+      await t.tap(vaultArchive);
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(
+        find.text('Kilitli kasa'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('Yardımlı: 3★ · Temiz rekor yok'), findsOneWidget);
+      await t.ensureVisible(find.text('Kilitli kasa'));
+      await t.tap(find.text('Kilitli kasa'));
+      await t.pumpAndSettle();
+      expect(find.text('Yardımlı: 3★ · Temiz rekor yok'), findsWidgets);
+      expect(find.text(''), findsNothing);
+      await t.pumpWidget(const SizedBox());
+
+      await open(t, _AssistedRecordModes('letter11'));
+      final letterArchive = find.text('Harf Pasaportu');
+      await t.scrollUntilVisible(
+        letterArchive,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.ensureVisible(letterArchive);
+      await t.pumpAndSettle();
+      await t.tap(letterArchive);
+      await t.pumpAndSettle();
+      final assistedLetter = find.textContaining('Yardımlı: 9/11 · Temiz rekor yok');
+      await t.scrollUntilVisible(
+        assistedLetter,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      expect(assistedLetter, findsOneWidget);
+      await t.ensureVisible(assistedLetter);
+      await t.tap(assistedLetter);
+      await t.pumpAndSettle();
+      expect(find.text('Yardımlı: 9/11 · Temiz rekor yok'), findsWidgets);
+    },
+  );
+}
+
+class _StatefulLetterModes extends FakeModes {
+  _StatefulLetterModes() : super('letter11', active: true);
+  bool nextWrong = false;
+  int _score = 0;
+  int _wrong = 0;
+  int _rev = 0;
+  final Set<int> _filled = {};
+  final List<int> sentSlots = [];
+
+  @override
+  Map<String, dynamic> get session => {
+    ...super.session,
+    'revision': _rev,
+    'score': _score,
+    'wrong': _wrong,
+    'hintMenu': {
+      'version': 2,
+      'board': 'b1',
+      'items': [
+        {
+          'id': 'milliyet',
+          'label': 'Milliyet',
+          'type': 'milliyet',
+          'strong': false,
+          'price': 25,
+          'used': false,
+          'result': null,
+        },
+      ],
+      'suggested': ['milliyet', null],
+      'ads': {'allowed': true, 'remaining': 1, 'credits': {}},
+      'assisted': false,
+    },
+    'slots': List.generate(
+      11,
+      (i) => {
+        'slot': i,
+        'position': positions[i],
+        'player': _filled.contains(i)
+            ? {'id': 1, 'name': 'Lionel Messi', 'country': 'Argentina'}
+            : null,
+        'country': null,
+      },
+    ),
+  };
+
+  @override
+  Future<Map<String, dynamic>> mutate(
+    String name,
+    Map<String, dynamic> input,
+  ) async {
+    lastMutation = input;
+    if (input['action'] == 'place') {
+      final slot = (input['slot'] as num).toInt();
+      sentSlots.add(slot);
+      _rev++;
+      if (nextWrong) {
+        _wrong++;
+      } else {
+        _score++;
+        _filled.add(slot);
+      }
+    }
+    return {'session': session};
+  }
+}
+
+class _AssistedRecordModes extends FakeModes {
+  _AssistedRecordModes(super.mode);
+
+  @override
+  Future<Map<String, dynamic>> load(String mode) async => {
+    ...await super.load(mode),
+    'entries': [
+      {
+        'id': 'A',
+        'name': mode == 'squad_vault' ? 'Kilitli kasa' : 'A',
+        'difficulty': 'easy',
+        'formations': ['433', '442'],
+        'count': 120,
+        'league': 'Premier League',
+        'record': {
+          'best': 0,
+          'bestAssisted': mode == 'squad_vault' ? 3 : 9,
+          'bestFormation': '',
+          'solved': false,
+        },
+      },
+    ],
+  };
 }

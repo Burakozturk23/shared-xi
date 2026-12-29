@@ -292,4 +292,51 @@ void main() {
       },
     );
   }
+  testWidgets('result card shows Turkish country name for English catalog data', (
+    tester,
+  ) async {
+    final haaland = DailyFootballer(
+      id: 'h1',
+      name: 'Erling Haaland',
+      aliases: const [],
+      country: 'Norway',
+      clubId: 'mci',
+      club: 'Manchester City',
+      leagueId: 'epl',
+      league: 'Premier League',
+      position: 'F',
+      birthDate: DateTime.utc(2000, 7, 21),
+      shirtNumber: 9,
+    );
+    final catalog = DailyFootballerCatalog(
+      version: 'tr-v1',
+      asOf: '2026-10-06',
+      players: [haaland],
+    );
+    final game = DailyFootballerController(
+      catalog: catalog,
+      store: MemoryFootballerStore(),
+      clock: () => DateTime.utc(2026, 10, 6),
+      watchAd: () async => false,
+    );
+    addTearDown(game.dispose);
+    await open(tester, DailyFootballerPage(controller: game));
+    await tester.enterText(
+      find.byKey(const ValueKey('daily-footballer-search')),
+      'haaland',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('guess-h1')));
+    await tester.pumpAndSettle();
+    final card = find.byType(HubResultCard);
+    await tester.scrollUntilVisible(
+      card,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Norveç'), findsWidgets);
+    expect(find.textContaining('Norway'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

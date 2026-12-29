@@ -48,6 +48,9 @@ class LeaderboardEntry {
 
 /// Canonical period keys shared by leaderboard reads and trusted aggregation.
 abstract final class LeaderboardPeriodKeys {
+  static DateTime istanbulNow([DateTime? now]) =>
+      (now ?? DateTime.now()).toUtc().add(const Duration(hours: 3));
+
   static String day(DateTime date) {
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');
@@ -72,7 +75,7 @@ abstract final class LeaderboardPeriodKeys {
     if (RegExp(r'^\d{4}-W\d{2}$').hasMatch(trimmed)) {
       return trimmed;
     }
-    return isoWeek(DateTime.now());
+    return isoWeek(istanbulNow());
   }
 }
 

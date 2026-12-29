@@ -3,8 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app/app_copy.dart';
 import '../app/app_feedback.dart';
 import '../app/app_preferences.dart';
+import '../services/auth_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import 'matchday_promo_dialog.dart';
 import 'stadium_backdrop.dart';
@@ -82,12 +84,17 @@ class WhatsNewCarouselDialog extends StatefulWidget {
         resolvedPrefs.whatsNewSeenVersion >= currentVersion) {
       return false;
     }
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
     try {
       await resolvedPrefs.markWhatsNewSeen(currentVersion);
     } catch (_) {
       return false;
     }
-    if (!context.mounted) return false;
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
     final openHub = await showDialog<bool>(
       context: context,
       barrierDismissible: true,
@@ -142,7 +149,59 @@ class _WhatsNewCarouselDialogState extends State<WhatsNewCarouselDialog> {
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
-    final slides = widget.slides;
+    final slides = identical(widget.slides, WhatsNewCarouselDialog.defaultSlides)
+        ? <WhatsNewSlide>[
+            WhatsNewSlide(
+              title: appCopy(context, 'Ücretsiz Ödüller', 'Free Rewards'),
+              badge: appCopy(context, '4 ÖDÜL YOLU', '4 REWARD PATHS'),
+              description: appCopy(
+                context,
+                'Ücretsiz Hediye kutusu, Maç Kumbarası, Günün Bonusu ve Günlük Çark artık tek merkezde.',
+                'Free Gift box, Match Piggy Bank, Daily Bonus and Daily Wheel are now in one hub.',
+              ),
+              icon: Icons.card_giftcard_rounded,
+              highlights: [
+                'Link Coin',
+                appCopy(context, 'İpuçları', 'Hints'),
+              ],
+              accentColor: const Color(0xFFE5B94C),
+            ),
+            WhatsNewSlide(
+              title: appCopy(context, 'Maç Kumbarası', 'Match Piggy Bank'),
+              badge: appCopy(context, '%50 EK BİRİKİM', '50% BONUS BANK'),
+              description: appCopy(
+                context,
+                'Maçlardan kazandığın Link Coin’in %50’si kumbarada birikir. Reklam izleyerek 2x katlayıp 100 Coin’e kadar alabilirsin.',
+                '50% of the Link Coins you earn from matches collect here. Watch an ad to double up to 100 Coins.',
+              ),
+              icon: Icons.savings_rounded,
+              highlights: [
+                appCopy(context, 'Günde 50 Coin', '50 Coins / day'),
+                '2x = 100 Coin',
+              ],
+              accentColor: const Color(0xFFC8FF3D),
+            ),
+            WhatsNewSlide(
+              title: appCopy(context, 'Günlük Çark', 'Daily Wheel'),
+              badge: appCopy(context, 'GÜNDE 1 ÜCRETSİZ', '1 FREE DAILY'),
+              description: appCopy(
+                context,
+                'Her gün 1 kez ücretsiz çevir; +10 ile +100 arası Link Coin veya Temel ve Güçlü İpuçları kazan.',
+                'Spin free once a day to win +10 to +100 Link Coins or Basic and Strong Hints.',
+              ),
+              icon: Icons.casino_rounded,
+              highlights: [
+                appCopy(context, '+100 Büyük Ödül', '+100 Jackpot'),
+                appCopy(
+                  context,
+                  'Temel & Güçlü İpucu',
+                  'Basic & Strong Hints',
+                ),
+              ],
+              accentColor: const Color(0xFF33E6FF),
+            ),
+          ]
+        : widget.slides;
     final current = slides[_index.clamp(0, slides.length - 1)];
     final isLast = _index >= slides.length - 1;
     final slideHeight = math.min(
@@ -151,7 +210,7 @@ class _WhatsNewCarouselDialogState extends State<WhatsNewCarouselDialog> {
     );
 
     return MatchdayPromoDialog(
-      ribbonLabel: 'YENİ',
+      ribbonLabel: appCopy(context, 'YENİ', 'NEW'),
       heroIcon: Icons.auto_awesome_rounded,
       accentColor: current.accentColor ?? p.gold,
       showCloseButton: false,
@@ -163,7 +222,7 @@ class _WhatsNewCarouselDialogState extends State<WhatsNewCarouselDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         ),
         onPressed: () => Navigator.of(context).pop(false),
-        child: const Text('Geç'),
+        child: Text(appCopy(context, 'Geç', 'Skip')),
       ),
       footer: Column(
         mainAxisSize: MainAxisSize.min,
@@ -201,12 +260,26 @@ class _WhatsNewCarouselDialogState extends State<WhatsNewCarouselDialog> {
           const SizedBox(height: 8),
           MatchdayActionButton(
             key: const ValueKey('whats-new-next'),
-            label: isLast ? 'Ücretsiz Ödülleri Aç' : 'Sonraki',
+            label: isLast
+                ? appCopy(context, 'Ücretsiz Ödülleri Aç', 'Open Free Rewards')
+                : appCopy(context, 'Sonraki', 'Next'),
             trailingIcon: isLast
                 ? Icons.card_giftcard_rounded
                 : Icons.arrow_forward_rounded,
             onPressed: _handleNext,
           ),
+          if (isLast && !AuthService.isGoogleAccount) ...[
+            const SizedBox(height: 8),
+            Text(
+              appCopy(
+                context,
+                'Ödülleri inceleyebilir, toplamak için Google bağlayabilirsin.',
+                'Preview rewards now; connect Google to claim them.',
+              ),
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(color: p.muted),
+            ),
+          ],
         ],
       ),
       child: SizedBox(

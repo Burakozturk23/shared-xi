@@ -6,7 +6,7 @@ const cosmeticsStore = require("./cosmetics_store");
 const mysteryCatalog = require("./config/mystery_chain_catalog.json");
 const fakeClub = require("./fake_club");
 const EMOTE_COOLDOWN_MS = 3500;
-const ROOM_RETENTION_MS = 7 * 86400000;
+const ROOM_RETENTION_MS = 24 * 3600000;
 const PRUNE_INTERVAL_MS = 6 * 3600000;
 const MODES = ["career_race", "transfer_duel", "mystery_duel", "fake_club_duel"];
 const modeVersion = (mode) => mode === "fake_club_duel" ? fakeClub.catalog.version :
@@ -355,6 +355,9 @@ function roomOf(raw) {
     presence: raw.presence || {},
     emoteAt: raw.emoteAt || {},
     lastEmote: raw.lastEmote || null,
+    rematch: raw.rematch || {},
+    nextRoom: raw.nextRoom || null,
+    revision: Number.isSafeInteger(raw.revision) ? raw.revision : 0,
   };
 }
 // Rounds follow each other with 2 s between; a round both players
@@ -481,6 +484,7 @@ function advance(room, time) {
 function view(room, uid, time) {
   const other = uid === room.host ? room.guest : room.host;
   const v = {id: room.id, code: room.code, mode: room.mode, ranked: room.ranked, status: room.status,
+    revision: room.revision || 0, nextRoom: room.nextRoom || null, rematch: room.rematch || {},
     serverNow: time, expiresAt: expiresAt(room), host: uid === room.host, myUid: uid,
     names: room.names || {}, cosmetics: room.cosmetics || {},
     ...room.lastEmote ? {lastEmote: room.lastEmote} : {},
@@ -511,43 +515,95 @@ function view(room, uid, time) {
       if (q.explanation) v.explanation = q.explanation;
       v.reveal = q.answer; v.opponentAnswer = room.answers[other]?.[index]?.value ?? null;
       v.correct = a?.correct || false;
+      v.opponentCorrect = room.answers[other]?.[index]?.correct === true;
     }
   }
   if (["finished", "forfeit"].includes(room.status)) {
     v.result = room.winner == null ? "draw" : room.winner === uid ? "win" : "loss";
-    // A player who answered nothing earns no ranked reward in any duel.
-    v.rewardEligible = room.status === "finished" && room.ranked && Object.keys(room.answers[uid] || {}).length > 0;
+    // A player who answered nothing (or played against a bot) earns no ranked reward in any duel.
+    v.rewardEligible = room.status === "finished" && room.ranked && !room.bot &&
+      Object.keys(room.answers[uid] || {}).length > 0;
+    if (room.awardedCrates?.[uid]) v.awardedCrate = room.awardedCrates[uid];
     v.rounds = room.questions.map((q, i) => ({kind: q.kind, ...q.public, answer: q.answer,
       ...(q.explanation ? {explanation: q.explanation, evidence: q.evidence} : {}),
       mine: room.answers[uid]?.[i] || null, theirs: room.answers[other]?.[i] || null}));
   }
   return v;
 }
-function createService({db, isLinked, blocked, settleRanked, getFakePolicy = async () => ({}),
+function createService({db, isLinked, blocked, settleRanked, onFriendFinish = async () => {},
+  getFakePolicy = async () => ({}),
   getBotEnabled = async () => true, profile = async () => ({}), now = Date.now,
   random = () => crypto.randomBytes(16).toString("hex")}) {
-  const needsSettle = (room) => !!room && (room.status === "finished" ||
-    room.mode === "fake_club_duel" && room.status === "forfeit") && room.ranked && !room.settled;
+  const needsSettle = (room) => !!room && ["finished", "forfeit"].includes(room.status) &&
+    room.ranked && !room.settled;
   const isOpen = (room) => !!room && (room.status === "waiting" || room.status === "playing" || needsSettle(room));
-  const syncOpen = (s, room) => {
+  async function syncOpenRoom(mode, room) {
     if (!room?.id) return;
-    if (isOpen(room)) s.open[room.id] = true; else delete s.open[room.id];
-  };
-  async function change(mode, fn) {
+    await db.ref(`careerTransferOnline/${mode}/open/${room.id}`).set(isOpen(room) ? true : null);
+  }
+  async function changeRoom(mode, roomId, fn) {
     let error; const time = now();
-    const tx = await db.ref(`careerTransferOnline/${mode}`).transaction((raw) => {
-      error = null;
-      const s = {rooms: {}, queue: {}, active: {}, requests: {}, open: {}, ...structuredClone(raw)};
-      for (const k of ["rooms", "queue", "active", "requests", "open"]) s[k] ||= {};
+    let beforeOpen = false;
+    let existed = false;
+    let afterRoom = null;
+    let deletedQueueUid = null;
+    const tx = await db.ref(`careerTransferOnline/${mode}/rooms/${roomId}`).transaction((raw) => {
+      error = null; deletedQueueUid = null;
+      if (!raw) return null;
+      existed = true;
+      const room = roomOf(structuredClone(raw));
+      beforeOpen = isOpen(room);
       try {
-        fn(s, time); return s;
+        const res = fn(room, time, {deleteQueue: (u) => deletedQueueUid = u});
+        afterRoom = res === null ? null : room;
+        return res === null ? null : room;
       } catch (err) {
         error = err; return raw;
       }
     });
     if (error) throw error;
     if (!tx.committed) fail("aborted", "İsteği tekrar gönder.");
-    return {rooms: {}, queue: {}, active: {}, requests: {}, open: {}, ...tx.snapshot.val()};
+    const committed = tx.snapshot.val();
+    if (!committed && !existed) {
+      const missing = fn(null, time, {deleteQueue: (u) => deletedQueueUid = u});
+      if (deletedQueueUid) {
+        await db.ref(`careerTransferOnline/${mode}/queue/${deletedQueueUid}`)
+            .transaction((q) => q?.id === roomId ? null : q);
+      }
+      return missing || null;
+    }
+    const out = committed ? roomOf(committed) : afterRoom;
+    const wantOpen = !!committed && isOpen(out);
+    if (wantOpen !== beforeOpen || (!committed && beforeOpen)) {
+      await syncOpenRoom(mode, committed ? out : {id: roomId, status: "cancelled", ranked: false});
+    }
+    if (deletedQueueUid) {
+      await db.ref(`careerTransferOnline/${mode}/queue/${deletedQueueUid}`)
+          .transaction((q) => q?.id === roomId ? null : q);
+    }
+    return out;
+  }
+  async function persistNextRoom(mode, prevId, nextRoom) {
+    await db.ref(`careerTransferOnline/${mode}/rooms/${nextRoom.id}`).transaction((cur) => cur || nextRoom);
+    const updates = {[`careerTransferOnline/${mode}/open/${nextRoom.id}`]: true};
+    for (const u of [nextRoom.host, nextRoom.guest]) {
+      if (!u || u.startsWith("bot:")) continue;
+      const curActive = (await db.ref(`careerTransferOnline/${mode}/active/${u}`).get()).val();
+      if (!curActive || curActive === prevId) updates[`careerTransferOnline/${mode}/active/${u}`] = nextRoom.id;
+    }
+    await db.ref().update(updates);
+  }
+  async function signalRoom(room) {
+    if (!room?.id || !room?.mode || room.ranked) return;
+    await db.ref(`pvpSignals/${room.mode}/${room.id}`).set({
+      rev: room.revision || 0,
+      status: room.status || "waiting",
+      host: room.host || null,
+      guest: room.guest || null,
+      nextRoom: room.nextRoom || null,
+      ...(room.lastEmote ? {emote: room.lastEmote} : {}),
+      at: now(),
+    }).catch(() => {});
   }
   function check(input) {
     if (!MODES.includes(input.mode) || input.version !== modeVersion(input.mode)) {
@@ -588,75 +644,147 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
       if (!denied.has(peer) && await isLinked(peer) && !(await blocked(peer)).has(uid)) allowedPeers.add(peer);
     }));
     const fingerprint = hash(JSON.stringify([input.action, input.code || null]));
-    const s = await change(input.mode, (s, time) => {
-      const key = uid + "__" + input.requestId;
-      if (s.requests[key]?.expired) fail("failed-precondition", "Eski oda süresi doldu; yeni oda oluştur.");
-      if (s.requests[key]) {
-        if (s.requests[key].fingerprint !== fingerprint) fail("invalid-argument", "İstek başka odaya ait.");
-        return;
-      }
-      const old = roomOf(s.rooms[s.active[uid]]);
-      if (old) {
-        advance(old, time); s.rooms[old.id] = old; syncOpen(s, old);
-        if (old.status === "playing" || old.status === "waiting") {
-          if (input.action !== "resume" && (old.ranked !== (input.action === "ranked") ||
-              input.action === "join" && input.code !== old.code)) {
-            fail("already-exists", "Bu modda devam eden başka maçın var. Önce kayıtlı maçını tamamla veya iptal et.");
-          }
-          s.requests[key] = {id: old.id, fingerprint}; return;
+    const mode = input.mode;
+    const reqKey = uid + "__" + input.requestId;
+    const reqRef = db.ref(`careerTransferOnline/${mode}/requests/${reqKey}`);
+    const existingReceipt = (await reqRef.get()).val();
+    if (existingReceipt?.expired) fail("failed-precondition", "Eski oda süresi doldu; yeni oda oluştur.");
+    if (existingReceipt) {
+      if (existingReceipt.fingerprint !== fingerprint) fail("invalid-argument", "İstek başka odaya ait.");
+      const r = roomOf((await db.ref(`careerTransferOnline/${mode}/rooms/${existingReceipt.id}`).get()).val());
+      return {room: view(r, uid, now())};
+    }
+    const time = now();
+    const oldId = (await db.ref(`careerTransferOnline/${mode}/active/${uid}`).get()).val();
+    const old = oldId ? roomOf((await db.ref(`careerTransferOnline/${mode}/rooms/${oldId}`).get()).val()) : null;
+    if (old) {
+      const updatedOld = await changeRoom(mode, old.id, (cur, t) => {
+        if (!cur) return cur;
+        advance(cur, t);
+        return cur;
+      });
+      if (updatedOld && (updatedOld.status === "playing" || updatedOld.status === "waiting")) {
+        if (input.action !== "resume" && (updatedOld.ranked !== (input.action === "ranked") ||
+            input.action === "join" && input.code !== updatedOld.code)) {
+          fail("already-exists", "Bu modda devam eden başka maçın var. Önce kayıtlı maçını tamamla veya iptal et.");
         }
-        if (input.action === "resume") {
-          s.requests[key] = {id: old.id, fingerprint}; return;
-        }
+        await reqRef.set({id: updatedOld.id, fingerprint});
+        await signalRoom(updatedOld);
+        return {room: view(updatedOld, uid, now())};
       }
-      if (input.action === "resume") fail("not-found", "Devam eden maç bulunamadı.");
-      let room;
-      if (input.action === "join") {
-        room = roomOf(s.rooms[input.code]);
-        if (!room || room.ranked || room.status !== "waiting" || room.createdAt + 300000 <= time || room.host === uid) {
+      if (input.action === "resume" && updatedOld) {
+        await reqRef.set({id: updatedOld.id, fingerprint});
+        await signalRoom(updatedOld);
+        return {room: view(updatedOld, uid, now())};
+      }
+    }
+    if (input.action === "resume") fail("not-found", "Devam eden maç bulunamadı.");
+
+    let room = null;
+    if (input.action === "join") {
+      room = await changeRoom(mode, input.code, (cur, t) => {
+        if (!cur || cur.ranked || cur.status !== "waiting" || cur.createdAt + 300000 <= t || cur.host === uid) {
           fail("failed-precondition", "Oda dolu, süresi dolmuş veya bulunamadı.");
         }
-        if (!allowedPeers.has(room.host) || denied.has(room.host) || (room.blocked || []).includes(uid)) {
+        if (!allowedPeers.has(cur.host) || denied.has(cur.host) || (cur.blocked || []).includes(uid)) {
           fail("permission-denied", "Bu odaya katılamazsın.");
         }
-      } else if (input.action === "ranked") {
-        for (const [id, entry] of Object.entries(s.queue)) {
-          if (entry.at + 30000 <= time) {
-            delete s.queue[id]; continue;
+        cur.guest = uid; cur.status = "playing"; cur.startedAt = t + 5000;
+        cur.revision = (cur.revision || 0) + 1;
+        cur.names = {...(cur.names || {}), [uid]: playerName};
+        cur.cosmetics = {...(cur.cosmetics || {}), [uid]: cosmetic};
+        cur.presence = {[uid]: t, [cur.host]: t};
+        return cur;
+      });
+    } else if (input.action === "ranked") {
+      const queueRef = db.ref(`careerTransferOnline/${mode}/queue`);
+      const qSnap = (await queueRef.get()).val() || {};
+      const validPairs = new Set();
+      await Promise.all(Object.keys(qSnap).map(async (id) => {
+        if (id === uid || denied.has(id) || (peers.has(id) && !allowedPeers.has(id))) return;
+        const pairKey = [uid, id].sort().join("__");
+        const rawTimes = (await db.ref(`careerTransferOnline/${mode}/pairs/${pairKey}`).get()).val();
+        const recent = Array.isArray(rawTimes) ? rawTimes.filter((t) => time - t < 86400000) : [];
+        if (recent.length < 2) validPairs.add(id);
+      }));
+      let claimedPeer = null;
+      let claimedEntry = null;
+      await queueRef.transaction((raw) => {
+        claimedPeer = null; claimedEntry = null;
+        const q = raw && typeof raw === "object" ? {...raw} : {};
+        for (const [id, entry] of Object.entries(q)) {
+          if (!entry || entry.at + 30000 <= time) {
+            delete q[id]; continue;
           }
-          const candidate = roomOf(s.rooms[entry.id]);
-          if (id !== uid && !denied.has(id) && (!peers.has(id) || allowedPeers.has(id)) &&
-              candidate?.status === "waiting" && expiresAt(candidate) > time &&
-              !(candidate.blocked || []).includes(uid)) {
-            room = candidate; delete s.queue[id]; break;
+          if (!claimedPeer && validPairs.has(id) && !(entry.blocked || []).includes(uid)) {
+            claimedPeer = id; claimedEntry = entry;
+            delete q[id];
           }
         }
+        return q;
+      });
+      if (claimedPeer && claimedEntry?.id) {
+        try {
+          room = await changeRoom(mode, claimedEntry.id, (cur, t) => {
+            if (!cur || cur.status !== "waiting" || expiresAt(cur) <= t ||
+                (cur.blocked || []).includes(uid)) {
+              fail("aborted", "Aday oda kapandı.");
+            }
+            cur.guest = uid; cur.status = "playing"; cur.startedAt = t + 5000;
+            cur.revision = (cur.revision || 0) + 1;
+            cur.names = {...(cur.names || {}), [uid]: playerName};
+            cur.cosmetics = {...(cur.cosmetics || {}), [uid]: cosmetic};
+            cur.presence = {[uid]: t, [cur.host]: t};
+            return cur;
+          });
+          const pairKey = [uid, claimedPeer].sort().join("__");
+          await db.ref(`careerTransferOnline/${mode}/pairs/${pairKey}`).transaction((raw) => {
+            const list = Array.isArray(raw) ? raw.filter((t) => time - t < 86400000) : [];
+            return [...list, time];
+          });
+        } catch (_) {
+          room = null;
+        }
       }
-      if (room) {
-        room.guest = uid; room.status = "playing"; room.startedAt = time + 5000;
-        room.names = {...(room.names || {}), [uid]: playerName};
-        room.cosmetics = {...(room.cosmetics || {}), [uid]: cosmetic};
-        room.presence = {[uid]: time, [room.host]: time};
-        delete s.queue[uid];
-      } else {
-        const code = hash(uid + input.requestId).slice(0, 8).toUpperCase();
-        if (s.rooms[code]) fail("already-exists", "Yeni oda isteği oluştur.");
-        room = {id: code, code, host: uid, guest: null, ranked: input.action === "ranked", blocked: [...denied],
-          names: {[uid]: playerName}, cosmetics: {[uid]: cosmetic},
-          status: "waiting", mode: input.mode, version: modeVersion(input.mode), questions: bank, createdAt: time,
-          answers: {}, receipts: {}, presence: {[uid]: time}, ...botOn ? {botAt: time + BOT_AFTER_MS} : {}};
-        if (room.ranked) s.queue[uid] = {id: code, at: time};
+    }
+    if (!room) {
+      const code = hash(uid + input.requestId).slice(0, 8).toUpperCase();
+      const created = {id: code, code, host: uid, guest: null, ranked: input.action === "ranked",
+        blocked: [...denied], names: {[uid]: playerName}, cosmetics: {[uid]: cosmetic}, revision: 0, rematch: {},
+        nextRoom: null, status: "waiting", mode, version: modeVersion(mode), questions: bank, createdAt: time,
+        answers: {}, receipts: {}, presence: {[uid]: time}, ...botOn ? {botAt: time + BOT_AFTER_MS} : {}};
+      let exists = false;
+      await db.ref(`careerTransferOnline/${mode}/rooms/${code}`).transaction((cur) => {
+        if (cur) {
+          exists = true; return cur;
+        }
+        return created;
+      });
+      if (exists) fail("already-exists", "Yeni oda isteği oluştur.");
+      room = created;
+      if (room.ranked) {
+        await db.ref(`careerTransferOnline/${mode}/queue/${uid}`).set({id: code, at: time, blocked: [...denied]});
       }
-      s.rooms[room.id] = room; syncOpen(s, room); s.active[uid] = room.id; s.active[room.host] = room.id;
-      s.requests[key] = {id: room.id, fingerprint};
-    });
-    const room = roomOf(s.rooms[s.requests[uid + "__" + input.requestId].id]);
+    }
+    const postUpdates = {
+      [`careerTransferOnline/${mode}/open/${room.id}`]: isOpen(room) ? true : null,
+      [`careerTransferOnline/${mode}/active/${uid}`]: room.id,
+      [`careerTransferOnline/${mode}/requests/${reqKey}`]: {id: room.id, fingerprint},
+    };
+    if (room.host && !room.host.startsWith("bot:")) {
+      postUpdates[`careerTransferOnline/${mode}/active/${room.host}`] = room.id;
+    }
+    if (room.guest && !room.guest.startsWith("bot:")) {
+      postUpdates[`careerTransferOnline/${mode}/active/${room.guest}`] = room.id;
+    }
+    await db.ref().update(postUpdates);
+    await signalRoom(room);
     return {room: view(room, uid, now())};
   }
   async function act(uid, input) {
     check(input);
     if (!/^[A-F0-9]{8}$/.test(input.roomId || "") ||
-        !["poll", "answer", "leave", "emote"].includes(input.action)) {
+        !["poll", "answer", "leave", "emote", "rematch"].includes(input.action)) {
       fail("invalid-argument", "Geçersiz maç işlemi.");
     }
     if (!["poll", "emote"].includes(input.action) && !validId(input.requestId)) {
@@ -672,8 +800,7 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
           fail("permission-denied", "Bu tepkiye sahip değilsin.");
         }
       }
-      const s = await change(input.mode, (s, time) => {
-        const room = roomOf(s.rooms[input.roomId]);
+      const room = await changeRoom(input.mode, input.roomId, (room, time) => {
         if (!room || ![room.host, room.guest].includes(uid)) {
           fail("permission-denied", "Bu maçın oyuncusu değilsin.");
         }
@@ -692,24 +819,41 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
           emoteId: input.emoteId,
           at: time,
         };
-        s.rooms[room.id] = room; syncOpen(s, room);
+        room.revision = (room.revision || 0) + 1;
+        return room;
       });
-      const room = roomOf(s.rooms[input.roomId]);
+      await signalRoom(room);
       return {room: view(room, uid, now()), receipt: {accepted: true, emote: room.lastEmote}};
     }
     const botOn = await getBotEnabled();
-    const s = await change(input.mode, (s, time) => {
-      const room = roomOf(s.rooms[input.roomId]);
+    let rematchSeed = null;
+    let rematchBank = null;
+    if (input.action === "rematch") {
+      const policy = fakeClub.policyOf(await getFakePolicy());
+      if (input.mode === "fake_club_duel" && (!policy.dataEnabled || !policy.friendsEnabled)) {
+        fail("failed-precondition", "Yeni maçlar geçici olarak kapalı.");
+      }
+      rematchSeed = random();
+      rematchBank = questions(input.mode, rematchSeed, policy);
+    }
+    let beforeStatus = null;
+    let signalNeeded = false;
+    let createdNextRoom = null;
+    let room = await changeRoom(input.mode, input.roomId, (room, time, ctx) => {
       if (!room || ![room.host, room.guest].includes(uid)) fail("permission-denied", "Bu maçın oyuncusu değilsin.");
+      beforeStatus = room.status;
       const fingerprint = hash(JSON.stringify([input.action, input.round ?? null, input.answer ?? null,
         input.roundToken ?? null]));
       if (input.requestId && room.receipts[uid + input.requestId]) {
         if (room.receipts[uid + input.requestId] !== fingerprint) fail("invalid-argument", "İstek başka cevaba ait.");
-        advance(room, time); s.rooms[room.id] = room; syncOpen(s, room); return;
+        advance(room, time); return room;
       }
+      const beforeSig = hash(JSON.stringify([room.status, room.guest, room.nextRoom, room.closedAt || null,
+        Object.keys(room.answers[room.host] || {}).length, Object.keys(room.answers[room.guest] || {}).length,
+        room.rematch]));
       advance(room, time);
       if (room.botAt && room.status === "waiting" && !room.guest && botOn && time >= room.botAt) {
-        botJoin(room, time); delete s.queue[uid];
+        botJoin(room, time); ctx.deleteQueue(uid);
       }
       botStep(room, time);
       if (input.action === "leave") {
@@ -717,7 +861,25 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
         else if (room.status === "playing") {
           room.status = "forfeit"; room.winner = uid === room.host ? room.guest : room.host; room.finishedAt = time;
         }
-        delete s.queue[uid];
+        ctx.deleteQueue(uid);
+      } else if (input.action === "rematch") {
+        if (room.ranked || !["finished", "forfeit"].includes(room.status)) {
+          fail("failed-precondition", "Bu maçta rövanş başlatılamaz.");
+        }
+        if (!room.guest) fail("failed-precondition", "Rövanş için iki oyuncu gerekli.");
+        room.rematch[uid] = true;
+        if (room.rematch[room.host] && room.rematch[room.guest] && !room.nextRoom) {
+          const nextId = hash(rematchSeed + "|" + room.id).slice(0, 8).toUpperCase();
+          const nextRoom = {
+            id: nextId, code: nextId, host: room.guest, guest: room.host, ranked: false,
+            blocked: room.blocked || [], names: {...(room.names || {})}, cosmetics: {...(room.cosmetics || {})},
+            status: "playing", startedAt: time + 5000, mode: input.mode, version: modeVersion(input.mode),
+            questions: rematchBank, createdAt: time, revision: 0, rematch: {}, nextRoom: null,
+            answers: {}, receipts: {}, presence: {[room.host]: time, [room.guest]: time},
+          };
+          room.nextRoom = nextId;
+          createdNextRoom = nextRoom;
+        }
       } else if (input.action === "answer") {
         if (room.status !== "playing" || !Number.isInteger(input.round) || !room.questions[input.round]) {
           fail("failed-precondition", "Tur açık değil.");
@@ -743,50 +905,33 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
         record(room, uid, input.round, input.answer, time);
       }
       room.presence[uid] = time;
-      if (room.status !== "waiting") delete s.queue[uid];
-      // Polling is presence, not an extension of the 30-second matchmaking window.
-      if (room.status === "waiting" && room.ranked) s.queue[uid] = {id: room.id, at: room.createdAt};
+      if (room.status !== "waiting") ctx.deleteQueue(uid);
       if (input.requestId) room.receipts[uid + input.requestId] = fingerprint;
-      s.rooms[room.id] = room; syncOpen(s, room);
+      const afterSig = hash(JSON.stringify([room.status, room.guest, room.nextRoom, room.closedAt || null,
+        Object.keys(room.answers[room.host] || {}).length, Object.keys(room.answers[room.guest] || {}).length,
+        room.rematch]));
+      if (afterSig !== beforeSig) {
+        room.revision = (room.revision || 0) + 1;
+        signalNeeded = true;
+      }
+      return room;
     });
-    const room = roomOf(s.rooms[input.roomId]);
+    if (createdNextRoom) await persistNextRoom(input.mode, room.id, createdNextRoom);
     if (needsSettle(room)) {
       await settleRanked(room);
+      const fresh = (await db.ref(`careerTransferOnline/${input.mode}/rooms/${input.roomId}`).get()).val();
+      if (fresh) room = roomOf(fresh);
     }
+    if (beforeStatus !== "finished" && room.status === "finished" && room.ranked === false) {
+      try {
+        await onFriendFinish(room);
+      } catch (_) {
+        // Mission recording never blocks duel responses.
+      }
+    }
+    if (signalNeeded) await signalRoom(room);
+    if (createdNextRoom) await signalRoom(createdNextRoom);
     return {room: view(room, uid, now())};
-  }
-  // One sweep pass; returns true only when the node must be rewritten.
-  function sweepState(s, time, {prune = true} = {}) {
-    let dirty = false;
-    for (const [id, raw] of Object.entries(s.rooms)) {
-      const room = roomOf(raw); const before = JSON.stringify(room);
-      advance(room, time);
-      if (JSON.stringify(room) !== before) {
-        s.rooms[id] = room; dirty = true;
-      }
-      if (prune && !needsSettle(room) && room.createdAt + ROOM_RETENTION_MS < time) {
-        delete s.rooms[id]; dirty = true;
-        for (const [uid, active] of Object.entries(s.active)) if (active === id) delete s.active[uid];
-        for (const r of Object.values(s.requests)) if (r.id === id) r.expired = true;
-      }
-      const wantOpen = !!s.rooms[id] && isOpen(room);
-      if (wantOpen && !s.open[id]) {
-        s.open[id] = true; dirty = true;
-      } else if (!wantOpen && s.open[id]) {
-        delete s.open[id]; dirty = true;
-      }
-    }
-    for (const id of Object.keys(s.open)) {
-      if (!s.rooms[id]) {
-        delete s.open[id]; dirty = true;
-      }
-    }
-    for (const [uid, q] of Object.entries(s.queue)) {
-      if (q.at + 30000 <= time || s.rooms[q.id]?.status !== "waiting") {
-        delete s.queue[uid]; dirty = true;
-      }
-    }
-    return dirty;
   }
   async function sweep() {
     for (const mode of MODES) {
@@ -798,52 +943,107 @@ function createService({db, isLinked, blocked, settleRanked, getFakePolicy = asy
       ]);
       const lastPruneAt = lastPruneSnap.val();
       const pruneDue = typeof lastPruneAt !== "number" || time - lastPruneAt >= PRUNE_INTERVAL_MS;
-      let roomsToCheck = [];
-      if (pruneDue) {
-        const raw = (await db.ref(`careerTransferOnline/${mode}`).get()).val();
-        const probe = {rooms: {}, queue: {}, active: {}, requests: {}, open: {}, ...structuredClone(raw)};
-        for (const k of ["rooms", "queue", "active", "requests", "open"]) probe[k] ||= {};
-        if (sweepState(probe, time, {prune: true})) {
-          const state = await change(mode, (s, t) => {
-            sweepState(s, t, {prune: true});
-            s.lastPruneAt = t;
+      const open = openSnap.val() || {};
+      const queue = queueSnap.val() || {};
+      const openIds = [...new Set([
+        ...Object.keys(open),
+        ...Object.values(queue).map((q) => q?.id).filter(Boolean),
+      ])];
+      const finishedFriends = [];
+
+      const staleQueue = Object.entries(queue).filter(([, q]) => !q || q.at + 30000 <= time);
+      if (staleQueue.length) {
+        const qUpdates = {};
+        for (const [u] of staleQueue) qUpdates[`careerTransferOnline/${mode}/queue/${u}`] = null;
+        await db.ref().update(qUpdates);
+      }
+
+      for (const id of openIds) {
+        const raw = (await db.ref(`careerTransferOnline/${mode}/rooms/${id}`).get()).val();
+        if (!raw) {
+          await db.ref(`careerTransferOnline/${mode}/open/${id}`).set(null);
+          continue;
+        }
+        const probe = roomOf(structuredClone(raw));
+        const probeBefore = JSON.stringify(probe);
+        advance(probe, time);
+        let current = probe;
+        if (JSON.stringify(probe) !== probeBefore) {
+          let becameFriendFinished = false;
+          current = await changeRoom(mode, id, (r, t, ctx) => {
+            if (!r) return r;
+            const beforeStatus = r.status;
+            advance(r, t);
+            if (r.status !== "waiting" && r.host) ctx.deleteQueue(r.host);
+            if (beforeStatus !== "finished" && r.status === "finished" && r.ranked === false) {
+              becameFriendFinished = true;
+            }
+            return r;
           });
-          roomsToCheck = Object.values(state.rooms);
-        } else {
-          await db.ref(`careerTransferOnline/${mode}/lastPruneAt`).set(time);
-          roomsToCheck = Object.values(probe.rooms);
+          if (becameFriendFinished && current) finishedFriends.push(current);
         }
-      } else {
-        const open = openSnap.val() || {};
-        const queue = queueSnap.val() || {};
-        const ids = [...new Set([...Object.keys(open), ...Object.values(queue).map((q) => q?.id).filter(Boolean)])];
-        if (!ids.length && !Object.keys(queue).length) continue;
-        const snaps = await Promise.all(ids.map((id) => db.ref(`careerTransferOnline/${mode}/rooms/${id}`).get()));
-        const rooms = {};
-        for (let i = 0; i < ids.length; i++) {
-          const val = snaps[i].val();
-          if (val) rooms[ids[i]] = val;
-        }
-        const probe = {
-          rooms: structuredClone(rooms), queue: structuredClone(queue), open: {...open}, active: {}, requests: {},
-        };
-        if (sweepState(probe, time, {prune: false})) {
-          const state = await change(mode, (s, t) => sweepState(s, t, {prune: false}));
-          roomsToCheck = Object.keys(state.open || {}).map((id) => state.rooms?.[id]).filter(Boolean);
-        } else {
-          roomsToCheck = Object.values(rooms);
+        if (current && needsSettle(current)) {
+          await settleRanked(current);
+        } else if (current && !isOpen(current) && open[id]) {
+          await db.ref(`careerTransferOnline/${mode}/open/${id}`).set(null);
         }
       }
-      for (const room of roomsToCheck) {
-        if (needsSettle(room)) {
-          await settleRanked(room);
+
+      if (pruneDue) {
+        const roomsRef = db.ref(`careerTransferOnline/${mode}/rooms`);
+        const cursor = (await db.ref(`careerTransferOnline/${mode}/pruneCursor`).get()).val() || "";
+        let q = typeof roomsRef.orderByKey === "function" ? roomsRef.orderByKey() : null;
+        if (q && cursor && typeof q.startAfter === "function") q = q.startAfter(cursor);
+        const pageSnap = q && typeof q.limitToFirst === "function" ?
+          await q.limitToFirst(100).get() : await roomsRef.get();
+        const page = pageSnap.val() || {};
+        const keys = Object.keys(page).sort();
+        const prunedIds = new Set();
+        const updates = {};
+        for (const id of keys) {
+          const room = roomOf(page[id]);
+          if (!needsSettle(room) && room.createdAt + ROOM_RETENTION_MS < time) {
+            updates[`careerTransferOnline/${mode}/rooms/${id}`] = null;
+            updates[`careerTransferOnline/${mode}/open/${id}`] = null;
+            updates[`pvpSignals/${mode}/${id}`] = null;
+            prunedIds.add(id);
+          }
+        }
+        if (prunedIds.size) {
+          const [activeSnap, reqSnap] = await Promise.all([
+            db.ref(`careerTransferOnline/${mode}/active`).get(),
+            db.ref(`careerTransferOnline/${mode}/requests`).get(),
+          ]);
+          for (const [u, activeId] of Object.entries(activeSnap.val() || {})) {
+            if (prunedIds.has(activeId)) updates[`careerTransferOnline/${mode}/active/${u}`] = null;
+          }
+          for (const [k, rec] of Object.entries(reqSnap.val() || {})) {
+            if (prunedIds.has(rec?.id)) updates[`careerTransferOnline/${mode}/requests/${k}/expired`] = true;
+          }
+        }
+        const pairsSnap = await db.ref(`careerTransferOnline/${mode}/pairs`).get();
+        for (const [k, times] of Object.entries(pairsSnap.val() || {})) {
+          if (!Array.isArray(times) || !times.some((t) => time - t < 86400000)) {
+            updates[`careerTransferOnline/${mode}/pairs/${k}`] = null;
+          }
+        }
+        updates[`careerTransferOnline/${mode}/lastPruneAt`] = time;
+        updates[`careerTransferOnline/${mode}/pruneCursor`] = keys.length === 100 ? keys.at(-1) : "";
+        await db.ref().update(updates);
+      }
+
+      for (const fr of finishedFriends) {
+        try {
+          await onFriendFinish(fr);
+        } catch (_) {
+          // Mission recording never blocks sweep.
         }
       }
     }
   }
   return {enter, act, sweep};
 }
-module.exports = {createService, questions, timing, totals, outcome, advance, view, roundToken,
+module.exports = {MODES, createService, questions, timing, totals, outcome, advance, view, roundToken,
   TRANSFER_MIX, TRANSFER_HINT_COST, TRANSFER_KNOWN_RANK, TRANSFER_CLUE_MS, TRANSFER_CLUE_COST,
   TRANSFER_DURATION_MS, TRANSFER_FINAL_MULTIPLIER, transferTier, transferClues, MYSTERY_MIX, MYSTERY_HINT_MS, hintClubs,
   FAKE_MIX, FAKE_FINAL_MULTIPLIER};

@@ -81,6 +81,22 @@ class ManagerFormation {
     }
   }
 
+  static String groupLabel(String group) => switch (group) {
+    'GK' => 'Kaleci',
+    'DEF' => 'Defans',
+    'MID' => 'Orta saha',
+    'ATT' => 'Forvet',
+    _ => group,
+  };
+
+  static String groupShortLabel(String group) => switch (group) {
+    'GK' => 'KL',
+    'DEF' => 'DF',
+    'MID' => 'OS',
+    'ATT' => 'FV',
+    _ => group,
+  };
+
   int countGroup(String g) => slots.where((s) => groupOf(s) == g).length;
 }
 

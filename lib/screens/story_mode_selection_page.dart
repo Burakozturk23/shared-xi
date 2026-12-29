@@ -102,6 +102,17 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
     DerbyDayCountryPage(),
   ];
 
+  static const _searchAliases = <String, String>{
+    'Player Journey': 'Oyuncu Yolculuğu',
+    'WHAT IF': 'Ya Şöyle Olsaydı Alternatif Tarih',
+    'UCL Moments': 'Şampiyonlar Ligi Avrupa Geceleri',
+    'Türk Futbolu: Nostalji': 'Türkiye Nostaljisi',
+    'International Glory': 'Uluslararası Zafer Millî Takım',
+    'Dynasties': 'Hanedanlar Hanedanlıklar',
+    'Football Docu-Series': 'Futbol Belgeseli Belgesel',
+    'Derby Day': 'Derbi Günü Derbi',
+  };
+
   static const _featured = storyFeaturedIndex;
   final _search = TextEditingController();
   final StoryCounts _counts = StoryCounts.current;
@@ -169,7 +180,7 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
     final matches = [
       for (var i = 0; i < storySubModes.length; i++)
         if (SearchService.contains(
-          '${storySubModes[i].title} ${storySubModes[i].subtitle}',
+          '${storySubModes[i].title} ${_subtitle(i)} ${_searchAliases[storySubModes[i].title] ?? ''}',
           query,
         ))
           i,
@@ -256,7 +267,7 @@ class _StoryModeSelectionPageState extends State<StoryModeSelectionPage> {
                           ),
                     filled: true,
                     fillColor: dark
-                        ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+                        ? PitchColors.vipGlass.withValues(alpha: 0.86)
                         : p.surface.withValues(alpha: 0.94),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),

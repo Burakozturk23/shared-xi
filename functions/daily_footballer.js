@@ -1,9 +1,11 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
 const {adapter} = require("./hints/daily");
 const {RewardError, dayKey} = require("./rewarded_ads");
+const {countryTr} = require("./countries_tr");
 const catalog = require("./config/daily_footballer_catalog.json");
 const fail = (code, message) => {
   throw new RewardError(code, message);
@@ -30,7 +32,7 @@ function clues(target, guess, day) {
   const same = (a, b) => a === b ? "same" : "different";
   const number = (a, b) => a === b ? "same" : a > b ? "higher" : "lower";
   return [
-    {label: "Ülke", value: guess.country, match: same(target.country, guess.country)},
+    {label: "Ülke", value: countryTr(guess.country), match: same(target.country, guess.country)},
     {label: "Kulüp", value: guess.club, match: same(target.clubId, guess.clubId)},
     {label: "Lig", value: guess.league, match: same(target.leagueId, guess.leagueId)},
     {label: "Mevki", value: {G: "Kaleci", D: "Defans", M: "Orta saha", F: "Forvet"}[guess.position] || "Forvet",
@@ -88,13 +90,16 @@ function createService({db, normalize, project, isLinked, grantCoins, grantXp,
   }
   const read = async (uid) => normalizeState((await db.ref("economyState/" + uid + "/dailyFootballer").get()).val());
   async function change(uid, fn) {
-    const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val();
+    const ref = db.ref("economyState/" + uid); const base = (await ref.get()).val(); let beforeEcon = null;
     const tx = await ref.transaction((raw) => {
       const e = normalize(structuredClone(raw ?? base)); const s = normalizeState(e.dailyFootballer);
+      beforeEcon = economySnapshot(e);
       reconcile(s, e, now()); fn(s, e); reconcile(s, e, now()); e.dailyFootballer = s; return e;
     });
     if (!tx.committed) fail("aborted", "Oyunu yenile.");
-    await project(db, uid, normalize(tx.snapshot.val())); return normalizeState(tx.snapshot.val().dailyFootballer);
+    const afterNorm = normalize(tx.snapshot.val());
+    await project(db, uid, afterNorm, economyDiff(beforeEcon, afterNorm));
+    return normalizeState(tx.snapshot.val().dailyFootballer);
   }
   // Pays queued rewards; both grants are idempotent by the reward id.
   async function settle(uid) {
@@ -164,8 +169,8 @@ function createService({db, normalize, project, isLinked, grantCoins, grantXp,
       } else if (input.action === "hint") {
         if (!canHint(r)) fail("failed-precondition", "İpucu ilk tahminden sonra açılır.");
         const words = r.target.name.trim().split(/\s+/);
-        const text = `Adı ${words[0][0].toUpperCase()} harfiyle başlıyor` +
-          (words.length > 1 ? `, son kelimesinin ilk harfi ${words.at(-1)[0].toUpperCase()}.` : ".");
+        const text = `Adı ${[...words[0]][0].toLocaleUpperCase("tr")} harfiyle başlıyor` +
+          (words.length > 1 ? `, son kelimesinin ilk harfi ${[...words.at(-1)][0].toLocaleUpperCase("tr")}.` : ".");
         B.consume(e, r, input, "boost_basic", "name_hint", {text}, now()); r.hintUsed = true; r.hint = text;
       } else if (input.action === "reveal") {
         if (!canExtra(r)) fail("failed-precondition", "Önce tahminlerini tamamla.");
@@ -203,7 +208,13 @@ function createService({db, normalize, project, isLinked, grantCoins, grantXp,
     await change(uid, (s, e) => {
       const r = s.days[receipt.context?.day]; const extra = receipt.context?.action === "extra";
       if (receipt.context?.extraV2) {
-        if (r?.id !== receipt.context.sessionId || !canExtra(r) || r.adReceipts?.[receipt.id]) return;
+        if (r?.adReceipts?.[receipt.id] || e.storeUses?.["hint_ad_recovery__" + receipt.id]) return;
+        const usable = r?.id === receipt.context.sessionId && canExtra(r);
+        if (!usable) {
+          H.recoverAd(e, r, {...receipt, context: {...receipt.context,
+            hintPolicyVersion: H.VERSION, type: "milliyet"}}, now(), false);
+          return;
+        }
         (r.adReceipts ||= {})[receipt.id] = true; r.adGranted = (r.adGranted || 0) + 1;
         r.extraUsed = true; r.assisted = true; r.masteryEligible = false; r.revision++; return;
       }

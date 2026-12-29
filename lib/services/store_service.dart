@@ -312,6 +312,14 @@ class StoreService {
     if (data['ok'] != true) throw StateError('Ürün seçilemedi.');
   }
 
+  static Future<void> equipMany(List<String> itemIds) async {
+    if (itemIds.isEmpty) return;
+    final data = await _callWithTokenRetry('equipStoreItem', {
+      'itemIds': itemIds,
+    });
+    if (data['ok'] != true) throw StateError('Set kuşanılamadı.');
+  }
+
   static Future<List<String>> saveEmoteLoadout(List<String> emoteLoadout) async {
     final data = await _callWithTokenRetry('equipStoreItem', {
       'emoteLoadout': emoteLoadout,

@@ -82,7 +82,7 @@ class OddClubModeSelectionPage extends StatelessWidget {
               ModeStyleCard(
                 title: 'Sonsuz Seri',
                 icon: Icons.all_inclusive,
-                specs: 'Süresiz · 3 can · 1 ücretsiz 50/50 · kalıcı rekor',
+                specs: 'Süresiz · 3 can · İpucu menüsü · kalıcı rekor',
                 onTap: () => Navigator.push(
                   context,
                   LinkballRoute(

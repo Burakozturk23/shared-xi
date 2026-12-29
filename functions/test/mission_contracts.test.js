@@ -43,27 +43,27 @@ function deletionBlock() {
   return source.slice(start, end);
 }
 
-test("mission engine exposes trusted callables and triggers", () => {
+test("mission engine exposes trusted callables and inline recorders", () => {
   const block = missionBlock();
 
   assert.ok(block.includes("exports.getMyMissions"));
   assert.ok(block.includes("exports.claimMissionReward"));
-  assert.ok(block.includes("exports.syncRankedMissions"));
-  assert.ok(block.includes("exports.syncDailyMissions"));
+  assert.ok(block.includes("lbMissionRecordRanked"));
+  assert.ok(block.includes("lbMissionRecordDailyChallenge"));
+  assert.ok(source.includes("async function lbApplyRankedSideEffects"));
+  assert.ok(source.includes("async function lbApplyDailyScoreSideEffects"));
   assert.ok(block.includes("lbRequireGoogleLinked(request)"));
 });
 
 test("daily missions use only trusted ranked and daily sources", () => {
   const block = missionBlock();
+  const rankedStart = source.indexOf("async function lbApplyRankedSideEffects");
+  const rankedBlock = source.slice(rankedStart, rankedStart + 1800);
+  const dailyStart = source.indexOf("async function lbApplyDailyScoreSideEffects");
+  const dailyBlock = source.slice(dailyStart, dailyStart + 800);
 
-  assert.ok(block.includes(
-      "ref: \"/rankedState/settlements/{mode}/{matchId}\"",
-  ));
-  assert.ok(block.includes(
-      "ref: \"/dailyLeaderboard/{dateKey}/{uid}\"",
-  ));
-  assert.ok(block.includes("settlement.serverValidated !== true"));
-  assert.ok(block.includes("row.serverValidated !== true"));
+  assert.ok(rankedBlock.includes("settlement.serverValidated === true"));
+  assert.ok(dailyBlock.includes("dailyRow.serverValidated === true"));
   assert.equal(block.includes("recordSoloMission"), false);
 });
 

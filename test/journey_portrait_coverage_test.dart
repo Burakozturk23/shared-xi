@@ -12,7 +12,7 @@ import 'package:shared_xi/screens/journey_passport_page.dart';
 import 'package:shared_xi/screens/player_journey_chapter_list_page.dart';
 import 'package:shared_xi/screens/player_journey_list_page.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
-import 'package:shared_xi/widgets/pitch_ui.dart';
+import 'package:shared_xi/widgets/story_archive_ui.dart';
 import 'package:shared_xi/widgets/player_avatar.dart';
 
 void main() {
@@ -87,7 +87,7 @@ void main() {
         final locked = find.byKey(const ValueKey('journey-player-drogba'));
         await tester.scrollUntilVisible(locked, 200);
         await tester.pumpAndSettle();
-        final row = tester.widget<PitchRow>(locked);
+        final row = tester.widget<StoryArchiveEntry>(locked);
         expect(row.onTap, isNull); // Artwork must not unlock a career.
         expect(
           find.descendant(of: locked, matching: find.byType(PlayerAvatar)),
@@ -96,7 +96,7 @@ void main() {
         expect(
           find.descendant(
             of: locked,
-            matching: find.byIcon(Icons.lock_outline),
+            matching: find.byIcon(Icons.lock_outline_rounded),
           ),
           findsOneWidget,
         );

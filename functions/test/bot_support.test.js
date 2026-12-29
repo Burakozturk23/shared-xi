@@ -3,6 +3,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
 const S = require("../bot_support");
+const {countryListTr} = require("../support_helpers");
 let seq = 26000;
 const id = () => (++seq).toString(16).padStart(32, "0");
 const root = "economyState/alice/botSupport";
@@ -38,6 +39,7 @@ test("four bot IDs start isolated sessions without answers, rewards or online ID
     }
   }
   assert.equal((await load(h, "bot_loto")).support.products.find((p) => p.id === "boost_basic").ads, false);
+  assert.equal((await load(h, "bot_team_race")).support.products.find((p) => p.id === "boost_basic").ads, false);
   for (const mode of ["loto", "cinko", "random_five", "bot_grid_classic"]) await assert.rejects(start(h, mode));
   await assert.rejects(start(h, "bot_cinko"));
   h.setLinked("alice", false);
@@ -100,11 +102,10 @@ test("Team Race rounds need every shared player, bot claims only at server deadl
   const svc = h.context.lbBotSupportService();
   await assert.rejects(act(h, r, "guess", {round: 0, playerId: raw(h, r).race.players[0]}));
   h.setTime(h.now + 3000);
-  const benefit = await svc.prepareHint("alice", "bot_support_hint", {sessionId: r.id, target: 0,
-    boostId: "boost_basic"});
-  await svc.settleHint("alice", {id: "cc".repeat(24), context: benefit.context});
-  r = await load(h, r.mode);
-  assert.equal(r.adGranted, 1);
+  // Real-time Team Race disables ad hints (live 70s clock).
+  assert.equal(r.support.products.find((p) => p.id === "boost_basic").ads, false);
+  await assert.rejects(svc.prepareHint("alice", "bot_support_hint", {sessionId: r.id, target: 0,
+    boostId: "boost_basic"}));
   r = await act(h, r, "guess", {round: 0, playerId: "3"});
   assert.equal(r.userFound, 0);
   let rounds = 0;
@@ -120,8 +121,6 @@ test("Team Race rounds need every shared player, bot claims only at server deadl
   assert.equal(r.finished, true);
   assert.equal(r.userScore, 3);
   assert.equal(r.winner, 1);
-  // The unused ad credit for round 0 moved to stock when that round closed.
-  assert.equal(h.read("economyState/alice/inventory/boost_basic/quantity"), 1);
   assert.equal(h.read(root + "/records/bot_team_race:easy/wins"), 1);
   assert.equal(coins(h), 1000);
   const second = await start(h, "bot_team_race", {clubId: "club:141", difficulty: "hard"});
@@ -129,6 +128,15 @@ test("Team Race rounds need every shared player, bot claims only at server deadl
   const after = await load(h, second.mode);
   assert.ok(after.botFound >= 1);
   assert.equal(after.userFound, 0);
+  // Verify ad credit recovery on a turn-based mode (Random Five).
+  const rf = await start(h, "bot_random_five");
+  const benefit = await svc.prepareHint("alice", "bot_support_hint", {sessionId: rf.id, target: 0,
+    boostId: "boost_basic"});
+  await svc.settleHint("alice", {id: "cc".repeat(24), context: benefit.context});
+  const rfLoaded = await load(h, "bot_random_five");
+  assert.equal(rfLoaded.adGranted, 1);
+  await act(h, rfLoaded, "pass");
+  assert.equal(h.read("economyState/alice/inventory/boost_basic/quantity"), 1);
 });
 
 test("Çinko enforces connected cells, -1 wrong, 0 pass and capped bot groups", async () => {
@@ -282,12 +290,12 @@ test("Team Race: 70 s rounds, early end, 6+ shared players, easy rounds use the 
   // Rules 2: the round's players are well known (within the level's rank limit).
   const limit = raw(h, r).raceLimit;
   assert.equal(limit, S.RACE_TIER.easy);
-  const shared = Object.values(c.players).filter((p) => p.clubs.map(String).includes(a) &&
-    p.clubs.map(String).includes(b) && p.rank <= limit).sort((x, y) => x.rank - y.rank || x.id.localeCompare(y.id));
-  assert.ok(shared.length >= S.RACE_MIN_SHARED);
-  const top = new Set(shared.slice(0, 16).map((p) => p.id));
-  assert.equal(race.players.length, Math.min(12, shared.length));
-  assert.ok(race.players.every((id) => top.has(id)));
+  const allShared = Object.values(c.players).filter((p) => p.clubs.map(String).includes(a) &&
+    p.clubs.map(String).includes(b)).sort((x, y) => x.rank - y.rank || x.id.localeCompare(y.id));
+  const rankedShared = allShared.filter((p) => p.rank <= limit);
+  assert.ok(rankedShared.length >= S.RACE_MIN_SHARED);
+  assert.equal(race.players.length, allShared.length);
+  assert.equal(r.total, Math.min(12, allShared.length));
   // Time runs out: the round closes and lists the players nobody found.
   h.setTime(r.endsAt + 1); r = await load(h, r.mode);
   assert.equal(r.over, true); assert.equal(r.missed.length, r.remaining);
@@ -342,6 +350,9 @@ test("Random Five bot levels: easy 1–2 clubs or a pass, medium mostly 3, hard 
   assert.ok(stats.medium.every((n) => n <= 4)); assert.ok(stats.medium.includes(4));
   assert.ok(avg(stats.easy) < avg(stats.medium) && avg(stats.medium) < avg(stats.hard),
       JSON.stringify([avg(stats.easy), avg(stats.medium), avg(stats.hard)]));
+  assert.equal(S.FIVE_BOT.medium.known, 3500);
+  assert.equal(S.CINKO_BOT.easy.slip, 0.35);
+  assert.equal(S.CINKO_BOT.easy.single, 0.5);
 });
 test("Loto allows a limited number of pauses per match and says when the bot plays next", async () => {
   const h = setup();
@@ -460,4 +471,108 @@ test("Team Race setup lists only clubs a match can start with", async () => {
   assert.equal((await h.call("getBotSupport", {mode: "bot_team_race"})).raceClubIds, undefined);
   // The other modes never carry it.
   assert.equal((await h.call("getBotSupport", {mode: "bot_cinko"})).raceClubIds, undefined);
+});
+
+test("bot player search ranks exact and token matches above substring noise", async () => {
+  const h = setup();
+  const r = await start(h, "bot_random_five");
+  const find = async (q) => (await h.call("searchBotSupport", {
+    mode: r.mode, sessionId: r.id, query: q})).players;
+  const arda = await find("Arda");
+  assert.equal(arda[0].name, "Arda Turan");
+  assert.equal(arda[1].name, "Arda Güler");
+  assert.ok(!arda.slice(0, 5).some((p) => p.name === "Neymar"));
+  const son = await find("Son");
+  assert.equal(son[0].name, "Heung-min Son");
+  const rodri = await find("Rodri");
+  assert.equal(rodri[0].name, "Rodri");
+  const gavi = await find("Gavi");
+  assert.equal(gavi[0].name, "Gavi");
+});
+
+test("Team Race GS x FB accepts all real shared players beyond rank cap and top 12", async () => {
+  const h = setup();
+  let r = await start(h, "bot_team_race", {clubId: "club:141", difficulty: "easy"});
+  const gs = S.answers("club:141");
+  const fb = S.answers("club:36");
+  const allShared = [...gs].filter((pid) => fb.has(pid))
+      .sort((a, b) => S.catalog.players[a].rank - S.catalog.players[b].rank);
+  assert.ok(allShared.length >= 13);
+  h.seed(`${root}/sessions/${r.id}/race/opponent`, "club:36");
+  h.seed(`${root}/sessions/${r.id}/race/players`, allShared);
+  h.seed(`${root}/sessions/${r.id}/race/target`, 12);
+  h.setTime(r.startsAt + 1);
+  r = await load(h, r.mode);
+  assert.equal(r.total, 12);
+  // Test the lowest-ranked real shared player (outside both rank cap and top 12).
+  const obscure = allShared.at(-1);
+  assert.ok(S.catalog.players[obscure].rank > S.RACE_TIER.easy);
+  r = await act(h, r, "guess", {round: 0, playerId: obscure});
+  assert.equal(r.userFound, 1);
+  assert.match(r.feedback, /Doğru!/);
+  // Fill 11 more real shared players; round must close at 12 total found with empty missed.
+  const rest = allShared.filter((pid) => pid !== obscure).slice(0, 11);
+  for (const pid of rest) r = await act(h, r, "guess", {round: 0, playerId: pid});
+  assert.equal(r.over, true);
+  assert.equal(r.remaining, 0);
+  assert.deepEqual(r.missed, []);
+  assert.equal(r.userFound, 12);
+});
+
+test("Team Race rejects pause after a round has ended without spending pause rights", async () => {
+  const h = setup();
+  let r = await start(h, "bot_team_race", {clubId: "club:418", difficulty: "easy"});
+  h.setTime(r.startsAt + 1);
+  r = await act(h, r, "end_round", {round: 0});
+  assert.equal(r.over, true);
+  assert.equal(r.pausesLeft, S.RACE_PAUSES);
+  await assert.rejects(act(h, r, "pause"), /Tur bitti/);
+  r = await load(h, r.mode);
+  assert.equal(r.pausesLeft, S.RACE_PAUSES);
+  assert.equal(r.paused, false);
+});
+
+test("Çinko excludes broken Primeira Liga, uses Jupiler Pro League and clears stale hint feedback", async () => {
+  assert.equal(S.POPULAR_LEAGUES.includes("league:primeiraliga"), false);
+  assert.equal(S.POPULAR_LEAGUES.includes("league:ligaportugal"), true);
+  assert.equal(S.POPULAR_LEAGUES.includes("league:jupilerproleague"), true);
+  for (let i = 0; i < 30; i++) {
+    const board = S.cinkoBoard({seed: "league-check-" + i});
+    assert.equal(board.includes("league:primeiraliga"), false);
+  }
+  const h = setup();
+  let r = await userTurn(h, await start(h, "bot_cinko", {difficulty: "medium"}));
+  const cell = r.cells.findIndex((c) => c.owner === 0 && c.playable);
+  const pid = [...S.answers(raw(h, r).cells[cell])].find((p) => !raw(h, r).used?.[p]);
+  h.seed(`${root}/sessions/${r.id}/feedback`, "Eski ipucu");
+  r = await act(h, r, "confirm", {cells: [cell], playerId: pid});
+  assert.equal(r.feedback, null);
+  h.setTime(h.now + 2500);
+  r = await load(h, r.mode);
+  assert.equal(r.feedback, null);
+  h.seed(`${root}/sessions/${r.id}/feedback`, "Eski ipucu 2");
+  r = await act(h, r, "pass");
+  assert.equal(r.feedback, null);
+  // Also confirm cinkoBot clears stale feedback directly.
+  const b = {mode: "bot_cinko", difficulty: "easy", seed: "botfb", revision: 0, used: {}, owners: {},
+    userScore: 0, botScore: 1, turn: "bot", botAt: 0, finished: false, cinkoRules: 2, moves: [], passes: 0,
+    feedback: "Eski ipucu 3", cells: S.cinkoBoard({seed: "botfb"})};
+  S.cinkoBot(b, 1);
+  assert.equal(b.feedback, null);
+});
+
+test("Random Five clears stale wrong-guess feedback on next round", async () => {
+  const h = setup();
+  let r = await start(h, "bot_random_five", {difficulty: "easy"});
+  const none = Object.keys(S.catalog.players).filter((p) => !r.clubs.some((c) => S.matches(p, c.id)));
+  r = await act(h, r, "guess", {playerId: none[0]});
+  r = await act(h, r, "guess", {playerId: none[1]});
+  r = await act(h, r, "guess", {playerId: none[2]});
+  assert.equal(r.turn, "result");
+  assert.match(r.feedback, /pas sayıldı/);
+  r = await act(h, r, "next");
+  assert.equal(r.round, 1);
+  assert.equal(r.feedback, null);
+  // Also confirm describe() uses Turkish country labels.
+  assert.ok(countryListTr(["England", "Turkey"]).includes("İngiltere"));
 });

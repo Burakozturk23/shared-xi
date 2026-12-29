@@ -9,14 +9,16 @@ String _position(dynamic raw) =>
       'Goalkeeper': 'Kaleci',
       'Defender': 'Defans',
       'Midfield': 'Orta saha',
+      'Midfielder': 'Orta saha',
       'Attack': 'Forvet',
+      'Forward': 'Forvet',
     }['$raw'] ??
     '';
 
 /// "Portekiz · Forvet" for a catalog player; empty when the catalog has neither.
 String playerMeta(Map<dynamic, dynamic> player) {
   final raw = '${player['country'] ?? ''}'.trim();
-  final country = raw.isEmpty ? '' : CountryNames.canonical(raw);
+  final country = raw.isEmpty ? '' : countryNameTr(raw);
   return [
     country,
     _position(player['position']),
@@ -53,7 +55,7 @@ class VersusCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: radius,
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.90)
+            ? PitchColors.vipGlass.withValues(alpha: 0.90)
             : p.surface.withValues(alpha: 0.96),
         border: Border.all(
           color: color.withValues(alpha: dark ? 0.52 : 0.40),
@@ -202,7 +204,7 @@ class VersusBadge extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
             decoration: BoxDecoration(
               color: dark
-                  ? const Color(0xFF0E1A22).withValues(alpha: 0.94)
+                  ? PitchColors.vipGlass.withValues(alpha: 0.94)
                   : p.surface,
               borderRadius: BorderRadius.circular(30),
               border: Border.all(
@@ -255,7 +257,7 @@ class MetricTile extends StatelessWidget {
         ? (dark
               ? Color.alphaBlend(
                   Arena.lime.withValues(alpha: 0.16),
-                  const Color(0xFF0E1A22).withValues(alpha: 0.92),
+                  PitchColors.vipGlass.withValues(alpha: 0.92),
                 )
               : p.limeTint)
         : (dark ? p.glass : p.surface);

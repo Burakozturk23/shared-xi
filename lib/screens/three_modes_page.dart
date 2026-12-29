@@ -11,6 +11,7 @@ import '../services/game_error.dart';
 import '../services/three_modes_service.dart';
 import '../services/warm_up.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../utils/country_names.dart';
 import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart' show ArenaNote;
 import '../widgets/club_badge.dart';
@@ -231,16 +232,28 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
     setState(() {
       _session = rewardMap(r['session']);
       _clearSearch();
-      // A wrong pick is felt; a placed Harf 11 player keeps its slot-lock cue.
-      if (!(!_vault && action == 'place')) {
-        AppFeedback.answerFrom(before, _session);
-      }
-      if (!_vault && action == 'place') AppFeedback.sfx(Sfx.slotLock);
+      // A wrong pick is felt and keeps the selected slot; a correct Harf 11
+      // placement locks the slot and moves to the next empty slot.
       if (!_vault && action == 'place') {
-        final empty = _maps(
-          _session['slots'],
-        ).where((s) => s['player'] == null).toList();
-        if (empty.isNotEmpty) _slot = (empty.first['slot'] as num).toInt();
+        final beforeScore = (before['score'] as num? ?? 0).toInt();
+        final afterScore = (_session['score'] as num? ?? 0).toInt();
+        final beforeWrong = (before['wrong'] as num? ?? 0).toInt();
+        final afterWrong = (_session['wrong'] as num? ?? 0).toInt();
+        if (afterScore > beforeScore) {
+          AppFeedback.sfx(Sfx.slotLock);
+          final empty = _maps(_session['slots'])
+              .where((s) => s['player'] == null)
+              .map((s) => (s['slot'] as num).toInt())
+              .toList();
+          if (empty.isNotEmpty) {
+            final afterCurrent = empty.where((i) => i > _slot).toList();
+            _slot = afterCurrent.isNotEmpty ? afterCurrent.first : empty.first;
+          }
+        } else if (afterWrong > beforeWrong) {
+          AppFeedback.answerFrom(before, _session);
+        }
+      } else {
+        AppFeedback.answerFrom(before, _session);
       }
       if (r.containsKey('linked')) _status['linked'] = r['linked'];
     });
@@ -356,7 +369,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.92),
           border: Border.all(
             color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
@@ -384,7 +397,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
       selected: selected,
       showCheckmark: false,
       backgroundColor: dark
-          ? const Color(0xFF10202A).withValues(alpha: 0.90)
+          ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
           : p.surface,
       selectedColor: p.accent.withValues(alpha: dark ? 0.24 : 0.16),
       side: BorderSide(
@@ -607,7 +620,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
             ),
             const SizedBox(height: 6),
             const HubSpecNote(
-              'Her oyunda 1 ücretsiz + en fazla 2 reklamlı ipucu. İpucunu kullanmak ustalığı/yıldızı etkiler.',
+              'İpuçlarını Çanta stoğun, Joker, reklam veya Link Coin ile açabilirsin. İpucu kullanılan oyunlar yardımlı rekor olarak ayrı kaydedilir.',
             ),
           ],
         ),
@@ -779,7 +792,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                 .map(
                   (league) => ActionChip(
                     backgroundColor: dark
-                        ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                        ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                         : palette.surface,
                     side: BorderSide(
                       color: dark
@@ -837,8 +850,27 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
   Widget _entry(Map<String, dynamic> e) {
     final p = PitchColors.of(context);
     final r = rewardMap(e['record']);
-    final solved = r['solved'] == true || ((r['best'] as num? ?? 0) >= 11);
+    final best = (r['best'] as num? ?? 0).toInt();
+    final bestAssisted = (r['bestAssisted'] as num? ?? 0).toInt();
+    final solved = r['solved'] == true || best >= 11;
     final accent = _vault ? PitchColors.goldBright : p.accent;
+    final subtitle = _vault
+        ? best == 0 && bestAssisted > 0
+              ? '${e['league']} · Yardımlı: $bestAssisted★ · Temiz rekor yok'
+              : best > 0 && bestAssisted > best
+              ? '${e['league']} · $best yıldız · Yardımlı: $bestAssisted★'
+              : '${e['league']} · $best yıldız'
+        : [
+            ?_levels['${e['difficulty']}'],
+            if (best == 0 && bestAssisted > 0)
+              'Yardımlı: $bestAssisted/11 · Temiz rekor yok'
+            else ...[
+              '$best/11',
+              if (bestAssisted > best) 'Yardımlı: $bestAssisted/11',
+            ],
+            _medal(r),
+            _nextMedal(r),
+          ].join(' · ');
     return MatchdayVipPanel(
       accentColor: solved ? accent : null,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -866,14 +898,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _vault
-                      ? '${e['league']} · ${r['best'] ?? 0} yıldız'
-                      : [
-                          ?_levels['${e['difficulty']}'],
-                          '${r['best'] ?? 0}/11',
-                          _medal(r),
-                          _nextMedal(r),
-                        ].join(' · '),
+                  subtitle,
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: p.muted),
@@ -955,9 +980,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                           color: completed
                               ? p.accent.withValues(alpha: dark ? 0.24 : 0.16)
                               : (dark
-                                    ? const Color(
-                                        0xFF0E1D27,
-                                      ).withValues(alpha: 0.85)
+                                    ? PitchColors.vipGlassDeep.withValues(alpha: 0.85)
                                     : p.raised),
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(
@@ -1046,9 +1069,30 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _vault
-                                ? 'En iyi: ${r['best'] ?? 0} yıldız'
-                                : 'En iyi: ${r['best'] ?? 0}/11 · ${r['mastery'] == true ? 'Ustalık' : 'Geliştirilebilir'}',
+                            () {
+                              final best = (r['best'] as num? ?? 0).toInt();
+                              final bestAssisted =
+                                  (r['bestAssisted'] as num? ?? 0).toInt();
+                              if (_vault) {
+                                if (best == 0 && bestAssisted > 0) {
+                                  return 'Yardımlı: $bestAssisted★ · Temiz rekor yok';
+                                }
+                                if (best > 0 && bestAssisted > 0) {
+                                  return 'En iyi: $best yıldız · Yardımlı: $bestAssisted★';
+                                }
+                                return 'En iyi: $best yıldız';
+                              }
+                              if (best == 0 && bestAssisted > 0) {
+                                return 'Yardımlı: $bestAssisted/11 · Temiz rekor yok';
+                              }
+                              final status = r['mastery'] == true
+                                  ? 'Ustalık'
+                                  : 'Geliştirilebilir';
+                              if (best > 0 && bestAssisted > 0) {
+                                return 'En iyi: $best/11 · Yardımlı: $bestAssisted/11 · $status';
+                              }
+                              return 'En iyi: $best/11 · $status';
+                            }(),
                             style: Theme.of(
                               ctx,
                             ).textTheme.bodySmall?.copyWith(color: accent),
@@ -1064,7 +1108,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                   runSpacing: 6,
                   children: [
                     if (!_vault) ManagerTag('${_medal(r)} · ${_nextMedal(r)}'),
-                    if (r['bestFormation'] != null)
+                    if ('${r['bestFormation'] ?? ''}'.isNotEmpty)
                       ManagerTag(
                         _formation('${r['bestFormation']}'),
                         active: true,
@@ -1150,7 +1194,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                               dense: true,
                               title: Text('${player['name']}'),
                               subtitle: Text(
-                                '${player['country']} · ${_positions[player['position']]}',
+                                '${countryNameTr('${player['country'] ?? ''}')} · ${_positions[player['position']]}',
                               ),
                             ),
                         ],
@@ -1385,7 +1429,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
             helperText: 'En az 2 harf. Bulunamayan isim yanlış sayılmaz.',
             filled: true,
             fillColor: dark
-                ? const Color(0xFF0E1D27).withValues(alpha: 0.92)
+                ? PitchColors.vipGlassDeep.withValues(alpha: 0.92)
                 : p.surface,
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
@@ -1422,7 +1466,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Material(
               color: dark
-                  ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                  ? PitchColors.vipGlassRaised.withValues(alpha: 0.92)
                   : p.surface.withValues(alpha: 0.96),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -1470,8 +1514,8 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                 ),
                 subtitle: Text(
                   _vault
-                      ? '${candidate['country']} · ${candidate['league'] ?? ''}'
-                      : '${candidate['country']} · ${_positions[candidate['position']] ?? 'Mevki bilinmiyor'}',
+                      ? '${countryNameTr('${candidate['country'] ?? ''}')} · ${candidate['league'] ?? ''}'
+                      : '${countryNameTr('${candidate['country'] ?? ''}')} · ${_positions[candidate['position']] ?? 'Mevki bilinmiyor'}',
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: p.muted),
@@ -1495,51 +1539,71 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
         const PitchSectionTitle('İpuçları'),
         MatchdayVipPanel(
           padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (hintEntry(
-                    _session,
-                    target: _slot,
-                    disabled: _busy,
-                    send: (payload) => _act('hint', {'slot': _slot, ...payload}),
-                    watch: (id) => _watch(itemId: id),
-                  )
-                  case final w?)
-                w
-              else if (rewardMap(_session['support'])['version'] == 1) ...[
-                for (final h
-                    in (_vault
-                            ? const {
-                                'flag': 'Bayrak −1★',
-                                'league': 'Lig −1★',
-                                'player': 'Oyuncu −2★',
-                              }
-                            : const {
-                                'country': 'Ülke',
-                                'club': 'Kulüp',
-                                'league': 'Lig',
-                                'shape': 'İsim kalıbı',
-                              })
-                        .entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: PaidHintButton(
-                      session: _session,
-                      sku: _vault && h.key == 'player'
-                          ? 'boost_strong'
-                          : ['club', 'years'].contains(h.key)
-                          ? 'boost_connection'
-                          : 'boost_basic',
-                      label: h.value,
-                      disabled:
-                          _busy ||
-                          _maps(_session['hints']).length >= 3 ||
-                          (_vault &&
-                              h.key == 'league' &&
-                              _session['league'] != null),
-                      onUse: (payment) => _act('hint', {
-                        'hint': h.key,
+          child: Builder(
+            builder: (context) {
+              final slots = _maps(_session['slots']);
+              final currentSlot =
+                  slots
+                      .where((s) => (s['slot'] as num?)?.toInt() == _slot)
+                      .firstOrNull ??
+                  (_slot >= 0 && _slot < slots.length ? slots[_slot] : null);
+              final slotFilled = !_vault && currentSlot?['player'] != null;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (slotFilled) ...[
+                    Text(
+                      'İpucu için boş bir mevki seç',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: p.muted),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (hintEntry(
+                        _session,
+                        target: _slot,
+                        disabled: _busy || slotFilled,
+                        send: (payload) =>
+                            _act('hint', {'slot': _slot, ...payload}),
+                        watch: (id) => _watch(itemId: id),
+                      )
+                      case final w?)
+                    w
+                  else if (rewardMap(_session['support'])['version'] == 1) ...[
+                    for (final h
+                        in (_vault
+                                ? const {
+                                    'flag': 'Bayrak −1★',
+                                    'league': 'Lig −1★',
+                                    'player': 'Oyuncu −2★',
+                                  }
+                                : const {
+                                    'country': 'Ülke',
+                                    'club': 'Kulüp',
+                                    'league': 'Lig',
+                                    'shape': 'İsim kalıbı',
+                                  })
+                            .entries)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: PaidHintButton(
+                          session: _session,
+                          sku: _vault && h.key == 'player'
+                              ? 'boost_strong'
+                              : ['club', 'years'].contains(h.key)
+                              ? 'boost_connection'
+                              : 'boost_basic',
+                          label: h.value,
+                          disabled:
+                              _busy ||
+                              slotFilled ||
+                              _maps(_session['hints']).length >= 3 ||
+                              (_vault &&
+                                  h.key == 'league' &&
+                                  _session['league'] != null),
+                          onUse: (payment) => _act('hint', {
+                            'hint': h.key,
                         'slot': _slot,
                         ...payment,
                       }),
@@ -1582,9 +1646,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                           .map(
                             (h) => ActionChip(
                               backgroundColor: dark
-                                  ? const Color(
-                                      0xFF10202A,
-                                    ).withValues(alpha: 0.90)
+                                  ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                                   : p.surface,
                               side: BorderSide(
                                 color: dark
@@ -1634,7 +1696,9 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                   context,
                 ).textTheme.bodySmall?.copyWith(color: p.muted),
               ),
-            ],
+                ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 16),
@@ -1816,7 +1880,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                                   const SizedBox(height: 5),
                                   if (country.isNotEmpty)
                                     Semantics(
-                                      label: country,
+                                      label: countryNameTr(country),
                                       child: ExcludeSemantics(
                                         child: Text(
                                           flagFor(country),
@@ -1840,7 +1904,7 @@ class _ThreeModesPageState extends State<ThreeModesPage> {
                                       filled
                                           ? '${player['name']}'
                                           : _vault
-                                          ? country
+                                          ? countryNameTr(country)
                                           : '+ Seç',
                                       textAlign: TextAlign.center,
                                       maxLines: 2,

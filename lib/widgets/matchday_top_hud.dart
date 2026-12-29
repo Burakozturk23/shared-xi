@@ -118,7 +118,7 @@ class MatchdayTopHud extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   color: dark
-                      ? const Color(0xFF131F26).withValues(alpha: 0.84)
+                      ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
                       : p.glass,
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,

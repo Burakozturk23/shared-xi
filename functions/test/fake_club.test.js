@@ -275,3 +275,54 @@ test("SC13: guest badge rights remain private and settle on linking the same uid
   assert.equal(h.read("economyState/guest/balances/coins"), 4);
   assert.equal(h.read("progressionState/guest/lifetimeXp"), 8);
 });
+
+test("daily speed is free once, sets dailySpeedPlayed, and repeats run as practice only", async () => {
+  const h = setup();
+  let st = await h.call("getFakeClub", {mode: "fake_speed"});
+  assert.equal(st.dailySpeedPlayed, false);
+  let s = await start(h, "fake_speed", {daily: true});
+  assert.equal(s.energyCharged, false);
+  assert.equal(s.practice, false);
+  assert.equal(h.read("economyState/alice/energy/balance"), 6);
+  for (let i = 0; i < 10; i++) {
+    s = await answer(h, s);
+    if (i < 9) s = await next(h, s);
+  }
+  assert.equal(s.earnedCoins, 8);
+  st = await h.call("getFakeClub", {mode: "fake_speed"});
+  assert.equal(st.dailySpeedPlayed, true);
+  assert.equal(st.cleanRecord.sessions, 1);
+
+  // Second run same day is practice: no coins, no medals, no record updates, no daily claim.
+  let p = await start(h, "fake_speed", {daily: true});
+  assert.equal(p.practice, true);
+  for (let i = 0; i < 10; i++) {
+    p = await answer(h, p);
+    if (i < 9) p = await next(h, p);
+  }
+  assert.equal(p.earnedCoins, 0);
+  st = await h.call("getFakeClub", {mode: "fake_speed"});
+  assert.equal(st.cleanRecord.sessions, 1);
+  assert.equal(st.cleanRecord.answers, 10);
+});
+
+test("mid-session hint migrates clean answers into assisted bucket without splitting records", async () => {
+  const h = setup({runtimeConfig: {fakeClub: enabled,
+    boosts: {enabled: true, version: 2, betaUids: {alice: true}, readyModes: {fake_endless: true}}},
+  economyState: {alice: {inventory: {hint_ele: {itemId: "hint_ele", itemType: "boost", quantity: 1}}}}});
+  let s = await start(h, "fake_endless");
+  // Two clean answers first.
+  s = await answer(h, s); s = await next(h, s);
+  s = await answer(h, s); s = await next(h, s);
+  // Open v2 hint mid-session, answer, then finish.
+  s = await act(h, s, {action: "hint", itemId: "gercek_ele", paymentSource: "stock"});
+  s = await answer(h, s);
+  await act(h, s, {action: "finish"});
+  const st = await h.call("getFakeClub", {mode: "fake_endless"});
+  assert.equal(st.cleanRecord.answers, 0);
+  assert.equal(st.cleanRecord.sessions, 0);
+  assert.equal(st.cleanRecord.bestScore, 0);
+  assert.equal(st.assistedRecord.answers, 3);
+  assert.equal(st.assistedRecord.sessions, 1);
+  assert.ok(st.assistedRecord.bestScore > 0);
+});

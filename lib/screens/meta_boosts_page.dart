@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_feedback.dart';
 import '../models/match_crate_models.dart';
 import '../models/meta_boost_models.dart';
+import '../services/auth_service.dart';
 import '../services/game_error.dart';
 import '../services/match_crate_service.dart';
 import '../services/meta_boost_service.dart';
@@ -53,9 +56,21 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
   void initState() {
     super.initState();
     _load();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _snapshot != null) setState(() {});
-    });
+  }
+
+  void _syncTicker() {
+    final hasActiveTimed =
+        _snapshot != null && _snapshot!.activeTimedBoosts(_now).isNotEmpty;
+    if (hasActiveTimed && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        _syncTicker();
+        setState(() {});
+      });
+    } else if (!hasActiveTimed && _ticker != null) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
   }
 
   @override
@@ -89,6 +104,7 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
         _loading = false;
         _error = false;
       });
+      _syncTicker();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -378,21 +394,44 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
 
     unawaited(AppFeedback.selection());
     setState(() => _activatingId = def.id);
+    final pendingKey =
+        'linkball.meta_boost.pending.${AuthService.uid ?? 'local'}.${def.id}.${selectedSlotIndex ?? 'none'}';
+    SharedPreferences? prefs;
+    String requestId;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      final existing = prefs.getString(pendingKey);
+      if (existing != null && existing.isNotEmpty) {
+        requestId = existing;
+      } else {
+        requestId = MetaBoostService.newRequestId();
+        await prefs.setString(pendingKey, requestId);
+      }
+    } catch (_) {
+      requestId = MetaBoostService.newRequestId();
+    }
     try {
       final result = await widget.gateway.activate(
         boostId: def.id,
-        requestId: MetaBoostService.newRequestId(),
+        requestId: requestId,
         slotIndex: def.id == 'meta_crate_upgrade' ? selectedSlotIndex : null,
       );
+      try {
+        await prefs?.remove(pendingKey);
+      } catch (_) {}
       MetaBoostService.instance.applySnapshot(result.snapshot);
       if (def.isCrateBoost && _effectiveCrateGateway.connected) {
-        unawaited(_effectiveCrateGateway.fetch().catchError((_) => MatchCratesSnapshot.empty()));
+        try {
+          final fresh = await _effectiveCrateGateway.fetch();
+          MatchCrateService.instance.applySnapshot(fresh);
+        } catch (_) {}
       }
       if (!mounted) return;
       setState(() {
         _snapshot = result.snapshot;
         _activatingId = null;
       });
+      _syncTicker();
       AppFeedback.answer(correct: true);
       final msg = switch (def.id) {
         'meta_extra_spin' =>
@@ -406,6 +445,22 @@ class _MetaBoostsPageState extends State<MetaBoostsPage> {
       };
       _notice(msg);
     } catch (error) {
+      final isDefiniteRejection =
+          (error is FirebaseFunctionsException &&
+              const {
+                'failed-precondition',
+                'invalid-argument',
+                'permission-denied',
+                'not-found',
+                'already-exists',
+              }.contains(error.code)) ||
+          error is ArgumentError ||
+          error is StateError;
+      if (isDefiniteRejection) {
+        try {
+          await prefs?.remove(pendingKey);
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() => _activatingId = null);
       _notice(gameErrorMessage(error));

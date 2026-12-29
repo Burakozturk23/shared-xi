@@ -245,3 +245,22 @@ test("Abandon is idempotent and does not refund or allow a late reward", () => {
   assert.throws(() => finish(state, run), /kapatılmış/);
   assert.equal(state.squadChallenge.active, null);
 });
+
+test("Korean players carry single South Korea nationality and dual nationals stay consistent", () => {
+  for (const p of engine.catalog.players) {
+    assert.ok(!p.countries.includes("Korea") && !p.countries.includes("South"), p.name);
+  }
+  for (const name of ["Heung-min Son", "Min-jae Kim", "Jin-su Kim"]) {
+    const p = engine.catalog.players.find((x) => x.name === name);
+    assert.deepEqual(p.countries, ["South Korea"], name);
+  }
+  // Dual-national check: passportless rejects overlapping secondary nationality,
+  // while countrySet counts each player's primary nationality once.
+  const bjk = engine.catalog.themes.find((t) => t.id === "bjk_fb");
+  const kim = engine.catalog.players.find((x) => x.name === "Min-jae Kim");
+  assert.equal(engine.catalog.continents[kim.countries[0]], "asia");
+  assert.equal(bjk.players.includes(kim.id), true);
+  const passportless = engine.catalog.themes.find((t) => t.id === "passportless");
+  const duoIds = solve({themeId: "passportless", formationId: "4-3-3", budget: 160, links: 0, countries: 11});
+  assert.equal(engine.evaluate(passportless.id, "4-3-3", duoIds, 160).countries, 11);
+});

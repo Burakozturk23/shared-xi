@@ -64,9 +64,31 @@ class _EnergySheetState extends State<EnergySheet> {
   Widget build(BuildContext context) {
     final d = data;
     final daily = rewardMap(d?['daily']);
-    final balance = (d?['balance'] as num?)?.toInt() ?? 6;
+    final capacityRaw = (d?['capacity'] as num?)?.toInt() ?? 6;
+    final capacity = capacityRaw > 0 ? capacityRaw : 6;
+    final balance = (d?['balance'] as num?)?.toInt() ?? capacity;
     final enabled = d?['enabled'] == true;
     final pro = d?['pro'] == true;
+    final depotEnabled = d?['depotEnabled'] == true;
+    final depot = (d?['depot'] as num?)?.toInt() ?? 0;
+    final depotCapRaw = (d?['depotCap'] as num?)?.toInt() ?? 20;
+    final depotCap = depotCapRaw > 0 ? depotCapRaw : 20;
+    final packages = rewardMap(d?['packages']);
+    final smallPack = rewardMap(packages['small']);
+    final largePack = rewardMap(packages['large']);
+    final smallEnergy = (smallPack['energy'] as num?)?.toInt() ?? 2;
+    final smallCoins = (smallPack['coins'] as num?)?.toInt() ?? 25;
+    final smallFits = smallPack['fits'] is bool
+        ? smallPack['fits'] as bool
+        : balance + smallEnergy <= capacity;
+    final largeEnergy = (largePack['energy'] as num?)?.toInt() ?? 5;
+    final largeCoins = (largePack['coins'] as num?)?.toInt() ?? 60;
+    final largeFits = largePack['fits'] is bool
+        ? largePack['fits'] as bool
+        : balance + largeEnergy <= capacity;
+    final canClaimProBonus = depotEnabled
+        ? depot < depotCap
+        : balance + 2 <= capacity;
     final until = ((d?['nextRefillAt'] as num?)?.toInt() ?? 0) - ((d?['serverNow'] as num?)?.toInt() ?? 0);
     return SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 32), child: Column(
       mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -76,24 +98,41 @@ class _EnergySheetState extends State<EnergySheet> {
         if (busy) const LinearProgressIndicator(),
         if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(error!)),
         if (d != null) ...[
-          const SizedBox(height: 20), Text('$balance / 6', style: Theme.of(context).textTheme.displaySmall),
-          const SizedBox(height: 8), LinearProgressIndicator(value: balance / 6),
+          const SizedBox(height: 20), Text('$balance / $capacity', style: Theme.of(context).textTheme.displaySmall),
+          const SizedBox(height: 8), LinearProgressIndicator(value: (balance / capacity).clamp(0.0, 1.0)),
           const SizedBox(height: 12),
           Text(!enabled ? 'Enerji sistemi henüz etkin değil. Oyunlarına devam edebilirsin.' :
-            until > 0 ? 'Sonraki enerji yaklaşık ${(until / 60000).ceil()} dakika sonra. Saatte +1, en fazla 6.' : 'Enerjin dolu. İlk oyundan sonra saatte +1 yenilenir.'),
+            until > 0 ? 'Sonraki enerji yaklaşık ${(until / 60000).ceil()} dakika sonra. Saatte +1, en fazla $capacity.' : 'Enerjin dolu. İlk oyundan sonra saatte +1 yenilenir.'),
+          if (depotEnabled) ...[
+            const SizedBox(height: 10),
+            PitchPanel(
+              key: const ValueKey('energy-pro-depot'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pro enerji deposu: $depot / $depotCap',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text('Normal enerjin bitince kullanılır, süresi dolmaz.'),
+                ],
+              ),
+            ),
+          ],
           if ((d['reserved'] as num? ?? 0) > 0) Text('${d['reserved']} enerji başlayan oyun için ayrıldı.'),
           const SizedBox(height: 20),
           if (enabled) ...[
-            FilledButton.icon(onPressed: busy || balance > 4 || (daily['ads'] as num? ?? 0) >= 2 ? null : () => _run(() async {
+            FilledButton.icon(onPressed: busy || balance + 2 > capacity || (daily['ads'] as num? ?? 0) >= 2 ? null : () => _run(() async {
               await service.watch('energy_refill', pro: pro); data = await service.status();
             }), icon: Icon(pro ? Icons.bolt : Icons.play_circle_outline),
               label: Text('${pro ? 'Reklamsız bonus' : 'Reklam izle'} · +2 enerji (${daily['ads'] ?? 0}/2)')),
-            if (pro) OutlinedButton(onPressed: busy || balance > 4 || daily['pro'] == true ? null : () => _run(() async {
+            if (pro) OutlinedButton(onPressed: busy || !canClaimProBonus || daily['pro'] == true ? null : () => _run(() async {
               data = await service.call('claimProEnergyBonus');
             }), child: const Text('Pro günlük hediyesi · +2 enerji')),
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: busy || balance > 4 || (daily['purchases'] as num? ?? 0) >= 2 ? null : () => _purchase('small', 25, 2), child: const Text('+2 enerji · 25 Link Coin')),
-            OutlinedButton(onPressed: busy || balance > 1 || (daily['purchases'] as num? ?? 0) >= 2 ? null : () => _purchase('large', 60, 5), child: const Text('+5 enerji · 60 Link Coin')),
+            OutlinedButton(onPressed: busy || !smallFits || (daily['purchases'] as num? ?? 0) >= 2 ? null : () => _purchase('small', smallCoins, smallEnergy), child: Text('+$smallEnergy enerji · $smallCoins Link Coin')),
+            OutlinedButton(onPressed: busy || !largeFits || (daily['purchases'] as num? ?? 0) >= 2 ? null : () => _purchase('large', largeCoins, largeEnergy), child: Text('+$largeEnergy enerji · $largeCoins Link Coin')),
             Text('Coin dolumu: ${daily['purchases'] ?? 0}/2. Günlük haklar İstanbul saatiyle 00.00’da yenilenir.'),
           ],
           const SizedBox(height: 20),

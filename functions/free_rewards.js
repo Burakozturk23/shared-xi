@@ -17,6 +17,16 @@ const PIGGY_MATCH_SOURCES = Object.freeze(new Set([
   "mystery_chain",
   "choice_completion",
   "three_modes",
+  "fake_club_achievement",
+  "arcade_achievement",
+  "player_journey",
+  "what_if",
+  "ucl_moments",
+  "turkish_nostalgia",
+  "international_glory",
+  "dynasties",
+  "football_docu",
+  "derby_day",
 ]));
 
 const FREE_GIFT_TIERS = Object.freeze([
@@ -173,6 +183,7 @@ function createService({
       rewardedStatus(uid, platform),
     ]);
     const doubledAmount = Math.min(PIGGY_DAILY_CAP * 2, fr.piggyBank.accumulated * 2);
+    const pendingTicket = bonus?.freeRewardsPendingTicket || null;
     const dailyBonus = {
       enabled: Boolean(bonus?.enabled),
       amount: Number.isSafeInteger(bonus?.amount) ? bonus.amount : 0,
@@ -220,6 +231,7 @@ function createService({
         doubleActive: doubleWheelActive,
         slices: WHEEL_SLICES,
       },
+      pendingTicket,
       readyCount,
     };
   }
@@ -295,7 +307,10 @@ function createService({
         needCoins = tier.coins > 0 && !e.claims["free_gift__" + day];
         return e;
       });
-      await project(db, uid, normalize(tx.snapshot.val()));
+      await project(db, uid, normalize(tx.snapshot.val()), {
+        itemIds: tier.supportItemId ? [tier.supportItemId] : [],
+        claimIds: ["support_overflow__free_gift__" + day],
+      });
       if (needCoins) {
         await grantCoins(uid, "free_gift__" + day, "free_gift", day, tier.coins, CONFIG_ID);
       }
@@ -325,7 +340,7 @@ function createService({
         needCoins = paidCoins > 0 && !e.claims["piggy_bank__" + day];
         return e;
       });
-      await project(db, uid, normalize(tx.snapshot.val()));
+      await project(db, uid, normalize(tx.snapshot.val()), {walletOnly: true});
       if (needCoins) {
         await grantCoins(uid, "piggy_bank__" + day, "piggy_bank", day, paidCoins, CONFIG_ID);
       }
@@ -373,7 +388,7 @@ function createService({
     if (error) throw error;
 
     let finalState = normalize(tx.snapshot.val());
-    await project(db, uid, finalState);
+    await project(db, uid, finalState, {walletOnly: true});
     if (needCoins && paidCoins > 0) {
       const res = await grantCoins(uid, "piggy_bank__" + day, "piggy_bank", day, paidCoins, CONFIG_ID);
       if (res?.state) finalState = res.state;
@@ -520,7 +535,13 @@ function createService({
     });
 
     let finalState = normalize(tx.snapshot.val());
-    await project(db, uid, finalState);
+    await project(db, uid, finalState, {
+      itemIds: reward?.supportItemId ? [reward.supportItemId] : [],
+      claimIds: [
+        ...(reward?.claimKey ? ["support_overflow__" + reward.claimKey] : []),
+        ...(coinClaimKey ? [coinClaimKey] : []),
+      ],
+    });
     if (needCoins && awardCoins > 0) {
       const res = await grantCoins(uid, coinClaimKey, "daily_wheel", day, awardCoins, CONFIG_ID);
       if (res?.state) finalState = res.state;

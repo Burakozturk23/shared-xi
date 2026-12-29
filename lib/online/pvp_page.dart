@@ -17,7 +17,9 @@ import '../app/game_audio.dart';
 import '../app/route_appearance.dart';
 import '../models/match_crate_models.dart';
 import '../models/rewarded_ad_models.dart';
+import '../services/friends_service.dart';
 import '../services/pvp_service.dart';
+import '../services/rtdb_client.dart';
 import '../services/telemetry_service.dart';
 import '../services/warm_up.dart';
 import '../widgets/player_portrait.dart';
@@ -43,17 +45,25 @@ import '../widgets/friend_match_invite_button.dart';
 import 'online_mode_catalog.dart';
 
 class PvpPage extends StatefulWidget {
+  static const String signalDatabaseUrl = kLinkballRtdbUrl;
+
   const PvpPage({
     super.key,
     required this.mode,
     required this.playKind,
     this.joinCode,
     this.service,
+    this.signalDatabase,
+    this.inviteFriendUid,
+    this.inviteFriendName,
   });
   final OnlinePlayMode mode;
   final String playKind;
   final String? joinCode;
   final PvpService? service;
+  final FirebaseDatabase Function()? signalDatabase;
+  final String? inviteFriendUid;
+  final String? inviteFriendName;
   @override
   State<PvpPage> createState() => _PvpPageState();
 }
@@ -73,10 +83,14 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   final Set<String> xi = {};
   double press = .5, tempo = .5, width = .5;
   bool busy = false,
+      _polling = false,
       connected = true,
       foreground = true,
       joinedFromInvite = false,
+      _autoInvitedFriend = false,
       accountChanged = false;
+  int _actionSeq = 0;
+  DateTime? _feedbackAt;
   Timer? poller, ticker, typing, retryTimer;
   StreamSubscription<DatabaseEvent>? _signalSub;
   String? _signalRoomId;
@@ -437,19 +451,27 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    RtdbLifecycleGuard.enterOnlineMatch();
     load();
     // Isınma: the move and search functions start while the room loads.
     WarmUp.functions(const ['actPvp', 'searchPvp']);
-    poller = Timer.periodic(const Duration(seconds: 6), (_) {
+    var safetyTicks = 0;
+    poller = Timer.periodic(const Duration(seconds: 5), (_) {
+      final needed = _signalHealthy ? 3 : 1;
       if (room.isNotEmpty &&
           foreground &&
           connected &&
           !accountChanged &&
           !busy &&
+          !_polling &&
           (!done ||
               room['playKind'] == 'friend' ||
-              rewardMap(room['reward'])['status'] == 'pending'))
-        action('poll');
+              rewardMap(room['reward'])['status'] == 'pending')) {
+        if (++safetyTicks >= needed) {
+          safetyTicks = 0;
+          action('poll');
+        }
+      }
     });
     ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && foreground && seriesNext) {
@@ -481,6 +503,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           foreground &&
           connected &&
           !busy &&
+          !_polling &&
           !done &&
           room.isNotEmpty &&
           DateTime.now().difference(lastPoll) >= fastPoll)
@@ -490,6 +513,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    RtdbLifecycleGuard.leaveOnlineMatch();
     WidgetsBinding.instance.removeObserver(this);
     poller?.cancel();
     ticker?.cancel();
@@ -500,11 +524,14 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     unawaited(_signalSub?.cancel());
     _signalSub = null;
     _signalRoomId = null;
+    _signalHealthy = false;
     _clockTick.dispose();
     code.dispose();
     query.dispose();
     super.dispose();
   }
+
+  bool _signalHealthy = false;
 
   void _syncSignalSubscription() {
     final roomId = room['id']?.toString();
@@ -521,19 +548,23 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         _signalSub = null;
         _signalRoomId = null;
       }
+      _signalHealthy = false;
       _pendingSignalRev = -1;
       return;
     }
     if (_signalRoomId == roomId && _signalSub != null) return;
     unawaited(_signalSub?.cancel());
     _signalRoomId = roomId;
+    _signalHealthy = false;
     _pendingSignalRev = -1;
     try {
-      _signalSub = FirebaseDatabase.instance
+      final db = (widget.signalDatabase ?? linkballRtdb)();
+      _signalSub = db
           .ref('pvpSignals/$mode/$roomId')
           .onValue
           .listen((event) {
             if (!mounted || !foreground || !connected || accountChanged) return;
+            _signalHealthy = true;
             final raw = event.snapshot.value;
             if (raw is! Map) return;
             final sigEmote = rewardMap(raw['emote']);
@@ -549,13 +580,24 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
                 (sigStatus != null && sigStatus != room['status']) ||
                 (sigNext != null && sigNext != room['nextRoom']?.toString());
             if (!changed) return;
-            if (busy) {
+            if (busy || _polling) {
               _pendingSignalRev = math.max(_pendingSignalRev, math.max(rev, curRev + 1));
               return;
             }
             unawaited(action('poll'));
-          }, onError: (_) {});
-    } catch (_) {
+          }, onError: (Object err) {
+            debugPrint('PvpPage pvpSignals error ($mode/$roomId): $err');
+            _signalHealthy = false;
+            _signalSub = null;
+            _signalRoomId = null;
+          }, onDone: () {
+            _signalHealthy = false;
+            _signalSub = null;
+            _signalRoomId = null;
+          });
+    } catch (err) {
+      debugPrint('PvpPage pvpSignals setup error ($mode/$roomId): $err');
+      _signalHealthy = false;
       _signalSub = null;
       _signalRoomId = null;
     }
@@ -564,8 +606,267 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
-    if (foreground && connected && !busy && room.isNotEmpty && !done)
+    if (foreground &&
+        connected &&
+        !busy &&
+        !_polling &&
+        room.isNotEmpty &&
+        !done)
       action('poll');
+  }
+
+  void _applyResponse(
+    Map<String, dynamic> response, {
+    required bool userAction,
+  }) {
+    final seen = {for (final f in rows(room['found'])) '${f['id']}'};
+    final rivalFinds = room.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : rows(rewardMap(response['room'])['found'])
+              .where((f) => !seen.contains('${f['id']}') && f['uid'] != uid)
+              .toList();
+    final before = rewardMap(room['owners']);
+    final lotoCriteria = rows(room['criteria']);
+    final rivalPlaced = room.isEmpty || mode != 'loto'
+        ? const <String>[]
+        : [
+            for (final e in rewardMap(
+              rewardMap(response['room'])['owners'],
+            ).entries)
+              if (!before.containsKey(e.key) &&
+                  rewardMap(e.value)['uid'] != uid)
+                '${rewardMap(rewardMap(e.value)['player'])['name'] ?? '?'} → '
+                    '${int.tryParse(e.key) != null && int.parse(e.key) < lotoCriteria.length ? GridCriterionLabel.text(lotoCriteria[int.parse(e.key)]) : ''}',
+          ];
+    setState(() {
+      connected = true;
+      linkMisses = 0;
+      if (response.containsKey('availability')) data = response;
+      if (response['room'] != null) {
+        final next = rewardMap(response['room']);
+        if (next['revision'] != room['revision']) cinkoCells.clear();
+        if ('${next['pending']}' != '${room['pending']}') {
+          swapAxes = false;
+          final free = [
+            for (final a in next['anchors'] as List? ?? const [])
+              if (!rewardMap(next['owners']).containsKey('$a')) '$a',
+          ];
+          target = next['pending'] != null && free.length == 1
+              ? free.first
+              : null;
+        }
+        if (next['id'] != room['id'] ||
+            next['round'] != room['round'] ||
+            (letterDuel && next['phase'] != room['phase']) ||
+            (playerAuction &&
+                (next['lotIndex'] != room['lotIndex'] ||
+                    next['phase'] != room['phase']))) {
+          final feedbackFresh =
+              _feedbackAt != null &&
+              DateTime.now().difference(_feedbackAt!) <
+                  const Duration(seconds: 3);
+          if (next['id'] == room['id'] &&
+              (next['fiveRules'] == 3 ||
+                  ((letterDuel || playerAuction) &&
+                      (userAction || !feedbackFresh)))) {
+            feedback = null;
+            _feedbackAt = null;
+          }
+          searchSerial++;
+          typing?.cancel();
+          searching = noMatch = false;
+          xi.clear();
+          target = null;
+          criterion = null;
+          selected = null;
+          results = [];
+          query.clear();
+        }
+        final prevId = room['id'];
+        _sounds(room, next);
+        room = next;
+        _ingestEmote(next);
+        if (next['id'] != prevId) {
+          draftPick = draftPlan = draftCaptain = null;
+          draftFilter = 'ALL';
+        }
+        // Draft: a selected player the rival just took drops.
+        if (next['managerRules'] == 3 &&
+            draftPick != null &&
+            rewardMap(
+              next['picks'],
+            ).values.any((v) => (v as List? ?? const []).contains(draftPick)))
+          draftPick = null;
+        // Loto: a player the rival just placed can no longer be picked.
+        if (mode == 'loto' &&
+            selected != null &&
+            rewardMap(room['used']).containsKey('${selected!['id']}'))
+          selected = null;
+        final squad = rewardMap(room['mySquad']);
+        if (squad.isNotEmpty) {
+          xi
+            ..clear()
+            ..addAll((squad['playerIds'] as List).map((id) => '$id'));
+          formation = '${squad['formation']}';
+          final t = rewardMap(squad['tactics']);
+          press = (t['press'] as num).toDouble();
+          tempo = (t['tempo'] as num).toDouble();
+          width = (t['width'] as num).toDouble();
+        }
+        serverNow = (room['serverNow'] as num? ?? 0).toInt();
+        clock
+          ..reset()
+          ..start();
+      }
+      final receipt = rewardMap(response['receipt']);
+      if (receipt['correct'] == false) {
+        feedback = switch (mode) {
+          'loto' => 'Bu futbolcu o hücreye uymuyor. 3 sn bekle.',
+          'cinko' =>
+            'Seçtiğin kutulardan hiçbiri uymadı · ${receipt['points'] ?? 0} puan.',
+          'grid_reverse' =>
+            'Bu kriter üç futbolcunun hepsine uymuyor. Sıra rakibe geçti.',
+          'grid_classic' || 'grid_random' =>
+            'Bu futbolcu iki kritere birden uymuyor. Sıra rakibe geçti.',
+          'random_five' when receipt['round'] != null =>
+            'Bu isim beş kulübün hiçbirine uymuyor · 0 puan. Beşli kapanınca yenisi gelir.',
+          'letter_duel' when receipt['singleName'] == true =>
+            'Tek kelimelik takma adlar geçerli değil; ad ve soyadı olan bir futbolcu seç.',
+          'letter_duel' =>
+            'Baş harfler kesişimle eşleşmiyor; kalan sürede tekrar dene!',
+          _ => 'Bu futbolcu kriteri karşılamıyor.',
+        };
+        _feedbackAt = DateTime.now();
+      }
+      if (receipt['correct'] == true) {
+        feedback = switch (mode) {
+          'club_club' ||
+          'club_country' => 'Doğru! +${receipt['points'] ?? 1} puan',
+          'letter_duel' => 'Doğru! Bu eli sen aldın (+1).',
+          'random_five' =>
+            'Doğru! ${receipt['clubs'] ?? (room['fivePoints'] as List? ?? const []).indexOf(receipt['points'])} kulüp · +${receipt['points'] ?? 1} puan',
+          'loto' => [
+            'Doğru! +${receipt['points'] ?? 1} puan',
+            for (final l in receipt['lines'] as List? ?? const [])
+              '${lineName('$l')} tamamlandı',
+          ].join(' · '),
+          'grid_classic' || 'grid_random' => 'Doğru! Hücre senin.',
+          'grid_reverse' => 'Doğru! Eksen senin.',
+          'cinko' =>
+            'Hamle tamam · ${(receipt['points'] as num? ?? 0) > 0 ? '+' : ''}${receipt['points'] ?? 0} puan',
+          _ => feedback,
+        };
+        _feedbackAt = DateTime.now();
+      }
+      if (lotoCalls && receipt['submitted'] == true) {
+        feedback = 'Hamlen kaydedildi; çekiliş kapanınca sonuç açılır.';
+        _feedbackAt = DateTime.now();
+      }
+      if (receipt['accepted'] == true && receipt['correct'] is bool) {
+        AppFeedback.sfx(
+          receipt['correct'] == true ? Sfx.answerCorrect : Sfx.answerWrong,
+        );
+      }
+      if (receipt['accepted'] == true &&
+          (receipt.containsKey('correct') ||
+              receipt.containsKey('submitted'))) {
+        selected = null;
+        results = [];
+        query.clear();
+        if (gridMode) target = null;
+      }
+    });
+    final notice =
+        (clubRace || mode == 'random_five') && rivalFinds.isNotEmpty
+        ? 'Rakip buldu: ${rivalFinds.map((f) => f['name']).join(', ')}'
+        : rivalPlaced.isNotEmpty
+        ? 'Rakip yerleştirdi: ${rivalPlaced.join(', ')}'
+        : null;
+    if (notice != null && !done) {
+      if (_arena) {
+        setState(() => _showLiveNotice(notice, tone: hubAmber(context)));
+      } else {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+              content: Text(notice),
+            ),
+          );
+      }
+    }
+  }
+
+  /// Background poll never sets [busy] or locks controls; stale poll responses
+  /// started before a newer user action are discarded via [_actionSeq].
+  Future<void> _pollRoom() async {
+    if (_polling || busy || accountChanged || room.isEmpty) return;
+    _polling = true;
+    final epoch = _actionSeq;
+    try {
+      final response = await service.act(room, 'poll', const {});
+      if (!mounted || accountChanged || epoch != _actionSeq || busy) return;
+      _applyResponse(response, userAction: false);
+    } catch (e) {
+      if (!mounted || accountChanged || epoch != _actionSeq || busy) return;
+      setState(() {
+        accountChanged =
+            e is StateError && '${e.message}'.startsWith('Hesap değişti');
+        final transient =
+            !accountChanged &&
+            connected &&
+            room.isNotEmpty &&
+            !done &&
+            isTransientGameError(e) &&
+            linkMisses < maxLinkMisses;
+        if (transient) {
+          linkMisses++;
+          retryTimer?.cancel();
+          retryTimer = Timer(Duration(seconds: linkMisses), () {
+            if (mounted &&
+                connected &&
+                !busy &&
+                !_polling &&
+                !accountChanged)
+              action('poll');
+          });
+        } else {
+          if (connected && room.isNotEmpty && !done && !accountChanged)
+            AppFeedback.sfx(Sfx.connectionAlert);
+          error = gameErrorMessage(e);
+          connected = false;
+        }
+        if (accountChanged) {
+          room = {};
+          data = {};
+          results = [];
+          selected = null;
+          searchSerial++;
+        }
+      });
+    } finally {
+      _polling = false;
+      if (mounted) {
+        lastPoll = DateTime.now();
+        _syncSignalSubscription();
+        TelemetryService.setGameContext(
+          mode: 'pvp_$mode',
+          sessionId: room['id']?.toString(),
+          revision: room['revision'],
+        );
+        final curRev = (room['revision'] as num?)?.toInt() ?? -1;
+        if (_pendingSignalRev > curRev &&
+            foreground &&
+            connected &&
+            !busy &&
+            !accountChanged) {
+          _pendingSignalRev = -1;
+          unawaited(action('poll'));
+        }
+      }
+    }
   }
 
   Future<void> run(
@@ -574,12 +875,17 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
     String? telemetryOp,
   }) async {
     if (busy || accountChanged) return;
+    _actionSeq++;
     final sw = telemetryOp == null ? null : (Stopwatch()..start());
+    var needsRefresh = false;
     setState(() {
       busy = true;
       error = null;
-      // A background poll keeps the last answer's message readable.
-      if (userAction) feedback = null;
+      // A background load keeps the last answer's message readable.
+      if (userAction) {
+        feedback = null;
+        _feedbackAt = null;
+      }
     });
     try {
       final response = await task();
@@ -591,172 +897,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         );
       }
       if (!mounted) return;
-      final seen = {for (final f in rows(room['found'])) '${f['id']}'};
-      final rivalFinds = room.isEmpty
-          ? const <Map<String, dynamic>>[]
-          : rows(rewardMap(response['room'])['found'])
-                .where((f) => !seen.contains('${f['id']}') && f['uid'] != uid)
-                .toList();
-      final before = rewardMap(room['owners']);
-      final lotoCriteria = rows(room['criteria']);
-      final rivalPlaced = room.isEmpty || mode != 'loto'
-          ? const <String>[]
-          : [
-              for (final e in rewardMap(
-                rewardMap(response['room'])['owners'],
-              ).entries)
-                if (!before.containsKey(e.key) &&
-                    rewardMap(e.value)['uid'] != uid)
-                  '${rewardMap(rewardMap(e.value)['player'])['name'] ?? '?'} → '
-                      '${int.tryParse(e.key) != null && int.parse(e.key) < lotoCriteria.length ? GridCriterionLabel.text(lotoCriteria[int.parse(e.key)]) : ''}',
-            ];
-      setState(() {
-        connected = true;
-        linkMisses = 0;
-        if (response.containsKey('availability')) data = response;
-        if (response['room'] != null) {
-          final next = rewardMap(response['room']);
-          if (next['revision'] != room['revision']) cinkoCells.clear();
-          if ('${next['pending']}' != '${room['pending']}') {
-            swapAxes = false;
-            final free = [
-              for (final a in next['anchors'] as List? ?? const [])
-                if (!rewardMap(next['owners']).containsKey('$a')) '$a',
-            ];
-            target = next['pending'] != null && free.length == 1
-                ? free.first
-                : null;
-          }
-          if (next['id'] != room['id'] ||
-              next['round'] != room['round'] ||
-              (letterDuel && next['phase'] != room['phase']) ||
-              (playerAuction &&
-                  (next['lotIndex'] != room['lotIndex'] ||
-                      next['phase'] != room['phase']))) {
-            if (next['id'] == room['id'] &&
-                (next['fiveRules'] == 3 || letterDuel || playerAuction)) {
-              feedback = null;
-            }
-            searchSerial++;
-            typing?.cancel();
-            searching = noMatch = false;
-            xi.clear();
-            target = null;
-            criterion = null;
-            selected = null;
-            results = [];
-            query.clear();
-          }
-          _sounds(room, next);
-          room = next;
-          _ingestEmote(next);
-          if (next['id'] != room['id']) {
-            draftPick = draftPlan = draftCaptain = null;
-            draftFilter = 'ALL';
-          }
-          // Draft: a selected player the rival just took drops.
-          if (next['managerRules'] == 3 &&
-              draftPick != null &&
-              rewardMap(
-                next['picks'],
-              ).values.any((v) => (v as List? ?? const []).contains(draftPick)))
-            draftPick = null;
-          // Loto: a player the rival just placed can no longer be picked.
-          if (mode == 'loto' &&
-              selected != null &&
-              rewardMap(room['used']).containsKey('${selected!['id']}'))
-            selected = null;
-          final squad = rewardMap(room['mySquad']);
-          if (squad.isNotEmpty) {
-            xi
-              ..clear()
-              ..addAll((squad['playerIds'] as List).map((id) => '$id'));
-            formation = '${squad['formation']}';
-            final t = rewardMap(squad['tactics']);
-            press = (t['press'] as num).toDouble();
-            tempo = (t['tempo'] as num).toDouble();
-            width = (t['width'] as num).toDouble();
-          }
-          serverNow = (room['serverNow'] as num? ?? 0).toInt();
-          clock
-            ..reset()
-            ..start();
-        }
-        final receipt = rewardMap(response['receipt']);
-        if (receipt['correct'] == false)
-          feedback = switch (mode) {
-            'loto' => 'Bu futbolcu o hücreye uymuyor. 3 sn bekle.',
-            'cinko' =>
-              'Seçtiğin kutulardan hiçbiri uymadı · ${receipt['points'] ?? 0} puan.',
-            'grid_reverse' =>
-              'Bu kriter üç futbolcunun hepsine uymuyor. Sıra rakibe geçti.',
-            'grid_classic' || 'grid_random' =>
-              'Bu futbolcu iki kritere birden uymuyor. Sıra rakibe geçti.',
-            'random_five' when receipt['round'] != null =>
-              'Bu isim beş kulübün hiçbirine uymuyor · 0 puan. Beşli kapanınca yenisi gelir.',
-            'letter_duel' when receipt['singleName'] == true =>
-              'Tek kelimelik takma adlar geçerli değil; ad ve soyadı olan bir futbolcu seç.',
-            'letter_duel' =>
-              'Baş harfler kesişimle eşleşmiyor; kalan sürede tekrar dene!',
-            _ => 'Bu futbolcu kriteri karşılamıyor.',
-          };
-        if (receipt['correct'] == true)
-          feedback = switch (mode) {
-            'club_club' ||
-            'club_country' => 'Doğru! +${receipt['points'] ?? 1} puan',
-            'letter_duel' => 'Doğru! Bu eli sen aldın (+1).',
-            'random_five' =>
-              'Doğru! ${receipt['clubs'] ?? (room['fivePoints'] as List? ?? const []).indexOf(receipt['points'])} kulüp · +${receipt['points'] ?? 1} puan',
-            'loto' => [
-              'Doğru! +${receipt['points'] ?? 1} puan',
-              for (final l in receipt['lines'] as List? ?? const [])
-                '${lineName('$l')} tamamlandı',
-            ].join(' · '),
-            'grid_classic' || 'grid_random' => 'Doğru! Hücre senin.',
-            'grid_reverse' => 'Doğru! Eksen senin.',
-            'cinko' =>
-              'Hamle tamam · ${(receipt['points'] as num? ?? 0) > 0 ? '+' : ''}${receipt['points'] ?? 0} puan',
-            _ => feedback,
-          };
-        if (lotoCalls && receipt['submitted'] == true)
-          feedback = 'Hamlen kaydedildi; çekiliş kapanınca sonuç açılır.';
-        if (receipt['accepted'] == true && receipt['correct'] is bool) {
-          AppFeedback.sfx(
-            receipt['correct'] == true ? Sfx.answerCorrect : Sfx.answerWrong,
-          );
-        }
-        if (receipt['accepted'] == true &&
-            (receipt.containsKey('correct') ||
-                receipt.containsKey('submitted'))) {
-          selected = null;
-          results = [];
-          query.clear();
-          if (gridMode) target = null;
-        }
-      });
-      final notice =
-          (clubRace || mode == 'random_five') && rivalFinds.isNotEmpty
-          ? 'Rakip buldu: ${rivalFinds.map((f) => f['name']).join(', ')}'
-          : rivalPlaced.isNotEmpty
-          ? 'Rakip yerleştirdi: ${rivalPlaced.join(', ')}'
-          : null;
-      if (notice != null && !done) {
-        if (_arena) {
-          setState(
-            () => _showLiveNotice(notice, tone: hubAmber(context)),
-          );
-        } else {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                duration: const Duration(seconds: 2),
-                behavior: SnackBarBehavior.floating,
-                content: Text(notice),
-              ),
-            );
-        }
-      }
+      _applyResponse(response, userAction: userAction);
     } catch (e) {
       if (mounted)
         setState(() {
@@ -785,13 +926,25 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
               linkMisses < maxLinkMisses;
           if (business) {
             feedback = gameErrorMessage(e);
+            _feedbackAt = DateTime.now();
+            needsRefresh = [
+              'failed-precondition',
+              'aborted',
+              'invalid-argument',
+            ].contains(e.code);
           } else if (transient) {
             linkMisses++;
-            if (userAction)
+            if (userAction) {
               feedback = 'Bağlantı dalgalandı; hamlen kontrol ediliyor.';
+              _feedbackAt = DateTime.now();
+            }
             retryTimer?.cancel();
             retryTimer = Timer(Duration(seconds: linkMisses), () {
-              if (mounted && connected && !busy && !accountChanged)
+              if (mounted &&
+                  connected &&
+                  !busy &&
+                  !_polling &&
+                  !accountChanged)
                 action('poll');
             });
           } else {
@@ -823,9 +976,10 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           revision: room['revision'],
         );
         final curRev = (room['revision'] as num?)?.toInt() ?? -1;
-        if (_pendingSignalRev > curRev &&
+        if ((needsRefresh || _pendingSignalRev > curRev) &&
             foreground &&
             connected &&
+            !_polling &&
             !accountChanged) {
           _pendingSignalRev = -1;
           unawaited(action('poll'));
@@ -950,6 +1104,75 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       joinedFromInvite = true;
       await enter('join', roomCode: widget.joinCode);
     }
+    if (mounted &&
+        connected &&
+        !_autoInvitedFriend &&
+        widget.inviteFriendUid != null &&
+        !ranked &&
+        data.isNotEmpty &&
+        (room.isEmpty || done) &&
+        !_hasLiveActiveRoom &&
+        rewardMap(data['availability'])['friendEnabled'] == true &&
+        data['linked'] == true) {
+      _autoInvitedFriend = true;
+      await enter('create');
+      final createdCode = room['id']?.toString() ?? '';
+      if (mounted && createdCode.isNotEmpty) {
+        try {
+          await FriendsService.sendMatchInvite(
+            targetUid: widget.inviteFriendUid!,
+            mode: mode,
+            roomCode: createdCode,
+          );
+          if (mounted) {
+            final label = widget.inviteFriendName?.trim().isNotEmpty == true
+                ? widget.inviteFriendName!.trim()
+                : 'Arkadaşına';
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('$label maç daveti gönderildi.')),
+            );
+          }
+        } catch (err) {
+          debugPrint('PvpPage auto-invite error ($mode/$createdCode): $err');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Oda açıldı ancak maç daveti gönderilemedi. Kodu paylaşabilirsin.',
+                ),
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  static const _terminalStatuses = {
+    'finished',
+    'forfeit',
+    'cancelled',
+    'expired',
+  };
+
+  bool get _hasLiveActiveRoom {
+    final activeId = data['activeId']?.toString();
+    if (activeId == null || activeId.isEmpty) return false;
+    final activeStatus = data['activeStatus']?.toString();
+    if (activeStatus != null && _terminalStatuses.contains(activeStatus)) {
+      return false;
+    }
+    if (room['id']?.toString() == activeId &&
+        _terminalStatuses.contains(room['status']?.toString())) {
+      return false;
+    }
+    final inHistoryTerminal = rows(data['history']).any(
+      (r) =>
+          r['id']?.toString() == activeId &&
+          _terminalStatuses.contains(r['status']?.toString()),
+    );
+    if (inHistoryTerminal) return false;
+    return true;
   }
 
   Future<void> enter(String action, {String? roomCode}) async {
@@ -977,7 +1200,41 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   /// a finished countdown or match clock (2 s), the rival's turn in a
   /// turn-based Grid or Çinko, or a simultaneous race whose rival finds should
   /// show quickly (3 s). Otherwise effectively never (the 6 s poller runs).
+  bool get _hasExpiredDeadline {
+    final status = room['status'];
+    if (status == 'countdown' && seconds(room['startsAt']) == 0) return true;
+    if (status == 'playing' && seconds(room['endsAt']) == 0) return true;
+    if (status != 'playing') return false;
+    if (draftMode) {
+      final deadline =
+          room[room['phase'] == 'plan' ? 'planDeadline' : 'turnDeadline'];
+      return seconds(deadline) == 0;
+    }
+    if (fiveRounds) {
+      return room['roundClosed'] == true
+          ? seconds(room['nextRoundAt']) == 0
+          : seconds(room['roundDeadline']) == 0;
+    }
+    if (lotoCalls) {
+      return room['callClosed'] == true
+          ? seconds(room['nextCallAt']) == 0
+          : seconds(room['callDeadline']) == 0;
+    }
+    if (letterDuel || playerAuction) {
+      return seconds(room['phaseDeadline']) == 0;
+    }
+    return false;
+  }
+
+  /// With a healthy RTDB signal subscription, skip aggressive 1–3 s polling and
+  /// rely on signal pushes + the 15 s safety poller (only waking on expired deadlines).
+  /// Without a healthy signal (error/offline/injected test service), keep fast fallback.
   Duration get fastPoll {
+    if (_signalHealthy) {
+      return _hasExpiredDeadline
+          ? const Duration(seconds: 3)
+          : const Duration(days: 1);
+    }
     final status = room['status'];
     if (status == 'countdown' && seconds(room['startsAt']) == 0 ||
         status == 'playing' && seconds(room['endsAt']) == 0)
@@ -1030,11 +1287,11 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
   }
 
   Future<void> action(String action, [Map<String, dynamic> extra = const {}]) {
-    if (action == 'poll') lastPoll = DateTime.now();
+    if (action == 'poll') return _pollRoom();
     return run(
       () => service.act(room, action, extra),
-      userAction: action != 'poll',
-      telemetryOp: action == 'poll' ? null : 'move_rtt_ms',
+      userAction: true,
+      telemetryOp: 'move_rtt_ms',
     );
   }
 
@@ -1208,7 +1465,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       key: ValueKey('$label:$value'),
       initialValue: options.any((p) => p['id'] == value) ? value : null,
       isExpanded: true,
-      dropdownColor: dark ? const Color(0xFF10202A) : palette.surface,
+      dropdownColor: dark ? PitchColors.vipGlassRaised : palette.surface,
       decoration: InputDecoration(
         labelText: label,
         filled: true,
@@ -1561,7 +1818,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           ),
         ],
         const SizedBox(height: 16),
-        if (data['activeId'] != null &&
+        if (_hasLiveActiveRoom &&
             data['activePlayKind'] == widget.playKind) ...[
           ArenaPrimaryButton(
             label: 'Kayıtlı maça devam et',
@@ -1570,7 +1827,7 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 10),
         ],
-        if (data['activeId'] != null &&
+        if (_hasLiveActiveRoom &&
             data['activePlayKind'] != widget.playKind) ...[
           const ArenaNote(
             text: 'Bu modda diğer eşleşme türünde kayıtlı bir maçın var.',
@@ -4683,11 +4940,11 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
       selected: selected,
       onSelected: onSelected,
       backgroundColor: dark
-          ? const Color(0xFF10202A).withValues(alpha: 0.90)
+          ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
           : palette.surface.withValues(alpha: 0.96),
       selectedColor: dark
           ? Color.lerp(
-              const Color(0xFF10202A),
+              PitchColors.vipGlassRaised,
               Arena.lime,
               0.22,
             )!.withValues(alpha: 0.94)
@@ -4866,13 +5123,13 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
               color: picked
                   ? (dark
                         ? Color.lerp(
-                            const Color(0xFF10202A),
+                            PitchColors.vipGlassRaised,
                             Arena.lime,
                             0.20,
                           )!.withValues(alpha: 0.94)
                         : palette.limeTint)
                   : (dark
-                        ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                        ? PitchColors.vipGlassRaised.withValues(alpha: 0.92)
                         : palette.surface.withValues(alpha: 0.96)),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
@@ -5717,26 +5974,29 @@ class _PvpPageState extends State<PvpPage> with WidgetsBindingObserver {
         else if (!countdown &&
             !playerAuction &&
             (!letterDuel || room['phase'] == 'guess'))
-          ClubRaceInputBar(
-            controller: query,
-            onChanged: typed,
-            onSubmitted: (_) => selected != null ? sendPick() : search(),
-            results: results,
-            onPick: pick,
-            onSend: sendPick,
-            selected: selected,
-            searching: searching,
-            noMatch: noMatch,
-            lockSeconds: raceLock,
-            outOfWrong: raceOut,
-            sending: busy,
-            blocked: blockedReason,
-            label: mode == 'grid_reverse'
-                ? 'Kulüp veya ülke ara'
-                : 'Futbolcu ara',
-            hint: mode == 'grid_reverse'
-                ? 'Ortak kulüp ya da milli takım; dokun, gitsin'
-                : 'En az 2 harf; öneriye dokun, gitsin',
+          ValueListenableBuilder<int>(
+            valueListenable: _clockTick,
+            builder: (_, _, _) => ClubRaceInputBar(
+              controller: query,
+              onChanged: typed,
+              onSubmitted: (_) => selected != null ? sendPick() : search(),
+              results: results,
+              onPick: pick,
+              onSend: sendPick,
+              selected: selected,
+              searching: searching,
+              noMatch: noMatch,
+              lockSeconds: raceLock,
+              outOfWrong: raceOut,
+              sending: busy,
+              blocked: blockedReason,
+              label: mode == 'grid_reverse'
+                  ? 'Kulüp veya ülke ara'
+                  : 'Futbolcu ara',
+              hint: mode == 'grid_reverse'
+                  ? 'Ortak kulüp ya da milli takım; dokun, gitsin'
+                  : 'En az 2 harf; öneriye dokun, gitsin',
+            ),
           ),
       ],
     );

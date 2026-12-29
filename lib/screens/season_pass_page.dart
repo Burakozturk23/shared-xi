@@ -687,7 +687,7 @@ class _SeasonPassPageState extends State<SeasonPassPage>
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         decoration: BoxDecoration(
           color: dark
-              ? const Color(0xFF131F26).withValues(alpha: 0.86)
+              ? PitchColors.vipGlassSurface.withValues(alpha: 0.86)
               : color.withValues(alpha: .10),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: color.withValues(alpha: dark ? .52 : .40)),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/route_appearance.dart';
+import '../controllers/manager_squad_draft.dart';
 import '../models/manager_formation.dart';
 import '../models/manager_rating.dart';
 import '../models/manager_season.dart';
@@ -16,6 +17,7 @@ import '../widgets/pitch_ui.dart';
 import '../widgets/share_result.dart';
 import '../widgets/stadium_backdrop.dart';
 import 'club_manager_formation_page.dart';
+import 'club_manager_prematch_page.dart';
 import 'club_manager_squad_page.dart';
 import 'club_manager_transfer_page.dart';
 
@@ -76,7 +78,7 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
     }
   }
 
-  Future<void> _squad({bool chooseFormation = false}) => _act(() async {
+  Future<void> _openSquad({bool chooseFormation = false}) async {
     final c = _career!;
     ManagerFormation? formation;
     for (final f in ManagerFormations.all) {
@@ -101,6 +103,54 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
           formation: formation!,
           store: _store,
           loadRoster: widget.loadRoster,
+        ),
+      ),
+    );
+    await _load();
+  }
+
+  Future<void> _squad({bool chooseFormation = false}) =>
+      _act(() => _openSquad(chooseFormation: chooseFormation));
+
+  Future<void> _prematch() => _act(() async {
+    final c = _career!;
+    final season = c.season;
+    final fixture = season?.nextFixture;
+    if (season == null || fixture == null) return;
+    ManagerFormation? formation;
+    for (final f in ManagerFormations.all) {
+      if (f.id == c.formationId) formation = f;
+    }
+    if (formation == null) {
+      await _openSquad(chooseFormation: true);
+      return;
+    }
+    final roster = await (widget.loadRoster ?? ManagerRoster.load)();
+    if (!mounted) return;
+    final draft = ManagerSquadDraft(
+      career: c,
+      formation: formation,
+      roster: roster,
+    );
+    if (!draft.complete) {
+      await _openSquad();
+      return;
+    }
+    final opponent = season.clubs.firstWhere(
+      (club) => club.id == fixture.opponentId,
+    );
+    await Navigator.of(context).push<bool>(
+      LinkballRoute(
+        builder: (_) => ClubManagerPrematchPage(
+          xi: formation!.slots.map((s) => draft.assignments[s]!).toList(),
+          difficulty: widget.difficulty,
+          budgetLink: c.budgetLink,
+          formationId: formation.id,
+          fixedOpponent: ManagerSeasonService.instance.toOpponent(opponent),
+          seasonId: season.id,
+          userName: season.user.name,
+          fixture: fixture,
+          store: _store,
         ),
       ),
     );
@@ -187,15 +237,35 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
           ),
         ),
         bottomNavigationBar: ManagerBottomBar(
-          child: PitchAction(
-            label: season.isComplete
-                ? 'Yeni sezona başla · +${widget.difficulty.seasonRewardLink(season.userRank())} LINK'
-                : c.hasSquad
-                ? 'Maça hazırlan'
-                : 'Kadronu kur',
-            busy: _busy,
-            onPressed: season.isComplete ? _nextSeason : () => _squad(),
-          ),
+          child: season.isComplete || !c.hasSquad
+              ? PitchAction(
+                  label: season.isComplete
+                      ? 'Yeni sezona başla · +${widget.difficulty.seasonRewardLink(season.userRank())} LINK'
+                      : 'Kadronu kur',
+                  busy: _busy,
+                  onPressed: season.isComplete ? _nextSeason : () => _squad(),
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.tune_rounded, size: 16),
+                      label: const Text('Kadroyu düzenle'),
+                      onPressed: _busy ? null : () => _squad(),
+                    ),
+                    const SizedBox(height: 6),
+                    PitchAction(
+                      label: 'Maça hazırlan',
+                      busy: _busy,
+                      onPressed: _prematch,
+                    ),
+                  ],
+                ),
         ),
       ),
     );
@@ -343,7 +413,7 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${opponent.style.label} · Güç ${opponent.strength.round()}',
+                            opponent.style.label,
                             style: Theme.of(
                               context,
                             ).textTheme.bodySmall?.copyWith(color: p.accent),
@@ -613,7 +683,7 @@ class _ClubManagerSeasonPageState extends State<ClubManagerSeasonPage> {
                 selected: _leg == index,
                 showCheckmark: false,
                 backgroundColor: dark
-                    ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                    ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                     : p.surface,
                 selectedColor: p.accent.withValues(alpha: dark ? 0.24 : 0.16),
                 side: BorderSide(

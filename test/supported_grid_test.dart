@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,8 @@ class GridWire extends EnergyService {
   final calls = <Map<String, dynamic>>[];
   bool hinted = false, legacy = false, finished = false, v2 = false, coach = false;
   bool botTurn = false, verified = false;
+  bool failSearch = false;
+  String feedback = 'Oyuncu iki kritere uymuyor. −5 puan.';
   Completer<Map<String, dynamic>>? pending;
   @override
   Future<Map<String, dynamic>> call(
@@ -25,6 +28,12 @@ class GridWire extends EnergyService {
     if (pending != null) return pending!.future;
     if (name == 'actGridSupport' && input['action'] == 'hint') hinted = true;
     if (name == 'searchGridSupport') {
+      if (failSearch) {
+        throw FirebaseFunctionsException(
+          code: 'unavailable',
+          message: 'Arama geçici olarak kullanılamıyor.',
+        );
+      }
       return {
         'players': <Map<String, dynamic>>[],
         'criteria': [
@@ -54,7 +63,7 @@ class GridWire extends EnergyService {
         'difficulty': 'medium',
         'wrong': 2,
         'wrongCost': 5,
-        'feedback': 'Oyuncu iki kritere uymuyor. −5 puan.',
+        'feedback': feedback,
         if (finished && !reverse)
           'solutions': {
             '4': {'id': '9', 'name': 'Hakan Şükür'},
@@ -626,4 +635,100 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('Random Grid cancel button sends cancel action', (t) async {
+    final wire = await openWith(t, 'bot_grid_random', GridWire());
+    final cancel = find.byKey(const ValueKey('grid-cancel-pair'));
+    await t.scrollUntilVisible(cancel.hitTestable(), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(cancel);
+    await t.pumpAndSettle();
+    expect(wire.calls.any((c) => c['action'] == 'cancel'), isTrue);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Grid feedback classifies success, hint and wrong messages distinctly', (t) async {
+    await openWith(
+      t,
+      'solo_grid_classic',
+      GridWire()..feedback = 'Seçtiğin kutu için bir adayın milliyeti: İngiltere',
+    );
+    expect(find.byIcon(Icons.lightbulb_outline_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.cancel_rounded), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+
+    await openWith(
+      t,
+      'solo_grid_classic',
+      GridWire()..feedback = 'Doğru.',
+    );
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.cancel_rounded), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+
+    await openWith(
+      t,
+      'solo_grid_classic',
+      GridWire()..feedback = 'Oyuncu iki kritere uymuyor. −5 puan.',
+    );
+    expect(find.byIcon(Icons.cancel_rounded), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Grid search failure does not lock the board', (t) async {
+    final wire = await openWith(t, 'solo_grid_classic', GridWire()..failSearch = true);
+    await t.tap(find.byKey(const ValueKey('grid-cell-0')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'arda');
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+    // Board remains interactive.
+    await t.tap(find.byKey(const ValueKey('grid-cell-1')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('1. satır · 2. sütun'), findsWidgets);
+    expect(wire.calls.any((c) => c['callable'] == 'searchGridSupport'), isTrue);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('v2 Grid hides legacy Temel destek copy', (t) async {
+    await openWith(t, 'solo_grid_classic', GridWire()..v2 = true);
+    await t.tap(find.byKey(const ValueKey('grid-cell-0')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Temel destek'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Initial Grid network error offers retry and offline local fallback', (t) async {
+    final service = StorySupportService(
+      transport: _GridOfflineWire(),
+      currentUser: () => 'alice',
+      useCallable: 'actGridSupport',
+      loadCallable: 'getGridSupport',
+      watchPlacement: 'grid_support_hint',
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: SupportedGridPage(
+          mode: 'bot_grid_classic',
+          legacy: const Text('Yerel Grid Açıldı'),
+          service: service,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('offline-retry-btn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('offline-local-btn')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('offline-local-btn')));
+    await t.pumpAndSettle();
+    expect(find.text('Yerel Grid Açıldı'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+}
+
+class _GridOfflineWire extends EnergyService {
+  @override
+  Future<Map<String, dynamic>> call(String name, [Map<String, dynamic> input = const {}]) =>
+      Future.error(FirebaseFunctionsException(code: 'unavailable', message: 'Offline'));
 }

@@ -189,3 +189,75 @@ test("İlk Harf with typed supports: listed only for the games that take it, ref
   await buy(open, "boost_first_letter_1", "first_request_7654321", 25);
   assert.equal(open.read("economyState/alice/inventory/boost_first_letter/quantity"), 1);
 });
+
+test("equip rejects quantity 0 and supports atomic multi-item itemIds batch", async () => {
+  const h = harness({
+    users: {
+      alice: {
+        displayName: "KaptanAlice",
+        normalizedName: "kaptanalice",
+        avatarId: "starter_ball",
+        elo: 1200,
+      },
+    },
+    usernames: {kaptanalice: "alice"},
+    globalLeaderboard: {
+      alice: {
+        displayName: "KaptanAlice",
+        normalizedName: "kaptanalice",
+        avatarId: "starter_ball",
+        elo: 1200,
+        wins: 1,
+        losses: 0,
+        draws: 0,
+        played: 1,
+        serverValidated: true,
+        validationVersion: 1,
+      },
+    },
+    economyState: {
+      alice: {
+        balances: {coins: 1000},
+        inventory: {
+          frame_gs_tribun: {itemId: "frame_gs_tribun", itemType: "frame", quantity: 1},
+          kit_galatasaray: {itemId: "kit_galatasaray", itemType: "kit", quantity: 1},
+          vs_gs_tribun: {itemId: "vs_gs_tribun", itemType: "vs_card", quantity: 1},
+          stage_zero: {itemId: "stage_zero", itemType: "stage", quantity: 0},
+        },
+      },
+    },
+  });
+
+  // Single-item equip rejects quantity: 0
+  await assert.rejects(
+      () => h.call("equipStoreItem", {itemId: "stage_zero"}),
+      {code: "permission-denied"},
+  );
+
+  // Batch equip rejects atomically if any item is unowned or quantity: 0 (no partial writes)
+  await assert.rejects(
+      () => h.call("equipStoreItem", {itemIds: ["frame_gs_tribun", "stage_zero"]}),
+      {code: "permission-denied"},
+  );
+  assert.equal(h.read("users/alice/frameId"), null);
+  assert.equal(h.read("users/alice/kitId"), null);
+
+  await assert.rejects(
+      () => h.call("equipStoreItem", {itemIds: ["frame_gs_tribun", "kit_unowned"]}),
+      {code: "permission-denied"},
+  );
+  assert.equal(h.read("users/alice/frameId"), null);
+
+  // Valid atomic multi-item equip updates users, publicProfiles and globalLeaderboard in one call
+  const eq = await h.call("equipStoreItem", {
+    itemIds: ["frame_gs_tribun", "kit_galatasaray", "vs_gs_tribun"],
+  });
+  assert.equal(eq.ok, true);
+  assert.equal(h.read("users/alice/frameId"), "frame_gs_tribun");
+  assert.equal(h.read("users/alice/kitId"), "kit_galatasaray");
+  assert.equal(h.read("users/alice/vsCardId"), "vs_gs_tribun");
+  assert.equal(h.read("publicProfiles/alice/frameId"), "frame_gs_tribun");
+  assert.equal(h.read("publicProfiles/alice/kitId"), "kit_galatasaray");
+  assert.equal(h.read("globalLeaderboard/alice/frameId"), "frame_gs_tribun");
+  assert.equal(h.read("globalLeaderboard/alice/kitId"), "kit_galatasaray");
+});

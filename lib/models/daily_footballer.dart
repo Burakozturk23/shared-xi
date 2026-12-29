@@ -1,4 +1,5 @@
 import '../services/search_service.dart';
+import '../utils/country_names.dart';
 import 'rewarded_ad_models.dart';
 
 DateTime footballerDay(DateTime time) {
@@ -72,16 +73,39 @@ class DailyFootballerCatalog {
   List<DailyFootballer> search(String query, DailyFootballerRound round) {
     final normalized = SearchService.normalize(query);
     if (normalized.length < 2) return [];
-    final tokens = normalized.split(' ').where((t) => t.isNotEmpty);
+    final tokens = normalized.split(' ').where((t) => t.isNotEmpty).toList();
     final used = round.guesses.map((p) => p.id).toSet();
     final known = round.knownTarget;
-    final candidates = [if (known != null) known, ...players.where((p) => p.id != known?.id)]
-      ..sort((a, b) => a.name.compareTo(b.name));
-    return candidates.where((p) => !used.contains(p.id) &&
-      [p.name, ...p.aliases].any((label) {
+    final candidates = [
+      if (known != null) known,
+      ...players.where((p) => p.id != known?.id),
+    ];
+    final ranked = <(int, DailyFootballer)>[];
+    for (final p in candidates) {
+      if (used.contains(p.id)) continue;
+      int? bestRank;
+      for (final label in [p.name, ...p.aliases]) {
         final value = SearchService.normalize(label);
-        return tokens.every(value.contains);
-      })).take(12).toList();
+        if (!tokens.every(value.contains)) continue;
+        final words = value.split(' ');
+        final rank = value == normalized
+            ? 0
+            : (tokens.every(words.contains) || value.startsWith('$normalized '))
+            ? 1
+            : (value.startsWith(normalized) ||
+                  tokens.every((t) => words.any((w) => w.startsWith(t))))
+            ? 2
+            : 3;
+        if (bestRank == null || rank < bestRank) bestRank = rank;
+      }
+      if (bestRank != null) ranked.add((bestRank, p));
+    }
+    ranked.sort((a, b) {
+      final byRank = a.$1.compareTo(b.$1);
+      if (byRank != 0) return byRank;
+      return a.$2.name.compareTo(b.$2.name);
+    });
+    return ranked.take(12).map((e) => e.$2).toList();
   }
 }
 
@@ -148,7 +172,7 @@ class DailyFootballerRound {
         actual > guessed ? FootballerMatch.higher : FootballerMatch.lower;
     final day = DateTime.parse(dayKey);
     return [
-      FootballerClue('Ülke', guess.country, same(target.country, guess.country)),
+      FootballerClue('Ülke', countryNameTr(guess.country), same(target.country, guess.country)),
       FootballerClue('Kulüp', guess.club, same(target.clubId, guess.clubId)),
       FootballerClue('Lig', guess.league, same(target.leagueId, guess.leagueId)),
       FootballerClue('Mevki', guess.positionLabel, same(target.position, guess.position)),

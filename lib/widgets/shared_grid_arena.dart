@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/ortak_saha_theme.dart';
 import 'bot_arena.dart';
 import 'club_race_arena.dart';
 import 'grid_criterion_label.dart';
@@ -157,6 +158,9 @@ class SharedGridRandomPairPanel extends StatelessWidget {
     required this.canDraw,
     required this.onDraw,
     this.swapKey,
+    this.cancelKey,
+    this.onCancel,
+    this.cancelLabel = 'Çifti iptal et',
     this.drawLabel = 'Rastgele ikili çek',
     this.myTask = 'Ortak futbolcuyu yaz ve boş bir çapaya yerleştir.',
     this.rivalTask = 'Rakip bu ikiliyi oynuyor.',
@@ -172,6 +176,9 @@ class SharedGridRandomPairPanel extends StatelessWidget {
   final bool canDraw;
   final VoidCallback? onDraw;
   final Key? swapKey;
+  final Key? cancelKey;
+  final VoidCallback? onCancel;
+  final String cancelLabel;
   final String drawLabel;
   final String myTask;
   final String rivalTask;
@@ -210,6 +217,16 @@ class SharedGridRandomPairPanel extends StatelessWidget {
                 onChanged: onSwapChanged,
               ),
             ),
+            if (onCancel != null) ...[
+              const SizedBox(height: 8),
+              ArenaSecondaryButton(
+                key: cancelKey,
+                label: cancelLabel,
+                icon: Icons.close_rounded,
+                color: PitchColors.of(context).muted,
+                onPressed: onCancel,
+              ),
+            ],
           ],
           const SizedBox(height: 12),
         ],

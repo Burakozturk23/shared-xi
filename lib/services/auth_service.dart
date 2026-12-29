@@ -74,6 +74,10 @@ class AuthService {
       ? const Stream<User?>.empty()
       : _auth.authStateChanges();
 
+  static Stream<User?> get userChanges => Firebase.apps.isEmpty
+      ? const Stream<User?>.empty()
+      : _auth.userChanges();
+
   static Future<void> _ensureGoogleInitialized() {
     final existing = _googleInitializeFuture;
     if (existing != null) return existing;

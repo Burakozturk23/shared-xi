@@ -13,6 +13,7 @@ import '../models/economy_models.dart';
 import '../models/store_collection.dart';
 import '../services/auth_service.dart';
 import '../services/game_error.dart';
+import '../services/meta_boost_service.dart';
 import '../services/store_gateway.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/arena_je_assets.dart';
@@ -40,6 +41,8 @@ class StorePage extends StatefulWidget {
     this.initialMode,
     this.initialAvatarId,
     this.embedded = false,
+    this.active = true,
+    this.onWalletChanged,
     this.onOpenFreeRewards,
     this.onOpenSeasonPass,
   });
@@ -48,6 +51,8 @@ class StorePage extends StatefulWidget {
   final String? initialAvatarId;
   final StoreGateway gateway;
   final bool embedded;
+  final bool active;
+  final VoidCallback? onWalletChanged;
   final VoidCallback? onOpenFreeRewards;
   final VoidCallback? onOpenSeasonPass;
   @override
@@ -57,9 +62,14 @@ class StorePage extends StatefulWidget {
 class _StorePageState extends State<StorePage> {
   StoreCatalogSnapshot? _data;
   bool _loading = false, _busy = false, _error = false, _ownedOnly = false;
+  bool _silentRefreshing = false;
+  int _mutationVersion = 0;
+  int _loadedAtMs = 0;
+  Timer? _countdownTimer;
   late String _mode; // 'vitrin' | 'dolabim'
   late String _vitrinTab; // 'featured' | 'sets' | 'crates' | 'singles'
   late String _tab; // singles sub-tab: 'boost' | 'avatar' | 'kit'
+  late final String _dolabimInitialCategory;
   String _setCategory = 'all';
   String _kitCategory = 'all';
   String _boostCategory = 'all';
@@ -69,6 +79,7 @@ class _StorePageState extends State<StorePage> {
   bool _confirming = false;
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -97,11 +108,79 @@ class _StorePageState extends State<StorePage> {
                   widget.initialTab == 'avatar' ||
                   widget.initialTab == 'kit'
               ? widget.initialTab
-              : 'avatar');
+              : 'boost');
+    _dolabimInitialCategory =
+        widget.initialAvatarId != null || widget.initialTab == 'avatar'
+        ? 'avatar'
+        : widget.initialTab == 'kit'
+        ? 'kit'
+        : const {'vs_card', 'stage', 'victory', 'emote'}
+              .contains(widget.initialTab)
+        ? widget.initialTab
+        : 'frame';
     final avatar = UserAvatarCatalog.byId(widget.initialAvatarId ?? '');
     if (avatar != null) _avatarFilter = AvatarBrowserFilter(query: avatar.title);
     unawaited(widget.gateway.view());
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant StorePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active) {
+      unawaited(_refreshSilently());
+    }
+    _syncCountdownTimer();
+  }
+
+  void _syncCountdownTimer() {
+    final showcase = _data == null ? null : _showcase;
+    final hasTimer =
+        showcase != null &&
+        widget.active &&
+        _mode == 'vitrin' &&
+        _vitrinTab == 'featured' &&
+        (showcase.dailyResetsAtMs > 0 ||
+            (showcase.featuredBundle?.resetsAtMs ?? 0) > 0);
+    if (hasTimer && _countdownTimer == null) {
+      _countdownTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!hasTimer && _countdownTimer != null) {
+      _countdownTimer?.cancel();
+      _countdownTimer = null;
+    }
+  }
+
+  int _effectiveServerNowMs(StoreShowcaseSnapshot showcase) {
+    if (showcase.serverNowMs <= 0) return 0;
+    final elapsed = _loadedAtMs > 0
+        ? (DateTime.now().millisecondsSinceEpoch - _loadedAtMs)
+              .clamp(0, 86400000 * 7)
+        : 0;
+    return showcase.serverNowMs + elapsed;
+  }
+
+  Future<void> _refreshSilently() async {
+    if (!widget.gateway.connected || _loading || _busy || _silentRefreshing) {
+      return;
+    }
+    final version = _mutationVersion;
+    _silentRefreshing = true;
+    try {
+      final data = await widget.gateway.load();
+      if (!mounted || version != _mutationVersion) return;
+      setState(() {
+        _data = data;
+        _loadedAtMs = DateTime.now().millisecondsSinceEpoch;
+        _error = false;
+      });
+      _syncCountdownTimer();
+    } catch (_) {
+      // Keep the existing store state on silent background refresh failures.
+    } finally {
+      _silentRefreshing = false;
+    }
   }
 
   StoreShowcaseSnapshot get _showcase => _data!.showcase.isEmpty
@@ -110,8 +189,11 @@ class _StorePageState extends State<StorePage> {
 
   StoreShowcaseSnapshot _syncShowcaseWithInventory(
     StoreShowcaseSnapshot base,
-    Map<String, EconomyInventoryItem> inventory,
-  ) {
+    Map<String, EconomyInventoryItem> inventory, {
+    Map<String, EconomyInventoryItem>? previousInventory,
+    String? openedCrateId,
+    String? openedRewardRarity,
+  }) {
     if (!base.serverBacked) {
       return StoreShowcaseSnapshot.previewCatalog(inventory);
     }
@@ -164,6 +246,135 @@ class _StorePageState extends State<StorePage> {
         ),
       );
     }
+
+    String? rarityForItem(String id) {
+      for (final f in base.frames) {
+        if (f.itemId == id && !f.starter && !f.isSeasonPass) return f.rarity;
+      }
+      for (final c in base.vsCards) {
+        if (c.itemId == id && !c.starter && !c.isSeasonPass) return c.rarity;
+      }
+      for (final s in base.stages) {
+        if (s.itemId == id && !s.starter && !s.isSeasonPass) return s.rarity;
+      }
+      for (final v in base.victories) {
+        if (v.itemId == id && !v.starter && !v.isSeasonPass) return v.rarity;
+      }
+      for (final e in base.emotes) {
+        if (e.itemId == id && !e.starter && !e.isSeasonPass) return e.rarity;
+      }
+      final fallbackFrame = cosmeticFrameById(id);
+      if (fallbackFrame != null &&
+          !fallbackFrame.starter &&
+          !fallbackFrame.isSeasonPass) {
+        return fallbackFrame.rarity;
+      }
+      final fallbackVs = cosmeticVsCardById(id);
+      if (fallbackVs != null &&
+          !fallbackVs.starter &&
+          !fallbackVs.isSeasonPass) {
+        return fallbackVs.rarity;
+      }
+      final fallbackStage = cosmeticStageById(id);
+      if (fallbackStage != null &&
+          !fallbackStage.starter &&
+          !fallbackStage.isSeasonPass) {
+        return fallbackStage.rarity;
+      }
+      final fallbackVictory = cosmeticVictoryById(id);
+      if (fallbackVictory != null &&
+          !fallbackVictory.starter &&
+          !fallbackVictory.isSeasonPass) {
+        return fallbackVictory.rarity;
+      }
+      final fallbackEmote = cosmeticEmoteById(id);
+      if (fallbackEmote != null &&
+          !fallbackEmote.starter &&
+          !fallbackEmote.isSeasonPass) {
+        return fallbackEmote.rarity;
+      }
+      return null;
+    }
+
+    final newlyOwnedRarities = <String>[];
+    if (previousInventory != null) {
+      for (final entry in inventory.entries) {
+        if (entry.value.quantity <= 0) continue;
+        if ((previousInventory[entry.key]?.quantity ?? 0) > 0) continue;
+        if (entry.value.itemType == 'boost') continue;
+        final rarity = rarityForItem(entry.key);
+        if (rarity != null) newlyOwnedRarities.add(rarity);
+      }
+    }
+
+    final crates = <StoreCrateOffer>[];
+    for (final crate in base.crates) {
+      if (crate.isTactics) {
+        crates.add(crate);
+        continue;
+      }
+      final decrements = <String, int>{};
+      if (openedCrateId == crate.crateId &&
+          openedRewardRarity != null &&
+          openedRewardRarity.isNotEmpty) {
+        decrements[openedRewardRarity] = 1;
+      } else if (openedCrateId == null && newlyOwnedRarities.isNotEmpty) {
+        for (final r in newlyOwnedRarities) {
+          decrements[r] = (decrements[r] ?? 0) + 1;
+        }
+      }
+      if (decrements.isEmpty) {
+        crates.add(crate);
+        continue;
+      }
+      var removedTotal = 0;
+      final keptTiers = <StoreCrateTierOdds>[];
+      for (final tier in crate.tiers) {
+        final dec = decrements[tier.rarity] ?? 0;
+        final nextCount = (tier.count - dec).clamp(0, tier.count);
+        removedTotal += tier.count - nextCount;
+        if (nextCount > 0) {
+          keptTiers.add(
+            StoreCrateTierOdds(
+              rarity: tier.rarity,
+              count: nextCount,
+              chance: tier.chance,
+            ),
+          );
+        }
+      }
+      if (removedTotal == 0) {
+        crates.add(crate);
+        continue;
+      }
+      final chanceSum = keptTiers.fold<double>(0, (s, t) => s + t.chance);
+      final normalizedTiers = [
+        for (final tier in keptTiers)
+          StoreCrateTierOdds(
+            rarity: tier.rarity,
+            count: tier.count,
+            chance: chanceSum > 0
+                ? ((tier.chance / chanceSum) * 10000).round() / 10000
+                : 0.0,
+          ),
+      ];
+      final nextUnowned = keptTiers.isNotEmpty
+          ? keptTiers.fold<int>(0, (s, t) => s + t.count)
+          : (crate.unownedCount - removedTotal).clamp(0, crate.unownedCount);
+      crates.add(
+        StoreCrateOffer(
+          crateId: crate.crateId,
+          title: crate.title,
+          subtitle: crate.subtitle,
+          rarity: crate.rarity,
+          priceCoins: crate.priceCoins,
+          unownedCount: nextUnowned,
+          kind: crate.kind,
+          tiers: normalizedTiers,
+        ),
+      );
+    }
+
     return StoreShowcaseSnapshot(
       version: base.version,
       serverBacked: base.serverBacked,
@@ -177,7 +388,7 @@ class _StorePageState extends State<StorePage> {
       dailyDeals: base.dailyDeals,
       dailyResetsAtMs: base.dailyResetsAtMs,
       bundles: bundles,
-      crates: base.crates,
+      crates: crates,
     );
   }
 
@@ -189,7 +400,13 @@ class _StorePageState extends State<StorePage> {
     });
     try {
       final data = await widget.gateway.load();
-      if (mounted) setState(() => _data = data);
+      if (mounted) {
+        setState(() {
+          _data = data;
+          _loadedAtMs = DateTime.now().millisecondsSinceEpoch;
+        });
+        _syncCountdownTimer();
+      }
       // Leftover letter stock was turned into typed supports on this open.
       if (mounted && data.legacyConverted.isNotEmpty && data.hintsVersion == 2) {
         _notice('Desteklerin yeni ipuçlarına çevrildi: ${[
@@ -211,7 +428,10 @@ class _StorePageState extends State<StorePage> {
 
   void _open(Widget page) async {
     await Navigator.of(context).push(LinkballRoute(builder: (_) => page));
-    if (mounted) _load();
+    if (mounted) {
+      await _load();
+      widget.onWalletChanged?.call();
+    }
   }
 
   Future<void> _buy(StoreOffer offer) async {
@@ -268,6 +488,7 @@ class _StorePageState extends State<StorePage> {
       final r = await widget.gateway.purchase(offer);
       if (!mounted) return;
       final old = _data!;
+      _mutationVersion++;
       final nextInv = {...old.inventory, offer.itemId: r.item};
       setState(
         () => _data = old.copyWith(
@@ -278,13 +499,18 @@ class _StorePageState extends State<StorePage> {
                 old.wallet.lifetimeSpent + (r.purchased ? r.priceCoins : 0),
           ),
           inventory: nextInv,
-          showcase: _syncShowcaseWithInventory(old.showcase, nextInv),
+          showcase: _syncShowcaseWithInventory(
+            old.showcase,
+            nextInv,
+            previousInventory: old.inventory,
+          ),
         ),
       );
       if (r.purchased) {
         unawaited(widget.gateway.completed(offer));
         AppFeedback.answer(correct: true);
       }
+      widget.onWalletChanged?.call();
       _notice(
         r.alreadyOwned
             ? 'Bu öğe zaten koleksiyonunda.'
@@ -320,6 +546,7 @@ class _StorePageState extends State<StorePage> {
       );
       if (!mounted) return;
       final old = _data!;
+      _mutationVersion++;
       final nextInv = {...old.inventory, itemId: r.item};
       setState(() {
         _data = old.copyWith(
@@ -330,10 +557,15 @@ class _StorePageState extends State<StorePage> {
                 old.wallet.lifetimeSpent + (r.purchased ? r.priceCoins : 0),
           ),
           inventory: nextInv,
-          showcase: _syncShowcaseWithInventory(old.showcase, nextInv),
+          showcase: _syncShowcaseWithInventory(
+            old.showcase,
+            nextInv,
+            previousInventory: old.inventory,
+          ),
         );
       });
       if (r.purchased) AppFeedback.answer(correct: true);
+      widget.onWalletChanged?.call();
       _notice(
         r.alreadyOwned
             ? 'Bu kozmetik zaten dolabında.'
@@ -356,6 +588,7 @@ class _StorePageState extends State<StorePage> {
       );
       if (!mounted) return;
       final old = _data!;
+      _mutationVersion++;
       final nextInv = r.inventory.isNotEmpty
           ? r.inventory
           : {
@@ -378,10 +611,15 @@ class _StorePageState extends State<StorePage> {
                 old.wallet.lifetimeSpent + (r.purchased ? r.priceCoins : 0),
           ),
           inventory: nextInv,
-          showcase: _syncShowcaseWithInventory(old.showcase, nextInv),
+          showcase: _syncShowcaseWithInventory(
+            old.showcase,
+            nextInv,
+            previousInventory: old.inventory,
+          ),
         );
       });
       if (r.purchased) AppFeedback.answer(correct: true);
+      widget.onWalletChanged?.call();
       _notice('${bundle.title} seti dolabına eklendi!');
     } catch (e) {
       _notice(gameErrorMessage(e));
@@ -390,9 +628,74 @@ class _StorePageState extends State<StorePage> {
     }
   }
 
+  StoreCatalogSnapshot _applyEquippedId(StoreCatalogSnapshot old, String id) =>
+      old.copyWith(
+        selectedAvatarId: (!id.startsWith('kit_') &&
+                !id.startsWith('frame_') &&
+                !id.startsWith('vs_') &&
+                !id.startsWith('stage_') &&
+                !id.startsWith('victory_') &&
+                !id.startsWith('emote_'))
+            ? id
+            : old.selectedAvatarId,
+        selectedKitId: id == 'kit_none'
+            ? ''
+            : id.startsWith('kit_')
+            ? id
+            : old.selectedKitId,
+        selectedFrameId: id == 'frame_none'
+            ? ''
+            : id.startsWith('frame_')
+            ? id
+            : old.selectedFrameId,
+        selectedVsCardId: id == 'vs_none'
+            ? ''
+            : id.startsWith('vs_')
+            ? id
+            : old.selectedVsCardId,
+        selectedStageId: id == 'stage_none'
+            ? ''
+            : id.startsWith('stage_')
+            ? id
+            : old.selectedStageId,
+        selectedVictoryId: id == 'victory_none'
+            ? ''
+            : id.startsWith('victory_')
+            ? id
+            : old.selectedVictoryId,
+        selectedEmotes: id.startsWith('emote_')
+            ? (() {
+                final next = List<String>.from(old.selectedEmotes);
+                if (!next.contains(id)) {
+                  if (next.length < maxEmoteLoadout) {
+                    next.add(id);
+                  } else {
+                    next[maxEmoteLoadout - 1] = id;
+                  }
+                }
+                return next;
+              })()
+            : old.selectedEmotes,
+      );
+
   Future<void> _equipSet(StoreBundleOffer bundle) async {
-    for (final item in bundle.items) {
-      await _equip(item.itemId);
+    if (_busy || _loading || _data == null || bundle.items.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final itemIds = [for (final item in bundle.items) item.itemId];
+      await widget.gateway.equipMany(itemIds);
+      if (!mounted) return;
+      _mutationVersion++;
+      var next = _data!;
+      for (final id in itemIds) {
+        next = _applyEquippedId(next, id);
+      }
+      setState(() => _data = next);
+      _notice('${bundle.title} seti kuşanıldı.');
+    } catch (e) {
+      _notice(gameErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -407,10 +710,27 @@ class _StorePageState extends State<StorePage> {
         expectedPriceCoins: crate.priceCoins,
       );
       if (!mounted) return;
+      _mutationVersion++;
       final old = _data!;
-      final nextInv = openedResult.isTacticsCrate
-          ? old.inventory
-          : {...old.inventory, openedResult.rewardItemId: openedResult.item};
+      final nextInv = Map<String, EconomyInventoryItem>.from(old.inventory);
+      if (openedResult.isTacticsCrate) {
+        final supId = openedResult.supportRewardItemId;
+        if (supId != null &&
+            supId.isNotEmpty &&
+            openedResult.supportOverflowCoins == 0) {
+          final prev = nextInv[supId];
+          nextInv[supId] = EconomyInventoryItem(
+            itemId: supId,
+            itemType: 'boost',
+            sourceType: 'store_crate_tactics',
+            sourceId: crate.crateId,
+            quantity: (prev?.quantity ?? 0) + 1,
+          );
+        }
+        unawaited(MetaBoostService.instance.refresh());
+      } else {
+        nextInv[openedResult.rewardItemId] = openedResult.item;
+      }
       setState(() {
         _data = old.copyWith(
           wallet: EconomyWallet(
@@ -421,9 +741,16 @@ class _StorePageState extends State<StorePage> {
                 (openedResult.opened ? openedResult.priceCoins : 0),
           ),
           inventory: nextInv,
-          showcase: _syncShowcaseWithInventory(old.showcase, nextInv),
+          showcase: _syncShowcaseWithInventory(
+            old.showcase,
+            nextInv,
+            previousInventory: old.inventory,
+            openedCrateId: crate.crateId,
+            openedRewardRarity: openedResult.rewardRarity,
+          ),
         );
       });
+      widget.onWalletChanged?.call();
       completedOpen = true;
       AppFeedback.answer(correct: true);
     } catch (e) {
@@ -438,6 +765,9 @@ class _StorePageState extends State<StorePage> {
         avatarForFrame: _data!.selectedAvatarId,
         onEquip: _equip,
       );
+      if (mounted && _data!.showcase.serverBacked) {
+        unawaited(_refreshSilently());
+      }
     }
   }
 
@@ -447,57 +777,8 @@ class _StorePageState extends State<StorePage> {
     try {
       await widget.gateway.equip(id);
       if (!mounted) return;
-      final old = _data!;
-      setState(
-        () => _data = old.copyWith(
-          selectedAvatarId: (!id.startsWith('kit_') &&
-                  !id.startsWith('frame_') &&
-                  !id.startsWith('vs_') &&
-                  !id.startsWith('stage_') &&
-                  !id.startsWith('victory_') &&
-                  !id.startsWith('emote_'))
-              ? id
-              : old.selectedAvatarId,
-          selectedKitId: id == 'kit_none'
-              ? ''
-              : id.startsWith('kit_')
-              ? id
-              : old.selectedKitId,
-          selectedFrameId: id == 'frame_none'
-              ? ''
-              : id.startsWith('frame_')
-              ? id
-              : old.selectedFrameId,
-          selectedVsCardId: id == 'vs_none'
-              ? ''
-              : id.startsWith('vs_')
-              ? id
-              : old.selectedVsCardId,
-          selectedStageId: id == 'stage_none'
-              ? ''
-              : id.startsWith('stage_')
-              ? id
-              : old.selectedStageId,
-          selectedVictoryId: id == 'victory_none'
-              ? ''
-              : id.startsWith('victory_')
-              ? id
-              : old.selectedVictoryId,
-          selectedEmotes: id.startsWith('emote_')
-              ? (() {
-                  final next = List<String>.from(old.selectedEmotes);
-                  if (!next.contains(id)) {
-                    if (next.length < maxEmoteLoadout) {
-                      next.add(id);
-                    } else {
-                      next[maxEmoteLoadout - 1] = id;
-                    }
-                  }
-                  return next;
-                })()
-              : old.selectedEmotes,
-        ),
-      );
+      _mutationVersion++;
+      setState(() => _data = _applyEquippedId(_data!, id));
       _notice('Maç kimliğin güncellendi.');
     } catch (e) {
       _notice(gameErrorMessage(e));
@@ -547,6 +828,8 @@ class _StorePageState extends State<StorePage> {
         }
       }
       setState(() => _data = old.copyWith(inventory: inventory));
+      _mutationVersion++;
+      widget.onWalletChanged?.call();
       final gained = [
         if ((counts['boost_basic'] ?? basic) - basic case final n when n > 0) '$n Temel bilgi',
         if ((counts['boost_strong'] ?? strong) - strong case final n when n > 0) '$n Güçlü bilgi',
@@ -564,9 +847,9 @@ class _StorePageState extends State<StorePage> {
 
   void _notice(String message) {
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -727,7 +1010,10 @@ class _StorePageState extends State<StorePage> {
                                         () => unawaited(
                                           showFreeRewardsHubDialog(
                                             context,
-                                            onChanged: () => unawaited(_load()),
+                                            onChanged: () {
+                                              unawaited(_load());
+                                              widget.onWalletChanged?.call();
+                                            },
                                           ),
                                         ),
                                   ),
@@ -777,7 +1063,10 @@ class _StorePageState extends State<StorePage> {
                         () => unawaited(
                           showFreeRewardsHubDialog(
                             context,
-                            onChanged: () => unawaited(_load()),
+                            onChanged: () {
+                              unawaited(_load());
+                              widget.onWalletChanged?.call();
+                            },
                           ),
                         ),
                   ),
@@ -797,9 +1086,7 @@ class _StorePageState extends State<StorePage> {
                 displayName: playerDisplayName,
                 identitySubtitle: 'Linkball Profili · ${d.wallet.coins} Coin',
                 busy: _busy,
-                initialCategory: (_tab == 'avatar' || _tab == 'kit')
-                    ? _tab
-                    : 'frame',
+                initialCategory: _dolabimInitialCategory,
                 onEquip: _equip,
                 onSaveEmoteLoadout: _saveEmoteLoadout,
                 onBuyCosmetic: _buyCosmetic,
@@ -838,7 +1125,12 @@ class _StorePageState extends State<StorePage> {
         child: InkWell(
           key: key,
           borderRadius: BorderRadius.circular(12),
-          onTap: _busy ? null : () => setState(() => _mode = id),
+          onTap: _busy
+              ? null
+              : () {
+                  setState(() => _mode = id);
+                  _syncCountdownTimer();
+                },
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
@@ -946,7 +1238,10 @@ class _StorePageState extends State<StorePage> {
               ),
               onSelected: _busy
                   ? null
-                  : (_) => setState(() => _vitrinTab = tabs[i].$1),
+                  : (_) {
+                      setState(() => _vitrinTab = tabs[i].$1);
+                      _syncCountdownTimer();
+                    },
             ),
           ],
         ],
@@ -999,7 +1294,7 @@ class _StorePageState extends State<StorePage> {
                 headerLabel: 'HAFTANIN MAÇ GÜNÜ SETİ',
                 timerText: _countdownText(
                   showcase.featuredBundle?.resetsAtMs ?? 0,
-                  showcase.serverNowMs,
+                  _effectiveServerNowMs(showcase),
                   'Haftalık',
                 ),
                 avatarForFrame: d.selectedAvatarId,
@@ -1030,7 +1325,7 @@ class _StorePageState extends State<StorePage> {
                   child: Text(
                     _countdownText(
                       showcase.dailyResetsAtMs,
-                      showcase.serverNowMs,
+                      _effectiveServerNowMs(showcase),
                       '24s rotasyon',
                     ),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -1403,7 +1698,26 @@ class _StorePageState extends State<StorePage> {
           await _buyCosmetic(deal.itemId, deal.priceCoins);
         }
       },
-      onEquip: () => _equip(deal.itemId),
+      onEquip: () async {
+        if (deal.itemType == 'emote') {
+          if (equipped) {
+            if (d.selectedEmotes.length > 1) {
+              await _saveEmoteLoadout([
+                for (final id in d.selectedEmotes)
+                  if (id != deal.itemId) id,
+              ]);
+            } else {
+              _notice('En az 1 tepki destede kalmalı.');
+            }
+          } else if (d.selectedEmotes.length < maxEmoteLoadout) {
+            await _saveEmoteLoadout([...d.selectedEmotes, deal.itemId]);
+          } else {
+            await _equip(deal.itemId);
+          }
+        } else {
+          await _equip(deal.itemId);
+        }
+      },
     );
   }
 

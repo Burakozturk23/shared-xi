@@ -113,7 +113,7 @@ function createStore({db, normalize, project, HttpsError, now = Date.now, getPri
       if ((item?.quantity || 0) + offer.units > MAX_STOCK) error("resource-exhausted", "Stock limit reached.");
       error("failed-precondition", "Insufficient coin balance.");
     }
-    await project(db, uid, state);
+    await project(db, uid, state, {purchaseIds: [key], itemIds: [offer.itemId]});
     return {ok: true, purchased: receipt?.nonce === nonce, alreadyOwned: !receipt && !!item,
       replayed: !!receipt && receipt.nonce !== nonce, coins: state.balances.coins,
       priceCoins: receipt?.priceCoins || 0, item};
@@ -144,7 +144,7 @@ function createStore({db, normalize, project, HttpsError, now = Date.now, getPri
       return state;
     });
     const state = normalize(tx.snapshot.val());
-    await project(db, uid, state);
+    await project(db, uid, state, {itemIds: ["boost_last_letter", "boost_anagram", "boost_basic", "boost_strong"]});
     return {ok: true, added: result.added, converted: result.converted, gained: result.gained,
       inventory: Object.fromEntries(["boost_basic", "boost_strong", "boost_last_letter", "boost_anagram"]
           .map((id) => [id, state.inventory[id]?.quantity || 0]))};
@@ -167,10 +167,80 @@ function createStore({db, normalize, project, HttpsError, now = Date.now, getPri
     });
     const state = normalize(tx.snapshot.val());
     if (!state.storeUses[key]) error("failed-precondition", "No boost stock.");
-    await project(db, uid, state);
+    await project(db, uid, state, {itemIds: [data.itemId]});
     return {ok: true, consumed: true, quantity: state.inventory[data.itemId].quantity};
   }
   async function equip(uid, data) {
+    if (Array.isArray(data.itemIds)) {
+      if (data.itemIds.length < 1 || data.itemIds.length > 12) {
+        error("invalid-argument", "En az 1 kozmetik öğesi gerekli.");
+      }
+      const state = normalize((await db.ref("economyState/" + uid).get()).val());
+      const fieldByType = {
+        avatar: "avatarId",
+        kit: "kitId",
+        frame: "frameId",
+        vs_card: "vsCardId",
+        stage: "stageId",
+        victory: "victoryId",
+      };
+      const defaultMap = {
+        kit_none: {kitId: ""},
+        frame_none: {frameId: ""},
+        frame_stadium_ring: {frameId: "frame_stadium_ring"},
+        vs_none: {vsCardId: ""},
+        vs_pitch_default: {vsCardId: "vs_pitch_default"},
+        stage_none: {stageId: ""},
+        stage_pitch_default: {stageId: "stage_pitch_default"},
+        victory_none: {victoryId: ""},
+        victory_pitch_default: {victoryId: "victory_pitch_default"},
+      };
+      const updates = {};
+      const cleanIds = [];
+      const emotesToAdd = [];
+      let needsProject = false;
+      for (const rawId of data.itemIds) {
+        const cleanId = typeof rawId === "string" ? rawId.trim() : "";
+        if (!cleanId) {
+          error("invalid-argument", "Geçersiz öğe.");
+        }
+        if (Object.hasOwn(defaultMap, cleanId)) {
+          Object.assign(updates, defaultMap[cleanId]);
+        } else if (cosmeticsStore.isValidEmoteId(cleanId)) {
+          if (!cosmeticsStore.isOwned(state, cleanId)) {
+            error("permission-denied", "Item not owned.");
+          }
+          if (!emotesToAdd.includes(cleanId)) emotesToAdd.push(cleanId);
+        } else {
+          const item = state.inventory[cleanId];
+          if (!item || !(item.quantity > 0) || !fieldByType[item.itemType]) {
+            error("permission-denied", "Item not owned.");
+          }
+          updates[fieldByType[item.itemType]] = cleanId;
+          needsProject = true;
+        }
+        cleanIds.push(cleanId);
+      }
+      if (emotesToAdd.length) {
+        const rawLoadout = (await db.ref("users/" + uid + "/emoteLoadout").get()).val();
+        const next = cosmeticsStore.normalizeEmoteLoadout(rawLoadout, state);
+        for (const emoteId of emotesToAdd) {
+          if (!next.includes(emoteId)) {
+            if (next.length < cosmeticsStore.MAX_EMOTE_LOADOUT) {
+              next.push(emoteId);
+            } else {
+              next[cosmeticsStore.MAX_EMOTE_LOADOUT - 1] = emoteId;
+            }
+          }
+        }
+        updates.emoteLoadout = next.join(",");
+      }
+      if (needsProject) {
+        await project(db, uid, state, {itemIds: cleanIds});
+      }
+      await db.ref("users/" + uid).update({...updates, updatedAt: now()});
+      return {ok: true, equipped: updates, equippedItemIds: cleanIds};
+    }
     const itemId = data.itemId;
     if (itemId === "kit_none") {
       await db.ref("users/" + uid).update({kitId: "", updatedAt: now()});
@@ -249,7 +319,8 @@ function createStore({db, normalize, project, HttpsError, now = Date.now, getPri
     }
     const state = normalize((await db.ref("economyState/" + uid).get()).val());
     const item = state.inventory[itemId];
-    if (!item || !["avatar", "kit", "frame", "vs_card", "stage", "victory"].includes(item.itemType)) {
+    const equipTypes = ["avatar", "kit", "frame", "vs_card", "stage", "victory"];
+    if (!item || !(item.quantity > 0) || !equipTypes.includes(item.itemType)) {
       error("permission-denied", "Item not owned.");
     }
     const field = {
@@ -261,7 +332,7 @@ function createStore({db, normalize, project, HttpsError, now = Date.now, getPri
       victory: "victoryId",
     }[item.itemType];
     // Repair ownership projections before selecting; inventory is canonical and server-only.
-    await project(db, uid, state);
+    await project(db, uid, state, {itemIds: [itemId]});
     await db.ref("users/" + uid).update({[field]: itemId, updatedAt: now()});
     return {ok: true};
   }

@@ -1,17 +1,21 @@
 """Compile source-bound Harf 11 and Kadro Kasası content, offline."""
 import argparse
 from collections import Counter, defaultdict
+import gzip
 import hashlib
 from itertools import combinations
 import json
 from pathlib import Path
 import random
 import re
+import shutil
 import sqlite3
+import tempfile
 import unicodedata
 
 ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT/'assets/runtime/linkball_game_data_v4.sqlite'
+DB_GZ = ROOT/'assets/runtime/linkball_game_data_v4.sqlite.gz'
 HERE = Path(__file__).parent
 FORMATIONS = {'433':['FWD']*3+['MID']*3+['DEF']*4+['GK'],
               '442':['FWD']*2+['MID']*4+['DEF']*4+['GK'],
@@ -19,20 +23,28 @@ FORMATIONS = {'433':['FWD']*3+['MID']*3+['DEF']*4+['GK'],
               '4231':['FWD']+['MID']*5+['DEF']*4+['GK'],
               '451':['FWD']+['MID']*5+['DEF']*4+['GK']}
 GROUP = {'Goalkeeper':'GK','Defender':'DEF','Midfield':'MID','Attack':'FWD'}
-# Turkish alphabet plus W (Walker, Werner, Wijnaldum: 343 players).
-LETTERS = list('ABCÇDEFGHIİJKLMNOÖPRSŞTUÜVWYZ')
-# Lower-case surname particles never give a letter on their own ("Virgil van
-# Dijk" is D and V only through Virgil/Dijk); a capitalised one is part of the
-# surname and counts ("Kevin De Bruyne" is D).
+# Turkish alphabet with I/ı/i unified under İ, plus W (Walker, Werner, Wijnaldum).
+LETTERS = list('ABCÇDEFGHİJKLMNOÖPRSŞTUÜVWYZ')
+# Surname particles never give a letter on their own (case-insensitive after
+# the first token so "Kevin De Bruyne" is K/B, while first-token "Ben Davies"
+# stays B/D).
 PARTICLES = {'van','von','de','da','di','do','dos','das','del','della','der','den','du','la','le',
              'el','al','bin','ben','ten','ter','y','e','zu','of','af'}
+COUNTRY_FIX = {'Korea, South':'South Korea','Korea':'South Korea','Korea, North':'North Korea'}
+CLUB_DISPLAY_NAMES = {
+    36:'Fenerbahçe', 114:'Beşiktaş', 126:'Çaykur Rizespor',
+    820:'Gençlerbirliği', 6890:'Başakşehir FK', 10484:'Kasımpaşa',
+}
+CORRUPTED_LEAGUE_CLUB_IDS = {952, 3690, 4720, 8818, 9465}
 # Kadro Kasası: three puzzles per club in three formations; two puzzles of a
 # club share at most MAX_SHARED players so the variants are not memorised.
 VAULT_FORMATIONS = ['433', '4231', '352']
 MAX_SHARED = 3
 # Median selection rank of the eleven: roughly thirds of the release puzzles.
-ALIASES = {36:['Fenerbahçe','Fenerbahce SK','Fener'],141:['Galatasaray SK','Gala','Cimbom'],
-    114:['Beşiktaş','Besiktas','BJK'],449:['Trabzon'],131:['Barcelona','Barça','Barca'],418:['Real Madrid'],
+ALIASES = {36:['Fenerbahçe','Fenerbahce','Fenerbahce SK','Fener','FB'],
+    141:['Galatasaray SK','Gala','Cimbom','GS'],
+    114:['Beşiktaş','Besiktas','Besiktas JK','BJK'],449:['Trabzon','TS'],
+    6890:['Basaksehir','Başakşehir','IBFK'],131:['Barcelona','Barça','Barca'],418:['Real Madrid'],
     281:['Manchester City','Man City','City'],985:['Manchester United','Man United','Man Utd'],
     31:['Liverpool'],631:['Chelsea'],11:['Arsenal','Gunners'],148:['Tottenham','Spurs'],5:['Milan'],
     46:['Inter','Internazionale'],506:['Juventus','Juve'],583:['PSG','Paris Saint-Germain'],
@@ -43,17 +55,17 @@ def norm(s):
     s=s.casefold().translate(str.maketrans({'ı':'i','ø':'o','ł':'l','ß':'ss','đ':'d'}))
     return re.sub(r'[^a-z0-9]+',' ',''.join(c for c in unicodedata.normalize('NFKD',s) if not unicodedata.combining(c))).strip()
 
-def initials(names, turkish=False):
+def initials(names):
     result=set()
     for name in names:
-        for token in re.split(r'[\s-]+',name.strip()):
-            if not token or token in PARTICLES: continue
+        tokens=[t for t in re.split(r'[\s-]+',name.strip()) if t]
+        for idx,token in enumerate(tokens):
+            if token in PARTICLES or (idx>0 and token.lower() in PARTICLES): continue
             ch=token[0]
-            if ch in 'iİ': ch='İ'
-            # ASCII spellings of Turkish names ("Selcuk Inan") mean İ.
-            elif ch=='I' and turkish: ch='İ'
-            elif ch in 'Iı': ch='I'
-            elif ch.upper() not in 'ÇĞÖŞÜ': ch=norm(ch).upper()[:1]
+            if ch in 'iİIı': ch='İ'
+            elif ch.upper() not in 'ÇĞÖŞÜ':
+                ch=norm(ch).upper()[:1]
+                if ch=='I': ch='İ'
             else: ch=ch.upper()
             if ch in LETTERS: result.add(ch)
     return sorted(result)
@@ -62,27 +74,43 @@ def viable(ids, players):
     counts=Counter(players[i]['position'] for i in ids)
     return [f for f,slots in FORMATIONS.items() if all(counts[p]>=n for p,n in Counter(slots).items())]
 
+def open_db(temp_dir):
+    if DB.exists():
+        return DB, hashlib.sha256(DB.read_bytes()).hexdigest()
+    target=Path(temp_dir)/DB.name
+    with gzip.open(DB_GZ,'rb') as src, target.open('wb') as dst:
+        shutil.copyfileobj(src,dst)
+    return target, hashlib.sha256(target.read_bytes()).hexdigest()
+
 def build():
-    sha=hashlib.sha256(DB.read_bytes()).hexdigest()
     evidence=json.loads((HERE/'coach_match_evidence.json').read_text(encoding='utf-8'))
-    if sha!=evidence['baseDatabaseSha256']: raise ValueError('Review match canonical IDs against new base')
-    c=sqlite3.connect(f'file:{DB}?mode=ro',uri=True);c.row_factory=sqlite3.Row
-    aliases=defaultdict(list)
-    for r in c.execute('select player_id,alias from player_aliases'): aliases[r['player_id']].append(r['alias'])
-    players={r['id']:dict(id=r['id'],name=r['name'],country=r['country'],position=GROUP.get(r['position'],''),
-             rank=r['selection_rank'] or 999999,aliases=sorted(set(aliases[r['id']])),
-             letters=initials([r['name']]+aliases[r['id']],norm(r['country'] or '') in ('turkey','turkiye')),search=norm(' '.join([r['name']]+aliases[r['id']])))
-             for r in c.execute('select * from players')}
-    clubs={r['id']:dict(id=r['id'],name=r['name'],country=r['country'],league=r['competition'],
-            badgeKey=r['badge_key'],search=norm(r['name']),popularity=0,
-            searchable=bool(r['gameplay_eligible']) and bool((r['competition'] or '').strip()))
-           for r in c.execute("select * from clubs where entity_type='SENIOR'")}
-    # Existing canonical relations only; positive club appearances are required
-    # for vault generation; StatsBomb lineups add verified club appearances.
-    club_players=defaultdict(set)
-    for r in c.execute('select player_id,club_id from player_club_stats where appearances>0'):
-        if r['player_id'] in players and r['club_id'] in clubs:
-            club_players[r['club_id']].add(r['player_id'])
+    with tempfile.TemporaryDirectory() as td:
+        db_path,sha=open_db(td)
+        if sha!=evidence['baseDatabaseSha256']: raise ValueError('Review match canonical IDs against new base')
+        c=sqlite3.connect(f'file:{db_path}?mode=ro',uri=True);c.row_factory=sqlite3.Row
+        aliases=defaultdict(list)
+        for r in c.execute('select player_id,alias from player_aliases'): aliases[r['player_id']].append(r['alias'])
+        players={r['id']:dict(id=r['id'],name=r['name'],
+                 country=COUNTRY_FIX.get(r['country'],r['country']),position=GROUP.get(r['position'],''),
+                 rank=r['selection_rank'] or 999999,aliases=sorted(set(aliases[r['id']])),
+                 letters=initials([r['name']]+aliases[r['id']]),search=norm(' '.join([r['name']]+aliases[r['id']])))
+                 for r in c.execute('select * from players')}
+        clubs={}
+        for r in c.execute("select * from clubs where entity_type='SENIOR'"):
+            cid=r['id']; raw_name=r['name']; country=r['country'] or ''; league=r['competition'] or ''
+            bad_league=(not country.strip()) or (cid in CORRUPTED_LEAGUE_CLUB_IDS)
+            if bad_league: league=''
+            name=CLUB_DISPLAY_NAMES.get(cid,raw_name)
+            clubs[cid]=dict(id=cid,name=name,country=country,league=league,badgeKey=r['badge_key'],
+                search=norm(name),popularity=0,
+                searchable=bool(r['gameplay_eligible']) and bool(league.strip()) and not bad_league)
+        # Existing canonical relations only; positive club appearances are required
+        # for vault generation; StatsBomb lineups add verified club appearances.
+        club_players=defaultdict(set)
+        for r in c.execute('select player_id,club_id from player_club_stats where appearances>0'):
+            if r['player_id'] in players and r['club_id'] in clubs:
+                club_players[r['club_id']].add(r['player_id'])
+        c.close()
     for player in players.values():
         player['clubs']=[]
     for cid,ids in club_players.items():
@@ -175,7 +203,7 @@ def build():
         for i in ids:
             if i!=main:
                 clubs[i]['canonicalId']=main; clubs[i]['searchable']=False
-    catalog=dict(schemaVersion=1,version='three-modes-2026-11-23.1',baseSha256=sha,
+    catalog=dict(schemaVersion=1,version='three-modes-2026-11-24.1',baseSha256=sha,
         formations=FORMATIONS,players=list(players.values()),clubs=list(clubs.values()),
         letters=letters,puzzles=puzzles,leagueSnapshot='v4-2026-10-05.1',vaultClubs=active_clubs,
         policy=dict(medals=[{'at':5,'coins':5,'xp':10},{'at':8,'coins':10,'xp':20},
@@ -197,7 +225,6 @@ def build():
        difficulties=dict(Counter(p['difficulty'] for p in puzzles)),
        searchableClubs=sum(c['searchable'] for c in clubs.values()),
        mergedClubRows=sum('canonicalId' in c for c in clubs.values()))
-    c.close()
     return catalog,report
 
 def main():

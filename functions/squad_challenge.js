@@ -165,6 +165,12 @@ function evaluate(themeId, formationId, ids, budget = 160) {
     }
     return player;
   });
+  // Dual-national contract: `uniqueCountries` (passportless) enforces pairwise
+  // disjointness across ALL listed nationalities (matching BuildXiController
+  // and squad_support.recommendation), guaranteeing 11 distinct primary
+  // countries. `countrySet` and `continents` always count each player's
+  // primary nationality (`p.countries[0]`) once so dual nationals never score
+  // twice.
   const seen = new Set();
   for (const player of selected) {
     if (theme.uniqueCountries && player.countries.some((c) => seen.has(c))) {
@@ -172,7 +178,6 @@ function evaluate(themeId, formationId, ids, budget = 160) {
     }
     for (const country of player.countries) seen.add(country);
   }
-  // One country per player (the first): dual nationals do not count twice.
   const countrySet = new Set(selected.map((p) => p.countries[0]).filter(Boolean));
   const cost = ids.reduce((sum, id) => sum + theme.costs[id], 0);
   if (cost > budget) throw new SquadError("invalid-argument", "Kadro kredisi aşıldı.");
@@ -363,7 +368,7 @@ function finish(state, input, now) {
   const records = run.assisted ? (progress.assistedBestByTheme ||= {}) : progress.bestByTheme;
   records[mission.themeId] = Math.max(records[mission.themeId] || 0, finalScore);
   const result = {...run, status: "finished", playerIds: input.playerIds.slice(),
-    result: {...score, ...(run.boostPolicy ? {rawScore: score.score, score: finalScore, penalty,
+    result: {...score, ...((run.boostPolicy || run.hintPolicy) ? {rawScore: score.score, score: finalScore, penalty,
       assisted: run.assisted === true, masteryEligible: !run.assisted} : {}),
     won: won, stars: stars, reward: reward, finishedAt: now}};
   progress.runs[run.id] = result;

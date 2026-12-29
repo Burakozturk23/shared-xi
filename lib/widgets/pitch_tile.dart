@@ -197,7 +197,7 @@ class PitchTile extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: radius,
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.86)
+            ? PitchColors.vipGlass.withValues(alpha: 0.86)
             : p.surface.withValues(alpha: 0.95),
         border: Border.all(
           color: tone.withValues(

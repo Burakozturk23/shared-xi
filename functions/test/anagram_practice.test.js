@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const {harness} = require("./support/economy_harness");
 const A = require("../anagram_practice");
+const {countryTr} = require("../countries_tr");
 const capacity = require("../energy").policy.capacity;
 const root = "economyState/alice"; let seq = 13000;
 const id = () => (++seq).toString(16).padStart(32, "0");
@@ -101,4 +102,17 @@ test("changed quote, exhausted energy or foreign catalog cannot charge; rollover
   h.seed(root + "/energy/balance", 2); const r = await start(h);
   h.setTime(h.now + 12 * 3600000); assert.equal((await load(h)).session.id, r.id);
   assert.equal((await load(h)).session.finished, false);
+});
+
+test("all 582 practice catalog players use Turkish countryLabel in packs and bio hints", async () => {
+  const english = new Set(["England", "France", "Germany", "Italy", "Spain", "Brazil", "Portugal", "Netherlands"]);
+  for (const p of A.catalog) {
+    const tr = countryTr(p.country);
+    assert.ok(tr && !english.has(tr), `raw English country for ${p.name}: ${p.country} -> ${tr}`);
+  }
+  const h = setup(); let r = await start(h);
+  r = await act(h, r, "bio", {boostId: "boost_basic", paymentSource: "coins", expectedPriceCoins: 25});
+  const q = h.read(root + "/anagramPractice/sessions/" + r.id + "/questions/0");
+  assert.equal(q.countryLabel, countryTr(q.country));
+  assert.ok(r.rounds[0].hint.startsWith(countryTr(q.country) + " · "));
 });

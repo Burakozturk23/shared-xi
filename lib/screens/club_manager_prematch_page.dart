@@ -329,7 +329,7 @@ class _ClubManagerPrematchPageState extends State<ClubManagerPrematchPage> {
       backgroundColor: active
           ? p.accent.withValues(alpha: dark ? 0.24 : 0.16)
           : (dark
-                ? const Color(0xFF10202A).withValues(alpha: 0.90)
+                ? PitchColors.vipGlassRaised.withValues(alpha: 0.90)
                 : p.surface),
       side: BorderSide(
         color: active

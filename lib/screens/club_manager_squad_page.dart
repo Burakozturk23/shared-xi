@@ -654,7 +654,7 @@ class _ClubManagerSquadPageState extends State<ClubManagerSquadPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${player.positionGroup} · Güç ${player.overall.round()} · Kadronda',
+                  '${ManagerFormation.groupLabel(player.positionGroup)} · Güç ${player.overall.round()} · Kadronda',
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: p.muted),

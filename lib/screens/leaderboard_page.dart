@@ -40,11 +40,11 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   late Future<void> _ready;
   late DateTime _day;
   int _prepareEpoch = 0;
-  final Map<LeaderboardScope, Stream<LeaderboardSnapshot>> _streams = {};
+  final Map<LeaderboardScope, Future<LeaderboardSnapshot>> _futures = {};
   int? _knownElo;
   RankedTier? _knownTier;
 
-  DateTime get _now => (widget.now ?? DateTime.now)();
+  DateTime get _now => (widget.now ?? LeaderboardPeriodKeys.istanbulNow)();
 
   @override
   void initState() {
@@ -71,43 +71,63 @@ class _LeaderboardPageState extends State<LeaderboardPage>
     await widget.gateway.prepare();
     if (!mounted || epoch != _prepareEpoch) return;
     for (final scope in LeaderboardScope.values) {
-      _streams[scope] = widget.gateway.watch(scope, _day);
+      final f = widget.gateway.fetch(scope, _day);
+      f.ignore();
+      _futures[scope] = f;
     }
   }
 
   void _retry() => setState(() => _ready = _prepare());
 
-  void _refresh(LeaderboardScope scope) => setState(() {
+  Future<void> _refresh(LeaderboardScope scope) async {
     final current = _now;
     final changedDay =
         widget.dailyDate == null &&
         LeaderboardPeriodKeys.day(current) != LeaderboardPeriodKeys.day(_day);
     if (widget.dailyDate == null) _day = current;
-    for (final target in changedDay ? LeaderboardScope.values : [scope]) {
-      _streams[target] = widget.gateway.watch(target, _day);
+    final futures = <Future<LeaderboardSnapshot>>[];
+    setState(() {
+      for (final target in changedDay ? LeaderboardScope.values : [scope]) {
+        final f = widget.gateway.fetch(target, _day, forceRefresh: true);
+        f.ignore();
+        _futures[target] = f;
+        futures.add(f);
+      }
+    });
+    for (final f in futures) {
+      try {
+        await f;
+      } catch (_) {
+        // Error state is rendered by FutureBuilder.
+      }
     }
-  });
+  }
 
-  void _openSignIn() {
+  Future<void> _refreshActive() {
+    final idx = _tabs.index;
+    final scope = idx >= 0 && idx < LeaderboardScope.values.length
+        ? LeaderboardScope.values[idx]
+        : LeaderboardScope.daily;
+    return _refresh(scope);
+  }
+
+  Future<void> _openSignIn() async {
     if (widget.onOpenSignIn != null) {
       widget.onOpenSignIn!.call();
       return;
     }
-    unawaited(
-      Navigator.of(context).push(
-        LinkballRoute(
-          builder: (_) => const LinkballSignInPage(allowSkip: false),
-        ),
+    await Navigator.of(context).push<bool>(
+      LinkballRoute(
+        builder: (_) => const LinkballSignInPage(allowSkip: false),
       ),
     );
+    if (mounted) _retry();
   }
 
   void _reportMyEntry(LeaderboardScope scope, LeaderboardEntry entry) {
     if (scope == LeaderboardScope.global) {
       _knownElo = entry.value;
       _knownTier = RankedTier.fromElo(entry.value);
-    } else {
-      _knownTier ??= RankedTier.forLeaderboardValue(entry.value, scope);
     }
   }
 
@@ -115,7 +135,7 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
         widget.dailyDate == null &&
-        _streams.isNotEmpty) {
+        _futures.isNotEmpty) {
       final current = _now;
       if (LeaderboardPeriodKeys.day(current) !=
           LeaderboardPeriodKeys.day(_day)) {
@@ -137,6 +157,12 @@ class _LeaderboardPageState extends State<LeaderboardPage>
         scrolledUnderElevation: 0,
         title: const Text('Liderlik Tablosu'),
         actions: [
+          IconButton(
+            key: const ValueKey('leaderboard-refresh-button'),
+            tooltip: 'Yenile',
+            onPressed: _refreshActive,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
           IconButton(
             key: const ValueKey('leaderboard-season-rules-btn'),
             tooltip: 'Sezon nasıl işler?',
@@ -187,7 +213,7 @@ class _LeaderboardPageState extends State<LeaderboardPage>
                     key: ValueKey(scope),
                     scope: scope,
                     day: _day,
-                    stream: _streams[scope]!,
+                    future: _futures[scope]!,
                     gateway: widget.gateway,
                     onRetry: () => _refresh(scope),
                     onOpenSignIn: _openSignIn,
@@ -207,7 +233,7 @@ class _Board extends StatefulWidget {
     super.key,
     required this.scope,
     required this.day,
-    required this.stream,
+    required this.future,
     required this.gateway,
     required this.onRetry,
     required this.onOpenSignIn,
@@ -216,9 +242,9 @@ class _Board extends StatefulWidget {
 
   final LeaderboardScope scope;
   final DateTime day;
-  final Stream<LeaderboardSnapshot> stream;
+  final Future<LeaderboardSnapshot> future;
   final LeaderboardGateway gateway;
-  final VoidCallback onRetry;
+  final Future<void> Function() onRetry;
   final VoidCallback onOpenSignIn;
   final ValueChanged<LeaderboardEntry> onMyEntrySeen;
 
@@ -240,7 +266,7 @@ class _BoardState extends State<_Board> {
   @override
   void didUpdateWidget(covariant _Board oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.stream != widget.stream || oldWidget.day != widget.day) {
+    if (oldWidget.future != widget.future || oldWidget.day != widget.day) {
       _fetchedOwn = false;
       _loadOwnEntry();
     }
@@ -270,10 +296,12 @@ class _BoardState extends State<_Board> {
   Widget build(BuildContext context) {
     final myUid = widget.gateway.uid;
     final isGuest = widget.gateway.isGuest;
-    return StreamBuilder<LeaderboardSnapshot>(
-      stream: widget.stream,
+    return FutureBuilder<LeaderboardSnapshot>(
+      future: widget.future,
       builder: (context, snapshot) {
-        if (!snapshot.hasData && !snapshot.hasError) {
+        if (snapshot.connectionState != ConnectionState.done &&
+            !snapshot.hasData &&
+            !snapshot.hasError) {
           return const Center(child: CircularProgressIndicator());
         }
         final board = snapshot.data;
@@ -333,8 +361,11 @@ class _BoardState extends State<_Board> {
               onSelect: (tier) => setState(() => _selectedTier = tier),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: RefreshIndicator(
+                onRefresh: widget.onRetry,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 children: [
                   SocialHero(
                     icon: Icons.emoji_events_outlined,
@@ -478,6 +509,7 @@ class _BoardState extends State<_Board> {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
+                ),
               ),
             ),
             _PinnedMyRankBar(
@@ -532,7 +564,7 @@ class _TierFilterStrip extends StatelessWidget {
       final bg = active
           ? (palette?.surface ?? p.tint)
           : (dark
-                ? const Color(0xFF131F26).withValues(alpha: 0.84)
+                ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
                 : p.surface.withValues(alpha: 0.92));
       final border = active
           ? (palette?.primary ?? p.accent)
@@ -840,7 +872,7 @@ class _PodiumCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF131F26).withValues(alpha: 0.88)
+            ? PitchColors.vipGlassSurface.withValues(alpha: 0.88)
             : p.surface.withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
@@ -1000,7 +1032,7 @@ class _RankRow extends StatelessWidget {
                   ? const Color(0xFF15292E).withValues(alpha: 0.90)
                   : p.tint)
             : (dark
-                  ? const Color(0xFF131F26).withValues(alpha: 0.85)
+                  ? PitchColors.vipGlassSurface.withValues(alpha: 0.85)
                   : p.surface.withValues(alpha: 0.95)),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(

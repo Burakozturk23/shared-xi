@@ -2,8 +2,10 @@
 // İpucu v2 menus: Grid Klasik / Rastgele / Tersten, solo and bot (spec §4.3).
 // Items target the selected cell (classic, random, "pending" pair) or axis (reverse);
 // the once-per-board rule is per item, not per cell.
+const {countryTr, countryListTr} = require("../support_helpers");
 const POS = {GK: "Kaleci", DEF: "Defans", MID: "Orta saha", ATT: "Forvet"};
 const TYPE = {club: "Kulüp", country: "Milliyet", position: "Mevki", coach: "Teknik direktör"};
+const criterionLabel = (k) => k?.type === "country" ? countryTr(k.label) : k?.label;
 const firstLetter = (s) => [...String(s)].find((c) => /\p{L}/u.test(c));
 
 const CELL = [
@@ -20,7 +22,7 @@ const AXIS = [
 ];
 
 function make({catalog, kind, answers, common, axisIds, matches, targetKey}) {
-  const byLabel = (a, b) => a.label.localeCompare(b.label, "tr") || a.id.localeCompare(b.id);
+  const byLabel = (a, b) => criterionLabel(a).localeCompare(criterionLabel(b), "tr") || a.id.localeCompare(b.id);
   const clubOf = (id) => catalog.clubs[id];
   function candidate(r, target) {
     targetKey(r, target); // closed cell or axis: RewardError, nothing spent
@@ -39,7 +41,7 @@ function make({catalog, kind, answers, common, axisIds, matches, targetKey}) {
   const cellText = {
     // Not sold when the row or column already is that criterion.
     milliyet: (r, t, p) => !criteriaOf(r, t).some((k) => k.startsWith("country:")) &&
-      `Seçtiğin kutu için bir adayın milliyeti: ${p.countries.join(" / ")}`,
+      `Seçtiğin kutu için bir adayın milliyeti: ${countryListTr(p.countries)}`,
     mevki: (r, t, p) => !criteriaOf(r, t).some((k) => k.startsWith("position:")) && POS[p.position] &&
       `Seçtiğin kutu için bir adayın mevkisi: ${POS[p.position]}`,
     lig: (r, t, p) => {
@@ -61,12 +63,14 @@ function make({catalog, kind, answers, common, axisIds, matches, targetKey}) {
       return `Üçünü bağlayan geçerli kriter türlerinden biri: ${TYPE[valid[0].type]}. ` +
         "Diğer doğru ortak kriterler de kabul edilir.";
     }
-    if (id === "kriter_harf") return `Ortak kriterlerden birinin ilk harfi: ${firstLetter(valid[0].label)}`;
+    if (id === "kriter_harf") {
+      return `Ortak kriterlerden birinin ilk harfi: ${firstLetter(criterionLabel(valid[0]))}`;
+    }
     // A club or country two of the three share, but not the third.
     const ps = axisIds(r, i).map((x) => catalog.players[x]); const ok = new Set(valid.map((k) => k.id));
     const near = Object.values(catalog.criteria).filter((k) => ["club", "country"].includes(k.type) &&
       !ok.has(k.id) && ps.filter((p) => matches(p, k.id)).length === 2).sort(byLabel);
-    return near.length ? `Bu eksenin ortak kriteri değil: ${near[0].label}` : null;
+    return near.length ? `Bu eksenin ortak kriteri değil: ${criterionLabel(near[0])}` : null;
   }
   function reveal(r, id, ctx = {}) {
     const reverse = kind(r) === "reverse";

@@ -42,7 +42,7 @@ function wrongOf(c, fits, used, ...key) {
 /** Seats the bot in a ranked room that waited BOT_AFTER_MS for a person. */
 function join(r, time) {
   const uid = BOT_PREFIX + r.id;
-  r.guest = uid; r.names[uid] = BOT_NAME; r.status = "ready"; r.revision++;
+  r.guest = uid; r.names[uid] = BOT_NAME; r.status = "ready"; r.readyAt = time; r.revision++;
   r.bot = {uid, steps: 0};
   r.cosmetics = {...(r.cosmetics || {}), [uid]: {avatarId: "tactician_board",
     frameId: "frame_tactic_grid", vsCardId: "vs_tactic_board",

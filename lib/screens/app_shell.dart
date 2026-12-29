@@ -12,6 +12,7 @@ import '../controllers/home_resources_controller.dart';
 import '../services/auth_service.dart';
 import '../services/cloud_bootstrap.dart';
 import '../services/profile_service.dart';
+import '../services/rtdb_client.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/daily_rewards_sheet.dart';
@@ -34,6 +35,7 @@ class AppShell extends StatefulWidget {
     super.key,
     this.observeAuth = true,
     this.initialIndex = arenaTabIndex,
+    this.backgroundOfflineDelay = const Duration(seconds: 30),
   });
 
   static const int storeTabIndex = 0;
@@ -44,6 +46,7 @@ class AppShell extends StatefulWidget {
 
   final bool observeAuth;
   final int initialIndex;
+  final Duration backgroundOfflineDelay;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -55,6 +58,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   StreamSubscription<dynamic>? _auth;
   StreamSubscription<UserProfile?>? _profileSub;
   UserProfile? _profile;
+  Timer? _offlineTimer;
 
   List<String> get _labels => [
     appCopy(context, 'Mağaza', 'Store'),
@@ -87,7 +91,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           await CloudBootstrap.ensureInitialized();
           if (!mounted) return;
           _bindProfile();
-          _auth = AuthService.authStateChanges.listen((_) {
+          _auth = AuthService.userChanges.listen((_) {
             if (!mounted) return;
             _bindProfile();
             setState(() {});
@@ -127,7 +131,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         unawaited(
           showFreeRewardsHubDialog(
             context,
-            onChanged: () => unawaited(_resources.refresh()),
+            onChanged: () => unawaited(_resources.refresh(force: true)),
           ),
         );
       },
@@ -139,17 +143,32 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// Daily rewards sheet: once a day, on start and on return to the app.
   Future<void> _dailyRewards() async {
     if (!mounted || !widget.observeAuth) return;
-    await DailyRewardsSheet.maybeShow(context);
+    final claimed = await DailyRewardsSheet.maybeShow(context);
+    if (mounted && claimed) unawaited(_resources.refresh(force: true));
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_dailyRewards());
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _offlineTimer?.cancel();
+      _offlineTimer = Timer(widget.backgroundOfflineDelay, () {
+        if (!mounted || RtdbLifecycleGuard.hasActiveOnlineMatch) return;
+        unawaited(RtdbLifecycleGuard.goOffline());
+      });
+    } else if (state == AppLifecycleState.resumed) {
+      _offlineTimer?.cancel();
+      _offlineTimer = null;
+      unawaited(RtdbLifecycleGuard.goOnline());
+      unawaited(_dailyRewards());
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _offlineTimer?.cancel();
+    _offlineTimer = null;
     _auth?.cancel();
     _profileSub?.cancel();
     _resources.dispose();
@@ -162,7 +181,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _index = index;
       _visited.add(index);
     });
-    // Arena refreshes itself when it becomes active.
+    // Arena refreshes itself when it becomes active; tab switches respect cooldown.
     if (index != AppShell.arenaTabIndex && widget.observeAuth) {
       unawaited(_resources.refresh());
     }
@@ -170,36 +189,59 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Future<void> _openGame(GameEntry game) async {
     await GameLauncher.open(context, game);
-    if (mounted && widget.observeAuth) await _resources.refresh();
+    if (mounted && widget.observeAuth) await _resources.refresh(force: true);
   }
 
   Future<void> _openPage(Widget page) async {
     await Navigator.of(context).push(LinkballRoute(builder: (_) => page));
-    if (mounted && widget.observeAuth) await _resources.refresh();
+    if (mounted && widget.observeAuth) await _resources.refresh(force: true);
+  }
+
+  Widget _buildTab(int index) {
+    switch (index) {
+      case AppShell.storeTabIndex:
+        return StorePage(
+          key: ValueKey(
+            'store-${AuthService.uid}:${AuthService.hasPersistentAccount}',
+          ),
+          embedded: true,
+          active: _index == AppShell.storeTabIndex,
+          onWalletChanged: () => unawaited(_resources.refresh(force: true)),
+        );
+      case AppShell.modesTabIndex:
+        return GamesCatalogPage(resources: _resources);
+      case AppShell.arenaTabIndex:
+        return ArenaLobbyPage(
+          active: _index == AppShell.arenaTabIndex,
+          loadResources: widget.observeAuth,
+          resources: _resources,
+          avatarId: _profile?.avatarId ?? 'starter_ball',
+          onOpenDailyTab: () => _select(AppShell.dailyTabIndex),
+          onOpenModesTab: () => _select(AppShell.modesTabIndex),
+        );
+      case AppShell.dailyTabIndex:
+        return DailyHubPage(
+          resources: _resources,
+          onOpen: _openGame,
+          onOpenPage: _openPage,
+          onRefresh: widget.observeAuth
+              ? () => _resources.refresh(force: true)
+              : null,
+        );
+      case AppShell.profileTabIndex:
+      default:
+        return ProfileHubPage(
+          key: ValueKey(
+            '${AuthService.uid}:${AuthService.hasPersistentAccount}',
+          ),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final pages = <Widget>[
-      const StorePage(embedded: true),
-      GamesCatalogPage(resources: _resources),
-      ArenaLobbyPage(
-        active: _index == AppShell.arenaTabIndex,
-        loadResources: widget.observeAuth,
-        resources: _resources,
-        onOpenDailyTab: () => _select(AppShell.dailyTabIndex),
-        onOpenModesTab: () => _select(AppShell.modesTabIndex),
-      ),
-      DailyHubPage(
-        resources: _resources,
-        onOpen: _openGame,
-        onOpenPage: _openPage,
-        onRefresh: widget.observeAuth ? _resources.refresh : null,
-      ),
-      ProfileHubPage(key: ValueKey(AuthService.uid)),
-    ];
 
     return PopScope(
       canPop: _index == AppShell.arenaTabIndex,
@@ -272,8 +314,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             child: IndexedStack(
               index: _index,
               children: [
-                for (var i = 0; i < pages.length; i++)
-                  _visited.contains(i) ? pages[i] : const SizedBox.shrink(),
+                for (var i = 0; i < 5; i++)
+                  _visited.contains(i)
+                      ? _buildTab(i)
+                      : const SizedBox.shrink(),
               ],
             ),
           ),

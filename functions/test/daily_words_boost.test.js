@@ -51,6 +51,10 @@ test("Anagram two typed hints charge once each, retain score penalty and never s
   assert.equal(h.read(root + "/balances/coins"), 975);
   const q = raw(h, s).questions[0]; s = await act(h, s, {action: "guess", answer: q.answer});
   assert.equal(s.score, 60); assert.equal(s.rounds[0].score, 60);
+  assert.equal(s.rounds[0].hintCount, 2);
+  assert.equal(s.rounds[0].hintPenalty, 40);
+  assert.equal(s.rounds[1].hintCount, 0);
+  assert.equal(s.rounds[1].hintPenalty, 0);
 });
 for (const mode of ["passa_daily", "passa_weekly"]) {
   test(`${mode}: paid length clue keeps period and running deadline`, async () => {

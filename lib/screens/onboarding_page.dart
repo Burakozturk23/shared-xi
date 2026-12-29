@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_copy.dart';
 import '../app/app_preferences.dart';
+import '../services/auth_service.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/pitch_ui.dart';
@@ -18,16 +20,28 @@ class _OnboardingPageState extends State<OnboardingPage> {
   int _step = 0;
   bool _saving = false;
   static const _titles = [
-    'İki kulüp.\nTek bağlantı.',
-    'Her gün\nyeni bir meydan okuma.',
-    'Bağlantıyı\nsen seç.',
-    'Futbolu bildiğin\ngibi oyna.',
+    (tr: 'İki kulüp.\nTek bağlantı.', en: 'Two clubs.\nOne link.'),
+    (tr: 'Her gün\nyeni bir meydan okuma.', en: 'A fresh challenge\nevery single day.'),
+    (tr: 'Bağlantıyı\nsen seç.', en: 'Pick the link\nyou want.'),
+    (tr: 'Futbolu bildiğin\ngibi oyna.', en: 'Play football\nyour way.'),
   ];
   static const _bodies = [
-    'Her iki kulüpte de forma giymiş futbolcuyu bul. Bağlantıyı tamamla.',
-    'Günün eşleşmelerini çöz. Futbol bilgini her gün oyuna taşı.',
-    'İki kulüp veya bir kulüp ve ülke seç. Merak ettiğin ortak futbolcuları keşfet.',
-    'Bulmacaları çöz, kelimeleri bul, kendi kadronu kur. Hepsi Oyunlar’da.',
+    (
+      tr: 'Her iki kulüpte de forma giymiş futbolcuyu bul. Bağlantıyı tamamla.',
+      en: 'Find a player who represented both clubs. Complete the link.',
+    ),
+    (
+      tr: 'Günün eşleşmelerini çöz. Futbol bilgini her gün oyuna taşı.',
+      en: 'Solve daily matchups and bring your football knowledge to the pitch.',
+    ),
+    (
+      tr: 'İki kulüp veya bir kulüp ve ülke seç. Merak ettiğin ortak futbolcuları keşfet.',
+      en: 'Pick two clubs or a club and a country. Discover shared players.',
+    ),
+    (
+      tr: 'Bulmacaları çöz, kelimeleri bul, kendi kadronu kur. Hepsi Modlar’da.',
+      en: 'Solve puzzles, find words, and build your squad. All in Modes.',
+    ),
   ];
   @override
   void dispose() {
@@ -56,8 +70,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tercihin kaydedilemedi. Tekrar deneyebilirsin.'),
+          SnackBar(
+            content: Text(
+              appCopy(
+                context,
+                'Tercihin kaydedilemedi. Tekrar deneyebilirsin.',
+                'Could not save your preference. Please try again.',
+              ),
+            ),
           ),
         );
       }
@@ -92,7 +112,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       const Expanded(child: BrandWordmark()),
                       TextButton(
                         onPressed: _saving ? null : _finish,
-                        child: const Text('Atla'),
+                        child: Text(appCopy(context, 'Atla', 'Skip')),
                       ),
                     ],
                   ),
@@ -109,7 +129,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'FUTBOLUN ORTAK NOKTASI',
+                            appCopy(
+                              context,
+                              'FUTBOLUN ORTAK NOKTASI',
+                              'WHERE FOOTBALL CONNECTS',
+                            ),
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
                                   color: dark ? PitchColors.goldBright : p.gold,
@@ -123,13 +147,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           Semantics(
                             header: true,
                             child: Text(
-                              _titles[index],
+                              appCopy(
+                                context,
+                                _titles[index].tr,
+                                _titles[index].en,
+                              ),
                               style: Theme.of(context).textTheme.headlineMedium,
                             ),
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            _bodies[index],
+                            appCopy(
+                              context,
+                              _bodies[index].tr,
+                              _bodies[index].en,
+                            ),
                             style: Theme.of(
                               context,
                             ).textTheme.bodyLarge?.copyWith(color: p.muted),
@@ -148,7 +180,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         height: 48,
                         child: _step > 0
                             ? IconButton(
-                                tooltip: 'Önceki adım',
+                                tooltip: appCopy(
+                                  context,
+                                  'Önceki adım',
+                                  'Previous step',
+                                ),
                                 onPressed: _saving
                                     ? null
                                     : () => _go(_step - 1),
@@ -158,7 +194,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       ),
                       Expanded(
                         child: Semantics(
-                          label: 'Tanıtım adımı',
+                          label: appCopy(
+                            context,
+                            'Tanıtım adımı',
+                            'Onboarding step',
+                          ),
                           value: '${_step + 1} / 4',
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -218,7 +258,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       MatchdayActionButton(
-                        label: _step == 3 ? 'Başlayalım' : 'Devam',
+                        label: _step == 3
+                            ? appCopy(context, 'Başlayalım', "Let's go")
+                            : appCopy(context, 'Devam', 'Continue'),
                         trailingIcon: Icons.arrow_forward_rounded,
                         busy: _saving,
                         topColor: const Color(0xFFD4FF52),
@@ -227,12 +269,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         lipHeight: 4.5,
                         onPressed: _step == 3 ? _finish : () => _go(_step + 1),
                       ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'Hesabını daha sonra bağlayabilirsin.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      if (!AuthService.isGoogleAccount) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          appCopy(
+                            context,
+                            'Hesabını daha sonra bağlayabilirsin.',
+                            'You can link your account later.',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -257,7 +305,7 @@ class _Illustration extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: dark
-              ? const Color(0xFF131F26).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
@@ -304,20 +352,20 @@ class _Illustration extends StatelessWidget {
         context,
         child: Column(
           children: [
-            for (final (icon, title, caption) in const [
+            for (final (icon, title, caption) in [
               (
                 Icons.search_rounded,
-                'Bilmeceyi çöz',
+                appCopy(context, 'Bilmeceyi çöz', 'Solve the puzzle'),
                 'Gizemli Futbolcu · Kadro Kasası',
               ),
               (
                 Icons.text_fields_rounded,
-                'Kelimelerle oyna',
+                appCopy(context, 'Kelimelerle oyna', 'Play with words'),
                 'Futbol Lingo · Passaparola',
               ),
               (
                 Icons.groups_outlined,
-                'Kendi takımını kur',
+                appCopy(context, 'Kendi takımını kur', 'Build your squad'),
                 'Squad Challenge · Club Manager',
               ),
             ])
@@ -375,7 +423,7 @@ class _Illustration extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Günün Maçları',
+                    appCopy(context, 'Günün Maçları', 'Daily Matches'),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
@@ -385,7 +433,7 @@ class _Illustration extends StatelessWidget {
           ],
           if (step == 2) ...[
             Text(
-              'Kulüp + Ülke',
+              appCopy(context, 'Kulüp + Ülke', 'Club + Country'),
               style: Theme.of(
                 context,
               ).textTheme.titleSmall?.copyWith(color: p.accent),
@@ -410,7 +458,7 @@ class _Illustration extends StatelessWidget {
                 ),
                 step == 2
                     ? Semantics(
-                        label: 'Fransa',
+                        label: appCopy(context, 'Fransa', 'France'),
                         child: const Text(
                           '🇫🇷',
                           style: TextStyle(fontSize: 40),
@@ -422,7 +470,13 @@ class _Illustration extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            step == 1 ? 'Her gün yeni bir ortak oyuncu.' : 'Thierry Henry',
+            step == 1
+                ? appCopy(
+                    context,
+                    'Her gün yeni bir ortak oyuncu.',
+                    'A new shared player every day.',
+                  )
+                : 'Thierry Henry',
             textAlign: TextAlign.center,
             style: step == 1
                 ? Theme.of(context).textTheme.bodyMedium
@@ -430,7 +484,13 @@ class _Illustration extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            step == 2 ? 'Barcelona · Fransa' : 'Arsenal · Barcelona',
+            step == 2
+                ? appCopy(
+                    context,
+                    'Barcelona · Fransa',
+                    'Barcelona · France',
+                  )
+                : 'Arsenal · Barcelona',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

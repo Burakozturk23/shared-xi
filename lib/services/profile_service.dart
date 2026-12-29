@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 
@@ -212,7 +213,8 @@ class ProfileService {
 
   static DatabaseReference _userRef(String uid) => _db.ref('users/$uid');
 
-  /// Backfills only missing profile-identity fields.
+  /// Backfills only missing profile-identity fields using a safe partial
+  /// update so server-owned maps like `seasonBadges` are never rewritten.
   ///
   /// Existing Elo/match history/results are never reset.
   static Future<void> ensureCanonicalProfile() async {
@@ -220,67 +222,94 @@ class ProfileService {
     if (user == null) return;
 
     final ref = _userRef(user.uid);
-    await ref.runTransaction((current) {
-      final data = current is Map
-          ? Map<String, dynamic>.from(current)
-          : <String, dynamic>{};
+    final snap = await ref.get();
+    final data = snap.value is Map
+        ? Map<String, dynamic>.from(snap.value as Map)
+        : <String, dynamic>{};
 
-      var changed = false;
+    final updates = <String, Object?>{};
 
-      // Nickname identity is server-authoritative from Phase 16.11C.
-      // Missing/legacy nickname state is repaired by NicknameService below.
+    // Nickname identity is server-authoritative from Phase 16.11C.
+    // Missing/legacy nickname state is repaired by NicknameService below.
 
-      final rawOwnedAvatars = data['ownedAvatars'];
-      final ownedAvatars = rawOwnedAvatars is Map
-          ? Map<String, dynamic>.from(rawOwnedAvatars)
-          : <String, dynamic>{};
+    final rawOwnedAvatars = data['ownedAvatars'];
+    final ownedAvatars = rawOwnedAvatars is Map
+        ? Map<String, dynamic>.from(rawOwnedAvatars)
+        : <String, dynamic>{};
 
-      for (final starterId in UserAvatarCatalog.starterIds) {
-        if (ownedAvatars[starterId] != true) {
-          ownedAvatars[starterId] = true;
-          changed = true;
-        }
+    for (final starterId in UserAvatarCatalog.starterIds) {
+      if (ownedAvatars[starterId] != true) {
+        ownedAvatars[starterId] = true;
+        updates['ownedAvatars/$starterId'] = true;
       }
-      data['ownedAvatars'] = ownedAvatars;
+    }
 
-      final avatarId = data['avatarId']?.toString().trim();
-      final selectedKnown =
-          avatarId != null && UserAvatarCatalog.contains(avatarId);
-      final selectedOwned = avatarId != null && ownedAvatars[avatarId] == true;
+    final avatarId = data['avatarId']?.toString().trim();
+    final selectedKnown =
+        avatarId != null && UserAvatarCatalog.contains(avatarId);
+    final selectedOwned = avatarId != null && ownedAvatars[avatarId] == true;
 
-      if (!selectedKnown || !selectedOwned) {
-        data['avatarId'] = LinkballProfileSchema.defaultAvatarId;
-        changed = true;
-      }
+    if (!selectedKnown || !selectedOwned) {
+      updates['avatarId'] = LinkballProfileSchema.defaultAvatarId;
+    }
 
-      final expectedAccountType = AuthService.isGoogleAccount
-          ? LinkballProfileSchema.googleAccountType
-          : LinkballProfileSchema.guestAccountType;
+    final expectedAccountType = AuthService.isGoogleAccount
+        ? LinkballProfileSchema.googleAccountType
+        : LinkballProfileSchema.guestAccountType;
 
-      if (data['accountType']?.toString() != expectedAccountType) {
-        data['accountType'] = expectedAccountType;
-        changed = true;
-      }
+    if (data['accountType']?.toString() != expectedAccountType) {
+      updates['accountType'] = expectedAccountType;
+    }
 
-      if (UserProfile._toInt(data['profileVersion']) !=
-          LinkballProfileSchema.version) {
-        data['profileVersion'] = LinkballProfileSchema.version;
-        changed = true;
-      }
+    if (UserProfile._toInt(data['profileVersion']) !=
+        LinkballProfileSchema.version) {
+      updates['profileVersion'] = LinkballProfileSchema.version;
+    }
 
-      if (!data.containsKey('createdAt')) {
-        data['createdAt'] = ServerValue.timestamp;
-        changed = true;
-      }
+    if (!data.containsKey('createdAt')) {
+      updates['createdAt'] = ServerValue.timestamp;
+    }
 
-      if (!changed) return Transaction.abort();
-
-      data['updatedAt'] = ServerValue.timestamp;
-      return Transaction.success(data);
-    });
+    if (updates.isNotEmpty) {
+      updates['updatedAt'] = ServerValue.timestamp;
+      await ref.update(updates);
+    }
 
     await NicknameService.ensureCurrentNicknameIndex();
     await AvatarService.ensureCurrentAvatarState();
+
+    final played =
+        (UserProfile._toInt(data['wins']) ?? 0) +
+        (UserProfile._toInt(data['losses']) ?? 0) +
+        (UserProfile._toInt(data['draws']) ?? 0);
+    await syncRankedSeason(
+      knownSeasonId: data['seasonId']?.toString(),
+      played: played,
+      elo: UserProfile._toInt(data['elo']) ?? defaultElo,
+    );
+  }
+
+  /// Triggers an idempotent server-side monthly ranked season rollover check
+  /// when the client detects a stale or uninitialized season on a ranked account.
+  static Future<void> syncRankedSeason({
+    String? knownSeasonId,
+    int? played,
+    int? elo,
+  }) async {
+    if (!AuthService.isGoogleAccount) return;
+    final currentSeasonId = RankedSeasonInfo.at(DateTime.now()).id;
+    final isFreshUnranked =
+        (knownSeasonId == null || knownSeasonId.isEmpty) &&
+        (played ?? 0) == 0 &&
+        (elo ?? defaultElo) == defaultElo;
+    if (knownSeasonId == currentSeasonId || isFreshUnranked) return;
+    try {
+      await FirebaseFunctions.instanceFor(
+        region: 'europe-west1',
+      ).httpsCallable('syncMyRankedSeason').call();
+    } catch (_) {
+      // Best-effort sync; server also rolls over on match settlement.
+    }
   }
 
   static Future<void> setAvatarId(String avatarId) =>

@@ -122,12 +122,16 @@ function createService({db, isPro, grantCoins, now = Date.now, avatarsEnabled = 
   });
   const open = (tiers, pro) => tiers.reduce((n, t) => n + (t.unlocked && !t.freeClaimed ? 1 : 0) +
     (pro && t.unlocked && !t.proClaimed ? 1 : 0), 0);
-  async function status(uid) {
+  async function status(uid, opts = {}) {
     const time = now();
     const season = seasonAt(time);
-    const [snapshot, pro, avatars] = await Promise.all([db.ref("economyState/" + uid).get(), isPro(uid),
-      grantAvatar && grantSupports ? avatarsEnabled(uid) : false]);
-    const wallet = snapshot.val() || {};
+    const [wallet, pro, avatars] = await Promise.all([
+      opts && opts.rawWallet !== undefined ?
+        Promise.resolve(opts.rawWallet || {}) :
+        db.ref("economyState/" + uid).get().then((s) => s.val() || {}),
+      opts && opts.proActive !== undefined ? Promise.resolve(opts.proActive) : isPro(uid),
+      grantAvatar && grantSupports ? avatarsEnabled(uid) : false,
+    ]);
     const claims = wallet.claims || {};
     const uses = wallet.storeUses || {};
     const inventory = wallet.inventory || {};

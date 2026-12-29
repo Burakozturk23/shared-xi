@@ -4,7 +4,8 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
 const A = require("../anagram_practice");
-const {normalize} = require("../daily_words");
+const {catalog: dwCatalog, normalize, adapter: wordsAdapter} = require("../daily_words");
+const {countryTr} = require("../countries_tr");
 let seq = 81000; const id = () => (++seq).toString(16).padStart(32, "0");
 const root = "economyState/alice";
 const policy = {enabled: true, version: 2, betaUids: {alice: true}, readyModes: {daily_lingo: true,
@@ -100,4 +101,51 @@ test("v2 anagram: the old free bio/first actions are closed", async () => {
   const h = setup(); const s = await load(h, "daily_anagram");
   for (const action of ["bio", "first"]) await assert.rejects(act(h, s, {action}), {code: "failed-precondition"});
   assert.equal(raw(h, s).rounds[0].bio, false);
+});
+
+test("passa_weekly disables ads in hintPolicy and rejects prepareHint", async () => {
+  const h = setup({hint_harf: 1});
+  const status = await h.call("getDailyWords", {mode: "passa_weekly"});
+  let s = (await h.call("actDailyWords", {mode: status.mode, period: status.period, packId: status.packId,
+    contentVersion: status.contentVersion, action: "start", requestId: id()})).session;
+  assert.equal(s.hintMenu.ads.allowed, false);
+  const service = h.context.lbDailyWordsService();
+  await assert.rejects(service.prepareHint("alice", "daily_words_hint",
+      {sessionId: s.id, mode: s.mode, period: s.period, itemId: "harf_sayisi"}), {code: "permission-denied"});
+  s = await hint(h, s, "harf_sayisi");
+  assert.equal(qty(h, "hint_harf"), 0);
+  assert.ok(s.question.hint);
+});
+
+test("anagram v2 why labels include point penalties and publicRun exposes hint summary", async () => {
+  const h = setup({hint_milliyet: 1, hint_isim: 1}); let s = await load(h, "daily_anagram");
+  const whyOf = (itemId) => s.hintMenu.items.find((i) => i.id === itemId)?.why || "";
+  for (const light of ["milliyet", "mevki", "son_harf", "bir_kulup"]) {
+    assert.ok(whyOf(light).includes("-10 puan"), `${light}: ${whyOf(light)}`);
+  }
+  assert.ok(whyOf("ilk_harf").includes("-25 puan"), whyOf("ilk_harf"));
+  s = await hint(h, s, "milliyet");
+  s = await hint(h, s, "ilk_harf");
+  assert.equal(s.rounds[0].hintCount, 2);
+  assert.equal(s.rounds[0].hintPenalty, 35);
+  assert.deepEqual(s.rounds[0].hintsUsed.sort(), ["ilk_harf", "milliyet"]);
+  assert.equal(s.rounds[1].hintCount, 0);
+  assert.equal(s.rounds[1].hintPenalty, 0);
+});
+
+test("bir_kulup resolves for all 540 daily and 582 practice players, and milliyet is Turkish", () => {
+  const makeRun = (mode, q) => ({mode, index: 0, questions: [{...q, questionId: "q-" + q.id}],
+    rounds: [{status: "pending", guesses: [], bio: false, first: false, score: 0}]});
+  for (const p of dwCatalog.players) {
+    const r = makeRun("daily_anagram", p);
+    const club = wordsAdapter.reveal(r, "bir_kulup");
+    assert.match(club.text, /^Oynadığı bir kulüp: .+/, `${p.id} ${p.name}`);
+  }
+  for (const p of A.catalog) {
+    const r = makeRun("anagram_practice", p);
+    const club = wordsAdapter.reveal(r, "bir_kulup");
+    assert.match(club.text, /^Oynadığı bir kulüp: .+/, `${p.id} ${p.name}`);
+    const nat = wordsAdapter.reveal(r, "milliyet");
+    assert.equal(nat.text, countryTr(p.country), `${p.id} ${p.name}`);
+  }
 });

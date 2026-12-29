@@ -25,7 +25,8 @@ function createService({db, documentRef, grantCoins, grantXp, chargeHint, isPro,
     return taskOf(input.taskId);
   }
   function available(s, t) {
-    return t.stage === 1 || !!s.completed[t.episodeId + "-01"];
+    return catalog.tasks.filter((x) => x.episodeId === t.episodeId && x.stage < t.stage)
+        .every((x) => !!s.completed[x.id]);
   }
   async function settle(uid) {
     const s = await get(uid);

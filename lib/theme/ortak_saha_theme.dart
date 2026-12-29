@@ -31,6 +31,13 @@ class PitchColors extends ThemeExtension<PitchColors> {
   static const limeDeep = Color(0xFF72C900);
   static const goldBright = Color(0xFFFFD86B);
   static const onAction = Color(0xFF0B1210);
+
+  /// Option D VIP smoky dark-glass surface tokens (no BackdropFilter).
+  static const vipGlass = Color(0xFF0E1A22);
+  static const vipGlassDeep = Color(0xFF0E1D27);
+  static const vipGlassRaised = Color(0xFF10202A);
+  static const vipGlassHighlight = Color(0xFF12232D);
+  static const vipGlassSurface = Color(0xFF131F26);
   static const dark = PitchColors(
     background: Color(0xFF0B1210),
     surface: Color(0xFF101C18),

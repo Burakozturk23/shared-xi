@@ -10,6 +10,7 @@ import '../services/career_transfer_service.dart';
 import '../services/game_error.dart';
 import '../services/warm_up.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../utils/country_names.dart';
 import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart' show ArenaNote;
 import '../widgets/club_badge.dart';
@@ -24,6 +25,21 @@ import '../widgets/stadium_backdrop.dart';
 List<Map<String, dynamic>> _maps(dynamic v) =>
     (v is List ? v : const []).map(rewardMap).toList();
 const _medals = ['Henüz madalya yok', 'Bronz', 'Gümüş', 'Altın', 'Ustalık'];
+const _positionsTr = {
+  'GK': 'Kaleci',
+  'DEF': 'Defans',
+  'MID': 'Orta saha',
+  'FWD': 'Forvet',
+};
+
+String _playerMetaTr(Map<String, dynamic> player) {
+  final country = countryNameTr('${player['country'] ?? ''}').trim();
+  final rawPos = '${player['position'] ?? ''}'.trim();
+  final pos = _positionsTr[rawPos.toUpperCase()] ?? rawPos;
+  if (country.isEmpty) return pos;
+  if (pos.isEmpty) return country;
+  return '$country · $pos';
+}
 const _levels = {
   'beginner': 'Kolay · yıldızlar',
   'normal': 'Normal · bilinenler',
@@ -70,6 +86,8 @@ class _CareerTransferPageState extends State<CareerTransferPage>
   String? _error;
   int _generation = 0;
   String? _observedUid;
+  List<String>? _draftOrder;
+  bool _orderDirty = false;
   bool get _career => widget.mode == 'career';
   bool get _finished => _session['finished'] == true;
   bool get _active => _session.isNotEmpty && !_finished;
@@ -134,9 +152,15 @@ class _CareerTransferPageState extends State<CareerTransferPage>
   Future<void> _load() => _run(() async {
     final s = await _service.load(widget.mode);
     if (mounted && !_accountChanged) {
+      final nextSession = rewardMap(s['session']);
       setState(() {
+        if (nextSession['id'] != _session['id'] ||
+            nextSession['phase'] != 'order') {
+          _draftOrder = null;
+          _orderDirty = false;
+        }
         _status = s;
-        _session = rewardMap(s['session']);
+        _session = nextSession;
         _clear();
       });
     }
@@ -161,6 +185,8 @@ class _CareerTransferPageState extends State<CareerTransferPage>
     if (mounted && !_accountChanged) {
       setState(() {
         _session = rewardMap(r['session']);
+        _draftOrder = null;
+        _orderDirty = false;
         _archive = false;
         _clear();
       });
@@ -179,8 +205,15 @@ class _CareerTransferPageState extends State<CareerTransferPage>
         });
         if (mounted && !_accountChanged) {
           final before = _session;
+          final nextSession = rewardMap(r['session']);
           setState(() {
-            _session = rewardMap(r['session']);
+            if (action != 'hint' ||
+                nextSession['id'] != _session['id'] ||
+                nextSession['phase'] != 'order') {
+              _draftOrder = null;
+              _orderDirty = false;
+            }
+            _session = nextSession;
             _status['coins'] = r['coins'] ?? _status['coins'];
             _status['inventory'] = r['inventory'] ?? _status['inventory'];
             _clear();
@@ -255,9 +288,15 @@ class _CareerTransferPageState extends State<CareerTransferPage>
     );
     final r = await _service.load(widget.mode);
     if (mounted && !_accountChanged) {
+      final nextSession = rewardMap(r['session']);
       setState(() {
+        if (nextSession['id'] != _session['id'] ||
+            nextSession['phase'] != 'order') {
+          _draftOrder = null;
+          _orderDirty = false;
+        }
         _status = r;
-        _session = rewardMap(r['session']);
+        _session = nextSession;
       });
     }
   });
@@ -280,7 +319,7 @@ class _CareerTransferPageState extends State<CareerTransferPage>
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.92),
           border: Border.all(
             color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
@@ -525,20 +564,51 @@ class _CareerTransferPageState extends State<CareerTransferPage>
               ),
             ),
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  side: BorderSide(color: accent.withValues(alpha: 0.55)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+            Builder(
+              builder: (context) {
+                final dailyCompleted = _status['dailyCompleted'] == true;
+                final dailyColor = dailyCompleted ? p.success : accent;
+                return SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      side: BorderSide(
+                        color: dailyColor.withValues(alpha: 0.55),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: _busy ? null : () => _start(daily: true),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Icon(
+                          dailyCompleted
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.today_outlined,
+                          size: 20,
+                        ),
+                        Text(_career ? 'Günün kariyeri' : 'Günün transferi'),
+                        HubPill(
+                          dailyCompleted ? 'Bugün tamamlandı' : 'Ücretsiz',
+                          color: dailyCompleted ? p.success : p.accent,
+                          background: (dailyCompleted ? p.success : p.accent)
+                              .withValues(alpha: 0.14),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                onPressed: _busy ? null : () => _start(daily: true),
-                icon: const Icon(Icons.today_outlined),
-                label: Text(_career ? 'Günün kariyeri' : 'Günün transferi'),
-              ),
+                );
+              },
             ),
             const SizedBox(height: 8),
             Text(
@@ -581,7 +651,7 @@ class _CareerTransferPageState extends State<CareerTransferPage>
               if (!_career)
                 'Aynı yıl aynı transferi birden fazla futbolcu yaptıysa hepsi doğru cevaptır.',
               'İki modun ortak ödül sınırı: günde 36 Link Coin / 72 XP. Fazlası bekleyen ödül olarak saklanır.',
-              '1 ücretsiz + 2 reklamlı ipucu; mevcut destek stoğun da aynı üç slotu kullanır.',
+              'İpucu menüsünden Çanta, Joker, reklam veya Link Coin ile ipucu açabilirsin; ipucu kullanılan oturumlarda ustalık madalyası verilmez.',
               rewardMap(_status['energy'])['enabled'] == true
                   ? 'Yeni oyun: 1 enerji. 24 saat içinde devam ücretsiz.'
                   : 'Enerji sistemi şu anda kapalı. Yeni oyun ücretsiz.',
@@ -602,15 +672,35 @@ class _CareerTransferPageState extends State<CareerTransferPage>
     final p = PitchColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final accent = _career ? p.accent : PitchColors.goldBright;
-    final stops = _maps(_session['stops']);
-    final transfer = rewardMap(_session['transfer']);
     final ordering = _session['phase'] == 'order';
+    final stops = _orderedStops(_maps(_session['stops']), ordering);
+    final transfer = rewardMap(_session['transfer']);
     final result = rewardMap(_session['result']);
     final guessesLeft = (3 - (_session['wrong'] as num? ?? 0).toInt()).clamp(
       0,
       3,
     );
+    final sessionHints = _maps(_session['hints']);
+    final menuItems = _session['hintMenu'] != null
+        ? _maps(rewardMap(_session['hintMenu'])['items'])
+        : const <Map<String, dynamic>>[];
+    final hintTexts = <String>{
+      for (final h in sessionHints) '${h['text'] ?? ''}'.trim(),
+      if (sessionHints.isEmpty)
+        for (final i in menuItems)
+          if (i['used'] == true && i['result'] != null)
+            '${i['result']}'.trim(),
+    }..remove('');
     final feedback = '${_session['feedback'] ?? ''}';
+    final showFeedback =
+        feedback.isNotEmpty && !hintTexts.contains(feedback.trim());
+    final showAlsoNote =
+        !_career &&
+        !_finished &&
+        (_session['daily'] == null ||
+            transfer['hasAlso'] == true ||
+            ((transfer['alsoCount'] as num?) ?? 0) > 0 ||
+            (transfer['alsoPlayerIds'] as List?)?.isNotEmpty == true);
     return [
       MatchdayVipPanel(
         accentColor: _finished ? p.success : accent,
@@ -741,7 +831,7 @@ class _CareerTransferPageState extends State<CareerTransferPage>
           },
           itemBuilder: (context, i) {
             final stop = stops[i];
-            final correctness = _session['correctness'] is List
+            final correctness = !_orderDirty && _session['correctness'] is List
                 ? _session['correctness'] as List
                 : const [];
             final hasCheck = correctness.length == stops.length;
@@ -983,6 +1073,13 @@ class _CareerTransferPageState extends State<CareerTransferPage>
             ),
           ),
         ),
+      if (showAlsoNote)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: HubSpecNote(
+            'Aynı yıl aynı transferi birden fazla futbolcu yaptıysa hepsi doğru kabul edilir.',
+          ),
+        ),
       if (_session['player'] != null)
         Padding(
           padding: const EdgeInsets.only(top: 12),
@@ -1006,7 +1103,7 @@ class _CareerTransferPageState extends State<CareerTransferPage>
             ),
           ),
         ),
-      if (feedback.isNotEmpty)
+      if (showFeedback)
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Semantics(
@@ -1037,7 +1134,7 @@ class _CareerTransferPageState extends State<CareerTransferPage>
                 : null,
             filled: true,
             fillColor: dark
-                ? const Color(0xFF0E1D27).withValues(alpha: 0.92)
+                ? PitchColors.vipGlassDeep.withValues(alpha: 0.92)
                 : p.surface,
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
@@ -1099,7 +1196,7 @@ class _CareerTransferPageState extends State<CareerTransferPage>
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          '${cand['country']} · ${cand['position']}',
+                          _playerMetaTr(cand),
                           style: Theme.of(
                             context,
                           ).textTheme.bodySmall?.copyWith(color: p.muted),
@@ -1294,7 +1391,13 @@ class _CareerTransferPageState extends State<CareerTransferPage>
                 ? null
                 : () async {
                     await _load();
-                    if (mounted) setState(() => _session = {});
+                    if (mounted) {
+                      setState(() {
+                        _session = {};
+                        _draftOrder = null;
+                        _orderDirty = false;
+                      });
+                    }
                   },
             child: const Text('Yeni oyun seç'),
           ),
@@ -1415,10 +1518,31 @@ class _CareerTransferPageState extends State<CareerTransferPage>
     );
   }
 
+  List<Map<String, dynamic>> _orderedStops(
+    List<Map<String, dynamic>> serverStops,
+    bool ordering,
+  ) {
+    if (!_career || !ordering || _draftOrder == null) return serverStops;
+    if (_draftOrder!.length != serverStops.length) return serverStops;
+    final byId = {for (final s in serverStops) '${s['id']}': s};
+    if (_draftOrder!.any((id) => !byId.containsKey(id))) return serverStops;
+    return [for (final id in _draftOrder!) byId[id]!];
+  }
+
   void _reorder(List<Map<String, dynamic>> stops, int old, int next) {
-    final order = stops.map((x) => x['id']).toList();
+    if (old == next ||
+        old < 0 ||
+        next < 0 ||
+        old >= stops.length ||
+        next >= stops.length) {
+      return;
+    }
+    final order = stops.map((x) => '${x['id']}').toList();
     order.insert(next, order.removeAt(old));
-    _act('reorder', {'order': order});
+    setState(() {
+      _draftOrder = order;
+      _orderDirty = true;
+    });
   }
 
   List<Widget> _help(bool ordering) {
@@ -1426,6 +1550,7 @@ class _CareerTransferPageState extends State<CareerTransferPage>
     if (hintEntry(
           _session,
           disabled: _busy,
+          showOpened: hints.isEmpty,
           send: (p) => _act('hint', p),
           watch: (id) => _watch(itemId: id),
         )

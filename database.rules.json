@@ -27,12 +27,19 @@
       ".write": false
     },
     "daily_fixtures": {
-      ".read": true,
-      ".write": false
+      ".write": false,
+      "$dateKey": {
+        ".read": "auth != null"
+      }
     },
     "dailyLeaderboard": {
       ".read": "auth != null",
-      ".write": false
+      ".write": false,
+      "$dateKey": {
+        ".indexOn": [
+          "score"
+        ]
+      }
     },
     "dailyScoreSessions": {
       ".read": false,
@@ -43,10 +50,11 @@
         ".read": "auth != null && auth.uid == $uid",
         ".write": "auth != null && auth.uid == $uid && (newData.child(\"elo\").val() == data.child(\"elo\").val() || (!data.child(\"elo\").exists() && newData.child(\"elo\").val() == 1000)) && (newData.child(\"wins\").val() == data.child(\"wins\").val() || (!data.child(\"wins\").exists() && newData.child(\"wins\").val() == 0)) && (newData.child(\"losses\").val() == data.child(\"losses\").val() || (!data.child(\"losses\").exists() && newData.child(\"losses\").val() == 0)) && (newData.child(\"draws\").val() == data.child(\"draws\").val() || (!data.child(\"draws\").exists() && newData.child(\"draws\").val() == 0))",
         "elo": {
-          ".read": "auth != null"
+          ".read": "auth != null",
+          ".validate": "newData.isNumber()"
         },
         "avatarId": {
-          ".validate": "newData.isString() && newData.parent().child(\"ownedAvatars\").child(newData.val()).val() == true && (newData.val() == \"starter_ball\" || newData.val() == \"captain_shield\" || newData.val() == \"keeper_glove\" || newData.val() == \"playmaker_star\" || newData.val() == \"speedster_bolt\" || newData.val() == \"tactician_board\" || newData.val() == \"night_owl\" || newData.val() == \"champion_cup\" || root.child(\"inventory\").child($uid).child(newData.val()).child(\"itemType\").val() == \"avatar\")"
+          ".validate": "newData.isString() && newData.val().length <= 64 && newData.parent().child(\"ownedAvatars\").child(newData.val()).val() == true && (newData.val() == \"starter_ball\" || newData.val() == \"captain_shield\" || newData.val() == \"keeper_glove\" || newData.val() == \"playmaker_star\" || newData.val() == \"speedster_bolt\" || newData.val() == \"tactician_board\" || newData.val() == \"night_owl\" || newData.val() == \"champion_cup\" || root.child(\"inventory\").child($uid).child(newData.val()).child(\"itemType\").val() == \"avatar\")"
         },
         "ownedAvatars": {
           "$avatarId": {
@@ -54,60 +62,137 @@
           }
         },
         "displayName": {
-          ".validate": "!newData.exists() || (data.exists() && newData.val() == data.val()) || (!data.exists() && newData.isString() && newData.val().matches(/^Oyuncu_[A-Za-z0-9]{1,12}$/))"
+          ".validate": "!newData.exists() || (data.exists() && newData.val() == data.val()) || (!data.exists() && newData.isString() && newData.val().length <= 32 && newData.val().matches(/^Oyuncu_[A-Za-z0-9]{1,12}$/))"
         },
         "normalizedName": {
-          ".validate": "!newData.exists() || (data.exists() && newData.val() == data.val())"
+          ".validate": "!newData.exists() || (data.exists() && newData.val() == data.val() && newData.isString() && newData.val().length <= 16)"
         },
         "nicknameNeedsSetup": {
           ".validate": "!newData.exists() || (data.exists() && newData.val() == data.val())"
         },
+        "accountType": {
+          ".validate": "newData.isString() && (newData.val() == \"guest\" || newData.val() == \"google\")"
+        },
+        "profileVersion": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+        },
+        "wins": {
+          ".validate": "newData.isNumber()"
+        },
+        "losses": {
+          ".validate": "newData.isNumber()"
+        },
+        "draws": {
+          ".validate": "newData.isNumber()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "accountUpgradedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "matchHistory": {
+          ".write": false
+        },
+        "recordedMatches": {
+          ".write": false
+        },
         "kitId": {
-          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+          ".validate": "newData.isString() && newData.val().length <= 64 && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         },
         "frameId": {
-          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+          ".validate": "newData.isString() && newData.val().length <= 64 && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         },
         "vsCardId": {
-          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+          ".validate": "newData.isString() && newData.val().length <= 64 && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         },
         "stageId": {
-          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+          ".validate": "newData.isString() && newData.val().length <= 64 && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         },
         "victoryId": {
-          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+          ".validate": "newData.isString() && newData.val().length <= 64 && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         },
         "emoteLoadout": {
-          ".validate": "newData.isString() && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
+          ".validate": "newData.isString() && newData.val().length <= 256 && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
         },
         "seasonId": {
-          ".validate": "!newData.exists() || (data.exists() && newData.isString() && newData.val() == data.val())"
+          ".validate": "!newData.exists() || (data.exists() && newData.isString() && newData.val().length <= 16 && newData.val() == data.val())"
         },
         "seasonBadges": {
-          ".validate": "!newData.exists() || (data.exists() && newData.val() == data.val())"
+          ".validate": "data.exists() && newData.hasChildren()",
+          "$seasonId": {
+            ".validate": "data.exists() && $seasonId.matches(/^\\d{4}-\\d{2}$/) && newData.hasChildren([\"seasonId\", \"tierId\", \"tierName\", \"finalElo\", \"peakElo\", \"awardedAt\"])",
+            "seasonId": {
+              ".validate": "data.exists() && newData.isString() && newData.val() == data.val()"
+            },
+            "tierId": {
+              ".validate": "data.exists() && newData.isString() && newData.val() == data.val()"
+            },
+            "tierName": {
+              ".validate": "data.exists() && newData.isString() && newData.val() == data.val()"
+            },
+            "finalElo": {
+              ".validate": "data.exists() && newData.isNumber() && newData.val() == data.val()"
+            },
+            "peakElo": {
+              ".validate": "data.exists() && newData.isNumber() && newData.val() == data.val()"
+            },
+            "awardedAt": {
+              ".validate": "data.exists() && newData.isNumber() && newData.val() == data.val()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     },
     "matchmaking": {
       "queue": {
         ".read": "auth != null && auth.token.firebase.identities != null && auth.token.firebase.identities[\"google.com\"] != null",
-        ".write": false
+        ".write": false,
+        ".indexOn": [
+          "joinedAt",
+          "status"
+        ]
       },
       "gridQueue": {
         ".read": "auth != null && auth.token.firebase.identities != null && auth.token.firebase.identities[\"google.com\"] != null",
-        ".write": false
+        ".write": false,
+        ".indexOn": [
+          "joinedAt",
+          "status"
+        ]
       },
       "cinkoQueue": {
         ".read": "auth != null && auth.token.firebase.identities != null && auth.token.firebase.identities[\"google.com\"] != null",
-        ".write": false
+        ".write": false,
+        ".indexOn": [
+          "joinedAt",
+          "status"
+        ]
       },
       "fiveQueue": {
         ".read": "auth != null && auth.token.firebase.identities != null && auth.token.firebase.identities[\"google.com\"] != null",
-        ".write": false
+        ".write": false,
+        ".indexOn": [
+          "joinedAt",
+          "status"
+        ]
       },
       "lotoQueue": {
         ".read": "auth != null && auth.token.firebase.identities != null && auth.token.firebase.identities[\"google.com\"] != null",
-        ".write": false
+        ".write": false,
+        ".indexOn": [
+          "joinedAt",
+          "status"
+        ]
       }
     },
     "matches": {
@@ -393,6 +478,10 @@
       ".write": false
     },
     "pvpV1": {
+      ".read": false,
+      ".write": false
+    },
+    "pvpHistory": {
       ".read": false,
       ".write": false
     },

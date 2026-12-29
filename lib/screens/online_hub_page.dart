@@ -9,12 +9,15 @@ import '../services/friends_service.dart';
 import '../services/profile_service.dart';
 import '../services/replay_stream.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../widgets/arena_je_assets.dart';
 import '../widgets/pitch_tile.dart';
 import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/stadium_backdrop.dart';
 import '../app/route_appearance.dart';
 import '../models/friend_models.dart';
+import '../models/leaderboard_models.dart';
+import '../widgets/join_friend_room_sheet.dart';
 import 'friend_match_invites_section.dart';
 import 'friends_page.dart';
 import 'leaderboard_page.dart';
@@ -28,6 +31,7 @@ class OnlineHubPage extends StatefulWidget {
     this.me,
     this.friends,
     this.incoming,
+    this.resolveRoomCode,
   });
 
   /// Overrides [AuthService.hasPersistentAccount]; tests pin either view.
@@ -41,6 +45,18 @@ class OnlineHubPage extends StatefulWidget {
   final Stream<UserProfile?>? me;
   final Stream<List<FriendshipEdge>>? friends;
   final Stream<List<FriendRequestEdge>>? incoming;
+  final Future<ResolvedFriendRoom> Function(String code)? resolveRoomCode;
+  @visibleForTesting
+  static const leaderboardEntry = GameEntry(
+    title: 'Liderlik Tablosu',
+    subtitle: '',
+    icon: Icons.emoji_events_outlined,
+    page: LeaderboardPage(initialScope: LeaderboardScope.global),
+    modern: true,
+    requiresRepository: false,
+    requiresAuth: true,
+  );
+
   @override
   State<OnlineHubPage> createState() => _OnlineHubPageState();
 }
@@ -103,19 +119,13 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
     requiresRepository: false,
     requiresPersistentAccount: true,
   );
-  static const _leaderboard = GameEntry(
-    title: 'Liderlik Tablosu',
-    subtitle: '',
-    icon: Icons.emoji_events_outlined,
-    page: LeaderboardPage(),
-    modern: true,
-    requiresRepository: false,
-    requiresAuth: true,
-  );
+  static const _leaderboard = OnlineHubPage.leaderboardEntry;
 
   @override
   Widget build(BuildContext context) {
     final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final gold = dark ? PitchColors.goldBright : p.gold;
     final text = Theme.of(context).textTheme;
     final linked = widget.persistentAccount ?? AuthService.hasPersistentAccount;
     if (linked) _listen();
@@ -224,6 +234,36 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
             ),
           ),
           HubSectionHeader(
+            'Öne Çıkan 1v1 Modlar',
+            icon: Icons.auto_awesome_rounded,
+            iconColor: gold,
+            trailing: Text('YENİ', style: hubCaps(context)),
+          ),
+          PitchTileGrid(
+            children: [
+              _FeaturedDuelCard(
+                key: const ValueKey('online-featured-player_auction'),
+                title: GameCatalog.playerAuction.title,
+                subtitle: '20 bütçeyle en değerli 5’liyi kur.',
+                badge: '1V1 TRANSFER',
+                assetPath: kArenaJeModePlayerAuctionAsset,
+                fallbackIcon: GameCatalog.playerAuction.icon,
+                accent: gold,
+                onTap: () => _open(GameCatalog.playerAuction),
+              ),
+              _FeaturedDuelCard(
+                key: const ValueKey('online-featured-letter_duel'),
+                title: GameCatalog.letterDuel.title,
+                subtitle: 'Gizli harf seç, kesişimi ilk sen bul.',
+                badge: '1V1 DÜELLO',
+                assetPath: kArenaJeModeLetterDuelAsset,
+                fallbackIcon: GameCatalog.letterDuel.icon,
+                accent: p.accent,
+                onTap: () => _open(GameCatalog.letterDuel),
+              ),
+            ],
+          ),
+          HubSectionHeader(
             'Arkadaşınla Sahaya Çık',
             icon: Icons.groups_outlined,
             trailing: Text('ÖZEL MAÇ', style: hubCaps(context)),
@@ -241,9 +281,15 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
                 icon: Icons.pin_outlined,
                 iconColor: p.limeInk,
                 title: 'Koda Katıl',
-                message: 'Arkadaşının modunu seç, oda kodunu girerek katıl.',
+                message: '8 karakterli oda kodunu girerek doğrudan odaya katıl.',
                 action: 'Kodu Gir',
-                onTap: () => _open(GameCatalog.onlineFriends),
+                onTap: () => unawaited(
+                  showJoinFriendRoomSheet(
+                    context,
+                    persistentAccount: widget.persistentAccount,
+                    resolveCode: widget.resolveRoomCode,
+                  ),
+                ),
               ),
             ],
           ),
@@ -448,7 +494,7 @@ class _OpponentMarker extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 color: dark
-                    ? const Color(0xFF10202A).withValues(alpha: 0.88)
+                    ? PitchColors.vipGlassRaised.withValues(alpha: 0.88)
                     : (waiting ? p.raised : p.tint),
                 border: Border.all(
                   color: waiting
@@ -472,6 +518,124 @@ class _OpponentMarker extends StatelessWidget {
             if (caption != null)
               Text(caption!, style: hubCaps(context, color: p.limeInk)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeaturedDuelCard extends StatelessWidget {
+  const _FeaturedDuelCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.badge,
+    required this.assetPath,
+    required this.fallbackIcon,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String badge;
+  final String assetPath;
+  final IconData fallbackIcon;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PitchColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    return MatchdayGlassCard(
+      borderRadius: 20,
+      padding: EdgeInsets.zero,
+      borderColor: accent.withValues(alpha: dark ? 0.44 : 0.32),
+      glowColor: accent,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ArenaJeModeIcon(
+                          assetPath: assetPath,
+                          fallbackIcon: fallbackIcon,
+                          accent: accent,
+                          size: 46,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.topRight,
+                              child: HubPill(
+                                badge,
+                                color: accent,
+                                background: accent.withValues(
+                                  alpha: dark ? 0.16 : 0.12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      title,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(color: p.muted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '1v1 Oyna',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelLarge?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: accent,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

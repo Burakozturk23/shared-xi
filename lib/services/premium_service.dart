@@ -26,16 +26,40 @@ class PremiumService {
 
     return FirebaseDatabase.instanceFor(
       app: Firebase.app(),
+      databaseURL: 'https://sharedix-default-rtdb.europe-west1.firebasedatabase.app',
     ).ref('premiumEntitlements/$uid');
   }
 
-  static Future<PremiumEntitlement> fetchStatus() async {
+  static Future<Map<String, dynamic>> _callWithTokenRetry(
+    String name, [
+    Map<String, dynamic>? payload,
+  ]) async {
     await CloudBootstrap.ensureInitialized();
     _requireGoogleAccount();
+    final user = AuthService.currentUser;
+    Future<HttpsCallableResult<dynamic>> invoke() =>
+        _functions.httpsCallable(name).call(payload);
+    HttpsCallableResult<dynamic> response;
+    try {
+      response = await invoke();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code != 'unauthenticated' ||
+          user == null ||
+          AuthService.uid != user.uid) {
+        rethrow;
+      }
+      try {
+        await user.getIdToken(true);
+      } catch (_) {
+        throw e;
+      }
+      response = await invoke();
+    }
+    return _map(response.data);
+  }
 
-    final callable = _functions.httpsCallable('getMyPremiumStatus');
-    final response = await callable.call();
-    final data = _map(response.data);
+  static Future<PremiumEntitlement> fetchStatus() async {
+    final data = await _callWithTokenRetry('getMyPremiumStatus');
 
     if (data['ok'] != true || data['entitlement'] is! Map) {
       throw StateError('Linkball Pro durumu yüklenemedi.');
@@ -107,20 +131,15 @@ class PremiumService {
     required String productId,
     required String purchaseToken,
   }) async {
-    await CloudBootstrap.ensureInitialized();
-    _requireGoogleAccount();
-
     final token = purchaseToken.trim();
     if (productId.trim().isEmpty || token.isEmpty) {
       throw ArgumentError('Google Play purchase data is incomplete.');
     }
 
-    final callable = _functions.httpsCallable('verifyPremiumPurchase');
-    final response = await callable.call(<String, dynamic>{
+    final data = await _callWithTokenRetry('verifyPremiumPurchase', <String, dynamic>{
       'productId': productId.trim(),
       'purchaseToken': token,
     });
-    final data = _map(response.data);
 
     if (data['ok'] != true || data['entitlement'] is! Map) {
       throw StateError('Linkball Pro satın alma doğrulanamadı.');

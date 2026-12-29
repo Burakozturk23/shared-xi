@@ -367,12 +367,14 @@ Future<void> showStoreCosmeticItemSheet(
   int? originalPriceCoins,
   required bool owned,
   required bool equipped,
+  bool isPreview = false,
   required bool serverBacked,
   String unlockSource = 'shop',
   int? seasonStep,
   String? seasonLane,
   VoidCallback? onOpenSeasonPass,
   String? parentSetTitle,
+  int? parentSetDiscountPct,
   VoidCallback? onOpenParentSet,
   required String displayName,
   required String identitySubtitle,
@@ -394,7 +396,12 @@ Future<void> showStoreCosmeticItemSheet(
       final rStyle = MatchdayRarityStyle.fromKey(rarity, p, dark: dark);
       final isSeasonPass = unlockSource == 'season_pass';
       final canBuy =
-          serverBacked && !owned && !isSeasonPass && priceCoins > 0 && coins >= priceCoins;
+          serverBacked &&
+          !owned &&
+          !isPreview &&
+          !isSeasonPass &&
+          priceCoins > 0 &&
+          coins >= priceCoins;
 
       return SafeArea(
         child: Container(
@@ -553,7 +560,9 @@ Future<void> showStoreCosmeticItemSheet(
                         children: [
                           Expanded(
                             child: Text(
-                              'Bu parça $parentSetTitle setinde (%25 avantajlı)',
+                              parentSetDiscountPct != null && parentSetDiscountPct > 0
+                                  ? 'Bu parça $parentSetTitle setinde (%$parentSetDiscountPct avantajlı)'
+                                  : 'Bu parça $parentSetTitle setinde',
                               style: Theme.of(sheetCtx).textTheme.bodySmall?.copyWith(
                                 color: p.accent,
                                 fontWeight: FontWeight.w700,
@@ -603,7 +612,7 @@ Future<void> showStoreCosmeticItemSheet(
                     ),
                   ),
                 ],
-                if (!owned && !isSeasonPass && priceCoins > 0 && coins < priceCoins)
+                if (!owned && !isPreview && !isSeasonPass && priceCoins > 0 && coins < priceCoins)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Text(
@@ -637,6 +646,12 @@ Future<void> showStoreCosmeticItemSheet(
                                     ? (equipped ? 'Desteden Çıkar' : 'Desteye Ekle')
                                     : (equipped ? 'Kuşanıldı' : 'Kuşan'),
                               ),
+                            )
+                          : isPreview
+                          ? const FilledButton(
+                              key: ValueKey('sheet-preview-item-btn'),
+                              onPressed: null,
+                              child: Text('Satışa hazırlanıyor'),
                             )
                           : isSeasonPass
                           ? FilledButton.icon(

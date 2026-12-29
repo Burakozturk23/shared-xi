@@ -1,5 +1,5 @@
 {
-  "version": "pvp-v1-45ff8a86bc384a05",
+  "version": "pvp-v1-d7e637f1b32faad3",
   "databaseSha256": "41fdbc5f0c470e7118633610d90ddc250744cf1d90518cd4d647fcc40dd9491b",
   "players": 39600,
   "pairs": 3058,
@@ -25,6 +25,23 @@
   "trustCounts": {
     "1": 130225,
     "2": 48303
+  },
+  "clubMatchingAudit": {
+    "primaryClubCoverage": 39560,
+    "miamiFcOverlapCount": 9,
+    "miamiFcOverlapSample": [
+      "Lionel Messi",
+      "Luis Suárez",
+      "Rodrigo De Paul",
+      "DeAndre Yedlin",
+      "Sergio Reguilón",
+      "Josef Martínez",
+      "Kelvin Leerdam",
+      "Nick Marsman",
+      "Julián Carranza"
+    ],
+    "worldcup26Sep29Links": 346,
+    "worldcup26OpenSpells": 617
   },
   "sourceReview": "Canonical snapshot parity is not an independent external source audit."
 }

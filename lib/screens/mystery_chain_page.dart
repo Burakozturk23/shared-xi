@@ -8,8 +8,10 @@ import '../models/rewarded_ad_models.dart';
 import '../services/auth_service.dart';
 import '../services/career_transfer_service.dart';
 import '../services/game_error.dart';
+import '../services/search_service.dart';
 import '../services/warm_up.dart';
 import '../theme/ortak_saha_theme.dart';
+import '../utils/country_names.dart';
 import '../widgets/arena_je_assets.dart';
 import '../widgets/bot_arena.dart' show ArenaNote;
 import '../widgets/club_badge.dart';
@@ -24,6 +26,35 @@ import '../widgets/stadium_backdrop.dart';
 List<Map<String, dynamic>> _rows(dynamic value) =>
     (value is List ? value : const []).map(rewardMap).toList();
 const _medals = ['Kilitli', 'Bronz', 'Gümüş', 'Altın', 'Ustalık'];
+const _positionsTr = {
+  'GK': 'Kaleci',
+  'DEF': 'Defans',
+  'MID': 'Orta saha',
+  'FWD': 'Forvet',
+};
+
+String _playerMetaTr(Map<String, dynamic> player) {
+  final country = countryNameTr('${player['country'] ?? ''}').trim();
+  final rawPos = '${player['position'] ?? ''}'.trim();
+  final pos = _positionsTr[rawPos.toUpperCase()] ?? rawPos;
+  if (country.isEmpty) return pos;
+  if (pos.isEmpty) return country;
+  return '$country · $pos';
+}
+
+String _resultMedalLabel(
+  Map<String, dynamic> session, {
+  bool sprint = false,
+}) {
+  final medal = (rewardMap(session['result'])['medal'] as num? ?? 0)
+      .toInt()
+      .clamp(0, 4);
+  if (medal > 0) return _medals[medal];
+  final completed =
+      session['found'] == true ||
+      (sprint && (session['chains'] as num? ?? 0) > 0);
+  return completed ? 'Tamamlandı (madalya yok)' : 'Çözülemedi';
+}
 // Mystery levels follow how well known the player is; '' is the mix.
 const _levels = {
   '': 'Karışık',
@@ -339,7 +370,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: dark
-              ? const Color(0xFF10202A).withValues(alpha: 0.84)
+              ? PitchColors.vipGlassRaised.withValues(alpha: 0.84)
               : p.surface.withValues(alpha: 0.92),
           border: Border.all(
             color: dark ? Colors.white.withValues(alpha: 0.14) : p.border,
@@ -591,14 +622,14 @@ class _MysteryChainPageState extends State<MysteryChainPage>
             for (final rule in [
               _sprint
                   ? 'Bir pas hakkı: −10 saniye. Saat arka planda da işler. Oyun sırasında ipucu ve reklam yok.'
-                  : '1 ücretsiz + en fazla 2 reklamlı ipucu. Mevcut destek stoğu aynı üç hakkı paylaşır.',
+                  : 'İpucu menüsünden Çanta, Joker, reklam veya Link Coin ile ipucu açabilirsin; ipucu kullanımı temiz seri ve ustalık madalyasını kapatır.',
               _mystery
                   ? 'İlk resmî dosyada en fazla 6 Coin / 12 XP. Ustalık: yanlışsız ve en fazla 1 isteğe bağlı ipucu.'
                   : _sprint
                   ? 'Günlük en iyi Sprint ile en fazla 10 Coin / 20 XP; yalnızca yeni eşikler ödenir.'
                   : 'İlk resmî kulüp çiftinde en fazla 12 Coin / 24 XP. Ustalık: PAR, ipucusuz, geri almasız. Altın: PAR+1 ve en fazla 1 ipucu.',
               if (!_mystery && !_sprint)
-                'İpucu sıradaki köprü futbolcusunu söyler; hangi kulübüne geçeceğini sen bulursun. Oyun bitince en kısa rota gösterilir.',
+                'İpucu menüsünde her adım için köprü kulübü, köprü oyuncunun ülkesi veya adı açılabilir. Oyun bitince en kısa rota gösterilir.',
               'Gizemli Futbolcu ve iki Zincir modu ortak günde 24 Coin / 48 XP bütçesini kullanır. Fazlası kaybolmaz; sırada bekler.',
               rewardMap(_status['energy'])['enabled'] == true
                   ? 'Yeni oyun: 1 enerji. Kayıtlı oyuna devam ücretsiz.'
@@ -661,20 +692,51 @@ class _MysteryChainPageState extends State<MysteryChainPage>
       ),
       if (!_sprint) ...[
         const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              side: BorderSide(color: accent.withValues(alpha: 0.55)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+        Builder(
+          builder: (context) {
+            final dailyCompleted = _status['dailyCompleted'] == true;
+            final dailyColor = dailyCompleted ? p.success : accent;
+            return SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  side: BorderSide(color: dailyColor.withValues(alpha: 0.55)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: _busy ? null : () => _start(daily: true),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      dailyCompleted
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.today_outlined,
+                      size: 20,
+                    ),
+                    Text(
+                      _mystery ? 'Günün gizemli futbolcusu' : 'Günün zinciri',
+                    ),
+                    HubPill(
+                      dailyCompleted ? 'Bugün tamamlandı' : 'Ücretsiz',
+                      color: dailyCompleted ? p.success : p.accent,
+                      background: (dailyCompleted ? p.success : p.accent)
+                          .withValues(alpha: 0.14),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            onPressed: _busy ? null : () => _start(daily: true),
-            icon: const Icon(Icons.today_outlined),
-            label: Text(_mystery ? 'Günün gizemli futbolcusu' : 'Günün zinciri'),
-          ),
+            );
+          },
         ),
         const SizedBox(height: 6),
         Text(
@@ -753,6 +815,27 @@ class _MysteryChainPageState extends State<MysteryChainPage>
       3,
     );
     final feedback = '${_session['feedback'] ?? ''}';
+    final hasHintMenu = _session['hintMenu'] != null;
+    final bridgeHintText = '${rewardMap(_session['bridgeHint'])['text'] ?? ''}'
+        .trim();
+    final menuItems = hasHintMenu
+        ? _rows(rewardMap(_session['hintMenu'])['items'])
+        : const <Map<String, dynamic>>[];
+    final bridgeShownInMenu =
+        bridgeHintText.isNotEmpty &&
+        menuItems.any(
+          (i) =>
+              i['used'] == true &&
+              '${i['result'] ?? ''}'.trim() == bridgeHintText,
+        );
+    final displayedHintTexts = <String>{
+      for (final h in hints) '${h['text'] ?? ''}'.trim(),
+      if (bridgeHintText.isNotEmpty) bridgeHintText,
+      for (final i in menuItems)
+        if (i['used'] == true && i['result'] != null) '${i['result']}'.trim(),
+    }..remove('');
+    final showFeedback =
+        feedback.isNotEmpty && !displayedHintTexts.contains(feedback.trim());
     return [
       MatchdayVipPanel(
         accentColor: criticalTime ? p.error : (_finished ? p.success : accent),
@@ -897,7 +980,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
                   ),
                   if (_session['daily'] != null)
                     HubPill(
-                      'Günün futbolcusu',
+                      'Günün gizemli futbolcusu',
                       color: hubAmber(context),
                       background: hubAmber(context).withValues(alpha: .16),
                     )
@@ -1128,7 +1211,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
           ),
         ),
       ],
-      if (feedback.isNotEmpty)
+      if (showFeedback)
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Semantics(
@@ -1150,7 +1233,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
             color: p.error,
           ),
         ),
-      if (_session['bridgeHint'] != null && !_finished)
+      if (_session['bridgeHint'] != null && !bridgeShownInMenu && !_finished)
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: ArenaNote(
@@ -1180,7 +1263,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
                   : null,
               filled: true,
               fillColor: dark
-                  ? const Color(0xFF0E1D27).withValues(alpha: 0.92)
+                  ? PitchColors.vipGlassDeep.withValues(alpha: 0.92)
                   : p.surface,
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -1207,7 +1290,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
                 color: dark
-                    ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                    ? PitchColors.vipGlassRaised.withValues(alpha: 0.92)
                     : p.surface.withValues(alpha: 0.96),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -1245,7 +1328,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
                     ),
                   ),
                   subtitle: Text(
-                    '${cand['country']} · ${cand['position']}',
+                    _playerMetaTr(cand),
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(color: p.muted),
@@ -1313,7 +1396,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
                   : null,
               filled: true,
               fillColor: dark
-                  ? const Color(0xFF0E1D27).withValues(alpha: 0.92)
+                  ? PitchColors.vipGlassDeep.withValues(alpha: 0.92)
                   : p.surface,
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -1335,16 +1418,16 @@ class _MysteryChainPageState extends State<MysteryChainPage>
                 context,
               ).textTheme.bodySmall?.copyWith(color: p.muted),
             ),
-          for (final c in _clubs.where(
-            (x) => '${x['name']}'.toLowerCase().contains(
-              _clubQuery.text.toLowerCase(),
-            ),
-          ))
+          for (final c in _clubs.where((x) {
+            final q = SearchService.normalize(_clubQuery.text);
+            if (q.isEmpty) return true;
+            return SearchService.contains('${x['name'] ?? ''}', _clubQuery.text);
+          }))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
                 color: dark
-                    ? const Color(0xFF10202A).withValues(alpha: 0.92)
+                    ? PitchColors.vipGlassRaised.withValues(alpha: 0.92)
                     : p.surface.withValues(alpha: 0.96),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -1443,13 +1526,19 @@ class _MysteryChainPageState extends State<MysteryChainPage>
               Text(
                 _session['gaveUp'] == true
                     ? 'Teslim oldun'
-                    : _medals[(rewardMap(_session['result'])['medal'] as num? ??
-                              0)
-                          .toInt()
-                          .clamp(0, 4)],
+                    : _resultMedalLabel(_session, sprint: _sprint),
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: _session['gaveUp'] == true ? p.error : accent,
+                  color:
+                      _session['gaveUp'] == true ||
+                          ((rewardMap(_session['result'])['medal'] as num? ??
+                                      0) ==
+                                  0 &&
+                              _session['found'] != true &&
+                              !(_sprint &&
+                                  (_session['chains'] as num? ?? 0) > 0))
+                      ? p.error
+                      : accent,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1596,9 +1685,11 @@ class _MysteryChainPageState extends State<MysteryChainPage>
       (((_session['expiresAt'] as num? ?? 0) - _serverNow) / 3600000).floor();
 
   List<Widget> _help(bool disabled) {
+    final hints = _rows(_session['hints']);
     if (hintEntry(
           _session,
           disabled: disabled,
+          showOpened: !_mystery || hints.isEmpty,
           send: (p) => _act('hint', p),
           watch: (id) => _watch(itemId: id),
         )
@@ -1815,10 +1906,7 @@ class _MysteryChainPageState extends State<MysteryChainPage>
                         Text(
                           'İlk resmî derece: ${_medals[(rewardMap(r['firstResult'])['medal'] as num? ?? 0).toInt().clamp(0, 4)]}',
                         ),
-                        if (_mystery)
-                          Text(
-                            '${rewardMap(r['player'])['country']} · ${rewardMap(r['player'])['position']}',
-                          ),
+                        if (_mystery) Text(_playerMetaTr(rewardMap(r['player']))),
                         if (!_mystery)
                           Text(
                             'En iyi hamle: ${r['bestMoves'] ?? '—'} · PAR ${r['par']}',
@@ -1863,7 +1951,7 @@ String mysteryShare(Map<String, dynamic> session) {
   final hints = (session['optionalHints'] as num? ?? 0).toInt();
   return [
     'Linkball · Gizemli Futbolcu',
-    if (session['daily'] != null) 'Günün futbolcusu · $day',
+    if (session['daily'] != null) 'Günün gizemli futbolcusu · $day',
     '${'🟥' * wrong.clamp(0, 3)}${found ? '🟩' : ''}${'⬜' * (3 - wrong - (found ? 1 : 0)).clamp(0, 3)}'
         ' ${found ? 'Bulundu' : 'Bulunamadı'}',
     '$hints ipucu · ${session['score'] ?? 0} puan'
@@ -1875,7 +1963,6 @@ String mysteryShare(Map<String, dynamic> session) {
 String chainShare(Map<String, dynamic> session) {
   final moves = (session['path'] as List? ?? const []).length;
   final found = session['found'] == true;
-  final medal = (rewardMap(session['result'])['medal'] as num? ?? 0).toInt();
   final day = '${session['daily'] ?? ''}'.split('-').reversed.join('.');
   return [
     'Linkball · Zincir Ustalığı',
@@ -1884,6 +1971,6 @@ String chainShare(Map<String, dynamic> session) {
     found
         ? '${'🔗' * moves} $moves hamle · PAR ${session['par']}'
         : '⛓️‍💥 Bağlanamadı · PAR ${session['par']}',
-    '${_medals[medal.clamp(0, 4)]} · ${(session['optionalHints'] as num? ?? 0).toInt()} ipucu',
+    '${_resultMedalLabel(session)} · ${(session['optionalHints'] as num? ?? 0).toInt()} ipucu',
   ].join('\n');
 }

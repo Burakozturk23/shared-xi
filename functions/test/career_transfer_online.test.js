@@ -17,9 +17,10 @@ const token = (h, room, kind, extra) => kind === "answer" && ["career_race", "tr
 const act = async (h, uid, room, kind = "poll", extra = {}) => (await h.call("actCareerTransferOnline",
     {version, mode: room.mode, roomId: room.id, action: kind, ...(kind === "poll" ? {} : {requestId: id()}),
       ...token(h, room, kind, extra), ...extra}, auth(uid))).room;
-async function pair(h, mode, ranked = false) {
-  const a = await enter(h, "alice", mode, ranked ? "ranked" : "create");
-  const b = await enter(h, "bob", mode, ranked ? "ranked" : "join", a.code);
+async function pair(h, mode, ranked = false, names = ["alice", "bob"]) {
+  const [hostUid, guestUid] = names;
+  const a = await enter(h, hostUid, mode, ranked ? "ranked" : "create");
+  const b = await enter(h, guestUid, mode, ranked ? "ranked" : "join", a.code);
   assert.equal(a.id, b.id); return b;
 }
 // A wrong but valid answer: another option, the reversed order, or another player.
@@ -29,19 +30,20 @@ function wrong(q) {
   return q.public.options.find((o) => o.id !== q.answer).id;
 }
 // bobAnswers: "right", "wrong" (a valid wrong answer) or "none".
-async function play(h, r, aliceCorrect = true, bobAnswers = "wrong") {
+async function play(h, r, aliceCorrect = true, bobAnswers = "wrong", names = ["alice", "bob"]) {
+  const [hostUid, guestUid] = names;
   const raw = read(h, r);
   for (let i = 0; i < raw.questions.length; i++) {
     const clock = timing(read(h, r), i);
     h.setTime(new Date(clock.start + 1000).toISOString());
-    await act(h, "alice", r); await act(h, "bob", r);
-    if (aliceCorrect) await act(h, "alice", r, "answer", {round: i, answer: raw.questions[i].answer});
+    await act(h, hostUid, r); await act(h, guestUid, r);
+    if (aliceCorrect) await act(h, hostUid, r, "answer", {round: i, answer: raw.questions[i].answer});
     if (bobAnswers !== "none") {
-      await act(h, "bob", r, "answer", {round: i, answer: bobAnswers === "right" ? raw.questions[i].answer :
+      await act(h, guestUid, r, "answer", {round: i, answer: bobAnswers === "right" ? raw.questions[i].answer :
         wrong(raw.questions[i])});
     }
     h.setTime(new Date(Math.max(timing(read(h, r), i).end, clock.start + 1000) + 1).toISOString());
-    await act(h, "alice", r); r = await act(h, "bob", r);
+    await act(h, hostUid, r); r = await act(h, guestUid, r);
   }
   return r;
 }
@@ -253,22 +255,27 @@ test("one final answer, retry fingerprint, late submissions and unauthorized pla
 test("ranked completion settles ELO and once-only Coin/XP, both modes share first five", async () => {
   const h = harness({}, {omitEmptyObjects: true});
   for (let i = 0; i < 6; i++) {
-    let r = await pair(h, i % 2 ? "career_race" : "transfer_duel", true);
-    r = await play(h, r);
+    const names = ["alice", i < 4 ? "bob" : "bob2"];
+    let r = await pair(h, i % 2 ? "career_race" : "transfer_duel", true, names);
+    r = await play(h, r, true, "wrong", names);
     assert.equal(r.status, "finished");
-    await Promise.all([act(h, "alice", r), act(h, "bob", r)]);
+    await Promise.all([act(h, names[0], r), act(h, names[1], r)]);
   }
   assert.equal(h.read("economyState/alice/balances/coins"), 15);
   assert.equal(h.read("progressionState/alice/lifetimeXp"), 40);
-  assert.equal(h.read("economyState/bob/balances/coins"), 5);
-  assert.equal(h.read("progressionState/bob/lifetimeXp"), 20);
+  assert.equal(h.read("economyState/bob/balances/coins"), 4);
+  assert.equal(h.read("progressionState/bob/lifetimeXp"), 16);
   assert.equal(h.read("rankedState/profiles/alice/wins"), 6);
   assert.equal(h.read("rankedState/profiles/alice/modeStats/career_race/wins"), 3);
 });
 test("legacy ranked settlements consume the same first-five allowance", async () => {
   const rows = Object.fromEntries(Array.from({length: 5}, (_, i) => [String(i), {serverValidated: true,
     player1Uid: "alice", player2Uid: "old", settledAt: Date.parse("2026-09-20T09:00:00Z")}]));
-  const h = harness({rankedState: {settlements: {grid: rows}}});
+  const userRows = Object.fromEntries(Array.from({length: 5}, (_, i) => [String(i), {
+    mode: "grid", result: "win", eloAfter: 1000, settledAt: Date.parse("2026-09-20T09:00:00Z"),
+    participated: true, forfeit: false, coins: 3, xp: 8,
+  }]));
+  const h = harness({rankedState: {settlements: {grid: rows}, userSettlements: {alice: userRows}}});
   const r = await play(h, await pair(h, "transfer_duel", true));
   assert.equal(r.status, "finished");
   assert.equal(h.read("economyState/alice/balances/coins"), null);
@@ -291,7 +298,10 @@ test("short disconnect resumes same clock; 60s absence forfeits without economic
   h.setTime(new Date(raw.startedAt + 61000).toISOString());
   const end = await act(h, "alice", r);
   assert.equal(end.status, "forfeit"); assert.equal(end.rewardEligible, false);
-  assert.equal(h.read("rankedState"), null);
+  assert.equal(h.read(`rankedState/settlements/transfer_duel/${r.id}/forfeit`), true);
+  assert.equal(h.read("rankedState/profiles/alice/modeStats/transfer_duel/wins"), 1);
+  assert.equal(h.read("rankedState/profiles/bob/modeStats/transfer_duel/losses"), 1);
+  assert.equal(h.read("economyState/alice/balances/coins"), null);
 });
 test("all score/time ties draw; explicit leave and blocked pairing never reward", async () => {
   const raw = {host: "a", guest: "b", answers: {}, questions: questions("transfer_duel", "tie"), startedAt: 1};
@@ -307,12 +317,12 @@ test("scheduled reconcile closes silent matches and does not repeat settled proj
   assert.equal(read(h, r).settled, true);
   const profile = h.read("users/alice"); const coins = h.read("economyState/alice/balances/coins");
   h.setTime(h.now + 60000);
-  await h.call("reconcileCareerTransferOnline");
+  await h.call("reconcileOnlineMatches");
   assert.deepEqual(h.read("users/alice"), profile);
   assert.equal(h.read("economyState/alice/balances/coins"), coins);
   r = await pair(h, "career_race", true);
   h.setTime(h.now + 65000);
-  await h.call("reconcileCareerTransferOnline");
+  await h.call("reconcileOnlineMatches");
   assert.equal(read(h, r).status, "forfeit");
 });
 
@@ -348,7 +358,7 @@ for (const mode of ["career_race", "transfer_duel", "mystery_duel", "fake_club_d
     await assert.rejects(call("alice", "ranked"), {code: "already-exists"});
     assert.equal((await call("alice", "resume")).room.id, room.id);
     h.setTime(h.now + 300000);
-    await h.context.exports.reconcileCareerTransferOnline();
+    await h.context.exports.reconcileOnlineMatches();
     assert.equal(h.read(`careerTransferOnline/${mode}/rooms/${room.id}/status`), "cancelled");
   });
 }
@@ -428,14 +438,14 @@ test("scheduled reconcile skips idle transactions and room reads, yet closes ope
 
   // First housekeeping pass sets lastPruneAt without rewriting the node.
   h.setTime(h.now + 60000);
-  await h.call("reconcileCareerTransferOnline");
+  await h.call("reconcileOnlineMatches");
   assert.equal(txCalls, 0);
 
   // Normal minute between housekeeping passes skips both transactions and room downloads.
   txCalls = 0;
   roomReads = 0;
   h.setTime(h.now + 60000);
-  await h.call("reconcileCareerTransferOnline");
+  await h.call("reconcileOnlineMatches");
   assert.equal(txCalls, 0);
   assert.equal(roomReads, 0);
 
@@ -443,8 +453,147 @@ test("scheduled reconcile skips idle transactions and room reads, yet closes ope
   const waiting = await enter(h, "alice", "career_race", "create");
   assert.equal(h.read(`careerTransferOnline/career_race/open/${waiting.id}`), true);
   h.setTime(h.now + 300000);
-  await h.call("reconcileCareerTransferOnline");
+  await h.call("reconcileOnlineMatches");
   assert.equal(read(h, waiting).status, "cancelled");
   assert.equal(h.read(`careerTransferOnline/career_race/open/${waiting.id}`), null);
+});
+
+test("all four duel modes settle forfeits in rankedState without economic rewards", async () => {
+  const h = harness({runtimeConfig: {fakeClub: {dataEnabled: true, friendsEnabled: true, rankedEnabled: true}}});
+  const modeVer = (m) => m === "fake_club_duel" ? require("../fake_club").catalog.version :
+    m === "mystery_duel" ? require("../config/mystery_chain_catalog.json").version : version;
+  for (const mode of ["career_race", "transfer_duel", "mystery_duel", "fake_club_duel"]) {
+    const v = modeVer(mode);
+    const a = (await h.call("enterCareerTransferOnline", {version: v, mode, action: "ranked", requestId: id()},
+        auth("alice"))).room;
+    const b = (await h.call("enterCareerTransferOnline", {version: v, mode, action: "ranked", requestId: id()},
+        auth("bob"))).room;
+    assert.equal(a.id, b.id);
+    const left = (await h.call("actCareerTransferOnline",
+        {version: v, mode, roomId: b.id, action: "leave", requestId: id()}, auth("bob"))).room;
+    assert.equal(left.status, "forfeit");
+    const settlement = h.read(`rankedState/settlements/${mode}/${b.id}`);
+    assert.ok(settlement, `${mode} forfeit settled`);
+    assert.equal(settlement.forfeit, true);
+    assert.equal(settlement.player1Result, "win");
+    assert.equal(settlement.player2Result, "loss");
+    assert.ok(settlement.player1EloDelta > 0);
+    assert.ok(settlement.player2EloDelta < 0);
+    assert.equal(settlement.rewardEligible.alice, false);
+    assert.equal(settlement.rewardEligible.bob, false);
+    assert.equal(h.read("economyState/alice/balances/coins"), null);
+  }
+});
+
+test("human ranked duel win grants match crate and surfaces awardedCrate; bot duel rewardEligible is false",
+    async () => {
+      const h = harness({}, {omitEmptyObjects: true});
+      let r = await pair(h, "transfer_duel", true);
+      r = await play(h, r, true, "wrong");
+      const aliceView = await act(h, "alice", r);
+      assert.equal(aliceView.status, "finished");
+      assert.equal(aliceView.result, "win");
+      assert.equal(aliceView.rewardEligible, true);
+      assert.equal(aliceView.awardedCrate?.granted, true);
+      assert.equal(h.read(`rankedState/settlements/transfer_duel/${r.id}/awardedCrates/alice/granted`), true);
+      assert.ok(h.read("matchCrateState/alice/slots/0"));
+
+      const hb = harness();
+      let br = await enter(hb, "alice", "transfer_duel", "ranked");
+      const began = hb.now;
+      hb.setTime(began + 20000);
+      br = await act(hb, "alice", br);
+      assert.ok(br.opponentBot);
+      const room = read(hb, br);
+      for (let i = 0; i < room.questions.length; i++) {
+        const clock = timing(read(hb, br), i);
+        hb.setTime(clock.start + 500);
+        await act(hb, "alice", br, "answer", {round: i, answer: room.questions[i].answer});
+        hb.setTime(timing(read(hb, br), i).end + 1);
+        await act(hb, "alice", br);
+      }
+      hb.setTime(timing(read(hb, br), room.questions.length - 1).end + 3000);
+      const done = await act(hb, "alice", br);
+      assert.equal(done.status, "finished");
+      assert.equal(done.rewardEligible, false);
+    });
+
+test("Transfer Duel round reveal exposes opponentCorrect for alsoPlayerIds answers", async () => {
+  const h = harness({}, {omitEmptyObjects: true});
+  const r = await pair(h, "transfer_duel");
+  const raw = read(h, r);
+  const alt = 99999901;
+  const primary = raw.questions[0].answer;
+  h.seed(`careerTransferOnline/transfer_duel/rooms/${r.id}/questions/0/accepted`, [primary, alt]);
+  const clock = timing(read(h, r), 0);
+  h.setTime(clock.start + 1000);
+  await act(h, "alice", r, "answer", {round: 0, answer: primary});
+  // Bob picks the accepted alternate player id (different from reveal primary id).
+  await h.db.ref(`careerTransferOnline/transfer_duel/rooms/${r.id}/answers/bob/0`).set({
+    value: alt, correct: true, elapsed: 1000, score: 140,
+  });
+  h.setTime(clock.end + 1);
+  const viewA = await act(h, "alice", r);
+  assert.equal(viewA.reveal, primary);
+  assert.equal(viewA.opponentAnswer, alt);
+  assert.equal(viewA.opponentCorrect, true);
+
+  // Wrong answer sets opponentCorrect to false.
+  const clock1 = timing(read(h, r), 1);
+  h.setTime(clock1.start + 1000);
+  await act(h, "alice", r, "answer", {round: 1, answer: raw.questions[1].answer});
+  await act(h, "bob", r, "answer", {round: 1, answer: wrong(raw.questions[1])});
+  h.setTime(Math.max(timing(read(h, r), 1).end, clock1.start + 1000) + 1);
+  const view1 = await act(h, "alice", r);
+  assert.equal(view1.opponentCorrect, false);
+});
+
+test("ranked duel matchmaking enforces 24-hour pair limit (max 2 matches)", async () => {
+  const h = harness({}, {omitEmptyObjects: true});
+  for (let i = 0; i < 2; i++) {
+    const r = await pair(h, "transfer_duel", true);
+    await act(h, "alice", r, "leave");
+  }
+  const waiting = await enter(h, "alice", "transfer_duel", "ranked");
+  const bobRoom = await enter(h, "bob", "transfer_duel", "ranked");
+  assert.notEqual(bobRoom.id, waiting.id, "3rd ranked match within 24h must not pair same duo");
+  // After 24h, pairing is allowed again.
+  h.setTime(h.now + 86400000 + 1000);
+  const a2 = await enter(h, "alice", "transfer_duel", "ranked");
+  const b2 = await enter(h, "bob", "transfer_duel", "ranked");
+  assert.equal(b2.id, a2.id);
+});
+
+test("friend duel emits pvpSignals and supports two-consent rematch swapping roles", async () => {
+  const h = harness({}, {omitEmptyObjects: true});
+  let r = await pair(h, "transfer_duel", false);
+  const sigStart = h.read(`pvpSignals/transfer_duel/${r.id}`);
+  assert.ok(sigStart);
+  assert.equal(sigStart.status, "playing");
+  assert.equal(sigStart.host, "alice");
+  assert.equal(sigStart.guest, "bob");
+
+  await act(h, "alice", r, "emote", {emoteId: "emote_gg"});
+  const sigEmote = h.read(`pvpSignals/transfer_duel/${r.id}`);
+  assert.equal(sigEmote.emote?.emoteId, "emote_gg");
+  assert.ok(sigEmote.rev > sigStart.rev);
+
+  r = await act(h, "alice", r, "leave");
+  assert.equal(r.status, "forfeit");
+  r = await act(h, "alice", r, "rematch");
+  assert.equal(r.nextRoom, null);
+  r = await act(h, "bob", r, "rematch");
+  assert.ok(r.nextRoom);
+  const sigRematch = h.read(`pvpSignals/transfer_duel/${r.id}`);
+  assert.equal(sigRematch.nextRoom, r.nextRoom);
+  const next = await enter(h, "alice", "transfer_duel", "resume");
+  assert.equal(next.id, r.nextRoom);
+  assert.equal(next.host, false);
+  assert.equal(next.opponent, "bob");
+  assert.equal(read(h, next).host, "bob");
+  assert.equal(read(h, next).guest, "alice");
+  assert.equal(next.ranked, false);
+  assert.equal(next.status, "playing");
+  assert.ok(h.read(`pvpSignals/transfer_duel/${next.id}`));
 });
 

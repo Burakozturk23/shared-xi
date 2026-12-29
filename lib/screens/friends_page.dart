@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app/route_appearance.dart';
 import '../models/friend_models.dart';
+import '../online/online_mode_selection_page.dart';
 import '../services/social/social_gateways.dart';
 import '../widgets/social_ui.dart';
 import '../widgets/hub_ui.dart';
@@ -124,7 +125,9 @@ class _FriendsPageState extends State<FriendsPage>
     });
 
     try {
-      final result = await widget.gateway.search(_searchController.text);
+      final result = await widget.gateway.search(
+        NicknameService.sanitizeSearchQuery(_searchController.text),
+      );
 
       if (!mounted) return;
       setState(() {
@@ -233,6 +236,19 @@ class _FriendsPageState extends State<FriendsPage>
       targetUid: uid,
       targetDisplayName: displayName,
       sourceContext: sourceContext,
+    );
+  }
+
+  Future<void> _inviteFriend(String uid, String? displayName) async {
+    await Navigator.of(context).push(
+      LinkballRoute(
+        modern: true,
+        builder: (_) => OnlineModeSelectionPage(
+          ranked: false,
+          preselectedInviteFriendUid: uid,
+          preselectedInviteFriendName: displayName,
+        ),
+      ),
     );
   }
 
@@ -366,10 +382,17 @@ class _FriendsPageState extends State<FriendsPage>
                           onSearch: () => _tabController.animateTo(2),
                           profileFor: _profile,
                           busyUids: _busyUids,
+                          onInvite: _inviteFriend,
                           onRemove: _removeFriend,
-                          onReport: (uid) =>
-                              _reportPlayer(uid, sourceContext: 'friends'),
-                          onBlock: (uid) => _blockWithConfirmation(uid),
+                          onReport: (uid, displayName) => _reportPlayer(
+                            uid,
+                            displayName: displayName,
+                            sourceContext: 'friends',
+                          ),
+                          onBlock: (uid, displayName) => _blockWithConfirmation(
+                            uid,
+                            displayName: displayName,
+                          ),
                         ),
                         _RequestsList(
                           incoming: _incoming,
@@ -399,9 +422,15 @@ class _FriendsPageState extends State<FriendsPage>
                             () => widget.gateway.cancelRequest(uid),
                             successMessage: 'Arkadaşlık isteği iptal edildi.',
                           ),
-                          onReport: (uid) =>
-                              _reportPlayer(uid, sourceContext: 'friends'),
-                          onBlock: (uid) => _blockWithConfirmation(uid),
+                          onReport: (uid, displayName) => _reportPlayer(
+                            uid,
+                            displayName: displayName,
+                            sourceContext: 'friends',
+                          ),
+                          onBlock: (uid, displayName) => _blockWithConfirmation(
+                            uid,
+                            displayName: displayName,
+                          ),
                         ),
                         _SearchFriendView(
                           controller: _searchController,
@@ -475,9 +504,10 @@ class _FriendsList extends StatelessWidget {
   final VoidCallback onRetry, onSearch;
   final Future<PublicFriendProfile?> Function(String uid) profileFor;
   final Set<String> busyUids;
+  final void Function(String uid, String? displayName) onInvite;
   final ValueChanged<String> onRemove;
-  final ValueChanged<String> onReport;
-  final ValueChanged<String> onBlock;
+  final void Function(String uid, String? displayName) onReport;
+  final void Function(String uid, String? displayName) onBlock;
 
   const _FriendsList({
     required this.stream,
@@ -485,6 +515,7 @@ class _FriendsList extends StatelessWidget {
     required this.onSearch,
     required this.profileFor,
     required this.busyUids,
+    required this.onInvite,
     required this.onRemove,
     required this.onReport,
     required this.onBlock,
@@ -570,30 +601,53 @@ class _FriendsList extends StatelessWidget {
             return _HydratedProfileCard(
               future: profileFor(edge.uid),
               fallbackUid: edge.uid,
-              trailing: busy
+              trailingBuilder: (profile) => busy
                   ? const SizedBox(
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : PopupMenuButton<String>(
-                      tooltip: 'Arkadaş seçenekleri',
-                      onSelected: (value) {
-                        if (value == 'remove') {
-                          onRemove(edge.uid);
-                        } else if (value == 'report') {
-                          onReport(edge.uid);
-                        } else if (value == 'block') {
-                          onBlock(edge.uid);
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'remove',
-                          child: Text('Arkadaşlıktan çıkar'),
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton.filledTonal(
+                          tooltip: 'Maça Davet Et',
+                          onPressed: () =>
+                              onInvite(edge.uid, profile?.displayName),
+                          icon: const Icon(Icons.sports_esports_rounded),
                         ),
-                        PopupMenuItem(value: 'report', child: Text('Bildir')),
-                        PopupMenuItem(value: 'block', child: Text('Engelle')),
+                        PopupMenuButton<String>(
+                          tooltip: 'Arkadaş seçenekleri',
+                          onSelected: (value) {
+                            if (value == 'invite') {
+                              onInvite(edge.uid, profile?.displayName);
+                            } else if (value == 'remove') {
+                              onRemove(edge.uid);
+                            } else if (value == 'report') {
+                              onReport(edge.uid, profile?.displayName);
+                            } else if (value == 'block') {
+                              onBlock(edge.uid, profile?.displayName);
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'invite',
+                              child: Text('Maça Davet Et'),
+                            ),
+                            PopupMenuItem(
+                              value: 'remove',
+                              child: Text('Arkadaşlıktan çıkar'),
+                            ),
+                            PopupMenuItem(
+                              value: 'report',
+                              child: Text('Bildir'),
+                            ),
+                            PopupMenuItem(
+                              value: 'block',
+                              child: Text('Engelle'),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
             );
@@ -613,8 +667,8 @@ class _RequestsList extends StatelessWidget {
   final ValueChanged<String> onAccept;
   final ValueChanged<String> onReject;
   final ValueChanged<String> onCancel;
-  final ValueChanged<String> onReport;
-  final ValueChanged<String> onBlock;
+  final void Function(String uid, String? displayName) onReport;
+  final void Function(String uid, String? displayName) onBlock;
 
   const _RequestsList({
     required this.incoming,
@@ -675,7 +729,7 @@ class _RequestsList extends StatelessWidget {
                         future: profileFor(edge.uid),
                         fallbackUid: edge.uid,
                         actionsBelow: true,
-                        trailing: busy
+                        trailingBuilder: (profile) => busy
                             ? const _SmallBusy()
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -695,9 +749,12 @@ class _RequestsList extends StatelessWidget {
                                     tooltip: 'Güvenlik seçenekleri',
                                     onSelected: (value) {
                                       if (value == 'report') {
-                                        onReport(edge.uid);
+                                        onReport(
+                                          edge.uid,
+                                          profile?.displayName,
+                                        );
                                       } else if (value == 'block') {
-                                        onBlock(edge.uid);
+                                        onBlock(edge.uid, profile?.displayName);
                                       }
                                     },
                                     itemBuilder: (_) => const [
@@ -834,7 +891,7 @@ class _SearchFriendView extends StatelessWidget {
         TextField(
           controller: controller,
           enabled: !searching,
-          maxLength: NicknameService.maxLength,
+          maxLength: NicknameService.maxLength + 1,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             labelText: 'Takma ad',
@@ -1141,7 +1198,8 @@ class _BlockedList extends StatelessWidget {
 class _HydratedProfileCard extends StatelessWidget {
   final Future<PublicFriendProfile?> future;
   final String fallbackUid;
-  final Widget trailing;
+  final Widget? trailing;
+  final Widget Function(PublicFriendProfile? profile)? trailingBuilder;
 
   /// Several actions sit on their own row so the name keeps its width.
   final bool actionsBelow;
@@ -1149,7 +1207,8 @@ class _HydratedProfileCard extends StatelessWidget {
   const _HydratedProfileCard({
     required this.future,
     required this.fallbackUid,
-    required this.trailing,
+    this.trailing,
+    this.trailingBuilder,
     this.actionsBelow = false,
   });
 
@@ -1159,6 +1218,8 @@ class _HydratedProfileCard extends StatelessWidget {
       future: future,
       builder: (context, snapshot) {
         final profile = snapshot.data;
+        final actions =
+            trailingBuilder?.call(profile) ?? trailing ?? const SizedBox.shrink();
 
         // One row: avatar, name with handle and Elo, then the actions.
         return PitchPanel(
@@ -1203,12 +1264,12 @@ class _HydratedProfileCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (!actionsBelow) ...[const SizedBox(width: 8), trailing],
+                  if (!actionsBelow) ...[const SizedBox(width: 8), actions],
                 ],
               ),
               if (actionsBelow) ...[
                 const SizedBox(height: 8),
-                Align(alignment: Alignment.centerRight, child: trailing),
+                Align(alignment: Alignment.centerRight, child: actions),
               ],
             ],
           ),

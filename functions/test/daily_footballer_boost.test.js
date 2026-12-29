@@ -100,3 +100,36 @@ test("late footballer SSV after Istanbul rollover recovers stock and cannot chan
   assert.equal(next.guesses.length, 0); assert.equal(h.read(root + "/inventory/boost_basic/quantity"), 1);
   await assert.rejects(act(h, r, "guess", {playerId: wrong(h, r, 1)}));
 });
+test("v2 extraV2 late receipt recovers hint_milliyet once and getDailyFootballer settles SSV", async () => {
+  const h = harness({runtimeConfig: {boosts: {enabled: true, version: 2, betaUids: {alice: true},
+    readyModes: {daily_footballer: true}}}, economyState: {alice: {balances: {coins: 1000}}}},
+  {omitEmptyObjects: true});
+  let r = (await load(h)).session;
+  const svc = h.context.lbDailyFootballerService();
+  for (let i = 0; i < 6; i++) r = await act(h, r, "guess", {playerId: wrong(h, r, i)});
+  const benefit = await svc.prepareHint("alice", "daily_footballer_hint", {
+    sessionId: r.id, action: "extra"});
+  assert.equal(benefit.context.extraV2, true);
+  // Finish before the verified ad callback arrives (extraV2 can no longer be applied).
+  r = await act(h, r, "reveal");
+  assert.equal(r.finished, true);
+  const receipt = {id: "fd".repeat(24), context: benefit.context};
+  await svc.settleHint("alice", receipt);
+  await svc.settleHint("alice", receipt);
+  assert.equal(h.read(root + "/inventory/hint_milliyet/quantity"), 1);
+  // Also verify callable status path calls lbRewardedService().settle.
+  const indexSource = fs.readFileSync(require.resolve("../index"), "utf8");
+  const block = indexSource.slice(indexSource.indexOf("function lbDailyFootballerCallable"),
+      indexSource.indexOf("exports.getDailyFootballer"));
+  assert.match(block, /if \(action === "status"\) await lbRewardedService\(\)\.settle\(request\.auth\.uid\);/);
+});
+test("footballer initial hint uses Turkish uppercase for dotted I", async () => {
+  const h = harness({runtimeConfig: {boosts: {enabled: true, version: 2, betaUids: {alice: true},
+    readyModes: {daily_footballer: true}}}, economyState: {alice: {balances: {coins: 1000}}}},
+  {omitEmptyObjects: true});
+  let r = (await load(h)).session;
+  const irfan = F.catalog.players.find((p) => p.id === "espn:211923");
+  h.seed(root + "/dailyFootballer/days/" + r.dayKey + "/target", irfan);
+  r = await act(h, r, "hint", {itemId: "isim_ipucu", paymentSource: "coins", expectedPriceCoins: 50});
+  assert.equal(r.hint, "Adı İ harfiyle başlıyor, son kelimesinin ilk harfi K.");
+});

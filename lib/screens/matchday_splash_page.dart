@@ -16,7 +16,7 @@ class MatchdaySplashPage extends StatefulWidget {
     this.bootstrap,
     this.minDuration = const Duration(milliseconds: 1200),
     this.maxWait = const Duration(milliseconds: 2200),
-    this.versionLabel = 'v1.0.1',
+    this.versionLabel = 'v1.0.4',
     this.tipIndex,
   });
 
@@ -51,8 +51,8 @@ class _MatchdaySplashPageState extends State<MatchdaySplashPage>
       en: 'Build and defend your dream squad in Club Manager to reach the highest rating.',
     ),
     (
-      tr: '1v1 Arena Düello maçlarında seri galibiyetler seni Şampiyonlar Ligi potasına taşır.',
-      en: 'Winning streaks in 1v1 Arena Duels propel you up into the Championship tier.',
+      tr: '1v1 Arena Düello maçlarında seri galibiyetler seni Efsane kümesine taşır.',
+      en: 'Winning streaks in 1v1 Arena Duels propel you up into the Legend tier.',
     ),
   ];
 

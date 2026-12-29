@@ -6,18 +6,26 @@ import 'package:flutter/foundation.dart';
 import '../models/club.dart';
 import '../models/player.dart';
 import '../models/random_grid_state.dart';
-import '../repositories/repository.dart';
 import 'random_grid_controller.dart';
+import 'vs_bot_controller.dart';
 
 enum VsBotRandomTurn { user, bot, gameOver }
 
 class VsBotRandomGridController extends ChangeNotifier {
-  VsBotRandomGridController({RandomGridController? grid}) : grid = grid ?? RandomGridController() {
+  VsBotRandomGridController({
+    RandomGridController? grid,
+    VsBotDifficulty difficulty = VsBotDifficulty.medium,
+    Random? random,
+  })  : grid = grid ?? RandomGridController(),
+        _difficulty = difficulty,
+        _random = random ?? Random() {
     this.grid.addListener(_safeNotify);
   }
 
   final RandomGridController grid;
-  final Random _random = Random();
+  final Random _random;
+  VsBotDifficulty _difficulty;
+  VsBotDifficulty get difficulty => _difficulty;
 
   VsBotRandomTurn turn = VsBotRandomTurn.user;
   final List<int> owners = List.filled(9, 0);
@@ -30,10 +38,38 @@ class VsBotRandomGridController extends ChangeNotifier {
   Timer? _botTimer;
   Timer? _feedbackTimer;
   bool _disposed = false;
+  bool _paused = false;
   bool busy = false;
 
   bool get isLoading => grid.state.isLoading;
   RandomGridState get puzzle => grid.state;
+  bool get canChangeDifficulty =>
+      !isLoading &&
+      owners.every((o) => o == 0) &&
+      !puzzle.hasPendingPair &&
+      turn == VsBotRandomTurn.user;
+  bool get isInMatch => !isLoading && turn != VsBotRandomTurn.gameOver;
+
+  void setDifficulty(VsBotDifficulty value) {
+    if (_disposed || !canChangeDifficulty || _difficulty == value) return;
+    _difficulty = value;
+    _safeNotify();
+  }
+
+  void pause() {
+    if (_disposed || !isInMatch) return;
+    _paused = true;
+    _botTimer?.cancel();
+    _botTimer = null;
+    _safeNotify();
+  }
+
+  void resume() {
+    if (_disposed || !_paused) return;
+    _paused = false;
+    _safeNotify();
+    if (turn == VsBotRandomTurn.bot) _passToBot();
+  }
 
   void initialize() {
     grid.initialize();
@@ -105,7 +141,7 @@ class VsBotRandomGridController extends ChangeNotifier {
     clearSuggestions();
     _setFeedback('Doğru! +1', true);
     _safeNotify();
-    if (_boardFull()) {
+    if (_boardFull() || _isDeadlocked()) {
       turn = VsBotRandomTurn.gameOver;
       _safeNotify();
       return true;
@@ -172,7 +208,7 @@ class VsBotRandomGridController extends ChangeNotifier {
     }
     _setFeedback('Yerleştirildi! +1', true);
     _safeNotify();
-    if (_boardFull()) {
+    if (_boardFull() || _isDeadlocked()) {
       turn = VsBotRandomTurn.gameOver;
       _safeNotify();
       return;
@@ -204,7 +240,7 @@ class VsBotRandomGridController extends ChangeNotifier {
     }
     _setFeedback('Doğru! +1', true);
     _safeNotify();
-    if (_boardFull()) {
+    if (_boardFull() || _isDeadlocked()) {
       turn = VsBotRandomTurn.gameOver;
       _safeNotify();
       return true;
@@ -240,77 +276,170 @@ class VsBotRandomGridController extends ChangeNotifier {
   }
 
   Future<void> _botMove() async {
-    if (_disposed || turn != VsBotRandomTurn.bot) return;
+    if (_disposed || _paused || turn != VsBotRandomTurn.bot) return;
 
+    if (_random.nextDouble() > _botAccuracy) {
+      _setFeedback('Bot pas.', true);
+      turn = VsBotRandomTurn.user;
+      _safeNotify();
+      return;
+    }
+
+    final playableCells = <int>[];
     for (var i = 0; i < 9; i++) {
       if (owners[i] != 0) continue;
       final row = puzzle.rowClubs[i ~/ 3];
       final col = puzzle.colClubs[i % 3];
       if (row == null || col == null) continue;
+      if (_anyMatch(row.id, col.id) != null) playableCells.add(i);
+    }
 
-      final player = _anyMatch(row.id, col.id);
-      if (player != null) {
-        grid.assignPlayer(i, player);
-        owners[i] = 2;
-        botScore++;
-        if (_hasLine(2)) {
-          lineWinner = 2;
-          turn = VsBotRandomTurn.gameOver;
-          _setFeedback('Bot üçlü yaptı: ${player.name}', false);
-          _safeNotify();
-          return;
-        }
-        _setFeedback('Bot doldurdu: ${player.name}', false);
-        _finishBotTurn();
-        return;
+    final winCells = _prioritizedTargets(playableCells, owner: 2);
+    final blockCells = winCells.isEmpty && _random.nextDouble() < _botBlockChance
+        ? _prioritizedTargets(playableCells, owner: 1)
+        : const <int>[];
+    final urgentCell = winCells.isNotEmpty
+        ? winCells.first
+        : (blockCells.isNotEmpty ? blockCells.first : null);
+
+    if (urgentCell != null && _claimBotCell(urgentCell)) return;
+
+    if (puzzle.roundsUsed < 3 && puzzle.availableAnchors.isNotEmpty) {
+      final anchors = puzzle.availableAnchors;
+      final winAnchors = _prioritizedTargets(anchors, owner: 2);
+      final blockAnchors =
+          winAnchors.isEmpty && _random.nextDouble() < _botBlockChance
+              ? _prioritizedTargets(anchors, owner: 1)
+              : const <int>[];
+      final urgentAnchor = winAnchors.isNotEmpty
+          ? winAnchors.first
+          : (blockAnchors.isNotEmpty ? blockAnchors.first : null);
+      if (urgentAnchor != null) {
+        final placed = await _playAnchor(urgentAnchor);
+        if (placed || _disposed || _paused) return;
       }
     }
 
+    if (playableCells.isNotEmpty) {
+      final fallbackCell = playableCells[_random.nextInt(playableCells.length)];
+      if (_claimBotCell(fallbackCell)) return;
+    }
+
     if (puzzle.roundsUsed < 3) {
-      try {
-        await grid.generatePair();
-      } catch (_) {
-        if (!_disposed) { turn = VsBotRandomTurn.user; _safeNotify(); }
-        return;
-      }
-      if (_disposed) return;
-      final a = puzzle.pendingClubA;
-      final b = puzzle.pendingClubB;
-      if (a != null && b != null) {
-        final player = _anyMatch(a.id, b.id);
-        if (player != null) {
-          grid.confirmPendingPlayer(player);
-          final anchors = puzzle.availableAnchors;
-          if (anchors.isNotEmpty) {
-            final anchor = anchors[_random.nextInt(anchors.length)];
-            final asRow = _random.nextBool();
-            bool placed;
-            try {
-              placed = await grid.placeAtAnchor(
-              anchor,
-              rowClub: asRow ? a : b,
-              colClub: asRow ? b : a,
-            );
-            } catch (_) {
-              if (!_disposed) { turn = VsBotRandomTurn.user; _safeNotify(); }
-              return;
-            }
-            if (_disposed) return;
-            if (!placed) { turn = VsBotRandomTurn.user; _safeNotify(); return; }
-            owners[anchor] = 2;
-            botScore++;
-            _setFeedback('Bot çapa: ${player.name}', false);
-            _finishBotTurn();
-            return;
-          }
-        }
-        grid.cancelPending();
-      }
+      final placed = await _playAnchor(null);
+      if (placed || _disposed || _paused) return;
+    }
+
+    if (_isDeadlocked()) {
+      turn = VsBotRandomTurn.gameOver;
+      _setFeedback('Oynanabilir hamle kalmadı.', true);
+      _safeNotify();
+      return;
     }
 
     _setFeedback('Bot pas.', true);
     turn = VsBotRandomTurn.user;
     _safeNotify();
+  }
+
+  bool _claimBotCell(int cellIndex) {
+    final row = puzzle.rowClubs[cellIndex ~/ 3];
+    final col = puzzle.colClubs[cellIndex % 3];
+    if (row == null || col == null) return false;
+    final player = _anyMatch(row.id, col.id);
+    if (player == null) return false;
+    grid.assignPlayer(cellIndex, player);
+    owners[cellIndex] = 2;
+    botScore++;
+    if (_hasLine(2)) {
+      lineWinner = 2;
+      turn = VsBotRandomTurn.gameOver;
+      _setFeedback('Bot üçlü yaptı: ${player.name}', false);
+      _safeNotify();
+      return true;
+    }
+    _setFeedback('Bot doldurdu: ${player.name}', false);
+    _finishBotTurn();
+    return true;
+  }
+
+  Future<bool> _playAnchor(int? preferredAnchor) async {
+    try {
+      await grid.generatePair();
+    } catch (_) {
+      return false;
+    }
+    if (_disposed || _paused) return false;
+    final a = puzzle.pendingClubA;
+    final b = puzzle.pendingClubB;
+    if (a != null && b != null) {
+      final player = _anyMatch(a.id, b.id);
+      if (player != null) {
+        grid.confirmPendingPlayer(player);
+        final anchors = puzzle.availableAnchors;
+        if (anchors.isNotEmpty) {
+          final anchor = preferredAnchor != null &&
+                  anchors.contains(preferredAnchor)
+              ? preferredAnchor
+              : _chooseAnchor(anchors);
+          final asRow = _random.nextBool();
+          bool placed;
+          try {
+            placed = await grid.placeAtAnchor(
+              anchor,
+              rowClub: asRow ? a : b,
+              colClub: asRow ? b : a,
+            );
+          } catch (_) {
+            grid.cancelPending();
+            return false;
+          }
+          if (_disposed) return false;
+          if (!placed) {
+            grid.cancelPending();
+            return false;
+          }
+          owners[anchor] = 2;
+          botScore++;
+          _setFeedback('Bot çapa: ${player.name}', false);
+          _finishBotTurn();
+          return true;
+        }
+      }
+      grid.cancelPending();
+    }
+    return false;
+  }
+
+  List<int> _prioritizedTargets(List<int> candidates, {required int owner}) =>
+      candidates.where((i) => _wouldCompleteLine(i, owner)).toList()
+        ..shuffle(_random);
+
+  int _chooseAnchor(List<int> anchors) {
+    final win = _prioritizedTargets(anchors, owner: 2);
+    if (win.isNotEmpty) return win.first;
+    if (_random.nextDouble() < _botBlockChance) {
+      final block = _prioritizedTargets(anchors, owner: 1);
+      if (block.isNotEmpty) return block.first;
+    }
+    return anchors[_random.nextInt(anchors.length)];
+  }
+
+  bool _wouldCompleteLine(int index, int owner) => _lines.any((line) {
+        if (!line.contains(index)) return false;
+        return line.where((i) => i != index).every((i) => owners[i] == owner);
+      });
+
+  bool _isDeadlocked() {
+    if (puzzle.roundsUsed < 3) return false;
+    for (var i = 0; i < 9; i++) {
+      if (owners[i] != 0) continue;
+      final row = puzzle.rowClubs[i ~/ 3];
+      final col = puzzle.colClubs[i % 3];
+      if (row == null || col == null) continue;
+      if (_anyMatch(row.id, col.id) != null) return false;
+    }
+    return true;
   }
 
   void _finishBotTurn() {
@@ -320,19 +449,33 @@ class VsBotRandomGridController extends ChangeNotifier {
       _safeNotify();
       return;
     }
-    turn = _boardFull() ? VsBotRandomTurn.gameOver : VsBotRandomTurn.user;
+    turn = (_boardFull() || _isDeadlocked())
+        ? VsBotRandomTurn.gameOver
+        : VsBotRandomTurn.user;
     _safeNotify();
   }
 
   Player? _anyMatch(int clubA, int clubB) {
-    final used = puzzle.usedPlayerIds;
-    final list = Repository.instance.players
-        .where((p) => !used.contains(p.id))
-        .where((p) => p.clubs.contains(clubA) && p.clubs.contains(clubB))
-        .toList();
+    final list = grid.matchingPlayersForClubs(
+      clubA,
+      clubB,
+      excluded: puzzle.usedPlayerIds,
+    );
     if (list.isEmpty) return null;
     return list[_random.nextInt(list.length)];
   }
+
+  double get _botAccuracy => switch (difficulty) {
+        VsBotDifficulty.easy => .60,
+        VsBotDifficulty.medium => .78,
+        VsBotDifficulty.hard => .92,
+      };
+
+  double get _botBlockChance => switch (difficulty) {
+        VsBotDifficulty.easy => .0,
+        VsBotDifficulty.medium => .50,
+        VsBotDifficulty.hard => 1.0,
+      };
 
 
   static const _lines = <List<int>>[

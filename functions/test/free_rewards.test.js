@@ -292,3 +292,129 @@ test("exported callables work through economy_harness including guest status vs 
   assert.equal(status.dailyWheel.spun, true);
   assert.equal(status.linked, true);
 });
+
+test("Piggy Bank accumulates fake_club, arcade and story match sources while excluding non-match sources", async () => {
+  const now = Date.parse("2026-09-20T12:00:00Z");
+  const excluded = [
+    "daily_reward",
+    "daily_streak_reward",
+    "mission_reward",
+    "season_pass",
+    "rewarded_coin",
+    "store_refund",
+    "coin_purchase",
+    "free_gift",
+    "piggy_bank",
+    "daily_wheel",
+  ];
+  for (const src of excluded) {
+    assert.equal(FR.recordMatchPiggy({freeRewards: {}}, src, 40, now), 0, src);
+  }
+  const included = [
+    "fake_club_achievement",
+    "arcade_achievement",
+    "player_journey",
+    "what_if",
+    "ucl_moments",
+    "turkish_nostalgia",
+    "international_glory",
+    "dynasties",
+    "football_docu",
+    "derby_day",
+  ];
+  for (const src of included) {
+    assert.equal(FR.recordMatchPiggy({freeRewards: {}}, src, 20, now), 10, src);
+  }
+
+  // Verify end-to-end via lbProgressionGrantCoins.
+  const s = buildWiredService();
+  await s.h.context.lbProgressionGrantCoins(s.h.db, "alice", "fc1", "fake_club_achievement", "t1", 20, "fc-v1");
+  await s.h.context.lbProgressionGrantCoins(s.h.db, "alice", "arc1", "arcade_achievement", "burst", 30, "arcade-v1");
+  const st = await s.freeSvc.status("alice");
+  assert.equal(st.piggyBank.accumulated, 25); // 10 + 15
+  assert.equal(st.piggyBank.matches, 2);
+});
+
+test("free_gift_ad and piggy_bank_double work when rewarded_coin is disabled and expose pending tickets", async () => {
+  const h = harness();
+  const config = copy(defaults);
+  config.sources.rewarded_coin.enabled = false;
+  let seq = 0;
+  let freeSvc = null;
+  const rewardedSvc = createService({
+    db: h.db,
+    now: () => h.now,
+    getConfig: async () => validateConfig(config),
+    units: {android: unit, ios: unit},
+    isLinked: async () => true,
+    isPro: async () => false,
+    grantCoins: (...args) => h.context.lbProgressionGrantCoins(h.db, ...args),
+    randomId: () => (++seq).toString(16).padStart(48, "0"),
+    prepareFreeReward: (uid, placement) => freeSvc.prepareReward(uid, placement),
+    settleFreeReward: (uid, receipt) => freeSvc.settleReward(uid, receipt),
+  });
+  freeSvc = FR.createService({
+    db: h.db,
+    normalize: (raw) => h.context.lbEconomyState(raw),
+    project: (db, uid, st) => h.context.lbEconomyProject(db, uid, st),
+    grantCoins: (...args) => h.context.lbProgressionGrantCoins(h.db, ...args),
+    isLinked: async () => true,
+    isPro: async () => false,
+    hintsLive: async () => false,
+    rewardedStatus: (uid, platform) => rewardedSvc.status(uid, platform),
+    hasPendingTicket: (uid, placement) => rewardedSvc.hasPending(uid, placement),
+    now: () => h.now,
+  });
+
+  const makeEvent = (ticket) => ({
+    user_id: "alice",
+    custom_data: ticket.id,
+    ad_unit: unit,
+    transaction_id: crypto.randomBytes(12).toString("hex"),
+    timestamp: h.now,
+    reward_amount: "999999",
+    reward_item: "untrusted",
+  });
+
+  // Generic daily bonus ad is disabled.
+  await assert.rejects(
+      rewardedSvc.prepare("alice", "android", "free_rewards_daily_bonus", "a".repeat(32)),
+      {code: "failed-precondition"},
+  );
+  const initialStatus = await freeSvc.status("alice");
+  assert.equal(initialStatus.dailyBonus.enabled, false);
+  assert.equal(initialStatus.pendingTicket, null);
+
+  // free_gift_ad still prepares, exposes pendingTicket, and settles via SSV.
+  const giftPrep = await rewardedSvc.prepare("alice", "android", "free_gift_ad", "b".repeat(32));
+  const adStGift = await rewardedSvc.status("alice", "android");
+  const freeStGift = await freeSvc.status("alice");
+  assert.equal(adStGift.freeRewardsPendingTicket.id, giftPrep.ticket.id);
+  assert.equal(adStGift.freeRewardsPendingTicket.placement, "free_gift_ad");
+  assert.equal(adStGift.freeRewardsPendingTicket.status, "pending");
+  assert.equal(freeStGift.pendingTicket.id, giftPrep.ticket.id);
+  assert.equal(freeStGift.pendingTicket.placement, "free_gift_ad");
+  assert.equal(adStGift.ticket, null);
+
+  await rewardedSvc.accept(makeEvent(giftPrep.ticket));
+  assert.equal((await rewardedSvc.status("alice", "android")).freeRewardsPendingTicket, null);
+  assert.equal((await freeSvc.status("alice")).pendingTicket, null);
+
+  // piggy_bank_double still prepares, exposes pendingTicket, clears on cancel, and settles cleanly.
+  await h.context.lbProgressionGrantCoins(h.db, "alice", "m_pig", "arcade_achievement", "burst", 40, "arcade-v1");
+  h.setTime(h.now + 31000);
+  const pigPrep = await rewardedSvc.prepare("alice", "android", "piggy_bank_double", "c".repeat(32));
+  assert.equal((await rewardedSvc.status("alice", "android")).freeRewardsPendingTicket.id, pigPrep.ticket.id);
+  assert.equal((await freeSvc.status("alice")).pendingTicket.placement, "piggy_bank_double");
+
+  await rewardedSvc.cancel("alice", pigPrep.ticket.id);
+  assert.equal((await rewardedSvc.status("alice", "android")).freeRewardsPendingTicket, null);
+  assert.equal((await freeSvc.status("alice")).pendingTicket, null);
+
+  h.setTime(h.now + 31000);
+  const pigPrep2 = await rewardedSvc.prepare("alice", "android", "piggy_bank_double", "d".repeat(32));
+  const coinsBefore = h.read("economyState/alice/balances/coins") || 0;
+  await rewardedSvc.accept(makeEvent(pigPrep2.ticket));
+  assert.equal(h.read("economyState/alice/balances/coins"), coinsBefore + 40); // 20 piggy * 2
+  assert.equal((await freeSvc.status("alice")).pendingTicket, null);
+});

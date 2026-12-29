@@ -380,6 +380,17 @@ class MatchdayVipPanel extends StatelessWidget {
     this.borderRadius = 18,
     this.accentColor,
     this.topHighlightColors,
+    this.topHighlightStops,
+    this.highlighted = false,
+    this.showSpecular = true,
+    this.fillColor,
+    this.borderColor,
+    this.borderWidth,
+    this.radialCenter = const Alignment(0.0, -1.1),
+    this.radialRadius = 1.2,
+    this.radialAlpha,
+    this.showRadialGlow,
+    this.glowShadow = false,
     this.onTap,
   });
 
@@ -388,6 +399,17 @@ class MatchdayVipPanel extends StatelessWidget {
   final double borderRadius;
   final Color? accentColor;
   final List<Color>? topHighlightColors;
+  final List<double>? topHighlightStops;
+  final bool highlighted;
+  final bool showSpecular;
+  final Color? fillColor;
+  final Color? borderColor;
+  final double? borderWidth;
+  final AlignmentGeometry radialCenter;
+  final double radialRadius;
+  final double? radialAlpha;
+  final bool? showRadialGlow;
+  final bool glowShadow;
   final VoidCallback? onTap;
 
   @override
@@ -396,12 +418,31 @@ class MatchdayVipPanel extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final accent = accentColor ?? p.border;
     final radius = BorderRadius.circular(borderRadius);
-    final bg = dark
-        ? const Color(0xFF131F26).withValues(alpha: 0.86)
-        : p.surface.withValues(alpha: 0.95);
-    final border = accentColor != null
-        ? accent.withValues(alpha: dark ? 0.48 : 0.34)
-        : (dark ? Colors.white.withValues(alpha: 0.13) : p.border);
+    final bg =
+        fillColor ??
+        (dark
+            ? (highlighted
+                  ? PitchColors.vipGlassHighlight.withValues(alpha: 0.92)
+                  : PitchColors.vipGlassSurface.withValues(alpha: 0.86))
+            : (highlighted
+                  ? Color.alphaBlend(
+                      accent.withValues(alpha: 0.06),
+                      p.surface.withValues(alpha: 0.96),
+                    )
+                  : p.surface.withValues(alpha: 0.95)));
+    final effectiveBorderColor =
+        borderColor ??
+        (highlighted
+            ? accent.withValues(alpha: dark ? 0.56 : 0.44)
+            : (accentColor != null
+                  ? accent.withValues(alpha: dark ? 0.48 : 0.34)
+                  : (dark ? Colors.white.withValues(alpha: 0.13) : p.border)));
+    final effectiveBorderWidth = borderWidth ?? (highlighted ? 1.3 : 1.1);
+    final effectiveShowRadial =
+        showRadialGlow ?? (highlighted || accentColor != null);
+    final effectiveRadialAlpha =
+        radialAlpha ??
+        (dark ? (highlighted ? 0.18 : 0.14) : (highlighted ? 0.10 : 0.08));
     final highlight =
         topHighlightColors ??
         [
@@ -413,16 +454,16 @@ class MatchdayVipPanel extends StatelessWidget {
 
     final inner = Stack(
       children: [
-        if (accentColor != null)
+        if (effectiveShowRadial)
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: const Alignment(0.0, -1.1),
-                    radius: 1.2,
+                    center: radialCenter,
+                    radius: radialRadius,
                     colors: [
-                      accent.withValues(alpha: dark ? 0.14 : 0.08),
+                      accent.withValues(alpha: effectiveRadialAlpha),
                       Colors.transparent,
                     ],
                   ),
@@ -430,19 +471,23 @@ class MatchdayVipPanel extends StatelessWidget {
               ),
             ),
           ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: 1.5,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: highlight),
+        if (showSpecular)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 1.5,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: highlight,
+                    stops: topHighlightStops,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
         Padding(padding: padding, child: child),
       ],
     );
@@ -451,13 +496,22 @@ class MatchdayVipPanel extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: radius,
         color: bg,
-        border: Border.all(color: border, width: 1.1),
+        border: Border.all(
+          color: effectiveBorderColor,
+          width: effectiveBorderWidth,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
             blurRadius: dark ? 16 : 12,
             offset: const Offset(0, 5),
           ),
+          if ((glowShadow || highlighted) && dark)
+            BoxShadow(
+              color: accent.withValues(alpha: 0.14),
+              blurRadius: 18,
+              offset: const Offset(0, 4),
+            ),
         ],
       ),
       child: ClipRRect(
@@ -497,7 +551,7 @@ class MatchdaySheetFrame extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final accent = accentColor ?? p.gold;
     final bg = dark
-        ? const Color(0xFF131F26).withValues(alpha: 0.94)
+        ? PitchColors.vipGlassSurface.withValues(alpha: 0.94)
         : p.surface.withValues(alpha: 0.98);
     const radius = BorderRadius.vertical(top: Radius.circular(26));
 
@@ -808,7 +862,7 @@ class HubStatTile extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: dark
-            ? const Color(0xFF0E1A22).withValues(alpha: 0.84)
+            ? PitchColors.vipGlass.withValues(alpha: 0.84)
             : p.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
@@ -1328,7 +1382,7 @@ class HubEconomyPills extends StatelessWidget {
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final effectiveStacked = stacked || screenWidth < 360 || textScale > 1.25;
     final pillBg = dark
-        ? const Color(0xFF131F26).withValues(alpha: 0.84)
+        ? PitchColors.vipGlassSurface.withValues(alpha: 0.84)
         : p.surface;
     final coins = resources.walletFailed || resources.wallet == null
         ? '—'

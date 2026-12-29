@@ -35,6 +35,10 @@ class _BotGameDetailPageState extends State<BotGameDetailPage> {
     if (game == BotGameCatalog.cinko) return kArenaJeModeCinkoAsset;
     if (game == BotGameCatalog.teamRace) return kArenaJeModeDuelAsset;
     if (game == BotGameCatalog.five) return kArenaJeHudCrestAsset;
+    if (game == BotGameCatalog.playerAuction) {
+      return kArenaJeModePlayerAuctionAsset;
+    }
+    if (game == BotGameCatalog.letterDuel) return kArenaJeModeLetterDuelAsset;
     if (BotGameCatalog.gridVariants.contains(game)) {
       return kArenaJeModeGridAsset;
     }
@@ -58,23 +62,7 @@ class _BotGameDetailPageState extends State<BotGameDetailPage> {
           elevation: 0,
           scrolledUnderElevation: 0,
           title: Text(game.entry.title),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(
-              height: 1,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    PitchColors.goldBright.withValues(
-                      alpha: dark ? 0.55 : 0.34,
-                    ),
-                    p.border.withValues(alpha: dark ? 0.65 : 0.85),
-                    p.accent.withValues(alpha: dark ? 0.55 : 0.34),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          bottom: const MatchdayAppBarHairline.edgeToEdge(),
         ),
         body: SafeArea(
           bottom: false,

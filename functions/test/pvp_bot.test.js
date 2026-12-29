@@ -5,7 +5,12 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const E = require("../pvp_engine");
 const BOT = require("../pvp_bot");
+const {harness} = require("./support/economy_harness");
 const c = E.catalog;
+let _seq = 0;
+const _id = () => (++_seq).toString(16).padStart(32, "0");
+const _auth = (uid) => ({uid, token: {firebase: {identities: {"google.com": [uid]}}}});
+const _base = (mode) => ({mode, schemaVersion: 1, ruleVersion: E.RULE, dataRevision: c.version});
 
 function botRoom(mode, seed) {
   const r = E.hydrate({id: "B0T" + seed.slice(0, 5).toUpperCase().padEnd(5, "0"), mode, host: "a", guest: null,
@@ -146,4 +151,72 @@ test("player_auction bot respects maxBid reserve, early budget discipline, compl
   assert.deepEqual(a1.scores, a2.scores);
   assert.deepEqual(a1.auction.budgets, a2.auction.budgets);
   assert.equal(a1.winnerUid, a2.winnerUid);
+});
+
+test("actPvp: player_auction human bid:1 beats due bot step without ghost minimum-bid rollback", async () => {
+  const h = harness({runtimeConfig: {pvp: {friendEnabled: true, rankedEnabled: true,
+    rewardsEnabled: true, eloEnabled: true, botEnabled: true}}}, {omitEmptyObjects: true});
+  const enter = await h.call("enterPvp", {..._base("player_auction"), action: "search",
+    actionId: _id(), playKind: "ranked"}, _auth("alice"));
+  let r = enter.room;
+  // Wait until bot joins (20 s), then alice readies and match enters countdown -> playing.
+  h.setTime(h.now + BOT.BOT_AFTER_MS + 100);
+  r = (await h.call("actPvp", {..._base("player_auction"), roomId: r.id, action: "poll",
+    revision: r.revision}, _auth("alice"))).room;
+  assert.ok(r.bot && BOT.isBot(r.bot.uid));
+  r = (await h.call("actPvp", {..._base("player_auction"), roomId: r.id, action: "ready",
+    actionId: _id(), revision: r.revision}, _auth("alice"))).room;
+  h.setTime(r.startsAt + 3500); // Past bot's 1.0–2.6s opening delay, still inside 7s lot window.
+  const bidRes = await h.call("actPvp", {..._base("player_auction"), roomId: r.id, action: "bid",
+    actionId: _id(), revision: r.revision, amount: 1, round: 0}, _auth("alice"));
+  assert.equal(bidRes.receipt.accepted, true);
+  assert.equal(bidRes.receipt.bid, 1);
+  // Bot may respond right after human's bid, so highBid is >= 1 and alice's bid was recorded.
+  assert.ok(bidRes.room.highBid >= 1);
+  assert.equal(bidRes.room.myBid, 1);
+  // Subsequent rejected stale move (amount 0) must still persist clock advance cleanly.
+  const afterExpired = bidRes.room.phaseDeadline + 50;
+  h.setTime(afterExpired);
+  await assert.rejects(
+      h.call("actPvp", {..._base("player_auction"), roomId: r.id, action: "bid",
+        actionId: _id(), revision: bidRes.room.revision, amount: 99, round: 0}, _auth("alice")),
+      {code: "failed-precondition"},
+  );
+  const synced = (await h.call("actPvp", {..._base("player_auction"), roomId: r.id, action: "poll",
+    revision: bidRes.room.revision}, _auth("alice"))).room;
+  assert.notEqual(synced.phase, "bid", "deadline advance persisted despite rejected human action");
+});
+
+test("actPvp: letter_duel human answer beats due bot guess without ghost round-closed error", async () => {
+  const h = harness({runtimeConfig: {pvp: {friendEnabled: true, rankedEnabled: true,
+    rewardsEnabled: true, eloEnabled: true, botEnabled: true}}}, {omitEmptyObjects: true});
+  let r = (await h.call("enterPvp", {..._base("letter_duel"), action: "search",
+    actionId: _id(), playKind: "ranked"}, _auth("alice"))).room;
+  h.setTime(h.now + BOT.BOT_AFTER_MS + 100);
+  r = (await h.call("actPvp", {..._base("letter_duel"), roomId: r.id, action: "poll",
+    revision: r.revision}, _auth("alice"))).room;
+  r = (await h.call("actPvp", {..._base("letter_duel"), roomId: r.id, action: "ready",
+    actionId: _id(), revision: r.revision}, _auth("alice"))).room;
+  h.setTime(r.startsAt + 100);
+  r = (await h.call("actPvp", {..._base("letter_duel"), roomId: r.id, action: "poll",
+    revision: r.revision}, _auth("alice"))).room;
+  const board = h.read(`pvpV1/letter_duel/rooms/${r.id}`).puzzle.boards[0];
+  // Alice locks first; advance past bot pick window so guess phase opens.
+  r = (await h.call("actPvp", {..._base("letter_duel"), roomId: r.id, action: "pick",
+    actionId: _id(), revision: r.revision, choice: board.host[0], round: 0}, _auth("alice"))).room;
+  h.setTime(r.phaseDeadline - 500);
+  r = (await h.call("actPvp", {..._base("letter_duel"), roomId: r.id, action: "poll",
+    revision: r.revision}, _auth("alice"))).room;
+  assert.equal(r.phase, "guess");
+  const [hL, gL] = r.pair;
+  const hit = E.letterCandidates(c, hL, gL, {}).popular[0];
+  assert.ok(hit);
+  // Jump to 12.5s into the 15s guess phase (after bot's 4-12s guess delay, before timeout).
+  h.setTime(r.phaseStartsAt + 12500);
+  const ansRes = await h.call("actPvp", {..._base("letter_duel"), roomId: r.id, action: "answer",
+    actionId: _id(), revision: r.revision, playerId: hit, round: 0}, _auth("alice"));
+  assert.equal(ansRes.receipt.accepted, true);
+  assert.equal(ansRes.receipt.correct, true);
+  assert.equal(ansRes.room.scores.alice, 1);
+  assert.equal(ansRes.room.currentReveal.winnerUid, "alice");
 });

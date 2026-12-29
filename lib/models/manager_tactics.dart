@@ -23,13 +23,12 @@ class ManagerTactics {
     );
   }
 
-  /// Güce çarpan ~0.94 – 1.06 (uçlarda risk/ödül).
+  /// Güce çarpan ~0.95 – 1.02 (dengeli 0.5/0.5/0.5 = 1.00).
   double powerMultiplier() {
-    // Dengeli (0.5) ≈ 1.0; uçlar hafif bonus ama rakip tarzına göre match'te işlenir
-    final balance =
-        1.0 - ((press - 0.5).abs() + (tempo - 0.5).abs() + (width - 0.5).abs()) * 0.04;
-    final aggression = 1.0 + (press * 0.03) + (tempo * 0.025);
-    return ((balance + aggression) / 2).clamp(0.92, 1.08);
+    // Dengeli (0.5/0.5/0.5) = 1.00; uç ayarlar rakip eşleşmesiyle kazanılır.
+    final deviation =
+        (press - 0.5).abs() + (tempo - 0.5).abs() + (width - 0.5).abs();
+    return (1.0 - deviation * 0.015).clamp(0.95, 1.02);
   }
 
   String get pressLabel {
@@ -81,7 +80,7 @@ extension OpponentStyleX on OpponentStyle {
       case OpponentStyle.lowBlock:
         return 'Geride kapanan rakibe geniş ve tempolu oyna; aşırı baskı boşa enerji harcatır.';
       case OpponentStyle.balanced:
-        return 'Belirgin zayıfı yok; dengeli bir plan ve kadro gücü belirleyici.';
+        return 'Belirgin zayıfı yok; baskı, tempo ve genişliği birbiriyle uyumlu tut, çelişen uçlardan kaçın.';
       case OpponentStyle.highPress:
         return 'Önde basan rakibe alçak blok ve kontrollü tempo, arkada boşluk bulur.';
       case OpponentStyle.possession:

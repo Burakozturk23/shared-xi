@@ -18,9 +18,8 @@ for (const [family, mode] of S.definitions) {
     const h = harness({users: {alice: {displayName: "Alice"}}}, {omitEmptyObjects: true});
     const section = S.sections(mode)[0]; const done = complete(section, h.now);
     assert.equal(S.changed("alice", family, null, {completed: {invented: h.now}}).length, 0);
-    const fn = h.context.exports["syncMission_" + family];
-    const event = {params: {uid: "alice"}, data: {before: {val: () => null}, after: {val: () => done}}};
-    await fn(event); await fn(event);
+    await h.context.lbApplyStoryMissionSideEffects(h.db, family, "alice", null, done);
+    await h.context.lbApplyStoryMissionSideEffects(h.db, family, "alice", null, done);
     assert.equal(h.read(`missionState/alice/daily/counters/mode__${mode}`), 1);
     assert.equal(h.read("missionState/alice/daily/counters/unassistedCompleted"), null);
     assert.equal(S.changed("alice", family, done, done).length, 0);

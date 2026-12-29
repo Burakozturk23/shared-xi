@@ -1,4 +1,5 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 
 // Faz 5: Server-authoritative Timed Match Crates (4 slots) with AdMob SSV speedup,
 // dynamic Link Coin instant-open, and Meta Takviyeler V2 speedup/upgrade integration.
@@ -36,6 +37,14 @@ function hashRoll(seed) {
 function uidOffset(uid) {
   const digest = crypto.createHash("sha256").update("mc_offset:" + String(uid)).digest();
   return digest.readUInt32BE(0) % DROP_CYCLE.length;
+}
+
+function resolveSupportTitle(itemId, boostsCfg) {
+  if (typeof itemId === "string" && itemId.startsWith("hint_")) {
+    const hintType = require("./hints").TYPES[itemId.slice(5)];
+    if (hintType?.title) return hintType.title;
+  }
+  return boostsCfg.products?.[itemId]?.title || itemId;
 }
 
 function calcInstantOpenCoins(remainingMs) {
@@ -315,10 +324,10 @@ function applyCrateRewardsToWallet(wallet, uid, slot, requestId, now, {priceCoin
           slot.crateId,
           now,
       );
-      const prod = boostsCfg.products?.[itemId];
+      const grantedId = supRes?.receipt?.itemId || itemId;
       support = {
-        itemId,
-        title: prod?.title || itemId,
+        itemId: grantedId,
+        title: resolveSupportTitle(grantedId, boostsCfg),
         overflowCoins: supRes?.receipt?.coins || 0,
         full: supRes?.receipt?.full === true,
       };
@@ -366,6 +375,7 @@ function createService({
   normalizeWallet,
   project,
   settlePendingAds = null,
+  hintsLive = null,
   HttpsError,
   now = () => Date.now(),
 }) {
@@ -461,8 +471,8 @@ function createService({
     return outcome || {granted: false, full: false};
   }
 
-  async function getMatchCrates(uid) {
-    if (settlePendingAds) {
+  async function getMatchCrates(uid, opts = {}) {
+    if (settlePendingAds && !(opts && opts.skipSettle)) {
       try {
         await settlePendingAds(uid);
       } catch (_) {
@@ -470,7 +480,10 @@ function createService({
       }
     }
     const time = now();
-    const [crateSnap, walletState] = await Promise.all([crateRef(uid).get(), readWallet(uid)]);
+    const [crateSnap, walletState] = await Promise.all([
+      crateRef(uid).get(),
+      opts && opts.walletState !== undefined ? Promise.resolve(opts.walletState) : readWallet(uid),
+    ]);
     return {
       ok: true,
       ...view(crateSnap.exists() ? crateSnap.val() : null, walletState, time),
@@ -499,7 +512,11 @@ function createService({
       }
       const otherUnlocking = Object.values(state.slots).find((s) => s.status === "unlocking");
       if (otherUnlocking) {
-        txError = fail("failed-precondition", "Aynı anda yalnızca 1 kasa açılabilir.");
+        const isReady = otherUnlocking.unlockEndsAt <= time;
+        txError = fail(
+            "failed-precondition",
+            isReady ? "Önce açılmaya hazır olan kasayı aç." : "Aynı anda yalnızca 1 kasa açılabilir.",
+        );
         return raw;
       }
       slot.status = "unlocking";
@@ -559,15 +576,19 @@ function createService({
     }
 
     // Step 1: Credit rewards atomically in wallet (idempotent on slot.instanceId).
+    const liveHints = hintsLive ? await hintsLive(uid) : false;
     let rewardOutcome = null;
+    let beforeEcon = null;
     const wTx = await walletRef(uid).transaction((raw) => {
       rewardOutcome = null;
       const wallet = normalizeWallet(raw);
+      beforeEcon = economySnapshot(wallet);
+      if (liveHints) require("./hints").markWallet(wallet, true);
       rewardOutcome = applyCrateRewardsToWallet(wallet, uid, slot, requestId, time, {priceCoins: 0});
       return wallet;
     });
     const finalWallet = normalizeWallet(wTx.snapshot.val());
-    await project(db, uid, finalWallet);
+    await project(db, uid, finalWallet, economyDiff(beforeEcon, finalWallet));
 
     // Step 2: Clear slot & save receipt in matchCrateState.
     let replayed = false;
@@ -649,17 +670,21 @@ function createService({
       throw fail("failed-precondition", "Bu kasa zaten açılmaya hazır; ücretsiz açabilirsin.");
     }
     const priceCoins = calcInstantOpenCoins(remainingMs);
-    if (priceCoins !== expectedPriceCoins) {
+    if (priceCoins > expectedPriceCoins) {
       throw fail("failed-precondition", "Anında açma bedeli güncellendi; Coin harcanmadı.");
     }
 
     // Step 1: Atomically debit priceCoins and credit crate rewards inside wallet transaction.
+    const liveHints = hintsLive ? await hintsLive(uid) : false;
     let rewardOutcome = null;
     let walletErr = null;
+    let beforeEcon = null;
     const wTx = await walletRef(uid).transaction((raw) => {
       rewardOutcome = null;
       walletErr = null;
       const wallet = normalizeWallet(raw);
+      beforeEcon = economySnapshot(wallet);
+      if (liveHints) require("./hints").markWallet(wallet, true);
       rewardOutcome = applyCrateRewardsToWallet(wallet, uid, slot, requestId, time, {priceCoins});
       if (rewardOutcome.insufficientCoins) {
         walletErr = fail("failed-precondition", "Yeterli Link Coin yok.");
@@ -670,7 +695,7 @@ function createService({
 
     if (walletErr) throw walletErr;
     const finalWallet = normalizeWallet(wTx.snapshot.val());
-    await project(db, uid, finalWallet);
+    await project(db, uid, finalWallet, economyDiff(beforeEcon, finalWallet));
 
     // Step 2: Remove slot and persist idempotent receipt.
     let replayed = false;

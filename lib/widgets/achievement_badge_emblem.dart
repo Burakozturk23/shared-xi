@@ -181,6 +181,8 @@ class AchievementBadgeEmblem extends StatelessWidget {
       'transfer_duel': Icons.swap_horiz_rounded,
       'mystery_duel': Icons.person_search_rounded,
       'fake_club_duel': Icons.policy_rounded,
+      'letter_duel': Icons.spellcheck_rounded,
+      'player_auction': Icons.gavel_rounded,
     };
     for (final e in modes.entries) {
       if (key.startsWith('${e.key}_wins')) return e.value;

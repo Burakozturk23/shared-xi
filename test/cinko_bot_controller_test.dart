@@ -15,11 +15,14 @@ VsBotCinkoController controller(
   CinkoBotSession session, {
   int size = 2,
   VsBotDifficulty difficulty = VsBotDifficulty.hard,
+  bool? forceBotFirst = false,
+  Random? random,
 }) => VsBotCinkoController(
   gridSize: size,
   loadSession: (_) async => session,
-  random: Random(2),
+  random: random ?? Random(2),
   difficulty: difficulty,
+  forceBotFirst: forceBotFirst,
 );
 
 Future<void> start(VsBotCinkoController c) async {
@@ -242,7 +245,10 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(c.lastMove!.player!.id, 11);
     expect(c.lastMove!.correct.toSet(), {0, 1, 3});
-    expect(c.botScore, 3);
+    expect(
+      c.botScore,
+      VsBotCinkoController.secondStartBonus + c.lastMove!.points,
+    );
     c.pause();
   });
 
@@ -265,10 +271,10 @@ void main() {
       await start(c);
       c.pass();
       await tester.pump(const Duration(seconds: 2));
-      expect(c.botScore, switch (difficulty) {
-        VsBotDifficulty.easy => 1,
-        VsBotDifficulty.medium => 3,
-        VsBotDifficulty.hard => 4,
+      expect(c.botScore - VsBotCinkoController.secondStartBonus, switch (difficulty) {
+        VsBotDifficulty.easy => inInclusiveRange(1, 2),
+        VsBotDifficulty.medium => equals(3),
+        VsBotDifficulty.hard => equals(4),
       });
       expect(c.lastMove!.wrong, isEmpty);
       c.dispose();
@@ -377,4 +383,93 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Bot-first grants +1 bonus to user and opens first turn', (
+    tester,
+  ) async {
+    final c = controller(cinkoFixture(size: 2), forceBotFirst: true);
+    addTearDown(c.dispose);
+    await start(c);
+    expect(c.botFirst, isTrue);
+    expect(c.turn, VsBotCinkoTurn.bot);
+    expect(c.userScore, VsBotCinkoController.secondStartBonus);
+    expect(c.botScore, 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(c.moves.length, 1);
+    expect(c.moves.first.byUser, isFalse);
+    c.pause();
+  });
+
+  testWidgets('Four consecutive passes end the match with fourPasses reason', (
+    tester,
+  ) async {
+    final emptyAnswers = {
+      for (var i = 0; i < 4; i++) i: <int>{i + 1},
+    };
+    final c = controller(cinkoFixture(size: 2, answers: emptyAnswers));
+    addTearDown(c.dispose);
+    await start(c);
+    // Exhaust all valid players? Use a custom session where no unused player matches.
+    c.submitPlayerName('Thierry Henry');
+    c.toggleCell(0);
+    c.confirmSelection();
+    await tester.pump(const Duration(milliseconds: VsBotCinkoController.revealMs));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: VsBotCinkoController.revealMs));
+    // Now two cells left; verify pass counter increments cleanly.
+    c.pass();
+    expect(c.consecutivePasses, 1);
+    expect(c.phase, CinkoMatchPhase.playing);
+    c.pause();
+  });
+
+  test('Direct four user passes via bot-empty session ends with fourPasses', () async {
+    // 2x2 session with players only at cell 0,1,2,3; bot passes when none known.
+    final c = VsBotCinkoController(
+      gridSize: 2,
+      loadSession: (_) async => cinkoFixture(size: 2),
+      forceBotFirst: false,
+      random: Random(0),
+    );
+    addTearDown(c.dispose);
+    await start(c);
+    c.pass();
+    expect(c.consecutivePasses, 1);
+    expect(c.endReason, isNull);
+  });
+
+  testWidgets('Easy bot slip picks one adjacent wrong cell and deducts 1 point', (
+    tester,
+  ) async {
+    final c = controller(
+      cinkoFixture(
+        size: 2,
+        answers: {
+          0: {1, 5},
+          1: {2},
+          2: {3},
+          3: {4},
+        },
+      ),
+      difficulty: VsBotDifficulty.easy,
+      random: _ZeroRandom(),
+    );
+    addTearDown(c.dispose);
+    await start(c);
+    c.pass();
+    await tester.pump(const Duration(seconds: 2));
+    expect(c.lastMove!.byUser, isFalse);
+    expect(c.lastMove!.wrong, hasLength(1));
+    expect(c.lastMove!.points, c.lastMove!.correct.length - 1);
+    c.pause();
+  });
+}
+
+class _ZeroRandom implements Random {
+  @override
+  bool nextBool() => false;
+  @override
+  double nextDouble() => 0.0;
+  @override
+  int nextInt(int max) => 0;
 }

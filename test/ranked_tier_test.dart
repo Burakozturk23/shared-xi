@@ -72,6 +72,14 @@ void main() {
       RankedTier.forLeaderboardValue(350, LeaderboardScope.weekly),
       RankedTier.platinum,
     );
+    expect(
+      RankedTier.forLeaderboardValue(950, LeaderboardScope.weekly),
+      RankedTier.legend,
+    );
+    expect(
+      RankedTier.forLeaderboardValue(950, LeaderboardScope.daily),
+      RankedTier.legend,
+    );
   });
 
   test('RankedSeasonInfo aligns with Europe/Istanbul month boundaries and SeasonBadge parses cleanly', () {

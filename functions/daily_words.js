@@ -1,8 +1,10 @@
 "use strict";
+const {economySnapshot, economyDiff} = require("./economy_diff");
 const crypto = require("node:crypto");
 const B = require("./boosts");
 const H = require("./hints");
 const {RewardError, dayKey} = require("./rewarded_ads");
+const {countryTr} = require("./countries_tr");
 const catalog = require("./config/daily_words_catalog.json");
 const MODES = ["daily_lingo", "passa_daily", "daily_anagram", "passa_weekly"];
 const DAILY = MODES.slice(0, 3);
@@ -37,8 +39,34 @@ function feedback(answer, guess) {
   }
   return marks;
 }
+const DAILY_KEYS = Object.keys(catalog.daily).sort();
+const WEEKLY_KEYS = Object.keys(catalog.weekly).sort();
+const DAILY_BY_WEEKDAY = Array.from({length: 7}, () => []);
+for (const day of DAILY_KEYS) {
+  DAILY_BY_WEEKDAY[new Date(day + "T12:00:00Z").getUTCDay()].push(day);
+}
 function compiled(period, weekly) {
-  const entry = (weekly ? catalog.weekly : catalog.daily)[period]; if (!entry) return null;
+  let entry = (weekly ? catalog.weekly : catalog.daily)[period];
+  if (!entry) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(period || "")) return null;
+    if (weekly) {
+      const last = WEEKLY_KEYS.at(-1);
+      if (!last || period <= last) return null;
+      const diffWeeks = Math.round(
+          (Date.parse(period + "T12:00:00Z") - Date.parse(last + "T12:00:00Z")) / (7 * 86400000));
+      const weeksPast = Math.max(0, diffWeeks - 1);
+      entry = catalog.weekly[WEEKLY_KEYS[weeksPast % WEEKLY_KEYS.length]];
+    } else {
+      const last = DAILY_KEYS.at(-1);
+      if (!last || period <= last) return null;
+      const daysPast = Math.round(
+          (Date.parse(period + "T12:00:00Z") - Date.parse(last + "T12:00:00Z")) / 86400000);
+      const weekday = new Date(period + "T12:00:00Z").getUTCDay();
+      const pool = DAILY_BY_WEEKDAY[weekday].length ? DAILY_BY_WEEKDAY[weekday] : DAILY_KEYS;
+      const weeksPast = Math.max(0, Math.floor((daysPast - 1) / 7));
+      entry = catalog.daily[pool[weeksPast % pool.length]];
+    }
+  }
   const question = (id) => catalog.questions.find((q) => q.id === id);
   const result = weekly ? {questions: entry.questionIds.map(question)} : {
     lingo: {...catalog.lingo.find((q) => q.id === entry.lingoId), difficulty: entry.lingoDifficulty},
@@ -75,6 +103,7 @@ function newRun(mode, pack, time, boostPolicy) {
   r.entry = practice ? "solo" : weekly ? "weekly" : "daily"; r.expiresAt = r.deadline || r.closesAt;
   r.adCredits = 0; r.adGranted = 0; r.adReceipts = {};
   H.pinAny(r, boostPolicy, null, time);
+  if (weekly && H.active(r)) r.hintPolicy.ads = false;
   return r;
 }
 function restored(r) {
@@ -187,9 +216,16 @@ function publicRun(raw, time, paid = {}) {
   } else if (isAnagram(r.mode)) {
     out.rounds = r.rounds.map((round, i) => {
       const q = r.questions[i]; const ended = round.status !== "pending" || r.finished;
+      const boardUses = r.hintUses?.[q.questionId] || {};
+      const hintsUsed = Object.values(boardUses).map((u) => u.itemId).filter(Boolean);
+      const hintPenalty = (round.bio ? 15 : 0) + (round.first ? 25 : 0) + (round.extra || 0);
+      const hintCount = hintsUsed.length ||
+        ((round.bio ? 1 : 0) + (round.first ? 1 : 0) + Math.round((round.extra || 0) / 10));
+      const trCountry = countryTr(q.countryLabel || q.country);
       return {status: round.status, guesses: round.guesses, bio: round.bio, first: round.first, score: round.score,
+        hintCount, hintPenalty, hintsUsed,
         ...(i === r.index || ended ? {questionId: q.questionId, scrambledLetters: q.scrambled} : {}),
-        ...(round.bio ? {hint: q.countryLabel + " · " + ({Goalkeeper: "Kaleci", Defender: "Defans",
+        ...(round.bio ? {hint: trCountry + " · " + ({Goalkeeper: "Kaleci", Defender: "Defans",
           Midfield: "Orta saha", Attack: "Forvet"}[q.position] || q.position)} : {}),
         ...(round.first ? {firstLetter: q.answer[0]} : {}),
         ...(ended ? {answer: q.answer, name: q.name, playerId: q.id, proof: q.proof} : {})};
@@ -232,17 +268,19 @@ function archive(s, today) {
       .map(([period, r]) => ({period, result: r.result || null}))};
 }
 function createService({db, isLinked, grantCoins, grantXp, normalize: economy, project,
-  getPolicy = async () => ({}), onPlayed = async () => {}, now = Date.now}) {
+  getPolicy = async () => ({}), onPlayed = async () => {}, onCommit = async () => {}, now = Date.now}) {
   const read = async (uid) => {
     const canonical = (await db.ref(`economyState/${uid}/dailyWords`).get()).val();
     return stateOf(canonical?.storageVersion === 2 ? canonical :
       (await db.ref("dailyWordState/" + uid).get()).val());
   };
   async function change(uid, fn) {
-    let error; const time = now(); const legacy = await read(uid);
+    let error; let beforeEcon = null; let beforeWords = null; const time = now(); const legacy = await read(uid);
     const tx = await db.ref("economyState/" + uid).transaction((raw) => {
       error = null; const e = economy(structuredClone(raw));
+      beforeEcon = economySnapshot(e);
       const s = stateOf(e.dailyWords?.storageVersion === 2 ? e.dailyWords : structuredClone(legacy));
+      beforeWords = structuredClone(s);
       try {
         fn(s, time, e);
         const runs = [...Object.values(s.days || {}).flatMap((d) => Object.values(d)), ...Object.values(s.weeks || {})];
@@ -272,7 +310,13 @@ function createService({db, isLinked, grantCoins, grantXp, normalize: economy, p
     // cannot overwrite a later canonical mutation or restore an old wallet.
     await db.ref("dailyWordState/" + uid).transaction((old) =>
       (old?.projectionRevision || 0) > s.projectionRevision ? old : s);
-    await project(db, uid, economy(value));
+    const afterNorm = economy(value);
+    await project(db, uid, afterNorm, economyDiff(beforeEcon, afterNorm));
+    try {
+      await onCommit(uid, beforeWords, s);
+    } catch (_) {
+      // Inline word mission recording never fails gameplay commits.
+    }
     return s;
   }
   function modeOf(input) {
@@ -534,7 +578,8 @@ function help(r, action) {
       fail("failed-precondition", "Bu ipucu açık veya soru bitmiş.");
     }
     return {sku: action === "first" ? "boost_first_letter" : "boost_basic",
-      text: action === "first" ? q.answer[0] : q.countryLabel + " · " + q.position, questionId: q.questionId};
+      text: action === "first" ? q.answer[0] : countryTr(q.countryLabel || q.country) + " · " + q.position,
+      questionId: q.questionId};
   }
   if (action !== "hint" || round.hint || round.status !== "pending") {
     fail("failed-precondition", "İpucu açık veya soru bitmiş.");

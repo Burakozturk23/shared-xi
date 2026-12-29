@@ -54,6 +54,19 @@ test("deleting an account clears its friendships and online rooms for the other 
     dataRevision: E.catalog.version, action: "create", playKind: "friend", actionId: "b".repeat(32)},
   auth("alice"))).room;
   assert.ok(h.read(`pvpV1/club_club/rooms/${room.id}`));
+  const ctRoomId = "ct_room_1";
+  h.seed("dailyStreakState/alice", {current: 4, best: 7});
+  h.seed("storyAttempts/alice/what_if/t1", {count: 2});
+  h.seed(`pvpSignals/club_club/${room.id}`, {seq: 3});
+  h.seed(`pvpV1/club_club/rooms/${room.id}/guest`, "bob");
+  h.seed(`careerTransferOnline/career_race/rooms/${ctRoomId}`, {
+    id: ctRoomId,
+    host: "alice",
+    guest: "bob",
+  });
+  h.seed(`pvpSignals/career_race/${ctRoomId}`, {seq: 5});
+  h.seed(`users/bob/matchHistory/${room.id}`, {opponentName: "Alice", result: "win"});
+  h.seed(`users/bob/matchHistory/${ctRoomId}`, {opponentName: "Alice", result: "loss"});
   await h.call("deleteMyAccount", {}, auth("alice"));
   // Gone: missing, or an empty parent the real database would not keep.
   const gone = (path) => {
@@ -61,8 +74,14 @@ test("deleting an account clears its friendships and online rooms for the other 
     assert.ok(v == null || typeof v === "object" && !Object.keys(v).length, path);
   };
   gone("users/alice"); gone("usernames/alice"); gone("friends/bob/alice"); gone("socialState/pairs");
-  // Rooms, the active pointer and requests that carry the deleted player's name are gone.
+  gone("dailyStreakState/alice"); gone("storyAttempts/alice");
+  // Rooms, signals, the active pointer and requests that carry the deleted player's name are gone.
   gone(`pvpV1/club_club/rooms/${room.id}`); gone("pvpV1/club_club/active/alice");
+  gone(`pvpSignals/club_club/${room.id}`);
+  gone(`careerTransferOnline/career_race/rooms/${ctRoomId}`);
+  gone(`pvpSignals/career_race/${ctRoomId}`);
+  assert.equal(h.read(`users/bob/matchHistory/${room.id}/opponentName`), "Silinmiş oyuncu");
+  assert.equal(h.read(`users/bob/matchHistory/${ctRoomId}/opponentName`), "Silinmiş oyuncu");
   const requests = h.read("pvpV1/club_club/requests") || {};
   assert.ok(Object.keys(requests).every((k) => !k.startsWith("alice__")));
 });

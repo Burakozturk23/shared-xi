@@ -1,8 +1,10 @@
 import 'dart:async';
 import '../app/app_feedback.dart';
 import 'dart:math';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import '../models/journey_task.dart';
+import '../services/game_error.dart';
 import '../services/journey_v2_store.dart';
 
 class JourneyV2Controller extends ChangeNotifier {
@@ -28,7 +30,16 @@ class JourneyV2Controller extends ChangeNotifier {
     if (busy || _disposed) return;
     busy = true; message = null; _notify();
     try { await action(); }
-    catch (e) { message = e is StateError ? e.message.toString() : 'Doğrulama tamamlanamadı. Seçimin saklandı; bağlantı gelince yeniden dene.'; }
+    catch (e) {
+      if (e is StateError) {
+        message = e.message.toString();
+      } else if (e is FirebaseFunctionsException &&
+          const {'resource-exhausted', 'failed-precondition', 'permission-denied'}.contains(e.code)) {
+        message = gameErrorMessage(e);
+      } else {
+        message = 'Doğrulama tamamlanamadı. Seçimin saklandı; bağlantı gelince yeniden dene.';
+      }
+    }
     finally { busy = false; _notify(); }
   }
   Future<void> _save(JourneyCheckpoint next) async {

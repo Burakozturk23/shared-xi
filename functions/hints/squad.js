@@ -1,9 +1,11 @@
 "use strict";
 // İpucu v2 menus: Kadro Kasası, Harf 11 (three_modes.js) and Kadro Mücadelesi (squad_support.js), spec §4.3.
+const {countryTr} = require("../countries_tr");
 const item = (id, label, type, why) => ({id, label, type, why});
-const VAULT = [item("bayrak", "Bir bayrak daha", "milliyet", "Kasadaki bir oyuncunun bayrağı."),
-  item("lig", "Kasanın ligi", "kulup", "Gizli kulübün ligi."),
-  item("oyuncu", "Bir oyuncunun adı", "aday", "Açık bir bayrağın sahibi.")];
+const POS_LABEL = {GK: "Kaleci", DEF: "Defans", MID: "Orta saha", FWD: "Forvet"};
+const VAULT = [item("bayrak", "Bir bayrak daha", "milliyet", "−1★ · Kasadaki bir oyuncunun bayrağı."),
+  item("lig", "Kasanın ligi", "kulup", "−1★ · Gizli kulübün ligi."),
+  item("oyuncu", "Bir oyuncunun adı", "aday", "−2★ · Açık bir bayrağın sahibi.")];
 const LETTER = [item("milliyet", "Milliyet", "milliyet", "Seçili mevkiye uyan bir futbolcunun ülkesi."),
   item("lig", "Ligi", "kulup", "Aynı futbolcunun oynadığı bir lig."),
   item("bir_kulup", "Bir kulübü", "kulup", "Aynı futbolcunun oynadığı bir kulüp."),
@@ -16,22 +18,27 @@ function three({catalog, clubs, players, puzzleOf, eligible, letterWord, targetO
   // Harf 11: one target player per slot, so every hint narrows the same footballer.
   function slotPlayer(run, slot) {
     if (!Number.isInteger(slot) || slot < 0 || slot >= 11 || run.picks?.[slot]) return null;
-    const known = (p) => (p.clubs || []).some((id) => clubs.get(id)?.league);
+    const hasLeague = (p) => (p.clubs || []).some((id) => clubs.get(id)?.league);
+    const hasShape = (p) => (letterWord(p, targetOf(run).letter) || "").length > 2;
     const options = eligible(run, catalog.formations[run.formation][slot])
-        .sort((a, b) => Number(known(b)) - Number(known(a)) || a.rank - b.rank);
+        .sort((a, b) => Number(hasLeague(b) && hasShape(b)) - Number(hasLeague(a) && hasShape(a)) ||
+          Number(hasLeague(b)) - Number(hasLeague(a)) || Number(hasShape(b)) - Number(hasShape(a)) ||
+          a.rank - b.rank);
     return options[0] || null;
   }
-  const lead = "Seçili mevkiye uygun, henüz bulunmamış bir futbolcu: ";
   function letterText(run, id, slot) {
     const p = slotPlayer(run, slot); if (!p) return null;
-    if (id === "milliyet") return p.country && lead + p.country;
+    const posName = POS_LABEL[catalog.formations[run.formation][slot]] || "Mevki";
+    const prefix = `${posName} (#${slot + 1}) · `;
+    if (id === "milliyet") return p.country && `${prefix}Milliyeti: ${countryTr(p.country)}`;
     const withLeague = p.clubs.map((c) => clubs.get(c)).find((c) => c?.league);
-    if (id === "lig") return withLeague && `${lead}${withLeague.league} (kulübün veri sürümündeki ligi)`;
+    if (id === "lig") return withLeague && `${prefix}Ligi: ${withLeague.league} (kulübün veri sürümündeki ligi)`;
     if (id === "bir_kulup") {
-      const c = p.clubs.map((x) => clubs.get(x)).find(Boolean); return c && lead + c.name;
+      const c = p.clubs.map((x) => clubs.get(x)).find(Boolean); return c && `${prefix}Bir kulübü: ${c.name}`;
     }
     const word = letterWord(p, targetOf(run).letter) || "";
-    return word.length > 2 ? `${lead}"${word.slice(0, 2)}${"_".repeat(word.length - 2)}" (${word.length} harf)` : null;
+    return word.length > 2 ?
+      `${prefix}"${word.slice(0, 2)}${"_".repeat(word.length - 2)}" (${word.length} harf)` : null;
   }
   function vault(run, id) {
     const puzzle = puzzleOf(run); const costs = catalog.policy.hintCosts;
@@ -63,23 +70,50 @@ function three({catalog, clubs, players, puzzleOf, eligible, letterWord, targetO
     const kind = {bayrak: "flag", lig: "league", oyuncu: "player", milliyet: "country", bir_kulup: "club",
       ilk_iki_harf: "shape"}[id];
     return {text: out.text, apply: (r) => {
-      out.apply?.(r); r.hints.push({kind, text: out.text, itemId: id}); r.feedback = out.text;
+      out.apply?.(r);
+      r.hints.push({kind, text: out.text, itemId: id, ...(Number.isInteger(ctx.slot) ? {slot: ctx.slot} : {})});
+      r.feedback = out.text;
     }};
   }
   return {
     modes: ["squad_vault", "letter11"],
     catalog: {squad_vault: VAULT, letter11: LETTER},
     board: (run) => run.id,
-    items(run, ctx = {}) {
-      const list = run.mode === "squad_vault" ? VAULT : LETTER;
-      if (run.mode === "letter11" && ctx.slot === undefined) return list;
-      return list.filter((x) => {
-        try {
-          return !!reveal(run, x.id, ctx);
-        } catch (_) {
-          return false;
+    useKey(run, id, ctx = {}, uses = {}) {
+      if (run.mode === "squad_vault") {
+        if (id === "lig") return "lig";
+        if (id === "bayrak" || id === "oyuncu") {
+          const count = Object.entries(uses).filter(([k, u]) => (u.itemId || k) === id).length;
+          return `${id}#${count}`;
         }
-      });
+        return id;
+      }
+      if (!Number.isInteger(ctx.slot) || ctx.slot < 0 || ctx.slot >= 11) return null;
+      return `${id}@${ctx.slot}`;
+    },
+    itemUsed(run, id, uses = {}) {
+      if (run.mode === "squad_vault") {
+        if (id === "lig") return !!uses.lig || !!run.leagueShown;
+        return !vault(run, id);
+      }
+      const anyUsed = Object.entries(uses).some(([k, u]) => (u.itemId || k) === id);
+      const anyOpen = Array.from({length: 11}, (_, slot) => slot).some((slot) =>
+        !run.picks?.[slot] && !uses[`${id}@${slot}`] && !!letterText(run, id, slot));
+      return anyUsed && !anyOpen;
+    },
+    availability(run) {
+      if (run.mode !== "letter11") return null;
+      const uses = run.hintUses?.[run.id] || {};
+      return Object.fromEntries(Array.from({length: 11}, (_, slot) => [
+        slot,
+        run.picks?.[slot] ? [] :
+          LETTER.filter((x) => !uses[`${x.id}@${slot}`] && !!letterText(run, x.id, slot)).map((x) => x.id),
+      ]));
+    },
+    items(run, ctx = {}) {
+      if (run.mode === "squad_vault") return VAULT.filter((x) => !!vault(run, x.id));
+      if (ctx.slot === undefined) return LETTER;
+      return LETTER.filter((x) => !!letterText(run, x.id, ctx.slot));
     },
     reveal,
   };

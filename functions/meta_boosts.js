@@ -398,11 +398,16 @@ function createService({
     return err;
   };
 
-  async function getMetaBoosts(uid) {
+  async function getMetaBoosts(uid, opts = {}) {
     const time = now();
-    const snap = await db.ref("economyState/" + uid).get();
-    const state = normalizeWallet(snap.exists() ? snap.val() : null);
-    const proActive = await isPro(uid);
+    let state;
+    if (opts && opts.walletState !== undefined) {
+      state = opts.walletState;
+    } else {
+      const snap = await db.ref("economyState/" + uid).get();
+      state = normalizeWallet(snap.exists() ? snap.val() : null);
+    }
+    const proActive = opts && opts.proActive !== undefined ? opts.proActive : await isPro(uid);
     return {
       ok: true,
       ...view(state, time, {proActive}),
@@ -578,7 +583,7 @@ function createService({
 
     const finalState = normalizeWallet(tx.snapshot.val());
     if (!replayed) {
-      await project(db, uid, finalState);
+      await project(db, uid, finalState, {walletOnly: true});
     }
 
     const proWarning = boostId === "meta_ad_free_day" && proActive ?

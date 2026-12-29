@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/manager_formation.dart';
 import '../models/manager_pool.dart';
 import '../models/manager_rating.dart';
 import '../services/manager_career_store.dart';
@@ -112,7 +113,11 @@ class _ClubManagerTransferPageState extends State<ClubManagerTransferPage> {
     );
     if (yes == true && mounted) {
       await _trade(
-        () => _store.sellReserve(widget.difficulty, p),
+        () => _store.sellReserve(
+          widget.difficulty,
+          p,
+          rosterById: _roster?.byId,
+        ),
         '${p.name} satıldı · +$value LINK',
       );
     }
@@ -224,6 +229,11 @@ class _ClubManagerTransferPageState extends State<ClubManagerTransferPage> {
   Widget _reserveCard(ManagerPoolPlayer player) {
     final p = PitchColors.of(context);
     final sellValue = (player.costLink * .7).floor();
+    final blockReason = ManagerCareerStore.sellBlockReason(
+      _career!,
+      player,
+      rosterById: _roster?.byId,
+    );
     return MatchdayVipPanel(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -245,7 +255,7 @@ class _ClubManagerTransferPageState extends State<ClubManagerTransferPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${player.positionGroup} · Güç ${player.overall.round()}',
+                      '${ManagerFormation.groupLabel(player.positionGroup)} · Güç ${player.overall.round()}',
                       style: Theme.of(
                         context,
                       ).textTheme.bodySmall?.copyWith(color: p.muted),
@@ -259,10 +269,22 @@ class _ClubManagerTransferPageState extends State<ClubManagerTransferPage> {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: _busy ? null : () => _sell(player),
+              onPressed: _busy || blockReason != null
+                  ? null
+                  : () => _sell(player),
               child: Text('Sat · +$sellValue LINK'),
             ),
           ),
+          if (blockReason != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                blockReason,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: p.muted),
+              ),
+            ),
         ],
       ),
     );
@@ -302,7 +324,9 @@ class _ClubManagerTransferPageState extends State<ClubManagerTransferPage> {
                       spacing: 8,
                       runSpacing: 6,
                       children: [
-                        ManagerTag(player.positionGroup),
+                        ManagerTag(
+                          ManagerFormation.groupLabel(player.positionGroup),
+                        ),
                         ManagerTag('Güç ${player.overall.round()}'),
                         ManagerTag(
                           '${offer.askLink} LINK',

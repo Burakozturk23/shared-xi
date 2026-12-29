@@ -80,7 +80,7 @@ test("daily reward is idempotent across progression and economy state", () => {
   assert.ok(block.includes("state.daily.lastClaimDay === dayKey"));
   assert.ok(block.includes("\"daily_reward__\" + dayKey"));
   assert.ok(block.includes("state.claims[claimId]"));
-  assert.ok(block.includes("lbEconomyProject(db, uid, state)"));
+  assert.ok(block.includes("lbEconomyProject(db, uid, state"));
 });
 
 test("xp has lifetime and July to June season projections", () => {

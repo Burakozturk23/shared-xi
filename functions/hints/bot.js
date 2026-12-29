@@ -1,6 +1,7 @@
 "use strict";
 // İpucu v2 menus: Football Loto, Takım Yarışı, Futbol Çinko, Rastgele Beşler (spec §4.3).
 // Loto shows the player's name, so its menu helps placing them instead of naming them.
+const {countryTr, countryListTr} = require("../support_helpers");
 const POS = {GK: "Kaleci", DEF: "Defans", MID: "Orta saha", ATT: "Forvet"};
 const firstLetter = (s) => [...String(s)].find((c) => /\p{L}/u.test(c));
 const item = (id, label, type, why) => ({id, label, type, why});
@@ -39,13 +40,16 @@ function make({catalog, kind, targetKey, answers, matches, remaining, matched, b
     const k = kind(r); const lead = who[k];
     if (id === "milliyet") {
       if (k === "cinko" && catalog.criteria[r.cells[Number(target)]]?.type === "country") return null;
-      return `${lead} milliyeti: ${p.countries.join(" / ")}`;
+      return `${lead} milliyeti: ${countryListTr(p.countries)}`;
     }
     if (id === "mevki") return POS[p.position] && `${lead} mevkisi: ${POS[p.position]}`;
     if (id === "ilk_harf") return firstLetter(p.name) && `${lead} adının ilk harfi: ${firstLetter(p.name)}`;
     if (id === "uygun_kutu") {
       const open = r.board.criteria.map((c, i) => ({c, i})).filter(({c, i}) => !r.human?.[i] && matches(pid, c));
-      return open.length ? `Bu oyuncu şu kutuya uyar: ${catalog.criteria[open[0].c].label}` : null;
+      if (!open.length) return null;
+      const crit = catalog.criteria[open[0].c];
+      const critLabel = crit.type === "country" ? countryTr(crit.label) : crit.label;
+      return `Bu oyuncu şu kutuya uyar: ${critLabel}`;
     }
     if (id === "kulup_eslesme") return `Kalan adaylardan biri beş kulübün ${matched(r, pid).length} tanesine uyuyor`;
     return null;
@@ -62,7 +66,7 @@ function make({catalog, kind, targetKey, answers, matches, remaining, matched, b
     modes: ["bot_loto", "bot_team_race", "bot_cinko", "bot_random_five"],
     catalog: {bot_loto: MENUS.loto, bot_team_race: MENUS.team_race, bot_cinko: MENUS.cinko,
       bot_random_five: MENUS.random_five},
-    board: (r) => kind(r) === "random_five" ? `${r.id}:${r.round}` : r.id,
+    board: (r) => ["random_five", "team_race"].includes(kind(r)) ? `${r.id}:${r.round}` : r.id,
     items(r, ctx = {}) {
       const list = MENUS[kind(r)];
       if (ctx.target === undefined) return list;

@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_database/firebase_database.dart';
 
+import '../models/leaderboard_models.dart';
 import 'auth_service.dart';
 import 'daily_challenge_service.dart';
 
@@ -182,19 +183,26 @@ class DailyLeaderboardService {
     return List<DailyLeaderboardEntry>.unmodifiable(list);
   }
 
+  static int _safeLimit(int limit) => limit.clamp(1, 100).toInt();
+
   /// Bugün / verilen gün sıralaması (skor ↓, kalan süre ↑).
   static Future<List<DailyLeaderboardEntry>> fetch({
     DateTime? date,
     int limit = 50,
   }) async {
-    final dateKey =
-        DailyChallengeService.dateKeyFor(date ?? DateTime.now());
-    final snap = await _dayRef(dateKey).get();
+    final safeLimit = _safeLimit(limit);
+    final dateKey = DailyChallengeService.dateKeyFor(
+      date ?? LeaderboardPeriodKeys.istanbulNow(),
+    );
+    final snap = await _dayRef(dateKey)
+        .orderByChild('score')
+        .limitToLast(safeLimit)
+        .get();
     if (!snap.exists) return const [];
 
     return _decodeBoard(
       snap.value,
-      limit: limit,
+      limit: safeLimit,
     );
   }
 
@@ -202,13 +210,19 @@ class DailyLeaderboardService {
     DateTime? date,
     int limit = 50,
   }) {
-    final dateKey =
-        DailyChallengeService.dateKeyFor(date ?? DateTime.now());
-    return _dayRef(dateKey).onValue.map(
-      (event) => _decodeBoard(
-        event.snapshot.value,
-        limit: limit,
-      ),
+    final safeLimit = _safeLimit(limit);
+    final dateKey = DailyChallengeService.dateKeyFor(
+      date ?? LeaderboardPeriodKeys.istanbulNow(),
     );
+    return _dayRef(dateKey)
+        .orderByChild('score')
+        .limitToLast(safeLimit)
+        .onValue
+        .map(
+          (event) => _decodeBoard(
+            event.snapshot.value,
+            limit: safeLimit,
+          ),
+        );
   }
 }

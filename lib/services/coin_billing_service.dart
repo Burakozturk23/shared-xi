@@ -42,12 +42,35 @@ class PlayCoinBillingGateway implements CoinBillingGateway {
   @override
   Stream<List<PurchaseDetails>> get purchases =>
       InAppPurchase.instance.purchaseStream;
+  Future<Map<String, dynamic>> _callWithTokenRetry(
+    String name, [
+    Map<String, dynamic>? payload,
+  ]) async {
+    final user = AuthService.currentUser;
+    Future<HttpsCallableResult<dynamic>> invoke() =>
+        _functions.httpsCallable(name).call(payload);
+    HttpsCallableResult<dynamic> response;
+    try {
+      response = await invoke();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code != 'unauthenticated' ||
+          user == null ||
+          AuthService.uid != user.uid) {
+        rethrow;
+      }
+      try {
+        await user.getIdToken(true);
+      } catch (_) {
+        throw e;
+      }
+      response = await invoke();
+    }
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   @override
   Future<CoinCatalog> catalog() async {
-    final response = await _functions
-        .httpsCallable('getCoinPurchaseCatalog')
-        .call();
-    final data = Map<String, dynamic>.from(response.data as Map);
+    final data = await _callWithTokenRetry('getCoinPurchaseCatalog');
     final id = data['accountId'] as String? ?? '';
     if (data['ok'] != true || !RegExp(r'^[a-f0-9]{64}$').hasMatch(id)) {
       throw StateError('Mağaza doğrulanamadı.');
@@ -89,11 +112,10 @@ class PlayCoinBillingGateway implements CoinBillingGateway {
     if (purchase.verificationData.source != 'google_play') {
       throw StateError('Google Play satın alması gerekli.');
     }
-    final result = await _functions.httpsCallable('verifyCoinPurchase').call({
+    final data = await _callWithTokenRetry('verifyCoinPurchase', {
       'productId': purchase.productID,
       'purchaseToken': purchase.verificationData.serverVerificationData,
     });
-    final data = Map<String, dynamic>.from(result.data as Map);
     if (data['ok'] != true || data['consumed'] != true) {
       throw StateError('Satın alma doğrulaması bekliyor.');
     }
@@ -115,11 +137,12 @@ class CoinBillingService extends ChangeNotifier with WidgetsBindingObserver {
   bool loading = false;
   bool enabled = false;
   bool purchasing = false;
+  bool restoring = false;
   String? _catalogUid;
   String _accountId = '';
   int _generation = 0;
+  int _handledSeq = 0;
   bool _disposed = false;
-  bool _refreshing = false;
 
   static Future<void> initialize() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
@@ -128,7 +151,7 @@ class CoinBillingService extends ChangeNotifier with WidgetsBindingObserver {
       final service = instance;
       service.listen();
       WidgetsBinding.instance.addObserver(service);
-      service._authSubscription ??= AuthService.authStateChanges.listen((_) {
+      service._authSubscription ??= AuthService.userChanges.listen((_) {
         unawaited(service.refresh());
       });
     } catch (_) {
@@ -225,72 +248,92 @@ class CoinBillingService extends ChangeNotifier with WidgetsBindingObserver {
     _emit();
   }
 
-  Future<void> restore() async {
-    if (gateway.uid == null || _refreshing) return;
-    _refreshing = true;
+  Future<void> restore({bool userInitiated = false}) async {
+    if (gateway.uid == null || restoring) return;
+    restoring = true;
+    final seqBefore = _handledSeq;
+    if (userInitiated) {
+      message = 'Satın almalar kontrol ediliyor…';
+    }
+    _emit();
     try {
       await gateway.restore();
+      if (userInitiated &&
+          _handledSeq == seqBefore &&
+          _inFlight.isEmpty &&
+          !purchasing &&
+          gateway.uid != null) {
+        message = 'Bekleyen satın alma bulunamadı.';
+      }
     } catch (_) {
       message =
           'Satın almalar kontrol edilemedi. Bağlantını kontrol edip tekrar dene.';
-      _emit();
     } finally {
-      _refreshing = false;
+      restoring = false;
+      _emit();
     }
   }
 
   Future<void> handle(List<PurchaseDetails> events) async {
-    for (final purchase in events) {
-      if (!coinProductAmounts.containsKey(purchase.productID)) continue;
-      final uid = gateway.uid;
-      if (uid == null) continue;
-      switch (purchase.status) {
-        case PurchaseStatus.pending:
-          purchasing = true;
-          message = 'Ödeme onayı bekleniyor. Onaylanınca coinlerin eklenecek.';
-          _emit();
-          continue;
-        case PurchaseStatus.canceled:
-          purchasing = false;
-          message = 'Satın alma iptal edildi; coin eklenmedi.';
-          _emit();
-          continue;
-        case PurchaseStatus.error:
-          purchasing = false;
-          message = 'Ödeme tamamlanamadı. Satın almaları kontrol edebilirsin.';
-          _emit();
-          continue;
-        case PurchaseStatus.purchased:
-        case PurchaseStatus.restored:
-          break;
-      }
-      final key = '$uid:${purchase.verificationData.serverVerificationData}';
-      if (_done.contains(key) || !_inFlight.add(key)) continue;
-      message = 'Satın alma doğrulanıyor…';
-      _emit();
-      try {
-        await gateway.verify(purchase);
-        _done.add(key);
-        unawaited(
-          MonetizationAnalytics.instance.purchaseCompleted(
-            flow: 'coin_pack',
-            productId: purchase.productID,
-            restored: purchase.status == PurchaseStatus.restored,
-          ),
-        );
-        if (gateway.uid == uid) {
-          message = 'Satın alma doğrulandı. Link Coin bakiyen güncellendi.';
+    var keepPending = false;
+    try {
+      for (final purchase in events) {
+        if (!coinProductAmounts.containsKey(purchase.productID)) continue;
+        final uid = gateway.uid;
+        if (uid == null) continue;
+        switch (purchase.status) {
+          case PurchaseStatus.pending:
+            keepPending = true;
+            purchasing = true;
+            message = 'Ödeme onayı bekleniyor. Onaylanınca coinlerin eklenecek.';
+            _emit();
+            continue;
+          case PurchaseStatus.canceled:
+            keepPending = false;
+            message = 'Satın alma iptal edildi; coin eklenmedi.';
+            _emit();
+            continue;
+          case PurchaseStatus.error:
+            keepPending = false;
+            message = 'Ödeme tamamlanamadı. Satın almaları kontrol edebilirsin.';
+            _emit();
+            continue;
+          case PurchaseStatus.purchased:
+          case PurchaseStatus.restored:
+            keepPending = false;
+            _handledSeq++;
+            break;
         }
-      } catch (_) {
-        if (gateway.uid == uid) {
-          message =
-              'Satın alma henüz doğrulanamadı. Aynı paketi tekrar almadan önce “Satın almaları kontrol et”e dokun.';
-        }
-      } finally {
-        _inFlight.remove(key);
-        purchasing = false;
+        final key = '$uid:${purchase.verificationData.serverVerificationData}';
+        if (_done.contains(key) || !_inFlight.add(key)) continue;
+        purchasing = true;
+        message = 'Satın alma doğrulanıyor…';
         _emit();
+        try {
+          await gateway.verify(purchase);
+          _done.add(key);
+          unawaited(
+            MonetizationAnalytics.instance.purchaseCompleted(
+              flow: 'coin_pack',
+              productId: purchase.productID,
+              restored: purchase.status == PurchaseStatus.restored,
+            ),
+          );
+          if (gateway.uid == uid) {
+            message = 'Satın alma doğrulandı. Link Coin bakiyen güncellendi.';
+          }
+        } catch (_) {
+          if (gateway.uid == uid) {
+            message =
+                'Satın alma henüz doğrulanamadı. Aynı paketi tekrar almadan önce “Satın almaları kontrol et”e dokun.';
+          }
+        } finally {
+          _inFlight.remove(key);
+        }
       }
+    } finally {
+      purchasing = _inFlight.isNotEmpty || keepPending;
+      _emit();
     }
   }
 
@@ -298,8 +341,10 @@ class CoinBillingService extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       // Pending store dialogs may have been canceled without a delivery event.
-      purchasing = false;
-      _emit();
+      if (_inFlight.isEmpty) {
+        purchasing = false;
+        _emit();
+      }
       unawaited(restore());
     }
   }

@@ -105,15 +105,24 @@ class MetaBoostService extends ChangeNotifier {
   static final MetaBoostService instance = MetaBoostService._();
 
   MetaBoostsSnapshot? _snapshot;
+  DateTime? _lastUpdatedAt;
 
   MetaBoostsSnapshot? get snapshot => _snapshot;
 
-  void applySnapshot(MetaBoostsSnapshot value) {
+  bool isFresh(Duration maxAge, {DateTime? now}) {
+    final updated = _lastUpdatedAt;
+    if (_snapshot == null || updated == null) return false;
+    return (now ?? DateTime.now()).difference(updated) < maxAge;
+  }
+
+  void applySnapshot(MetaBoostsSnapshot value, {DateTime? at}) {
     _snapshot = value;
+    _lastUpdatedAt = at ?? DateTime.now();
     notifyListeners();
   }
 
   void clear() {
+    _lastUpdatedAt = null;
     if (_snapshot == null) return;
     _snapshot = null;
     notifyListeners();

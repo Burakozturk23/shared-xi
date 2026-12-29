@@ -507,7 +507,7 @@ class ArenaCard extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(20);
     final baseColor = dark
-        ? const Color(0xFF0E1A22).withValues(alpha: 0.88)
+        ? PitchColors.vipGlass.withValues(alpha: 0.88)
         : p.surface.withValues(alpha: 0.96);
     final borderColor = glow != null
         ? glow!.withValues(alpha: dark ? 0.44 : 0.38)

@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_xi/app/bot_game_catalog.dart';
 import 'package:shared_xi/app/game_catalog.dart';
 import 'package:shared_xi/controllers/home_resources_controller.dart';
 import 'package:shared_xi/online/online_mode_catalog.dart';
 import 'package:shared_xi/online/online_mode_route.dart';
+import 'package:shared_xi/online/online_mode_selection_page.dart';
 import 'package:shared_xi/online/pvp_page.dart';
 import 'package:shared_xi/screens/arena_lobby_page.dart';
+import 'package:shared_xi/screens/bot_game_detail_page.dart';
 import 'package:shared_xi/services/pvp_service.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
+import 'package:shared_xi/widgets/arena_je_assets.dart';
 import 'package:shared_xi/widgets/club_identity_badge.dart';
 import 'package:shared_xi/widgets/country_badge.dart';
 import 'package:shared_xi/widgets/matchday_victory_overlay.dart';
@@ -41,6 +47,9 @@ class _AuctionFixture extends PvpService {
   bool mustBid;
   Map<String, dynamic>? soldOutcome;
   bool budgetTie;
+  bool rivalFull = false;
+  Completer<Map<String, dynamic>>? pendingPoll;
+  int pollCount = 0;
   final List<Map<String, dynamic>> sentActions = [];
 
   Map<String, dynamic> get _cosmetics => {
@@ -133,7 +142,22 @@ class _AuctionFixture extends PvpService {
   Map<String, dynamic> _snapshot() {
     final finished = status == 'finished';
     final mySq = _squad(true, reveal: finished);
-    final rivalSq = _squad(false, reveal: finished);
+    final rivalSq = rivalFull
+        ? List.generate(
+            5,
+            (i) => {
+              'lot': i,
+              'price': 2,
+              'player': {
+                'id': '90$i',
+                'name': 'Rival $i',
+                'position': 'MID',
+                'country': 'Spain',
+                'club': {'id': '418', 'name': 'Real Madrid', 'badgeKey': 'c_418'},
+              },
+            },
+          )
+        : _squad(false, reveal: finished);
     final remSlots = (5 - mySq.length).clamp(0, 5);
     final maxBid = remSlots > 0 && !myPassed && phase == 'bid' && !finished
         ? (myBudget - (remSlots - 1)).clamp(0, 20)
@@ -258,9 +282,16 @@ class _AuctionFixture extends PvpService {
     String action, [
     Map<String, dynamic> extra = const {},
   ]) async {
-    if (action != 'poll') {
-      sentActions.add({'action': action, ...extra});
+    if (action == 'poll') {
+      pollCount++;
+      if (pendingPoll != null) {
+        final c = pendingPoll!;
+        pendingPoll = null;
+        return c.future;
+      }
+      return {'room': _snapshot(), 'receipt': null};
     }
+    sentActions.add({'action': action, ...extra});
     if (action == 'bid') {
       final amt = (extra['amount'] as num).toInt();
       highBid = amt;
@@ -347,11 +378,16 @@ void main() {
     final page = onlineModePage(OnlinePlayMode.playerAuction, playKind: 'ranked');
     expect(page, isA<PvpPage>());
     expect((page as PvpPage).mode, OnlinePlayMode.playerAuction);
-    expect(GameCatalog.games, contains(GameCatalog.playerAuction));
+    expect(GameCatalog.games, isNot(contains(GameCatalog.playerAuction)));
+    expect(GameCatalog.playerAuction.category, isEmpty);
+    expect(
+      GameCatalog.groupGames('Kadro & Yönetim'),
+      isNot(contains(GameCatalog.playerAuction)),
+    );
     expect(GameCatalog.missionRoute('player_auction'), GameCatalog.playerAuction);
   });
 
-  testWidgets('ArenaLobbyPage displays Açık Artırma chip and launches it', (t) async {
+  testWidgets('ArenaLobbyPage displays Açık Artırma in online and friends and hides it in bot pillar', (t) async {
     GameEntry? opened;
     final resources = HomeResourcesController(
       prepare: () async {},
@@ -379,7 +415,56 @@ void main() {
     await t.tap(find.byKey(const ValueKey('arena-play-cta')));
     await t.pumpAndSettle();
     expect(opened?.title, 'Açık Artırma');
+    expect((opened?.page as PvpPage).playKind, 'ranked');
+
+    // Friends pillar keeps Açık Artırma and opens a friend room.
+    await t.tap(find.text('Arkadaşla'));
+    await t.pumpAndSettle();
+    expect(find.text('Açık Artırma'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('arena-play-cta')));
+    await t.pumpAndSettle();
+    expect(opened?.title, 'Açık Artırma');
+    expect((opened?.page as PvpPage).playKind, 'friend');
+
+    // Bot pillar opens the offline solo BotGameDetailPage (no account gate).
+    await t.tap(find.text('Botla Kapış'));
+    await t.pumpAndSettle();
+    expect(find.text('Açık Artırma'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('arena-play-cta')));
+    await t.pumpAndSettle();
+    expect(opened?.page, isA<BotGameDetailPage>());
+    expect(
+      (opened?.page as BotGameDetailPage).game,
+      same(BotGameCatalog.playerAuction),
+    );
+    expect(opened?.requiresPersistentAccount, isFalse);
+    expect(t.takeException(), isNull);
   });
+
+  for (final ranked in [true, false]) {
+    testWidgets('OnlineModeSelectionPage ranked=$ranked lists and opens player_auction with 3D emblem', (t) async {
+      await _mount(t, OnlineModeSelectionPage(ranked: ranked));
+      final tile = find.byKey(const ValueKey('online-mode-player_auction'));
+      await t.scrollUntilVisible(
+        tile,
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      final icon = t.widget<ArenaJeModeIcon>(
+        find.descendant(of: tile, matching: find.byType(ArenaJeModeIcon)),
+      );
+      expect(icon.assetPath, kArenaJeModePlayerAuctionAsset);
+      await t.tap(tile);
+      await t.pump();
+      await t.pump();
+      final pvp = t.widget<PvpPage>(find.byType(PvpPage));
+      expect(pvp.mode, OnlinePlayMode.playerAuction);
+      expect(pvp.playKind, ranked ? 'ranked' : 'friend');
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+    });
+  }
 
   testWidgets('waiting lobby shows strategy tips for Açık Artırma', (t) async {
     final fixture = _AuctionFixture(status: 'waiting');
@@ -541,6 +626,59 @@ void main() {
     expect(find.text('95'), findsOneWidget);
     expect(find.byType(PlayerPortrait), findsNothing);
     expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('opening lot shows Açılış (1) and rival 5/5 shows 1 Birime Al', (t) async {
+    final openFixture = _AuctionFixture(highBid: 0, highBidder: null)
+      ..myBid = null
+      ..rivalBid = null;
+    await _mount(
+      t,
+      PvpPage(mode: OnlinePlayMode.playerAuction, playKind: 'ranked', service: openFixture),
+    );
+    expect(find.text('Açılış (1)'), findsOneWidget);
+    expect(find.text('Teklif Ver · 1'), findsOneWidget);
+
+    final rivalFullFixture = _AuctionFixture(highBid: 0, highBidder: null)
+      ..myBid = null
+      ..rivalBid = null
+      ..rivalFull = true
+      ..rivalPassed = true;
+    await _mount(
+      t,
+      PvpPage(mode: OnlinePlayMode.playerAuction, playKind: 'ranked', service: rivalFullFixture),
+    );
+    expect(find.text('1 Birime Al'), findsOneWidget);
+    expect(find.textContaining('Rakip 5/5 dolu'), findsOneWidget);
+    final plusBtn = t.widget<IconButton>(find.byKey(const ValueKey('auction-bid-plus')));
+    expect(plusBtn.onPressed, isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('background poll does not lock bids or overwrite newer user bid state', (t) async {
+    final stalePoll = Completer<Map<String, dynamic>>();
+    final fixture = _AuctionFixture(highBid: 2, highBidder: 'bob')
+      ..pendingPoll = stalePoll;
+    final staleSnapshot = fixture._snapshot();
+    await _mount(
+      t,
+      PvpPage(mode: OnlinePlayMode.playerAuction, playKind: 'ranked', service: fixture),
+    );
+    // Advance past fastPoll (2s) so a background poll starts and stays in-flight.
+    await t.pump(const Duration(seconds: 3));
+    expect(fixture.pollCount, greaterThanOrEqualTo(1));
+    // Controls remain interactive while poll is pending!
+    expect(find.text('Teklif Ver · 3'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('auction-submit-bid')));
+    await t.pumpAndSettle();
+    expect(fixture.sentActions.last['action'], 'bid');
+    expect(fixture.sentActions.last['amount'], 3);
+    expect(find.text('Öndesin · 3'), findsOneWidget);
+    // Completing the older stale poll must NOT revert state back to bob leading at 2.
+    stalePoll.complete({'room': staleSnapshot, 'receipt': null});
+    await t.pumpAndSettle();
+    expect(find.text('Öndesin · 3'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

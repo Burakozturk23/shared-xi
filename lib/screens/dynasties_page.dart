@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../controllers/dynasties_controller.dart';
 import '../models/dynasty_task.dart';
-import '../models/story_rewards.dart';
 import '../services/auth_service.dart';
 import '../services/dynasties_service.dart';
 import '../theme/ortak_saha_theme.dart';
@@ -499,25 +498,26 @@ class _DynastiesPageState extends State<DynastiesPage> {
           ),
         StoryGlassPanel(
           key: const ValueKey('dy-expansion-final'),
-          accent: c.sealCount >= c.catalog.dynasties.length ? gold : null,
-          highlighted: c.sealCount >= c.catalog.dynasties.length,
+          accent: (c.expansionFinalEarned || c.sealCount >= c.catalog.dynasties.length) ? gold : null,
+          highlighted: c.expansionFinalEarned || c.sealCount >= c.catalog.dynasties.length,
           padding: const EdgeInsets.all(14),
           borderRadius: 16,
           child: Row(
             children: [
               Icon(
-                c.sealCount >= c.catalog.dynasties.length
+                (c.expansionFinalEarned || c.sealCount >= c.catalog.dynasties.length)
                     ? Icons.verified_rounded
                     : Icons.flag_outlined,
-                color: c.sealCount >= c.catalog.dynasties.length
+                color: (c.expansionFinalEarned || c.sealCount >= c.catalog.dynasties.length)
                     ? gold
                     : p.muted,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Tüm ${c.catalog.dynasties.length} mühür · +${storyFinals['dynasties']!.coins} Coin / +${storyFinals['dynasties']!.xp} XP\n'
-                  '${c.rewards.containsKey('expansion_final') ? 'Ödül alındı' : 'Atlasın tamamı için bir kez'}',
+                  '${c.expansionFinalEarned ? '✓ ' : ''}${c.catalog.dynasties.length} hanedanlık tam finali: '
+                  '+${c.expansionFinalCoins} Coin · +${c.expansionFinalXp} XP\n'
+                  '${c.expansionFinalEarned ? 'Ödül alındı' : 'Atlasın tamamı için bir kez'}',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     height: 1.4,
                     fontFeatures: const [FontFeature.tabularFigures()],

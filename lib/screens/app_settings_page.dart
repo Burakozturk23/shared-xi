@@ -306,9 +306,17 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                   ValueListenableBuilder<bool>(
                     valueListenable: AdsConsentService.privacyOptionsRequired,
                     builder: (_, required, _) => required
-                      ? _SettingRow(icon: Icons.ad_units_outlined,
-                        title: c('Reklam gizlilik tercihleri', 'Ad privacy options'),
-                        onTap: _saving ? null : () => _save(AdsConsentService.showPrivacyOptions))
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Divider(height: 1, indent: 16, endIndent: 16),
+                            _SettingRow(
+                              icon: Icons.ad_units_outlined,
+                              title: c('Reklam gizlilik tercihleri', 'Ad privacy options'),
+                              onTap: _saving ? null : () => _save(AdsConsentService.showPrivacyOptions),
+                            ),
+                          ],
+                        )
                       : const SizedBox.shrink(),
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
@@ -499,25 +507,11 @@ class NotificationPreferencesPage extends StatelessWidget {
                     ]) ...[
                       const Divider(height: 1, indent: 16, endIndent: 16),
                       SwitchListTile(
+                        key: ValueKey('notify-switch-${row.$1}'),
                         title: Text(row.$2),
-                        value: p.notification(row.$1),
-                        onChanged: (v) async {
-                          try {
-                            await p.setNotification(row.$1, v);
-                          } catch (_) {
-                            if (context.mounted)
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    c(
-                                      'Tercih kaydedilemedi.',
-                                      'Could not save preference.',
-                                    ),
-                                  ),
-                                ),
-                              );
-                          }
-                        },
+                        subtitle: Text(c('Yakında', 'Coming soon')),
+                        value: false,
+                        onChanged: null,
                       ),
                     ],
                   ],

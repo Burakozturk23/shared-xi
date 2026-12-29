@@ -1782,9 +1782,10 @@ class StoreShowcaseSnapshot {
         unownedCount: 1,
         kind: 'tactics',
         tiers: [
-          StoreCrateTierOdds(rarity: 'rare', count: 3, chance: 0.58),
-          StoreCrateTierOdds(rarity: 'epic', count: 2, chance: 0.32),
-          StoreCrateTierOdds(rarity: 'legendary', count: 1, chance: 0.10),
+          StoreCrateTierOdds(rarity: 'common', count: 1, chance: 0.14),
+          StoreCrateTierOdds(rarity: 'rare', count: 3, chance: 0.50),
+          StoreCrateTierOdds(rarity: 'epic', count: 2, chance: 0.28),
+          StoreCrateTierOdds(rarity: 'legendary', count: 1, chance: 0.08),
         ],
       ),
     ];
