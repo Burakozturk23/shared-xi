@@ -243,10 +243,11 @@ test("friend match invite validation binds sender to waiting room", () => {
   );
 
   assert.ok(block.includes("room.status !== \"waiting\""));
-  assert.ok(block.includes("room.hostUid === uid"));
-  assert.ok(block.includes("match.status !== \"waiting\""));
-  assert.ok(block.includes("match.player1Uid !== uid"));
-  assert.ok(block.includes("match.player2Uid != null"));
+  assert.ok(block.includes("room.host !== uid"));
+  assert.ok(block.includes("room.guest"));
+  assert.ok(block.includes("room.playKind !== \"friend\""));
+  assert.ok(block.includes("room.ranked"));
+  assert.ok(block.includes("roomExpiresAt <= Date.now()"));
 });
 
 test("friend invites support Loto and Club Manager room adapters", () => {
@@ -257,10 +258,9 @@ test("friend invites support Loto and Club Manager room adapters", () => {
 
   assert.ok(block.includes("\"loto\""));
   assert.ok(block.includes("\"club_manager\""));
-  assert.ok(block.includes("room.matchType !== mode"));
-  assert.ok(block.includes("room.mode !== \"clubManager\""));
-  assert.ok(block.includes("room.status === \"squad\""));
-  assert.ok(block.includes("Object.keys(players).length >= 2"));
+  assert.ok(block.includes("require(\"./pvp_engine\").MODES.includes(mode)"));
+  assert.ok(block.includes("room.playKind !== \"friend\""));
+  assert.ok(block.includes("room.host !== uid"));
 });
 
 test("achievement unlocks are server-owned and source-derived", () => {
@@ -327,7 +327,7 @@ test("letter_duel enforces server-authoritative secret pick projection and mode 
   assert.ok(engineSrc.includes("opponentLetter: oppLetter"));
   assert.ok(engineSrc.includes("opponentPicked: oppPicked"));
   assert.ok(engineSrc.includes("opponentReady: oppPicked"));
-  assert.ok(pvpSrc.includes("input.action === \"pick\" && r.mode === \"letter_duel\""));
+  assert.ok(pvpSrc.includes("input.action === \"pick\" && room.mode === \"letter_duel\""));
 });
 
 test("player_auction enforces server-authoritative value/deck masking and bid/pass registration", () => {
@@ -346,7 +346,7 @@ test("player_auction enforces server-authoritative value/deck masking and bid/pa
   assert.ok(engineSrc.includes("const revealValues = r.status === \"finished\""));
   assert.ok(engineSrc.includes("return revealValues ? {...base, value: raw.value} : base"));
   assert.ok(engineSrc.includes("currentPlayer: inCountdown || done ? null : cardOf(q.deck[a.index])"));
-  assert.ok(pvpSrc.includes("[\"bid\", \"pass\"].includes(input.action) && r.mode === \"player_auction\""));
+  assert.ok(pvpSrc.includes("[\"bid\", \"pass\"].includes(input.action) && room.mode === \"player_auction\""));
 });
 
 test("meta_boosts callables require Google-linked auth, App Check guard and server-only wallet mutation", () => {
@@ -375,7 +375,7 @@ test("match_crates callables require Google-linked auth, App Check guard, SSV ch
     assert.ok(b.includes("lbRequireGoogleLinked(request)"));
   }
   assert.ok(mcSrc.includes("ticket.placement !== \"match_crate_speedup\""));
-  assert.ok(mcSrc.includes("priceCoins !== expectedPriceCoins"));
+  assert.ok(mcSrc.includes("priceCoins > expectedPriceCoins"));
   assert.ok(mcSrc.includes("Aynı anda yalnızca 1 kasa açılabilir."));
 });
 

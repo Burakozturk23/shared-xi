@@ -33,9 +33,9 @@
       }
     },
     "dailyLeaderboard": {
-      ".read": "auth != null",
       ".write": false,
       "$dateKey": {
+        ".read": "auth != null",
         ".indexOn": [
           "score"
         ]
@@ -95,10 +95,19 @@
           ".validate": "newData.isNumber()"
         },
         "matchHistory": {
-          ".write": false
+          ".validate": "data.exists() && newData.hasChildren()",
+          "$matchId": {
+            ".validate": "data.exists() && newData.hasChildren()",
+            "$field": {
+              ".validate": "data.exists() && newData.val() == data.val()"
+            }
+          }
         },
         "recordedMatches": {
-          ".write": false
+          ".validate": "data.exists() && newData.hasChildren()",
+          "$matchId": {
+            ".validate": "data.exists() && newData.isString() && newData.val() == data.val()"
+          }
         },
         "kitId": {
           ".validate": "newData.isString() && newData.val().length <= 64 && ((!data.exists() && newData.val() == \"\") || newData.val() == data.val())"
@@ -248,9 +257,9 @@
       ".write": false
     },
     "weeklyLeaderboard": {
-      ".read": "auth != null",
       ".write": false,
       "$weekKey": {
+        ".read": "auth != null",
         ".indexOn": [
           "score"
         ]

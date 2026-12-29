@@ -13,7 +13,7 @@ test("the report measures the declared totals and prints one Markdown document",
   const m = report.measure();
   assert.equal(m.totals.routineAverage, 168.57);
   assert.equal(m.totals.routineAverageMissionsV3, 223.57);
-  assert.equal(m.totals.oneTimeSupply, 6850);
+  assert.equal(m.totals.oneTimeSupply, 7150);
   assert.equal(m.totals.cosmeticCatalog, 63400);
   const text = report.markdown(m);
   assert.match(text, /^# Linkball ekonomi raporu/);

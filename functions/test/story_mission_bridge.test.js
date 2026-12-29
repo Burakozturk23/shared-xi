@@ -54,8 +54,8 @@ test("content readiness respects live gates, missing calendar, disabled question
   assert.equal(full.readyModes.player_journey, false);
   assert.equal(full.events.length, S.sections("player_journey").length);
   runtime.dailyWords.disabledQuestions = [];
-  const future = Date.parse("2040-01-01T12:00:00Z");
-  assert.equal((await R.resolve(h.db, "alice", requested, runtime, future, true)).readyModes.daily_lingo, false);
+  const missing = Date.parse("2020-01-01T12:00:00Z");
+  assert.equal((await R.resolve(h.db, "alice", requested, runtime, missing, true)).readyModes.daily_lingo, false);
 });
 test("finished daily game is reconciled before assignment and cannot be offered as unfinished content", async () => {
   const h = harness(); const day = "2026-10-24"; const time = Date.parse(day + "T12:00:00Z");

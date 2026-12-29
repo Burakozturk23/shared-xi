@@ -31,8 +31,9 @@ test("daily public/server-owned paths are explicit", () => {
   assert.equal(rules.daily_fixtures[".write"], false);
   assert.equal(rules.daily_fixtures["$dateKey"][".read"], authRule);
 
-  assert.equal(rules.dailyLeaderboard[".read"], authRule);
+  assert.equal(rules.dailyLeaderboard[".read"], undefined);
   assert.equal(rules.dailyLeaderboard[".write"], false);
+  assert.equal(rules.dailyLeaderboard["$dateKey"][".read"], authRule);
   assert.deepEqual(rules.dailyLeaderboard["$dateKey"][".indexOn"], ["score"]);
 
   assert.equal(rules.dailyScoreSessions[".read"], false);
@@ -133,10 +134,29 @@ test("legacy records keep read policy but deny all score, result and ranked writ
 });
 
 test("guest/daily policies stay intentionally separate from Google-only Online", () => {
-  assert.equal(rules.dailyLeaderboard[".read"], authRule);
+  assert.equal(rules.dailyLeaderboard[".read"], undefined);
+  assert.equal(rules.dailyLeaderboard["$dateKey"][".read"], authRule);
   assert.ok(rules.users["$uid"][".write"].startsWith(selfRule + " && "));
   assert.notEqual(rules.matchmaking.queue[".write"], authRule);
   assert.equal(rules.matchmaking.queue[".write"], false);
+});
+
+test("users matchHistory and recordedMatches enforce immutable .validate guards", () => {
+  const user = rules.users["$uid"];
+  assert.equal(user.matchHistory[".write"], undefined);
+  assert.equal(user.matchHistory[".validate"], "data.exists() && newData.hasChildren()");
+  assert.equal(user.matchHistory["$matchId"][".validate"], "data.exists() && newData.hasChildren()");
+  assert.equal(
+      user.matchHistory["$matchId"]["$field"][".validate"],
+      "data.exists() && newData.val() == data.val()",
+  );
+  assert.equal(user.recordedMatches[".write"], undefined);
+  assert.equal(user.recordedMatches[".validate"], "data.exists() && newData.hasChildren()");
+  assert.equal(
+      user.recordedMatches["$matchId"][".validate"],
+      "data.exists() && newData.isString() && newData.val() == data.val()",
+  );
+  assert.equal(user["$other"][".validate"], false);
 });
 
 test("nickname identity is server-authoritative", () => {
@@ -185,8 +205,9 @@ test("weekly leaderboard is authenticated-read and server-owned", () => {
   assert.equal(rules.leaderboardState[".read"], false);
   assert.equal(rules.leaderboardState[".write"], false);
 
-  assert.equal(rules.weeklyLeaderboard[".read"], authRule);
+  assert.equal(rules.weeklyLeaderboard[".read"], undefined);
   assert.equal(rules.weeklyLeaderboard[".write"], false);
+  assert.equal(rules.weeklyLeaderboard["$weekKey"][".read"], authRule);
   assert.ok(
       rules.weeklyLeaderboard["$weekKey"][".indexOn"].includes("score"),
   );

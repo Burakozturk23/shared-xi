@@ -32,7 +32,8 @@ async function pinCatalog(db, path, value, marker = "version") {
     seen.add(path);
     return;
   }
-  await db.ref(path).transaction((raw) => raw || value);
+  const payload = typeof value === "function" ? value() : value;
+  await db.ref(path).transaction((raw) => raw || payload);
   seen.add(path);
 }
 

@@ -185,6 +185,10 @@ test("lbBuildAccountDeletionUpdates targets dailyLeaderboard and matchHistory wi
   h.seed("users/bob/matchHistory/m1", {opponentName: "Alice"});
   h.seed(`dailyLeaderboard/${today}/alice`, {score: 42});
   h.seed("matches/m1", {player1Uid: "alice", player1Name: "Alice", player2Uid: "bob", player2Name: "Bob"});
+  h.seed("rankedState/botSettlements/club_club/bot1", {player1Uid: "alice"});
+  h.seed("rankedState/userBotSettlements/alice/bot1", {mode: "club_club", settledAt: h.now});
+  h.seed("rankedState/attestations/club_club/m1/alice", {serverValidated: true});
+  h.seed("rankedState/userAttestations/alice/club_club__m1", {mode: "club_club", matchId: "m1", at: h.now});
   const fullScans = [];
   const origRef = h.db.ref;
   h.db.ref = (p) => {
@@ -192,8 +196,17 @@ test("lbBuildAccountDeletionUpdates targets dailyLeaderboard and matchHistory wi
     return {
       ...r,
       get: async () => {
-        if (["users", "dailyLeaderboard", "matches", "rooms", "gridMatches", "cinkoMatches", "fiveMatches"]
-            .includes(p)) {
+        if ([
+          "users",
+          "dailyLeaderboard",
+          "matches",
+          "rooms",
+          "gridMatches",
+          "cinkoMatches",
+          "fiveMatches",
+          "rankedState/botSettlements",
+          "rankedState/attestations",
+        ].includes(p)) {
           fullScans.push(p);
         }
         return r.get();
@@ -207,6 +220,10 @@ test("lbBuildAccountDeletionUpdates targets dailyLeaderboard and matchHistory wi
   assert.equal(plan.updates["users/bob/matchHistory/m1/opponentName"], "Silinmiş oyuncu");
   assert.equal(plan.updates["matches/m1"].player1Uid, null);
   assert.equal(plan.updates["matches/m1"].player1Name, "Silinmiş oyuncu");
+  assert.equal(plan.updates["rankedState/botSettlements/club_club/bot1"], null);
+  assert.equal(plan.updates["rankedState/userBotSettlements/alice"], null);
+  assert.equal(plan.updates["rankedState/attestations/club_club/m1/alice"], null);
+  assert.equal(plan.updates["rankedState/userAttestations/alice"], null);
   assert.equal(plan.leaderboardEntriesRemoved, 1);
   assert.equal(plan.sharedRecordsScrubbed, 1);
 });

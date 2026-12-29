@@ -1032,7 +1032,14 @@ exports.submitRankedResult = lbGuardedOnCall(
       const attestationBase =
         "rankedState/attestations/" + mode + "/" + matchId;
 
-      await db.ref(attestationBase + "/" + uid).set(observation);
+      await db.ref().update({
+        [attestationBase + "/" + uid]: observation,
+        ["rankedState/userAttestations/" + uid + "/" + mode + "__" + matchId]: {
+          mode,
+          matchId,
+          at: Date.now(),
+        },
+      });
 
       const peerSnap = await db.ref(attestationBase + "/" + otherUid).get();
 
@@ -1152,6 +1159,10 @@ exports.submitRankedResult = lbGuardedOnCall(
             forfeit: false,
             coins: 0,
             xp: 0,
+          }),
+          db.ref().update({
+            ["rankedState/userAttestations/" + facts.player1Uid + "/" + mode + "__" + matchId]: null,
+            ["rankedState/userAttestations/" + facts.player2Uid + "/" + mode + "__" + matchId]: null,
           }),
         ]);
         await lbApplyRankedSideEffects(db, mode, matchId, settlement, {
@@ -4546,6 +4557,20 @@ function lbAchievementRankedSignals(profile) {
 const LB_USER_SETTLEMENT_CAP = 200;
 async function lbRecordUserSettlement(db, uid, matchId, entry) {
   const ref = db.ref("rankedState/userSettlements/" + uid);
+  await ref.transaction((raw) => {
+    const map = raw && typeof raw === "object" ? {...raw} : {};
+    map[matchId] = entry;
+    const keys = Object.keys(map);
+    if (keys.length > LB_USER_SETTLEMENT_CAP) {
+      keys.sort((a, b) => Number(map[a]?.settledAt || 0) - Number(map[b]?.settledAt || 0));
+      const drop = keys.length - LB_USER_SETTLEMENT_CAP;
+      for (let i = 0; i < drop; i++) delete map[keys[i]];
+    }
+    return map;
+  });
+}
+async function lbRecordUserBotSettlement(db, uid, matchId, entry) {
+  const ref = db.ref("rankedState/userBotSettlements/" + uid);
   await ref.transaction((raw) => {
     const map = raw && typeof raw === "object" ? {...raw} : {};
     map[matchId] = entry;
@@ -8965,32 +8990,36 @@ async function lbBuildAccountDeletionUpdates(db, uid) {
 
   // Ranked fallback bot: a bot match only ever has this person as its player.
   updates["rankedState/botDaily/" + uid] = null;
-  const botSettlements = (await db.ref("rankedState/botSettlements").get()).val() || {};
-  for (const [mode, rows] of Object.entries(botSettlements)) {
-    for (const [matchId, row] of Object.entries(rows || {})) {
-      if (row?.player1Uid === uid) updates["rankedState/botSettlements/" + mode + "/" + matchId] = null;
+  const userBotSettlementsSnap = await db.ref("rankedState/userBotSettlements/" + uid).get();
+  if (userBotSettlementsSnap.exists() && userBotSettlementsSnap.val()) {
+    for (const [matchId, row] of Object.entries(userBotSettlementsSnap.val())) {
+      const mode = String(row?.mode || "");
+      if (mode && matchId) updates["rankedState/botSettlements/" + mode + "/" + matchId] = null;
     }
   }
+  updates["rankedState/userBotSettlements/" + uid] = null;
 
-  const rankedAttestationsSnap =
-    await db.ref("rankedState/attestations").get();
-
-  if (rankedAttestationsSnap.exists() && rankedAttestationsSnap.val()) {
-    const modes = rankedAttestationsSnap.val();
-
-    for (const [mode, rawMatches] of Object.entries(modes)) {
-      if (!rawMatches || typeof rawMatches !== "object") continue;
-
-      for (const [matchId, rawByUid] of Object.entries(rawMatches)) {
-        if (!rawByUid || typeof rawByUid !== "object") continue;
-        if (!Object.prototype.hasOwnProperty.call(rawByUid, uid)) continue;
-
-        updates[
-            "rankedState/attestations/" + mode + "/" + matchId + "/" + uid
-        ] = null;
-      }
+  const userAttestationsSnap = await db.ref("rankedState/userAttestations/" + uid).get();
+  const attestationTargets = new Map();
+  if (userSettlementsSnap.exists() && userSettlementsSnap.val()) {
+    for (const [matchId, rawEntry] of Object.entries(userSettlementsSnap.val())) {
+      const mode = String(rawEntry?.mode || "");
+      if (mode && matchId) attestationTargets.set(mode + "__" + matchId, {mode, matchId});
     }
   }
+  if (userAttestationsSnap.exists() && userAttestationsSnap.val()) {
+    for (const rawEntry of Object.values(userAttestationsSnap.val())) {
+      const mode = String(rawEntry?.mode || "");
+      const matchId = String(rawEntry?.matchId || "");
+      if (mode && matchId) attestationTargets.set(mode + "__" + matchId, {mode, matchId});
+    }
+  }
+  for (const {mode, matchId} of attestationTargets.values()) {
+    updates[
+        "rankedState/attestations/" + mode + "/" + matchId + "/" + uid
+    ] = null;
+  }
+  updates["rankedState/userAttestations/" + uid] = null;
 
   for (const queuePath of LB_ACCOUNT_QUEUE_PATHS) {
     const snap = await db.ref(queuePath).get();
@@ -11418,6 +11447,13 @@ async function lbSettleBotMatch(room, kind, rewarded) {
     return draftSettlement;
   });
   const created = !!tx.committed;
+  const settlement = created ? (tx.snapshot.val() || draftSettlement) : ((await settleRef.get()).val());
+  if (created) {
+    await lbRecordUserBotSettlement(db, human, room.id, {
+      mode,
+      settledAt: settlement.settledAt,
+    });
+  }
   if (created && pay) {
     await dailyRef.transaction((raw) => {
       const d = raw && typeof raw === "object" ? {...raw} : {count: 0};
@@ -11425,7 +11461,6 @@ async function lbSettleBotMatch(room, kind, rewarded) {
       return d;
     });
   }
-  const settlement = created ? (tx.snapshot.val() || draftSettlement) : ((await settleRef.get()).val());
   const reward = settlement.rewards[human];
   const id = `bot__${mode}__${room.id}__${human}`;
   await Promise.all([

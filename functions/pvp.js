@@ -12,8 +12,14 @@ const EMOTE_COOLDOWN_MS = 3500;
 const ROOM_RETENTION_MS = 24 * 3600000;
 // Full-node housekeeping runs at this cadence; normal minutes only inspect open rooms and queue.
 const PRUNE_INTERVAL_MS = 6 * 3600000;
-const catalogBody = JSON.stringify(catalog);
-const catalogArchive = {hash: hash(catalogBody), gzip: zlib.gzipSync(catalogBody).toString("base64")};
+let cachedCatalogArchive = null;
+function getCatalogArchive() {
+  if (!cachedCatalogArchive) {
+    const body = JSON.stringify(catalog);
+    cachedCatalogArchive = {hash: hash(body), gzip: zlib.gzipSync(body).toString("base64")};
+  }
+  return cachedCatalogArchive;
+}
 const defaults = {friendEnabled: false, rankedEnabled: false, rewardsEnabled: false, eloEnabled: false};
 // Normalised names, built once per catalog: a search then scans prepared strings.
 const searchIndexes = new WeakMap();
@@ -287,7 +293,7 @@ function createService({db, isLinked, searchLinked = isLinked, blocked, profile,
     }));
     const fingerprint = hash([input.action, input.code || null, input.playKind, input.profile || "standard"]);
     if (input.action !== "resume") {
-      await pinCatalog(db, `pvpCatalogs/${catalog.version}`, catalogArchive, "hash");
+      await pinCatalog(db, `pvpCatalogs/${catalog.version}`, getCatalogArchive, "hash");
     }
     const mode = input.mode;
     const reqKey = uid + "__" + input.actionId;
