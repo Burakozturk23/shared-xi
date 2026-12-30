@@ -28,7 +28,12 @@ const {ref, get, set, update} = require("firebase/database");
       }
       await assertFails(update(ref(db), {"pvpV1/club_club/rooms/ABCD1234/scores/alice": 999,
         "pvpV1/club_club/rooms/ABCD1234/winnerUid": uid || "alice"})); assertions++;
-      await assertSucceeds(get(ref(db, "daily_fixtures"))); assertions++;
+      await assertFails(get(ref(db, "daily_fixtures"))); assertions++;
+      if (uid == null) {
+        await assertFails(get(ref(db, "daily_fixtures/2026-12-30"))); assertions++;
+      } else {
+        await assertSucceeds(get(ref(db, "daily_fixtures/2026-12-30"))); assertions++;
+      }
     }
     const alice = env.authenticatedContext("alice", {firebase: {
       sign_in_provider: "google.com", identities: {"google.com": ["alice"]}}}).database();

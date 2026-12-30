@@ -16,7 +16,7 @@ class MatchdaySplashPage extends StatefulWidget {
     this.bootstrap,
     this.minDuration = const Duration(milliseconds: 1200),
     this.maxWait = const Duration(milliseconds: 2200),
-    this.versionLabel = 'v1.0.4',
+    this.versionLabel = 'v1.0.5',
     this.tipIndex,
   });
 

@@ -113,6 +113,7 @@ void main() {
           await goTo(tester, const ValueKey('journey-submit'));
           await tester.tap(find.byKey(const ValueKey('journey-submit')));
           await tester.pumpAndSettle();
+          await goTo(tester, const ValueKey('journey-result'));
           expect(find.text(task.explanation), findsOneWidget);
           if (i < 3) {
             await goTo(tester, const ValueKey('journey-next'));

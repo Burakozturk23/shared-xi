@@ -229,7 +229,15 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         }
       });
     } catch (e) {
-      if (mounted) setState(() => actionError = gameErrorMessage(e));
+      if (mounted) {
+        setState(() {
+          if (action == 'tick') {
+            fatalError = gameErrorMessage(e);
+          } else {
+            actionError = gameErrorMessage(e);
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -263,7 +271,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       // An answer or pass that started meanwhile has the newer state; keep it.
       if (mounted && !busy) setState(() => accept(value));
     } catch (e) {
-      if (mounted) setState(() => actionError = gameErrorMessage(e));
+      if (mounted) setState(() => fatalError = gameErrorMessage(e));
     } finally {
       checkpointing = false;
     }

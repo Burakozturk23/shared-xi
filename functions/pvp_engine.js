@@ -628,8 +628,8 @@ function power(c, squad) {
     }
   }
   const t = squad.tactics;
-  const mult = clamp((1 - (Math.abs(t.press - .5) + Math.abs(t.tempo - .5) + Math.abs(t.width - .5)) * .04 +
-    1 + t.press * .03 + t.tempo * .025) / 2, .92, 1.08);
+  const dev = Math.abs(t.press - .5) + Math.abs(t.tempo - .5) + Math.abs(t.width - .5);
+  const mult = clamp(1 - dev * .015, .95, 1.02);
   return clamp((xi.reduce((n, p) => n + p.rating, 0) / 11 * .72 + clamp(link * .35, 0,
       14) + 4 * 1.2 + 8) * mult, 40, 98);
 }
