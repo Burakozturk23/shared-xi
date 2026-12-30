@@ -27,6 +27,8 @@ class LotoBotController extends ChangeNotifier {
     _clock = clock ?? (() => stopwatch.elapsed);
   }
 
+  static const int maxPauses = 2;
+
   final LotoSessionLoader _loadSession;
   final Random _random;
   late final Duration Function() _clock;
@@ -39,7 +41,7 @@ class LotoBotController extends ChangeNotifier {
   LotoDifficulty _difficulty = LotoDifficulty.medium;
   final Map<int, int> _human = {}, _bot = {};
   final Map<int, LotoSkipReason> _skips = {};
-  int _humanIndex = 0, _botIndex = 0, _seconds = 15;
+  int _humanIndex = 0, _botIndex = 0, _seconds = 15, _pausesUsed = 0;
   Duration _humanDeadline = Duration.zero, _botDeadline = Duration.zero;
   Duration _humanRemaining = Duration.zero, _botRemaining = Duration.zero;
   String _notice = '';
@@ -54,11 +56,16 @@ class LotoBotController extends ChangeNotifier {
   int get humanIndex => _humanIndex;
   int get botIndex => _botIndex;
   int get seconds => _seconds;
+  int get pausesUsed => _pausesUsed;
+  int get pausesLeft => max(0, maxPauses - _pausesUsed);
+  bool get canPause => _phase == LotoBotPhase.playing && pausesLeft > 0;
   bool get humanFinished => _humanIndex >= 16;
   bool get botFinished => _botIndex >= 16;
   String get notice => _notice;
-  Player? get currentPlayer => _session == null || humanFinished ? null
-      : _session!.players[_session!.board.playerQueue[_humanIndex]];
+  Player? get currentPlayer =>
+      _session == null || humanFinished || _phase == LotoBotPhase.paused
+          ? null
+          : _session!.players[_session!.board.playerQueue[_humanIndex]];
 
   Future<void> prepare({String? league,
     LotoDifficulty difficulty = LotoDifficulty.medium}) async {
@@ -69,7 +76,7 @@ class LotoBotController extends ChangeNotifier {
     _human.clear();
     _bot.clear();
     _skips.clear();
-    _humanIndex = _botIndex = 0;
+    _humanIndex = _botIndex = _pausesUsed = 0;
     _notice = '';
     _league = league;
     _difficulty = difficulty;
@@ -177,9 +184,9 @@ class LotoBotController extends ChangeNotifier {
 
   void _scheduleBot() {
     final milliseconds = switch (_difficulty) {
-      LotoDifficulty.easy => 1800 + _random.nextInt(1200),
-      LotoDifficulty.medium => 1200 + _random.nextInt(1000),
-      LotoDifficulty.hard => 800 + _random.nextInt(700),
+      LotoDifficulty.easy => 9000 + _random.nextInt(6001),
+      LotoDifficulty.medium => 7000 + _random.nextInt(5001),
+      LotoDifficulty.hard => 5000 + _random.nextInt(4001),
     };
     _botDeadline = _clock() + Duration(milliseconds: milliseconds);
   }
@@ -222,10 +229,12 @@ class LotoBotController extends ChangeNotifier {
     }
   }
 
-  void pause() {
+  void pause({bool consumeAllowance = true}) {
     if (_disposed || _phase != LotoBotPhase.playing) return;
+    if (consumeAllowance && _pausesUsed >= maxPauses) return;
     _tick();
     if (_phase != LotoBotPhase.playing) return;
+    if (consumeAllowance) _pausesUsed++;
     _humanRemaining = _humanDeadline - _clock();
     _botRemaining = _botDeadline - _clock();
     _ticker?.cancel();
@@ -262,7 +271,7 @@ class LotoBotController extends ChangeNotifier {
     _human.clear();
     _bot.clear();
     _skips.clear();
-    _humanIndex = _botIndex = 0;
+    _humanIndex = _botIndex = _pausesUsed = 0;
     _seconds = _difficulty.secondsPerPlayer;
     _humanDeadline = _botDeadline = Duration.zero;
     _humanRemaining = _botRemaining = Duration.zero;

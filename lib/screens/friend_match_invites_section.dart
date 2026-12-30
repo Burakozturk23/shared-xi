@@ -3,13 +3,18 @@ import 'package:flutter/material.dart';
 import '../models/friend_models.dart';
 import '../services/friends_service.dart';
 import '../widgets/player_safety_actions.dart';
-import '../widgets/user_avatar_badge.dart';
+import '../widgets/cosmetic_frame.dart';
 import '../widgets/social_ui.dart';
 import 'friend_match_invite_joiner.dart';
 
 class FriendMatchInvitesSection extends StatefulWidget {
-  const FriendMatchInvitesSection({super.key, this.stream});
+  const FriendMatchInvitesSection({
+    super.key,
+    this.stream,
+    this.compact = false,
+  });
   final Stream<List<FriendMatchInvite>>? stream;
+  final bool compact;
 
   @override
   State<FriendMatchInvitesSection> createState() =>
@@ -122,6 +127,7 @@ class _FriendMatchInvitesSectionState extends State<FriendMatchInvitesSection> {
       stream: widget.stream ?? _fallbackStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
+          if (widget.compact) return const SizedBox.shrink();
           return const Padding(
             padding: EdgeInsets.only(bottom: 16),
             child: SocialNotice(
@@ -132,6 +138,7 @@ class _FriendMatchInvitesSectionState extends State<FriendMatchInvitesSection> {
           );
         }
         if (!snapshot.hasData) {
+          if (widget.compact) return const SizedBox.shrink();
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Center(child: CircularProgressIndicator()),
@@ -167,9 +174,10 @@ class _FriendMatchInvitesSectionState extends State<FriendMatchInvitesSection> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
                   child: ListTile(
-                    leading: UserAvatarBadge(
+                    leading: CosmeticAvatarFrame(
                       avatarId: invite.senderAvatarId,
-                      radius: 24,
+                      frameId: invite.senderFrameId,
+                      radius: 20,
                     ),
                     title: Text(
                       invite.senderDisplayName,

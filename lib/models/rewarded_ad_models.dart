@@ -9,8 +9,9 @@ class RewardedAdTicket {
     required this.status,
     required this.unitId,
     required this.userId,
+    this.placement = '',
   });
-  final String id, status, unitId, userId;
+  final String id, status, unitId, userId, placement;
   final int amount;
   bool get credited => status == 'credited';
   bool get verified => status == 'verified';
@@ -23,6 +24,7 @@ class RewardedAdTicket {
     status: value['status']?.toString() ?? '',
     unitId: value['unitId']?.toString() ?? '',
     userId: userId,
+    placement: value['placement']?.toString() ?? '',
   );
 }
 
@@ -36,10 +38,12 @@ class RewardedAdStatus {
     required this.dailyLimit,
     this.pendingCoins = 0,
     this.ticket,
+    this.freeRewardsPendingTicket,
   });
   final bool enabled, pro, testingOnly;
   final int amount, remaining, dailyLimit, pendingCoins;
   final RewardedAdTicket? ticket;
+  final RewardedAdTicket? freeRewardsPendingTicket;
   factory RewardedAdStatus.fromMap(Map<String, dynamic> value) =>
       RewardedAdStatus(
         enabled: value['enabled'] == true,
@@ -51,6 +55,11 @@ class RewardedAdStatus {
         pendingCoins: _number(value['pendingCoins']),
         ticket: value['ticket'] is Map
             ? RewardedAdTicket.fromMap(rewardMap(value['ticket']))
+            : null,
+        freeRewardsPendingTicket: value['freeRewardsPendingTicket'] is Map
+            ? RewardedAdTicket.fromMap(
+                rewardMap(value['freeRewardsPendingTicket']),
+              )
             : null,
       );
 }

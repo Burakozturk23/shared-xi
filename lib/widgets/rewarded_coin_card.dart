@@ -4,6 +4,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../models/rewarded_ad_models.dart';
+import '../services/game_error.dart';
 import '../services/rewarded_ads_gateway.dart';
 import '../services/rewarded_ads_player.dart';
 import '../services/rewarded_ad_analytics.dart';
@@ -221,10 +222,8 @@ class _RewardedCoinCardState extends State<RewardedCoinCard> {
       _update(
         () => _message = earned
             ? 'Doğrulama bekleniyor. Doğrulanan bonusun bağlantı kurulunca kaydedilir.'
-            : error is FirebaseFunctionsException
-            ? (error.message ?? 'Bonus şu anda alınamıyor. Tekrar dene.')
-            : error is StateError
-            ? error.message.toString()
+            : error is FirebaseFunctionsException || error is StateError
+            ? gameErrorMessage(error)
             : 'Reklam yüklenemedi. Daha sonra tekrar dene.',
       );
       unawaited(

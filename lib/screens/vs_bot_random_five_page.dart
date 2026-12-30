@@ -1,3 +1,4 @@
+import 'supported_bot_page.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,15 +13,15 @@ import '../widgets/club_badge.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/player_avatar.dart';
 
-class VsBotRandomFivePage extends StatefulWidget {
-  const VsBotRandomFivePage({super.key, this.controllerFactory});
+class _LegacyVsBotRandomFivePage extends StatefulWidget {
+  const _LegacyVsBotRandomFivePage({this.controllerFactory});
   final VsBotRandomFiveController Function()? controllerFactory;
 
   @override
-  State<VsBotRandomFivePage> createState() => _VsBotRandomFivePageState();
+  State<_LegacyVsBotRandomFivePage> createState() => __LegacyVsBotRandomFivePageState();
 }
 
-class _VsBotRandomFivePageState extends State<VsBotRandomFivePage>
+class __LegacyVsBotRandomFivePageState extends State<_LegacyVsBotRandomFivePage>
     with WidgetsBindingObserver {
   late final VsBotRandomFiveController _c;
   final _answer = TextEditingController();
@@ -209,7 +210,7 @@ class _VsBotRandomFivePageState extends State<VsBotRandomFivePage>
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
     children: [
       Text(
-        '5 TUR · MAKS. 25 PUAN',
+        '5 TUR · MAKS. 40 PUAN',
         style: Theme.of(context).textTheme.labelMedium
             ?.copyWith(color: PitchColors.of(context).accent),
       ),
@@ -275,7 +276,7 @@ class _VsBotRandomFivePageState extends State<VsBotRandomFivePage>
       _clubBoard(),
       const SizedBox(height: 16),
       Text(
-        'Her eşleşen kulüp +1 · Pas 0\nHer turda birer cevap verirsiniz. Kullanılan futbolcu maç boyunca tekrar seçilemez.',
+        'Puan tablosu: 1 kulüp = 1 · 2 = 2 · 3 = 4 · 4 = 6 · 5 = 8 · Pas 0\nHer turda aynı anda cevaplarsınız; bot cevabını kilitler.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
     ],
@@ -353,18 +354,58 @@ class _VsBotRandomFivePageState extends State<VsBotRandomFivePage>
           ),
         ],
         const SizedBox(height: 18),
+        if (_c.botReady) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Bot cevabını kilitledi; sen cevaplayınca açılır.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: _botColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
         if (_c.canAnswer) _answerPanel(),
         if (_c.userMove != null)
           _move('Senin cevabın', _c.userMove!, PitchColors.of(context).accent),
-        if (!reviewing && !_c.canAnswer) ...[
-          const SizedBox(height: 14),
-          const LinearProgressIndicator(),
-          const SizedBox(height: 8),
-          const Text('Bot aynı beş kulüp için cevabını seçiyor…'),
-        ],
         if (_c.botMove != null) ...[
           const SizedBox(height: 10),
           _move('Botun cevabı', _c.botMove!, _botColor),
+        ],
+        if (reviewing && _c.currentBestAnswers.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          PitchPanel(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'En iyi cevaplar',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                for (final best in _c.currentBestAnswers) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          best.player?.name ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${best.matchCount} kulüp · +${best.score}',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ],
+                  ),
+                  if (best != _c.currentBestAnswers.last)
+                    const SizedBox(height: 6),
+                ],
+              ],
+            ),
+          ),
         ],
         if (_c.history.isNotEmpty) ...[const SizedBox(height: 16), _history()],
       ],
@@ -456,7 +497,7 @@ class _VsBotRandomFivePageState extends State<VsBotRandomFivePage>
         Text('Futbolcunu bul', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 6),
         Text(
-          'Bir isim, eşleştiği her kulüp için +1 puan.',
+          '1 / 2 / 4 / 6 / 8 puan · ${_c.wrongLeft} deneme hakkın var.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
@@ -658,5 +699,16 @@ class _VsBotRandomFivePageState extends State<VsBotRandomFivePage>
         _history(),
       ],
     );
+  }
+}
+
+class VsBotRandomFivePage extends StatelessWidget {
+  const VsBotRandomFivePage({super.key, this.controllerFactory});
+  final VsBotRandomFiveController Function()? controllerFactory;
+
+  @override
+  Widget build(BuildContext context) {
+    final legacy = _LegacyVsBotRandomFivePage(controllerFactory: controllerFactory);
+    return controllerFactory != null ? legacy : SupportedBotPage(mode: 'bot_random_five', legacy: legacy);
   }
 }

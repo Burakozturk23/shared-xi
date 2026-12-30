@@ -1,11 +1,29 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/friend_models.dart';
 import 'auth_service.dart';
 import 'cloud_bootstrap.dart';
 import 'nickname_service.dart';
+
+@immutable
+class ResolvedFriendRoom {
+  const ResolvedFriendRoom({
+    required this.engine,
+    required this.mode,
+    required this.roomId,
+    required this.code,
+    this.hostName,
+  });
+
+  final String engine;
+  final String mode;
+  final String roomId;
+  final String code;
+  final String? hostName;
+}
 
 /// Canonical server-authoritative Linkball friends API.
 ///
@@ -51,7 +69,8 @@ class FriendsService {
       throw StateError('Arkadaş aramak için Google hesabı gerekli.');
     }
 
-    final displayName = NicknameService.validate(nickname);
+    final sanitized = NicknameService.sanitizeSearchQuery(nickname);
+    final displayName = NicknameService.validate(sanitized);
     final callable = _functions.httpsCallable('searchFriendByNickname');
     final response = await callable.call(<String, dynamic>{
       'nickname': displayName,
@@ -267,6 +286,37 @@ class FriendsService {
     return FriendMatchInvite.fromMap(
       inviteId,
       Map<String, dynamic>.from(rawInvite),
+    );
+  }
+
+  static Future<ResolvedFriendRoom> resolveFriendRoomCode(String code) async {
+    await CloudBootstrap.ensureInitialized();
+
+    if (!AuthService.isGoogleAccount || AuthService.uid == null) {
+      throw StateError('Oda kodunu çözmek için Google hesabı gerekli.');
+    }
+
+    final clean = code.trim().toUpperCase();
+    if (!RegExp(r'^[A-F0-9]{8}$').hasMatch(clean)) {
+      throw const FormatException('Oda kodu 8 karakterli geçerli bir kod olmalı.');
+    }
+
+    final callable = _functions.httpsCallable('resolveFriendRoomCode');
+    final response = await callable.call(<String, dynamic>{'code': clean});
+    final data = _map(response.data);
+    final mode = data['mode']?.toString() ?? '';
+    final resolvedCode = data['code']?.toString() ?? clean;
+    final roomId = data['roomId']?.toString() ?? resolvedCode;
+    final engine = data['engine']?.toString() ?? '';
+    if (data['ok'] != true || mode.isEmpty || resolvedCode.isEmpty) {
+      throw StateError('Bu oda koduna ait açık bir arkadaş odası bulunamadı.');
+    }
+    return ResolvedFriendRoom(
+      engine: engine,
+      mode: mode,
+      roomId: roomId,
+      code: resolvedCode,
+      hostName: data['hostName']?.toString(),
     );
   }
 

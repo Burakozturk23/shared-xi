@@ -4,15 +4,23 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/journey_task.dart';
+import '../models/story_rewards.dart';
 import '../services/auth_service.dart';
+import '../services/game_error.dart';
 import '../services/journey_gateway.dart';
 import '../models/rewarded_ad_models.dart';
 
 class JourneyRewardsController extends ChangeNotifier {
   JourneyRewardsController({JourneyGateway? gateway, String? userId})
-    : gateway = gateway ?? FirebaseJourneyGateway(),
-      _injected = gateway != null,
-      uid = userId ?? (AuthService.isGoogleAccount ? AuthService.uid : null);
+    : gateway = gateway ?? debugGateway ?? FirebaseJourneyGateway(),
+      _injected = gateway != null || debugGateway != null,
+      uid = userId ?? debugUserId ?? (AuthService.isGoogleAccount ? AuthService.uid : null);
+  /// Widget tests that open journey pages through the app can answer server
+  /// validation with a fake; never set in production code.
+  @visibleForTesting
+  static JourneyGateway? debugGateway;
+  @visibleForTesting
+  static String? debugUserId;
   final JourneyGateway gateway;
   final String? uid;
   final bool _injected;
@@ -27,7 +35,15 @@ class JourneyRewardsController extends ChangeNotifier {
   bool get legend => data['finalUnlocked'] == true;
   bool get pro => data['pro'] == true;
   Map<String,dynamic> get rewards => rewardMap(data['rewards']);
+  Map<String, dynamic> get expansionFinal => rewardMap(data['expansionFinal']);
+  bool get expansionFinalEarned => expansionFinal['earned'] == true || rewards.containsKey('expansion_final');
+  int get expansionFinalCoins => (expansionFinal['coins'] as num?)?.toInt() ?? storyFinals['player_journey']!.coins;
+  int get expansionFinalXp => (expansionFinal['xp'] as num?)?.toInt() ?? storyFinals['player_journey']!.xp;
   Map<String,dynamic> hints(String task) => rewardMap(rewardMap(data['hints'])[task]);
+  /// Coin/ad hint for a task without bundled answers, computed by the server.
+  Map<String,dynamic> assist(String task) => rewardMap(rewardMap(data['assist'])[task]);
+  /// Explanation of a task already solved on this account.
+  Map<String,dynamic> result(String task) => rewardMap(rewardMap(data['results'])[task]);
   void _notify() { if (!_disposed) notifyListeners(); }
   @override
   void dispose() { _disposed = true; super.dispose(); }
@@ -78,6 +94,9 @@ class JourneyRewardsController extends ChangeNotifier {
       return result;
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'invalid-argument') throw StateError('Cevap doğru değil. Yeniden deneyebilirsin.');
+      if (const {'resource-exhausted', 'failed-precondition', 'permission-denied'}.contains(e.code)) {
+        throw StateError(gameErrorMessage(e));
+      }
       rethrow;
     }
   }
@@ -135,7 +154,14 @@ class JourneyRewardsController extends ChangeNotifier {
       data = await gateway.call('status');
       if (!linked) { data = {}; throw StateError('Hesap değişti.'); }
     } catch (e) {
-      message = e is StateError ? e.message.toString() : 'İşlem tamamlanamadı. Ödülünü veya yardımını yeniden kontrol edebilirsin.';
+      if (e is StateError) {
+        message = e.message.toString();
+      } else if (e is FirebaseFunctionsException &&
+          const {'resource-exhausted', 'failed-precondition', 'permission-denied'}.contains(e.code)) {
+        message = gameErrorMessage(e);
+      } else {
+        message = 'İşlem tamamlanamadı. Ödülünü veya yardımını yeniden kontrol edebilirsin.';
+      }
     } finally {
       busy = false; _notify();
       if (_again) { _again = false; unawaited(refresh()); }

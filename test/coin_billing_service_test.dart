@@ -169,4 +169,117 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test(
+    'handle keeps purchasing true across multiple verifications and resume while in-flight',
+    () async {
+      final completer = Completer<void>();
+      final gate = _ControlledVerifyCoins(() => completer.future);
+      final svc = CoinBillingService(gate);
+      addTearDown(() async {
+        svc.dispose();
+        await gate.stream.close();
+      });
+
+      final p1 = PurchaseDetails(
+        productID: 'linkball_coins_500',
+        verificationData: PurchaseVerificationData(
+          localVerificationData: '',
+          serverVerificationData: 'tok-1',
+          source: 'google_play',
+        ),
+        transactionDate: '1',
+        status: PurchaseStatus.purchased,
+      );
+      final p2 = PurchaseDetails(
+        productID: 'linkball_coins_1400',
+        verificationData: PurchaseVerificationData(
+          localVerificationData: '',
+          serverVerificationData: 'tok-2',
+          source: 'google_play',
+        ),
+        transactionDate: '2',
+        status: PurchaseStatus.purchased,
+      );
+
+      final fut = svc.handle([p1, p2]);
+      await Future<void>.delayed(Duration.zero);
+      expect(svc.purchasing, isTrue);
+
+      // Resuming while verification is in flight MUST NOT clear purchasing.
+      svc.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(svc.purchasing, isTrue);
+
+      completer.complete();
+      await fut;
+      expect(svc.purchasing, isFalse);
+      expect(gate.verified, 2);
+    },
+  );
+
+  test(
+    'user-initiated restore sets restoring flag and shows empty feedback when nothing returns',
+    () async {
+      final gate = FakeCoins();
+      final svc = CoinBillingService(gate);
+      addTearDown(() async {
+        svc.dispose();
+        await gate.stream.close();
+      });
+      await svc.restore(userInitiated: true);
+      expect(svc.restoring, isFalse);
+      expect(svc.message, 'Bekleyen satın alma bulunamadı.');
+    },
+  );
+
+  testWidgets(
+    'CoinPacksPage shows SocialAccountGate for guests and disables restore while restoring',
+    (tester) async {
+      gateway.uid = null;
+      await tester.pumpWidget(
+        MaterialApp(home: CoinPacksPage(service: service)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Link Coin bakiyen hesabında güvende.'), findsOneWidget);
+
+      gateway.uid = 'alice';
+      final restoreWait = Completer<void>();
+      final slowGate = _SlowRestoreCoins(() => restoreWait.future);
+      final slowSvc = CoinBillingService(slowGate);
+      addTearDown(() async {
+        slowSvc.dispose();
+        await slowGate.stream.close();
+      });
+      await tester.pumpWidget(
+        MaterialApp(key: UniqueKey(), home: CoinPacksPage(service: slowSvc)),
+      );
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.text('Kontrol ediliyor…'),
+        180,
+      );
+      final restoreBtn = find.widgetWithText(OutlinedButton, 'Kontrol ediliyor…');
+      expect(restoreBtn, findsOneWidget);
+      expect(tester.widget<OutlinedButton>(restoreBtn).onPressed, isNull);
+      restoreWait.complete();
+      await tester.pumpAndSettle();
+    },
+  );
+}
+
+class _SlowRestoreCoins extends FakeCoins {
+  _SlowRestoreCoins(this._wait);
+  final Future<void> Function() _wait;
+  @override
+  Future<void> restore() => _wait();
+}
+
+class _ControlledVerifyCoins extends FakeCoins {
+  _ControlledVerifyCoins(this._wait);
+  final Future<void> Function() _wait;
+  @override
+  Future<void> verify(PurchaseDetails purchase) async {
+    verified++;
+    await _wait();
+  }
 }

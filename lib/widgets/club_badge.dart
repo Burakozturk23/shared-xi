@@ -13,6 +13,9 @@ class ClubBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final key = club.badgeKey;
+    final decodeWidth = (size * MediaQuery.devicePixelRatioOf(context))
+        .ceil()
+        .clamp(48, 256);
     return Semantics(
       image: true,
       label: '${club.name} kulüp simgesi',
@@ -22,6 +25,8 @@ class ClubBadge extends StatelessWidget {
                 'assets/badges/$key.webp',
                 width: size,
                 height: size,
+                cacheWidth: decodeWidth,
+                gaplessPlayback: true,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => _generatedBadge(),
               )
@@ -32,9 +37,10 @@ class ClubBadge extends StatelessWidget {
 
   Widget _generatedBadge() {
     final identity = ClubVisualIdentity.forClub(club);
-    return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
+    return RepaintBoundary(
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
         painter: _ClubMarkPainter(identity),
         child: Center(
           child: Container(
@@ -68,6 +74,7 @@ class ClubBadge extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

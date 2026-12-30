@@ -24,9 +24,13 @@ class PlayerPortrait extends StatelessWidget {
     }
     final asset = PlayerPortraitCatalog.forPlayerId(playerId);
     if (asset != null) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final decodeWidth = (size * dpr).ceil().clamp(64, 512);
       return Image.asset(
         asset,
         fit: BoxFit.cover,
+        cacheWidth: decodeWidth,
+        gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => fallback,
       );
@@ -56,39 +60,47 @@ class PortraitCrop extends StatelessWidget {
     final scale = size / (spec.width > spec.height ? spec.width : spec.height);
     final scaleX = scale;
     final scaleY = scale;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final maxWidth = spec.sheetWidth > 1024 ? 1024 : spec.sheetWidth.toInt();
+    final targetWidth = (spec.sheetWidth * scaleX * dpr).ceil();
+    final decodeWidth = targetWidth.clamp(
+      maxWidth < 256 ? maxWidth : 256,
+      maxWidth,
+    );
     return Center(
       child: SizedBox(
         width: spec.width * scale,
         height: spec.height * scale,
         child: ClipRect(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            left: -spec.left * scaleX,
-            top: -spec.top * scaleY,
-            width: spec.sheetWidth * scaleX,
-            height: spec.sheetHeight * scaleY,
-            child: Image.asset(
-              spec.asset,
-              fit: BoxFit.fill,
-              cacheWidth: spec.sheetWidth > 1024 ? 1024 : spec.sheetWidth.toInt(),
-              filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) => Stack(
-                children: [
-                  Positioned(
-                    left: spec.left * scaleX,
-                    top: spec.top * scaleY,
-                    width: size,
-                    height: size,
-                    child: fallback,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                left: -spec.left * scaleX,
+                top: -spec.top * scaleY,
+                width: spec.sheetWidth * scaleX,
+                height: spec.sheetHeight * scaleY,
+                child: Image.asset(
+                  spec.asset,
+                  fit: BoxFit.fill,
+                  cacheWidth: decodeWidth,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => Stack(
+                    children: [
+                      Positioned(
+                        left: spec.left * scaleX,
+                        top: spec.top * scaleY,
+                        width: size,
+                        height: size,
+                        child: fallback,
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
         ),
       ),
     );

@@ -49,7 +49,7 @@ function createService({db, play, normalize, project, ErrorType, now = Date.now}
       return state;
     });
     const state = normalize(tx.snapshot.val());
-    await project(db, record.uid, state);
+    await project(db, record.uid, state, {claimIds: [grantKey, refundKey]});
     return state;
   }
   async function fulfill(record, tokenHash) {
@@ -70,7 +70,8 @@ function createService({db, play, normalize, project, ErrorType, now = Date.now}
     }
     if (current.purchaseState !== 0) fail("unavailable", "Ödeme onayı bekleniyor.");
     if (current.obfuscatedExternalAccountId !== accountId(record.uid) ||
-        current.productId !== record.productId || current.quantity !== 1 ||
+        (current.productId && current.productId !== record.productId) ||
+        (current.quantity ?? 1) !== 1 ||
         ![0, 1].includes(current.consumptionState)) {
       fail("permission-denied", "Satın alma hesabı veya ürün eşleşmiyor.");
     }

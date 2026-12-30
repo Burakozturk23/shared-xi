@@ -1,7 +1,10 @@
 import 'dart:async';
+import '../app/app_feedback.dart';
 import 'dart:math';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import '../models/journey_task.dart';
+import '../services/game_error.dart';
 import '../services/journey_v2_store.dart';
 
 class JourneyV2Controller extends ChangeNotifier {
@@ -27,7 +30,16 @@ class JourneyV2Controller extends ChangeNotifier {
     if (busy || _disposed) return;
     busy = true; message = null; _notify();
     try { await action(); }
-    catch (e) { message = e is StateError ? e.message.toString() : 'Doğrulama tamamlanamadı. Seçimin saklandı; bağlantı gelince yeniden dene.'; }
+    catch (e) {
+      if (e is StateError) {
+        message = e.message.toString();
+      } else if (e is FirebaseFunctionsException &&
+          const {'resource-exhausted', 'failed-precondition', 'permission-denied'}.contains(e.code)) {
+        message = gameErrorMessage(e);
+      } else {
+        message = 'Doğrulama tamamlanamadı. Seçimin saklandı; bağlantı gelince yeniden dene.';
+      }
+    }
     finally { busy = false; _notify(); }
   }
   Future<void> _save(JourneyCheckpoint next) async {
@@ -103,17 +115,26 @@ class JourneyV2Controller extends ChangeNotifier {
     if (task.serverValidated) {
       await _persist(checkpoint!);
       if (verify == null) throw StateError('Sunucu doğrulaması gerekli.');
-      results[task.id] = await verify!(task, List<String>.from(selected));
+      try {
+        results[task.id] = await verify!(task, List<String>.from(selected));
+      } on StateError catch (e) {
+        if ('$e'.contains('doğru değil')) AppFeedback.answer(correct: false);
+        rethrow;
+      }
       if (_disposed) return;
     } else if (!task.accepts(selected)) {
+      AppFeedback.answer(correct: false);
       message = task.isTimeline ? 'Bu sıra uyuşmadı. Durakları değiştirip tekrar dene.' : 'Bu seçim döneme uymadı. Tekrar deneyebilirsin.'; return;
     }
+    AppFeedback.answer(correct: true);
     if (!task.serverValidated) await onSolved?.call(task, List<String>.from(selected));
     await _save(JourneyCheckpoint(index: checkpoint!.index, solved: checkpoint!.index + 1));
   });
   Future<void> next() => _run(() async {
     final state = checkpoint;
     if (state == null || !state.reviewing || state.complete) return;
+    // The saved draft belongs to the next task: never carry the solved answer over.
+    selected = [];
     await _save(JourneyCheckpoint(index: state.index + 1, solved: state.solved));
     _prepare();
   });

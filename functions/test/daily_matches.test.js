@@ -2,7 +2,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {harness} = require("./support/economy_harness");
-const {createService, resolveFixture, coins} = require("../daily_matches");
+const {createService, resolveFixture, coins, normPlayer} = require("../daily_matches");
+const {fixtureClub} = require("../fixture_clubs");
+const {extractSurname, surnameHint} = require("../hints/daily");
+const {COUNTRIES_TR} = require("../countries_tr");
 const {createService: createAds, dayKey} = require("../rewarded_ads");
 const {defaults} = require("../economy_config");
 const catalog = require("../config/daily_catalog.json");
@@ -102,18 +105,14 @@ test("three starts per Istanbul day; day rollover rejects old submissions", asyn
   s.h.setTime(s.h.now + 86400000);
   await assert.rejects(s.service.play("alice", {key: session.key, action: "answer", answer: "test"}));
 });
-test("streak ignores empty fixture days; one missed playable day can be repaired once per week", async () => {
+test("streak ignores empty fixture days; repair moved to the shared play streak", async () => {
   const s = setup(); await s.h.db.ref("dailyMatchState/alice").set({streak: 4, lastWin: "2026-09-18"});
   await s.put("2026-09-19", []); await s.put();
-  assert.equal((await s.service.status("alice")).streak, 4);
-  await s.put("2026-09-19", [s.fixture(9, "2026-09-19")]);
-  assert.equal((await s.service.status("alice")).repairStreak, 4);
-  const {event} = await s.ad("daily_streak"); await s.ads.accept(event);
   assert.equal((await s.service.status("alice")).streak, 4);
   const {session} = await s.service.start("alice", 1); await s.answer(session.key);
   await s.service.play("alice", {key: session.key, action: "finish"});
   assert.equal((await s.service.status("alice")).streak, 5);
-  await assert.rejects(s.ad("daily_streak", undefined, "b".repeat(32)));
+  await assert.rejects(s.service.prepareReward("alice", "daily_streak", {}));
 });
 test("anonymous base and doubled rewards wait for same-account linking, then settle once", async () => {
   const s = setup(); s.setLinked(false); await s.put(); const {session} = await s.service.start("alice", 1);
@@ -121,6 +120,37 @@ test("anonymous base and doubled rewards wait for same-account linking, then set
   const {event} = await s.ad("daily_double", session.key); await s.ads.accept(event);
   assert.equal(s.wallet(), 0); assert.equal((await s.service.status("alice")).pendingCoins, 60);
   s.setLinked(true); await s.service.status("alice"); await s.service.status("alice"); assert.equal(s.wallet(), 60);
+});
+test("duplicate wrong answer returns feedback without costing an extra life", async () => {
+  const s = setup(); await s.put(); const {session} = await s.service.start("alice", 1);
+  const first = await s.service.play("alice", {key: session.key, action: "answer", answer: "unknown1"});
+  assert.equal(first.session.lives, 2);
+  const second = await s.service.play("alice", {key: session.key, action: "answer", answer: "unknown1"});
+  assert.equal(second.session.lives, 2);
+  assert.equal(second.session.feedback, "Bu cevabı zaten denedin.");
+});
+test("normPlayer preserves de particle; surnameHint handles suffixes and single-word names", () => {
+  assert.equal(normPlayer("Nigel de Jong"), "nigeldejong");
+  assert.notEqual(normPlayer("Nigel de Jong"), normPlayer("Nigel Jong"));
+  assert.equal(extractSurname("Alan Ball Jr."), "Ball");
+  assert.equal(extractSurname("Ronaldinho"), null);
+  assert.equal(surnameHint("Alan Ball Jr."), "Ortak bir oyuncunun soyadı B ile başlıyor");
+  assert.equal(surnameHint("Ronaldinho"), "Ortak bir oyuncunun adı R ile başlıyor");
+  assert.equal(surnameHint("Adriano"), "Ortak bir oyuncunun adı A ile başlıyor");
+});
+test("fixtureClub resolves GOAL API variants and daily_catalog uses Turkish Türkiye with full map", () => {
+  const expected = {
+    "Galatasaray SK": 141, "Fenerbahçe SK": 36, "FC Internazionale Milano": 46, "Internazionale": 46,
+    "Olympique Lyonnais": 1041, "Lille OSC": 1082, "Sporting Clube de Portugal": 336, "PSV": 383,
+    "Club Atlético de Madrid": 13, "Borussia M'gladbach": 18, "Mönchengladbach": 18, "Spurs": 148,
+  };
+  for (const [name, clubId] of Object.entries(expected)) {
+    assert.equal(fixtureClub({source: "goal-api", homeName: name}, "home"), clubId, name);
+  }
+  const countries = new Set(Object.values(catalog.players).map((p) => p.country));
+  assert.equal(countries.has("Turkey"), false);
+  assert.equal(countries.has("Türkiye"), true);
+  for (const c of countries) assert.ok(COUNTRIES_TR[c], `Missing COUNTRIES_TR entry for ${c}`);
 });
 
 test("RTDB empty arrays: new daily match supports resume, hints, answers and one reward", async () => {

@@ -27,7 +27,9 @@ class FiveMove {
   final Player? player;
   final List<Club> matchedClubs;
   bool get passed => player == null;
-  int get score => matchedClubs.length;
+  int get matchCount => matchedClubs.length;
+  int get score =>
+      VsBotRandomFiveController.scoreTable[matchedClubs.length.clamp(0, 5)];
 }
 
 class FiveRoundResult {
@@ -35,12 +37,14 @@ class FiveRoundResult {
     required this.board,
     required this.user,
     required this.bot,
+    this.bestAnswers = const [],
   });
   final FiveRound board;
   final FiveMove user, bot;
+  final List<FiveMove> bestAnswers;
 }
 
-/// Five shared boards, two turns per board and one canonical used-player set.
+/// Five shared boards, simultaneous locked answers and 1/2/4/6/8 scoring.
 class VsBotRandomFiveController extends ChangeNotifier {
   VsBotRandomFiveController({
     RandomFiveSessionLoader? loadSession,
@@ -50,12 +54,15 @@ class VsBotRandomFiveController extends ChangeNotifier {
        _random = random ?? Random();
 
   static const maxTurnsEach = 5;
+  static const maxWrongAttempts = 3;
+  static const List<int> scoreTable = [0, 1, 2, 4, 6, 8];
   final RandomFiveSessionLoader _loadSession;
   final Random _random;
   RandomFiveSession? session;
   List<FiveRound> _rounds = const [];
   final List<FiveRoundResult> _history = [];
   final Set<int> _usedPlayerIds = {};
+  final Set<int> _botUsedPlayerIds = {};
   List<FiveRoundResult> get history => List.unmodifiable(_history);
   Set<int> get usedPlayerIds => Set.unmodifiable(_usedPlayerIds);
   List<Player> suggestions = const [];
@@ -63,13 +70,22 @@ class VsBotRandomFiveController extends ChangeNotifier {
   VsBotRandomFiveTurn turn = VsBotRandomFiveTurn.user;
   VsBotDifficulty difficulty;
   int roundIndex = 0;
+  int wrongAttempts = 0;
+  int get wrongLeft => max(0, maxWrongAttempts - wrongAttempts);
   int get roundNumber => roundIndex + 1;
   FiveRound? get board => _rounds.isEmpty ? null : _rounds[roundIndex];
   List<Club> get clubs => board?.clubs ?? const [];
-  FiveMove? userMove, botMove;
+  FiveMove? userMove, botMove, _lockedBotMove;
+  List<FiveMove> get currentBestAnswers =>
+      phase == FiveMatchPhase.roundResult && _history.isNotEmpty
+          ? _history.last.bestAnswers
+          : const [];
+  bool get botReady =>
+      _lockedBotMove != null &&
+      phase == FiveMatchPhase.playing &&
+      turn == VsBotRandomFiveTurn.user;
   String? feedback;
   bool feedbackSuccess = true;
-  Timer? _botTimer;
   int _generation = 0;
   bool _disposed = false;
 
@@ -91,15 +107,16 @@ class VsBotRandomFiveController extends ChangeNotifier {
   Future<void> initialize() async {
     if (_disposed) return;
     final generation = ++_generation;
-    _botTimer?.cancel();
     phase = FiveMatchPhase.loading;
     session = null;
     _rounds = const [];
     _history.clear();
     _usedPlayerIds.clear();
+    _botUsedPlayerIds.clear();
     suggestions = const [];
     roundIndex = 0;
-    userMove = botMove = null;
+    wrongAttempts = 0;
+    userMove = botMove = _lockedBotMove = null;
     feedback = null;
     feedbackSuccess = true;
     turn = VsBotRandomFiveTurn.user;
@@ -108,15 +125,14 @@ class VsBotRandomFiveController extends ChangeNotifier {
       final loaded = await _loadSession();
       if (_disposed || generation != _generation) return;
       final rounds = <FiveRound>[];
+      final usedClubs = <int>{};
       for (var i = 0; i < maxTurnsEach; i++) {
-        rounds.add(
-          loaded.createRound(
-            random: _random,
-            previous: rounds.isEmpty
-                ? const {}
-                : rounds.last.clubs.map((c) => c.id).toSet(),
-          ),
+        final round = loaded.createRound(
+          random: _random,
+          previous: Set<int>.of(usedClubs),
         );
+        rounds.add(round);
+        usedClubs.addAll(round.clubs.map((c) => c.id));
         // Yield between boards so loading and disposal remain responsive.
         await Future<void>.delayed(Duration.zero);
         if (_disposed || generation != _generation) return;
@@ -142,6 +158,8 @@ class VsBotRandomFiveController extends ChangeNotifier {
   void begin() {
     if (_disposed || phase != FiveMatchPhase.ready) return;
     phase = FiveMatchPhase.playing;
+    wrongAttempts = 0;
+    _lockBotMove();
     notifyListeners();
   }
 
@@ -190,13 +208,21 @@ class VsBotRandomFiveController extends ChangeNotifier {
     }
     final matched = board!.matchedClubs(canonical.id);
     if (matched.isEmpty) {
-      _reject(
-        '${canonical.name} bu beş kulübe uymuyor. Başka bir isim deneyebilirsin.',
+      wrongAttempts++;
+      if (wrongAttempts < maxWrongAttempts) {
+        _reject(
+          '${canonical.name} bu beş kulübe uymuyor. $wrongLeft deneme hakkın kaldı.',
+        );
+        return false;
+      }
+      _revealRound(
+        FiveMove(),
+        feedbackText: 'Üç isim de uymadı; bu tur pas sayıldı.',
       );
       return false;
     }
     _usedPlayerIds.add(canonical.id);
-    _finishUserTurn(FiveMove(player: canonical, matchedClubs: matched));
+    _revealRound(FiveMove(player: canonical, matchedClubs: matched));
     return true;
   }
 
@@ -208,66 +234,79 @@ class VsBotRandomFiveController extends ChangeNotifier {
 
   bool pass() {
     if (!canAnswer) return false;
-    _finishUserTurn(FiveMove());
+    _revealRound(FiveMove());
     return true;
   }
 
-  void _finishUserTurn(FiveMove move) {
-    // Lock before notifying: a listener or double tap cannot spend another turn.
-    turn = VsBotRandomFiveTurn.bot;
-    userMove = move;
-    suggestions = const [];
-    feedback = null;
-    feedbackSuccess = true;
-    _scheduleBot();
-    notifyListeners();
-  }
-
-  void _scheduleBot() {
-    _botTimer?.cancel();
-    _botTimer = Timer(
-      Duration(milliseconds: 900 + _random.nextInt(500)),
-      _botPlay,
+  void _lockBotMove() {
+    final currentBoard = board;
+    if (currentBoard == null) {
+      _lockedBotMove = FiveMove();
+      return;
+    }
+    final (passChance, caps) = switch (difficulty) {
+      VsBotDifficulty.easy => (.2, const [1, 2, 2]),
+      VsBotDifficulty.medium => (.0, const [2, 2, 2, 2, 3, 3, 3, 3, 4]),
+      VsBotDifficulty.hard => (.0, const [5]),
+    };
+    if (_random.nextDouble() < passChance) {
+      _lockedBotMove = FiveMove();
+      return;
+    }
+    final cap = caps[_random.nextInt(caps.length)];
+    final candidates = currentBoard.matches.keys
+        .where((id) => !_botUsedPlayerIds.contains(id))
+        .toList();
+    final within = candidates
+        .where((id) => currentBoard.matches[id]!.length <= cap)
+        .toList();
+    if (within.isEmpty) {
+      _lockedBotMove = FiveMove();
+      return;
+    }
+    final best = within
+        .map((id) => currentBoard.matches[id]!.length)
+        .reduce(max);
+    final tied = within
+        .where((id) => currentBoard.matches[id]!.length == best)
+        .toList();
+    final id = tied[_random.nextInt(tied.length)];
+    _lockedBotMove = FiveMove(
+      player: session!.playersById[id]!,
+      matchedClubs: currentBoard.matchedClubs(id),
     );
   }
 
-  void _botPlay() {
-    if (_disposed ||
-        phase != FiveMatchPhase.playing ||
-        turn != VsBotRandomFiveTurn.bot)
-      return;
-    final candidates = board!.matches.keys
-        .where((id) => !_usedPlayerIds.contains(id))
-        .toList();
-    final preferredLimit = switch (difficulty) {
-      VsBotDifficulty.easy => 2,
-      VsBotDifficulty.medium => 3,
-      VsBotDifficulty.hard => 5,
-    };
-    final preferred = candidates
-        .where((id) => board!.matches[id]!.length <= preferredLimit)
-        .toList();
-    // Count every real match, never truncate a player's earned points.
-    final available = preferred.isNotEmpty ? preferred : candidates;
-    if (available.isEmpty) {
-      botMove = FiveMove();
-    } else {
-      final scores = available.map((id) => board!.matches[id]!.length);
-      final target = preferred.isNotEmpty
-          ? scores.reduce(max)
-          : scores.reduce(min);
-      final tied = available
-          .where((id) => board!.matches[id]!.length == target)
-          .toList();
-      final id = tied[_random.nextInt(tied.length)];
-      botMove = FiveMove(
-        player: session!.playersById[id]!,
-        matchedClubs: board!.matchedClubs(id),
-      );
-      _usedPlayerIds.add(id);
-    }
+  List<FiveMove> _bestAnswers(FiveRound currentBoard) {
+    final entries = currentBoard.matches.entries.toList()
+      ..sort((a, b) {
+        final cmp = b.value.length.compareTo(a.value.length);
+        return cmp != 0 ? cmp : a.key.compareTo(b.key);
+      });
+    return entries.take(3).map((e) {
+      final p = session!.playersById[e.key];
+      return p == null
+          ? null
+          : FiveMove(player: p, matchedClubs: currentBoard.matchedClubs(e.key));
+    }).whereType<FiveMove>().toList(growable: false);
+  }
+
+  void _revealRound(FiveMove move, {String? feedbackText}) {
+    final locked = _lockedBotMove ?? FiveMove();
+    _lockedBotMove = null;
+    if (locked.player != null) _botUsedPlayerIds.add(locked.player!.id);
+    userMove = move;
+    botMove = locked;
+    suggestions = const [];
+    feedback = feedbackText;
+    feedbackSuccess = feedbackText == null;
     _history.add(
-      FiveRoundResult(board: board!, user: userMove!, bot: botMove!),
+      FiveRoundResult(
+        board: board!,
+        user: move,
+        bot: locked,
+        bestAnswers: _bestAnswers(board!),
+      ),
     );
     phase = FiveMatchPhase.roundResult;
     notifyListeners();
@@ -280,18 +319,19 @@ class VsBotRandomFiveController extends ChangeNotifier {
       turn = VsBotRandomFiveTurn.gameOver;
     } else {
       roundIndex++;
+      wrongAttempts = 0;
       userMove = botMove = null;
       feedback = null;
       suggestions = const [];
       phase = FiveMatchPhase.playing;
       turn = VsBotRandomFiveTurn.user;
+      _lockBotMove();
     }
     notifyListeners();
   }
 
   void pause() {
     if (_disposed || phase != FiveMatchPhase.playing) return;
-    _botTimer?.cancel();
     phase = FiveMatchPhase.paused;
     notifyListeners();
   }
@@ -299,7 +339,6 @@ class VsBotRandomFiveController extends ChangeNotifier {
   void resume() {
     if (_disposed || phase != FiveMatchPhase.paused) return;
     phase = FiveMatchPhase.playing;
-    if (turn == VsBotRandomFiveTurn.bot) _scheduleBot();
     notifyListeners();
   }
 
@@ -309,7 +348,6 @@ class VsBotRandomFiveController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _generation++;
-    _botTimer?.cancel();
     super.dispose();
   }
 }

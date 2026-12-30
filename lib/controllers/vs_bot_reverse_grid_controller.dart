@@ -5,16 +5,25 @@ import 'package:flutter/foundation.dart';
 
 import '../models/reverse_grid_state.dart';
 import 'reverse_grid_controller.dart';
+import 'vs_bot_controller.dart';
 
 enum VsBotReverseTurn { user, bot, gameOver }
 
 class VsBotReverseGridController extends ChangeNotifier {
-  VsBotReverseGridController({ReverseGridController? grid}) : grid = grid ?? ReverseGridController() {
+  VsBotReverseGridController({
+    ReverseGridController? grid,
+    VsBotDifficulty difficulty = VsBotDifficulty.medium,
+    Random? random,
+  })  : grid = grid ?? ReverseGridController(),
+        _difficulty = difficulty,
+        _random = random ?? Random() {
     this.grid.addListener(_safeNotify);
   }
 
   final ReverseGridController grid;
-  final Random _random = Random();
+  final Random _random;
+  VsBotDifficulty _difficulty;
+  VsBotDifficulty get difficulty => _difficulty;
 
   VsBotReverseTurn turn = VsBotReverseTurn.user;
   final List<int> owners = List.filled(6, 0);
@@ -22,6 +31,7 @@ class VsBotReverseGridController extends ChangeNotifier {
   int botScore = 0;
   String? feedback;
   bool feedbackOk = true;
+  bool _paused = false;
 
   Timer? _botTimer;
   Timer? _feedbackTimer;
@@ -29,10 +39,34 @@ class VsBotReverseGridController extends ChangeNotifier {
 
   bool get isLoading => grid.state.isLoading;
   ReverseGridState get puzzle => grid.state;
+  bool get _hasMoves => owners.any((o) => o != 0);
+  bool get canChangeDifficulty => !isLoading && !_hasMoves && turn == VsBotReverseTurn.user;
+  bool get isInMatch => !isLoading && turn != VsBotReverseTurn.gameOver;
 
   void initialize() {
     grid.initialize();
     _safeNotify();
+  }
+
+  void setDifficulty(VsBotDifficulty value) {
+    if (_disposed || _hasMoves || _difficulty == value) return;
+    _difficulty = value;
+    _safeNotify();
+  }
+
+  void pause() {
+    if (_disposed || !isInMatch) return;
+    _paused = true;
+    _botTimer?.cancel();
+    _botTimer = null;
+    _safeNotify();
+  }
+
+  void resume() {
+    if (_disposed || !_paused) return;
+    _paused = false;
+    _safeNotify();
+    if (turn == VsBotReverseTurn.bot) _passToBot();
   }
 
   void _safeNotify() {
@@ -108,7 +142,7 @@ class VsBotReverseGridController extends ChangeNotifier {
   }
 
   void _botMove() {
-    if (_disposed || turn != VsBotReverseTurn.bot) return;
+    if (_disposed || _paused || turn != VsBotReverseTurn.bot) return;
 
     final open = <int>[];
     for (var i = 0; i < 6; i++) {
@@ -117,6 +151,12 @@ class VsBotReverseGridController extends ChangeNotifier {
     if (open.isEmpty) {
       turn = VsBotReverseTurn.gameOver;
       _safeNotify();
+      return;
+    }
+
+    if (_random.nextDouble() > _botAccuracy) {
+      turn = VsBotReverseTurn.user;
+      _setFeedback('Bot pas.', true);
       return;
     }
 
@@ -152,6 +192,12 @@ class VsBotReverseGridController extends ChangeNotifier {
   }
 
   bool _allTaken() => owners.every((o) => o != 0);
+
+  double get _botAccuracy => switch (difficulty) {
+        VsBotDifficulty.easy => .60,
+        VsBotDifficulty.medium => .78,
+        VsBotDifficulty.hard => .92,
+      };
 
   void _setFeedback(String msg, bool ok) {
     if (_disposed) return;

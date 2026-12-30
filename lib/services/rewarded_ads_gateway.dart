@@ -56,10 +56,18 @@ class FirebaseRewardedAdsGateway implements RewardedAdsGateway {
         }),
       );
   @override
-  Future<RewardedAdTicket> prepare(String placement, String requestId) async {
+  Future<RewardedAdTicket> prepare(String placement, String requestId) =>
+      prepareWithContext(placement, requestId);
+
+  Future<RewardedAdTicket> prepareWithContext(
+    String placement,
+    String requestId, [
+    Map<String, dynamic>? context,
+  ]) async {
     final data = await _call('prepareRewardedAd', {
       'placement': placement,
       'requestId': requestId,
+      'context': ?context,
     });
     return RewardedAdTicket.fromMap(
       rewardMap(data['ticket']),

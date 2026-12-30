@@ -1,10 +1,13 @@
 import 'dart:async';
+import '../app/app_feedback.dart';
 import 'dart:convert';
 import 'dart:math';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import '../models/what_if.dart';
 import '../models/rewarded_ad_models.dart';
 import '../services/auth_service.dart';
+import '../services/game_error.dart';
 import '../services/journey_gateway.dart';
 import '../services/what_if_store.dart';
 
@@ -120,14 +123,54 @@ class WhatIfController extends ChangeNotifier {
     await _edit((l){final p=_p(l,s);final hints=List<String>.from(p['freeHints'] as List? ?? []); if(!hints.contains(r.id)) hints.add(r.id); p['freeHints']=hints;});
   }
   bool freeHintShown(WhatIfScenario s)=> (progress(s)['freeHints'] as List? ?? []).contains(route(s)?.id);
+  Map<String,dynamic> _result(WhatIfRoute r)=>rewardMap(rewardMap(cloud['results'])[r.task.id]);
+  /// Explanation, ending and strong hint: bundled for old packs, from the server otherwise.
+  String explanation(WhatIfRoute r)=>r.task.explanation.isNotEmpty ? r.task.explanation : '${_result(r)['story'] ?? ''}';
+  String ending(WhatIfRoute r)=>r.ending.isNotEmpty ? r.ending : '${_result(r)['ending'] ?? ''}';
+  String strongHintText(WhatIfRoute r)=>r.task.strongHint.isNotEmpty ? r.task.strongHint : '${rewardMap(cloud['hintTexts'])[r.task.id] ?? ''}';
   Future<void> submit(WhatIfScenario s) async {
     final r=route(s);if(r==null)return;
     final answers=picked(s);
-    if(!r.task.accepts(answers)){feedback='Henüz olmadı. İpucuna bakıp yeniden deneyebilirsin.';_notify();return;}
+    if(r.task.serverValidated){await _submitToServer(s,r,answers);return;}
+    if(!r.task.accepts(answers)){feedback='Henüz olmadı. İpucuna bakıp yeniden deneyebilirsin.';AppFeedback.answer(correct:false);_notify();return;}
+    AppFeedback.answer(correct:true);
     final ok=await _edit((l){final p=_p(l,s);
       p['ends']={...List<String>.from(p['ends'] as List? ?? []),r.id}.toList();
       p['phase']='result';
       if(linked)(l['proofs'] as Map)[r.task.id]={'version':catalog.version,'scenarioId':s.id,'routeId':r.id,'answers':answers};
+    });
+    if(ok){feedback=null;_notify();}
+  }
+  Future<void> _submitToServer(WhatIfScenario s,WhatIfRoute r,List<String> answers) async {
+    if(!linked){feedback='Bu görev sunucuda doğrulanır. Oynamak için Google hesabına bağlan; ilerlemen cihazda kalır.';_notify();return;}
+    if(answers.length!=r.task.requiredCount || syncing)return;
+    syncing=true;feedback=null;_notify();
+    try {
+      final reply=await gateway.call('submit',{'version':catalog.version,'scenarioId':s.id,'routeId':r.id,'answers':answers});
+      if(!linked)throw StateError('Hesap değişti');
+      cloud=reply;
+      AppFeedback.answer(correct:true);
+    } catch(e) {
+      syncing=false;
+      if (e is FirebaseFunctionsException &&
+          const {'resource-exhausted', 'failed-precondition', 'permission-denied'}.contains(e.code)) {
+        feedback = gameErrorMessage(e);
+        _notify();
+        return;
+      }
+      final text='$e';
+      final wrong = (e is FirebaseFunctionsException && e.code == 'invalid-argument') ||
+          text.contains('doğrulanamadı') || text.contains('invalid-argument');
+      if(wrong)AppFeedback.answer(correct:false);
+      feedback=wrong ? 'Henüz olmadı. İpucuna bakıp yeniden deneyebilirsin.'
+        : text.contains('Art arda') ? 'Art arda yanlış denemeler: biraz bekleyip yeniden dene.'
+        : 'Sunucuya ulaşılamadı. Seçimin duruyor; bağlantı gelince yeniden dene.';
+      _notify();return;
+    }
+    syncing=false;
+    final ok=await _edit((l){final p=_p(l,s);
+      p['ends']={...List<String>.from(p['ends'] as List? ?? []),r.id}.toList();
+      p['phase']='result';
     });
     if(ok){feedback=null;_notify();}
   }
@@ -144,7 +187,7 @@ class WhatIfController extends ChangeNotifier {
   }
   Future<void> sync() async {
     if(syncing || _disposed || loading || error!=null)return;
-    if(!linked){message='Misafir oyunu cihazda saklanır. Coin, XP ve profil vitrini için Google hesabıyla bu rotaları oyna.';_notify();return;}
+    if(!linked){message='Seçimlerin cihazda korunur. Sunucu doğrulaması, Coin, XP ve profil vitrini için Google hesabına bağlan.';_notify();return;}
     syncing=true;message=null;_notify();
     try {
       final proofs=rewardMap(local['proofs']);
@@ -171,7 +214,16 @@ class WhatIfController extends ChangeNotifier {
       if(ad){await gateway.watch(action,context:input);}else{await gateway.call(action,input);}
       final result=await gateway.call('status');
       if(!linked)throw StateError('Hesap değişti');cloud=result;
-    }catch(e){message=e is StateError?e.message.toString():'İşlem tamamlanamadı. Bağlantını veya bakiyeni kontrol edip yeniden dene.';}
+    }catch(e){
+      if (e is StateError) {
+        message = e.message.toString();
+      } else if (e is FirebaseFunctionsException &&
+          const {'resource-exhausted', 'failed-precondition', 'permission-denied'}.contains(e.code)) {
+        message = gameErrorMessage(e);
+      } else {
+        message = 'İşlem tamamlanamadı. Bağlantını veya bakiyeni kontrol edip yeniden dene.';
+      }
+    }
     finally{syncing=false;_notify();}
   }
 }

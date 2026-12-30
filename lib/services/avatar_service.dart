@@ -36,42 +36,40 @@ class AvatarService {
     final uid = AuthService.uid;
     if (uid == null) return;
 
-    await _userRef(uid).runTransaction((current) {
-      final data = current is Map
-          ? Map<String, dynamic>.from(current)
-          : <String, dynamic>{};
+    final ref = _userRef(uid);
+    final snap = await ref.get();
+    final data = snap.value is Map
+        ? Map<String, dynamic>.from(snap.value as Map)
+        : <String, dynamic>{};
 
-      final owned = data['ownedAvatars'] is Map
-          ? Map<String, dynamic>.from(data['ownedAvatars'] as Map)
-          : <String, dynamic>{};
+    final rawOwned = data['ownedAvatars'];
+    final owned = rawOwned is Map
+        ? Map<String, dynamic>.from(rawOwned)
+        : <String, dynamic>{};
 
-      var changed = false;
+    final updates = <String, Object?>{};
 
-      for (final avatarId in UserAvatarCatalog.starterIds) {
-        if (owned[avatarId] != true) {
-          owned[avatarId] = true;
-          changed = true;
-        }
+    for (final avatarId in UserAvatarCatalog.starterIds) {
+      if (owned[avatarId] != true) {
+        owned[avatarId] = true;
+        updates['ownedAvatars/$avatarId'] = true;
       }
+    }
 
-      data['ownedAvatars'] = owned;
+    final selected = data['avatarId']?.toString().trim();
+    final selectedOwned = selected != null && owned[selected] == true;
+    final selectedKnown =
+        selected != null && UserAvatarCatalog.contains(selected);
 
-      final selected = data['avatarId']?.toString().trim();
-      final selectedOwned = selected != null && owned[selected] == true;
-      final selectedKnown =
-          selected != null && UserAvatarCatalog.contains(selected);
+    if (!selectedOwned || !selectedKnown) {
+      updates['avatarId'] = LinkballProfileSchema.defaultAvatarId;
+    }
 
-      if (!selectedOwned || !selectedKnown) {
-        data['avatarId'] = LinkballProfileSchema.defaultAvatarId;
-        changed = true;
-      }
+    if (updates.isEmpty) return;
 
-      if (!changed) return Transaction.abort();
-
-      data['profileVersion'] = LinkballProfileSchema.version;
-      data['updatedAt'] = ServerValue.timestamp;
-      return Transaction.success(data);
-    });
+    updates['profileVersion'] = LinkballProfileSchema.version;
+    updates['updatedAt'] = ServerValue.timestamp;
+    await ref.update(updates);
   }
 
   static Future<AvatarOwnershipState?> fetchMyAvatarState() async {

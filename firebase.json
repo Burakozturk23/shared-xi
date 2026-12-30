@@ -1,4 +1,4 @@
-﻿{
+{
     "flutter":  {
                     "platforms":  {
                                       "android":  {
@@ -32,7 +32,13 @@
                                          ".git",
                                          "firebase-debug.log",
                                          "firebase-debug.*.log",
-                                         "*.local"
+                                         "*.local",
+                                         "test",
+                                         "tools",
+                                         "**/*.test.js",
+                                         "*.test.js",
+                                         "*.md",
+                                         "**/*.md"
                                      ],
                           "predeploy":  [
                                             "npm --prefix functions run lint"

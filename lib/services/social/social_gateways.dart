@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+
 import '../../models/community_models.dart';
 import '../../models/friend_models.dart';
 import '../../models/leaderboard_models.dart';
@@ -41,8 +43,45 @@ class SafetyGateway {
 class LeaderboardGateway {
   const LeaderboardGateway();
   String? get uid => AuthService.uid;
+  bool get isGuest =>
+      AuthService.isGuest || (uid == null && !AuthService.isGoogleAccount);
   Future<void> prepare() async {
     await AuthService.ensureSignedIn();
+  }
+
+  Future<LeaderboardEntry?> fetchOwnEntry(
+    LeaderboardScope scope,
+    DateTime date,
+  ) async {
+    final id = uid;
+    if (id == null || id.isEmpty || Firebase.apps.isEmpty) return null;
+    return LeaderboardService.fetchOwnEntry(scope, id, date: date);
+  }
+
+  Future<LeaderboardSnapshot> fetch(
+    LeaderboardScope scope,
+    DateTime date, {
+    bool forceRefresh = false,
+  }) {
+    if (runtimeType != LeaderboardGateway) {
+      return watch(scope, date).first;
+    }
+    return switch (scope) {
+      LeaderboardScope.daily => LeaderboardService.fetchDaily(
+        date: date,
+        limit: 100,
+        forceRefresh: forceRefresh,
+      ),
+      LeaderboardScope.weekly => LeaderboardService.fetchWeekly(
+        weekKey: LeaderboardPeriodKeys.isoWeek(date),
+        limit: 100,
+        forceRefresh: forceRefresh,
+      ),
+      LeaderboardScope.global => LeaderboardService.fetchGlobal(
+        limit: 100,
+        forceRefresh: forceRefresh,
+      ),
+    };
   }
 
   Stream<LeaderboardSnapshot> watch(LeaderboardScope scope, DateTime date) =>
@@ -51,7 +90,10 @@ class LeaderboardGateway {
           date: date,
           limit: 100,
         ),
-        LeaderboardScope.weekly => LeaderboardService.watchWeekly(limit: 100),
+        LeaderboardScope.weekly => LeaderboardService.watchWeekly(
+          weekKey: LeaderboardPeriodKeys.isoWeek(date),
+          limit: 100,
+        ),
         LeaderboardScope.global => LeaderboardService.watchGlobal(limit: 100),
       };
 }

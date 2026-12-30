@@ -165,3 +165,24 @@ test("callable rejects guests and anonymous accounts", async () => {
   await assert.rejects(h.call("verifyCoinPurchase", {}, null));
   await assert.rejects(h.call("getCoinPurchaseCatalog", {}, {uid: "guest", token: {}}));
 });
+test("fulfill allows omitted productId/quantity matching verify while rejecting mismatches", async () => {
+  const {h, service, purchase, consumes} = setup();
+  delete purchase.productId;
+  delete purchase.quantity;
+  const res = await service.verify("alice", sku, token);
+  assert.equal(res.ok, true);
+  assert.equal(res.consumed, true);
+  assert.equal(consumes(), 1);
+  assert.equal(h.read("economyState/alice/balances/coins"), 500);
+
+  // Retry/fulfill rejects mismatched productId or quantity !== 1
+  const h2 = setup();
+  h2.fail(true);
+  await assert.rejects(h2.service.verify("alice", sku, token));
+  h2.fail(false);
+  h2.purchase.productId = "another_product";
+  await assert.rejects(h2.service.retry(hash(token)), (e) => e.code === "permission-denied");
+  h2.purchase.productId = sku;
+  h2.purchase.quantity = 2;
+  await assert.rejects(h2.service.retry(hash(token)), (e) => e.code === "permission-denied");
+});

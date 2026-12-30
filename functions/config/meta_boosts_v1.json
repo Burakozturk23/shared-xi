@@ -1,0 +1,105 @@
+{
+  "version": 2,
+  "defaultDurationMs": 86400000,
+  "boosts": [
+    {
+      "id": "meta_extra_spin",
+      "title": "Ekstra Çevirme",
+      "shortTitle": "Ekstra Çevirme",
+      "rarity": "common",
+      "kind": "instant",
+      "durationMs": 0,
+      "maxStock": 5,
+      "overflowCoins": 25,
+      "description": "Günlük Çark için +1 ekstra çevirme hakkı verir."
+    },
+    {
+      "id": "meta_pass_step",
+      "title": "Rota Basamağı (+1)",
+      "shortTitle": "Rota +1",
+      "rarity": "common",
+      "kind": "instant",
+      "durationMs": 0,
+      "maxStock": 5,
+      "overflowCoins": 35,
+      "description": "Sezon Rotası'nda anında +1 kademe ilerletir."
+    },
+    {
+      "id": "meta_double_coin",
+      "title": "Çifte Link Coin",
+      "shortTitle": "Çifte Coin",
+      "rarity": "rare",
+      "kind": "timed",
+      "durationMs": 86400000,
+      "maxStock": 3,
+      "overflowCoins": 60,
+      "description": "24 saat boyunca maç ve görev Link Coin kazançlarını 2x yapar."
+    },
+    {
+      "id": "meta_double_wheel",
+      "title": "Çifte Çark",
+      "shortTitle": "Çifte Çark",
+      "rarity": "rare",
+      "kind": "timed",
+      "durationMs": 86400000,
+      "maxStock": 3,
+      "overflowCoins": 50,
+      "description": "24 saat boyunca Günlük Çark ödüllerini 2x yapar."
+    },
+    {
+      "id": "meta_streak_shield",
+      "title": "Seri Kalkanı",
+      "shortTitle": "Seri Kalkanı",
+      "rarity": "rare",
+      "kind": "auto",
+      "durationMs": 0,
+      "maxStock": 3,
+      "overflowCoins": 50,
+      "description": "1 gün giriş yapmazsan günlük serin bozulmadan otomatik korur."
+    },
+    {
+      "id": "meta_double_season_xp",
+      "title": "Çifte Sezon Puanı",
+      "shortTitle": "Çifte Sezon",
+      "rarity": "epic",
+      "kind": "timed",
+      "durationMs": 86400000,
+      "maxStock": 3,
+      "overflowCoins": 80,
+      "description": "24 saat boyunca Sezon Rotası puan kazancını 2x yapar."
+    },
+    {
+      "id": "meta_ad_free_day",
+      "title": "Reklamsız Gün",
+      "shortTitle": "Reklamsız Gün",
+      "rarity": "legendary",
+      "kind": "timed",
+      "durationMs": 86400000,
+      "maxStock": 2,
+      "overflowCoins": 120,
+      "description": "24 saat boyunca geçiş ve banner reklamlarını kapatır."
+    },
+    {
+      "id": "meta_crate_speedup",
+      "title": "Kasa Hızlandırıcı",
+      "shortTitle": "Kasa -2s",
+      "rarity": "common",
+      "kind": "instant",
+      "durationMs": 0,
+      "maxStock": 5,
+      "overflowCoins": 25,
+      "description": "Aktif açılan maç kasasının kalan süresinden 2 saat düşer."
+    },
+    {
+      "id": "meta_crate_upgrade",
+      "title": "Kasa Yükseltme",
+      "shortTitle": "Kasa Yükselt",
+      "rarity": "epic",
+      "kind": "instant",
+      "durationMs": 0,
+      "maxStock": 3,
+      "overflowCoins": 80,
+      "description": "Seçili slottaki maç kasasını bir üst kademeye yükseltir."
+    }
+  ]
+}

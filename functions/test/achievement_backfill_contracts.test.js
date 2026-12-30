@@ -51,7 +51,7 @@ test("ranked history repairs mode stats streak and peak Elo", () => {
       "async function lbAchievementDailyHistory",
   );
 
-  assert.ok(text.includes("rankedState/settlements"));
+  assert.ok(text.includes("rankedState/userSettlements/"));
   assert.ok(text.includes("currentWinStreak"));
   assert.ok(text.includes("bestWinStreak"));
   assert.ok(text.includes("peakElo"));

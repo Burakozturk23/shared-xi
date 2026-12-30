@@ -2,13 +2,18 @@ import 'dart:async';
 import '../services/replay_stream.dart';
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/friend_models.dart';
+import '../online/online_mode_selection_page.dart';
 import '../services/social/social_gateways.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/pitch_ui.dart';
 import '../services/nickname_service.dart';
 import '../widgets/player_safety_actions.dart';
-import '../widgets/user_avatar_badge.dart';
+import '../widgets/cosmetic_frame.dart';
+import '../widgets/matchday_vs_card.dart';
+import '../widgets/stadium_backdrop.dart';
 import 'friend_match_invites_section.dart';
 import 'social_safety_center_page.dart';
 
@@ -120,7 +125,9 @@ class _FriendsPageState extends State<FriendsPage>
     });
 
     try {
-      final result = await widget.gateway.search(_searchController.text);
+      final result = await widget.gateway.search(
+        NicknameService.sanitizeSearchQuery(_searchController.text),
+      );
 
       if (!mounted) return;
       setState(() {
@@ -232,6 +239,19 @@ class _FriendsPageState extends State<FriendsPage>
     );
   }
 
+  Future<void> _inviteFriend(String uid, String? displayName) async {
+    await Navigator.of(context).push(
+      LinkballRoute(
+        modern: true,
+        builder: (_) => OnlineModeSelectionPage(
+          ranked: false,
+          preselectedInviteFriendUid: uid,
+          preselectedInviteFriendName: displayName,
+        ),
+      ),
+    );
+  }
+
   Future<void> _blockWithConfirmation(String uid, {String? displayName}) async {
     final confirmed = await PlayerSafetyActions.confirmBlock(
       context: context,
@@ -262,175 +282,219 @@ class _FriendsPageState extends State<FriendsPage>
     if (text.contains('Google')) {
       return 'Arkadaş sistemi için Google hesabına bağlı profil gerekli.';
     }
+    if (text.contains('no longer pending')) {
+      return 'Bu istek artık geçerli değil; listeyi yenile.';
+    }
+    if (text.contains("other player's friend list is full")) {
+      return 'Bu oyuncunun arkadaş listesi dolu.';
+    }
+    if (text.contains('Please wait before repeating')) {
+      return 'Biraz bekleyip tekrar dene.';
+    }
+    if (text.contains('player was not found')) {
+      return 'Oyuncu bulunamadı.';
+    }
+    if (text.contains('Friendship no longer exists') ||
+        text.contains('no longer friends')) {
+      return 'Bu oyuncuyla artık arkadaş değilsiniz.';
+    }
+    if (text.contains('Block no longer exists')) {
+      return 'Engel zaten kaldırılmış.';
+    }
+    if (text.contains('cannot add yourself') ||
+        text.contains('cannot block yourself')) {
+      return 'Bu işlemi kendi hesabına yapamazsın.';
+    }
 
     return 'İşlem tamamlanamadı. Tekrar dene.';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Arkadaşlar'),
-        actions: [
-          IconButton(
-            tooltip: 'Arkadaşları yenile',
-            onPressed: _retryReady,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: 'Güvenlik & Raporlar',
-            onPressed: () {
-              Navigator.push<void>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const SocialSafetyCenterPage(),
-                ),
-              );
-            },
-            icon: const Icon(Icons.verified_user_outlined),
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabs: const [
-            Tab(icon: Icon(Icons.people_alt_outlined), text: 'Arkadaşlarım'),
-            Tab(icon: Icon(Icons.mark_email_unread_outlined), text: 'İstekler'),
-            Tab(icon: Icon(Icons.person_search_outlined), text: 'Arkadaş Ara'),
-            Tab(icon: Icon(Icons.block_outlined), text: 'Engellenenler'),
-          ],
-        ),
-      ),
-      body: !widget.gateway.isGoogleAccount
-          ? SocialAccountGate(
-              onReturn: () {
-                setState(() {});
-                _retryReady();
-              },
-            )
-          : FutureBuilder<void>(
-              future: _readyFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                if (snapshot.hasError) {
-                  return _FriendsErrorState(
-                    message: _messageFor(snapshot.error!),
-                    onRetry: _retryReady,
-                  );
-                }
-
-                return SafeArea(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _FriendsList(
-                        stream: _friends,
-                        onRetry: _retryReady,
-                        onSearch: () => _tabController.animateTo(2),
-                        profileFor: _profile,
-                        busyUids: _busyUids,
-                        onRemove: _removeFriend,
-                        onReport: (uid) =>
-                            _reportPlayer(uid, sourceContext: 'friends'),
-                        onBlock: (uid) => _blockWithConfirmation(uid),
-                      ),
-                      _RequestsList(
-                        incoming: _incoming,
-                        outgoing: _outgoing,
-                        invites: _invites,
-                        onRetry: _retryReady,
-                        profileFor: _profile,
-                        busyUids: _busyUids,
-                        onAccept: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.respondRequest(
-                            senderUid: uid,
-                            accept: true,
-                          ),
-                          successMessage: 'Arkadaşlık isteği kabul edildi.',
-                        ),
-                        onReject: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.respondRequest(
-                            senderUid: uid,
-                            accept: false,
-                          ),
-                          successMessage: 'Arkadaşlık isteği reddedildi.',
-                        ),
-                        onCancel: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.cancelRequest(uid),
-                          successMessage: 'Arkadaşlık isteği iptal edildi.',
-                        ),
-                        onReport: (uid) =>
-                            _reportPlayer(uid, sourceContext: 'friends'),
-                        onBlock: (uid) => _blockWithConfirmation(uid),
-                      ),
-                      _SearchFriendView(
-                        controller: _searchController,
-                        searching: _searching,
-                        error: _searchError,
-                        result: _searchResult,
-                        busyUids: _busyUids,
-                        onSearch: _search,
-                        onSend: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.sendRequest(uid),
-                          successMessage: 'Arkadaşlık isteği gönderildi.',
-                        ),
-                        onAccept: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.respondRequest(
-                            senderUid: uid,
-                            accept: true,
-                          ),
-                          successMessage: 'Arkadaşlık isteği kabul edildi.',
-                        ),
-                        onReject: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.respondRequest(
-                            senderUid: uid,
-                            accept: false,
-                          ),
-                          successMessage: 'Arkadaşlık isteği reddedildi.',
-                        ),
-                        onCancel: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.cancelRequest(uid),
-                          successMessage: 'Arkadaşlık isteği iptal edildi.',
-                        ),
-                        onRemove: _removeFriend,
-                        onBlock: (uid) => _blockWithConfirmation(uid),
-                        onReport: (profile) => _reportPlayer(
-                          profile.uid,
-                          displayName: profile.displayName,
-                          sourceContext: 'profile',
-                        ),
-                        onUnblock: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.unblockUser(uid),
-                          successMessage: 'Engel kaldırıldı.',
-                        ),
-                      ),
-                      _BlockedList(
-                        stream: _blocks,
-                        onRetry: _retryReady,
-                        profileFor: _profile,
-                        busyUids: _busyUids,
-                        onUnblock: (uid) => _runMutation(
-                          uid,
-                          () => widget.gateway.unblockUser(uid),
-                          successMessage: 'Engel kaldırıldı.',
-                        ),
-                      ),
-                    ],
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: const Text('Arkadaşlar'),
+          actions: [
+            IconButton(
+              tooltip: 'Arkadaşları yenile',
+              onPressed: _retryReady,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+            IconButton(
+              tooltip: 'Güvenlik & Raporlar',
+              onPressed: () {
+                Navigator.push<void>(
+                  context,
+                  LinkballRoute(
+                    builder: (_) => const SocialSafetyCenterPage(),
                   ),
                 );
               },
+              icon: const Icon(Icons.verified_user_outlined),
             ),
+          ],
+          bottom: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabs: const [
+              Tab(icon: Icon(Icons.people_alt_outlined), text: 'Arkadaşlarım'),
+              Tab(icon: Icon(Icons.mark_email_unread_outlined), text: 'İstekler'),
+              Tab(icon: Icon(Icons.person_search_outlined), text: 'Arkadaş Ara'),
+              Tab(icon: Icon(Icons.block_outlined), text: 'Engellenenler'),
+            ],
+          ),
+        ),
+        body: !widget.gateway.isGoogleAccount
+            ? SocialAccountGate(
+                onReturn: () {
+                  setState(() {});
+                  _retryReady();
+                },
+              )
+            : FutureBuilder<void>(
+                future: _readyFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  if (snapshot.hasError) {
+                    return _FriendsErrorState(
+                      message: _messageFor(snapshot.error!),
+                      onRetry: _retryReady,
+                    );
+                  }
+
+                  return SafeArea(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _FriendsList(
+                          stream: _friends,
+                          onRetry: _retryReady,
+                          onSearch: () => _tabController.animateTo(2),
+                          profileFor: _profile,
+                          busyUids: _busyUids,
+                          onInvite: _inviteFriend,
+                          onRemove: _removeFriend,
+                          onReport: (uid, displayName) => _reportPlayer(
+                            uid,
+                            displayName: displayName,
+                            sourceContext: 'friends',
+                          ),
+                          onBlock: (uid, displayName) => _blockWithConfirmation(
+                            uid,
+                            displayName: displayName,
+                          ),
+                        ),
+                        _RequestsList(
+                          incoming: _incoming,
+                          outgoing: _outgoing,
+                          invites: _invites,
+                          onRetry: _retryReady,
+                          profileFor: _profile,
+                          busyUids: _busyUids,
+                          onAccept: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.respondRequest(
+                              senderUid: uid,
+                              accept: true,
+                            ),
+                            successMessage: 'Arkadaşlık isteği kabul edildi.',
+                          ),
+                          onReject: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.respondRequest(
+                              senderUid: uid,
+                              accept: false,
+                            ),
+                            successMessage: 'Arkadaşlık isteği reddedildi.',
+                          ),
+                          onCancel: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.cancelRequest(uid),
+                            successMessage: 'Arkadaşlık isteği iptal edildi.',
+                          ),
+                          onReport: (uid, displayName) => _reportPlayer(
+                            uid,
+                            displayName: displayName,
+                            sourceContext: 'friends',
+                          ),
+                          onBlock: (uid, displayName) => _blockWithConfirmation(
+                            uid,
+                            displayName: displayName,
+                          ),
+                        ),
+                        _SearchFriendView(
+                          controller: _searchController,
+                          searching: _searching,
+                          error: _searchError,
+                          result: _searchResult,
+                          busyUids: _busyUids,
+                          onSearch: _search,
+                          onSend: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.sendRequest(uid),
+                            successMessage: 'Arkadaşlık isteği gönderildi.',
+                          ),
+                          onAccept: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.respondRequest(
+                              senderUid: uid,
+                              accept: true,
+                            ),
+                            successMessage: 'Arkadaşlık isteği kabul edildi.',
+                          ),
+                          onReject: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.respondRequest(
+                              senderUid: uid,
+                              accept: false,
+                            ),
+                            successMessage: 'Arkadaşlık isteği reddedildi.',
+                          ),
+                          onCancel: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.cancelRequest(uid),
+                            successMessage: 'Arkadaşlık isteği iptal edildi.',
+                          ),
+                          onRemove: _removeFriend,
+                          onBlock: (uid) => _blockWithConfirmation(uid),
+                          onReport: (profile) => _reportPlayer(
+                            profile.uid,
+                            displayName: profile.displayName,
+                            sourceContext: 'profile',
+                          ),
+                          onUnblock: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.unblockUser(uid),
+                            successMessage: 'Engel kaldırıldı.',
+                          ),
+                        ),
+                        _BlockedList(
+                          stream: _blocks,
+                          onRetry: _retryReady,
+                          profileFor: _profile,
+                          busyUids: _busyUids,
+                          onUnblock: (uid) => _runMutation(
+                            uid,
+                            () => widget.gateway.unblockUser(uid),
+                            successMessage: 'Engel kaldırıldı.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+      ),
     );
   }
 }
@@ -440,9 +504,10 @@ class _FriendsList extends StatelessWidget {
   final VoidCallback onRetry, onSearch;
   final Future<PublicFriendProfile?> Function(String uid) profileFor;
   final Set<String> busyUids;
+  final void Function(String uid, String? displayName) onInvite;
   final ValueChanged<String> onRemove;
-  final ValueChanged<String> onReport;
-  final ValueChanged<String> onBlock;
+  final void Function(String uid, String? displayName) onReport;
+  final void Function(String uid, String? displayName) onBlock;
 
   const _FriendsList({
     required this.stream,
@@ -450,6 +515,7 @@ class _FriendsList extends StatelessWidget {
     required this.onSearch,
     required this.profileFor,
     required this.busyUids,
+    required this.onInvite,
     required this.onRemove,
     required this.onReport,
     required this.onBlock,
@@ -504,16 +570,30 @@ class _FriendsList extends StatelessWidget {
           separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
             if (index == 0)
-              return SocialHero(
-                icon: Icons.groups_outlined,
-                eyebrow: '${rows.length} ARKADAŞ',
-                title: 'Takımın burada.',
-                message: 'İsteklerini yönet, arkadaşlarınla bağlantıda kal.',
-                footer: OutlinedButton.icon(
-                  onPressed: onSearch,
-                  icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Arkadaş ekle'),
-                ),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SocialHero(
+                    icon: Icons.groups_outlined,
+                    eyebrow: '${rows.length} ARKADAŞ',
+                    title: 'Takımın burada.',
+                    message:
+                        'İsteklerini yönet, arkadaşlarınla bağlantıda kal.',
+                    footer: OutlinedButton.icon(
+                      onPressed: onSearch,
+                      icon: const Icon(Icons.person_add_alt_1),
+                      label: const Text('Arkadaş ekle'),
+                    ),
+                  ),
+                  HubSectionHeader(
+                    'Aktif liste',
+                    icon: Icons.groups_outlined,
+                    trailing: Text(
+                      '${rows.length} OYUNCU',
+                      style: hubCaps(context),
+                    ),
+                  ),
+                ],
               );
             final edge = rows[index - 1];
             final busy = busyUids.contains(edge.uid);
@@ -521,30 +601,53 @@ class _FriendsList extends StatelessWidget {
             return _HydratedProfileCard(
               future: profileFor(edge.uid),
               fallbackUid: edge.uid,
-              trailing: busy
+              trailingBuilder: (profile) => busy
                   ? const SizedBox(
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : PopupMenuButton<String>(
-                      tooltip: 'Arkadaş seçenekleri',
-                      onSelected: (value) {
-                        if (value == 'remove') {
-                          onRemove(edge.uid);
-                        } else if (value == 'report') {
-                          onReport(edge.uid);
-                        } else if (value == 'block') {
-                          onBlock(edge.uid);
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'remove',
-                          child: Text('Arkadaşlıktan çıkar'),
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton.filledTonal(
+                          tooltip: 'Maça Davet Et',
+                          onPressed: () =>
+                              onInvite(edge.uid, profile?.displayName),
+                          icon: const Icon(Icons.sports_esports_rounded),
                         ),
-                        PopupMenuItem(value: 'report', child: Text('Bildir')),
-                        PopupMenuItem(value: 'block', child: Text('Engelle')),
+                        PopupMenuButton<String>(
+                          tooltip: 'Arkadaş seçenekleri',
+                          onSelected: (value) {
+                            if (value == 'invite') {
+                              onInvite(edge.uid, profile?.displayName);
+                            } else if (value == 'remove') {
+                              onRemove(edge.uid);
+                            } else if (value == 'report') {
+                              onReport(edge.uid, profile?.displayName);
+                            } else if (value == 'block') {
+                              onBlock(edge.uid, profile?.displayName);
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'invite',
+                              child: Text('Maça Davet Et'),
+                            ),
+                            PopupMenuItem(
+                              value: 'remove',
+                              child: Text('Arkadaşlıktan çıkar'),
+                            ),
+                            PopupMenuItem(
+                              value: 'report',
+                              child: Text('Bildir'),
+                            ),
+                            PopupMenuItem(
+                              value: 'block',
+                              child: Text('Engelle'),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
             );
@@ -564,8 +667,8 @@ class _RequestsList extends StatelessWidget {
   final ValueChanged<String> onAccept;
   final ValueChanged<String> onReject;
   final ValueChanged<String> onCancel;
-  final ValueChanged<String> onReport;
-  final ValueChanged<String> onBlock;
+  final void Function(String uid, String? displayName) onReport;
+  final void Function(String uid, String? displayName) onBlock;
 
   const _RequestsList({
     required this.incoming,
@@ -625,7 +728,8 @@ class _RequestsList extends StatelessWidget {
                       child: _HydratedProfileCard(
                         future: profileFor(edge.uid),
                         fallbackUid: edge.uid,
-                        trailing: busy
+                        actionsBelow: true,
+                        trailingBuilder: (profile) => busy
                             ? const _SmallBusy()
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -645,9 +749,12 @@ class _RequestsList extends StatelessWidget {
                                     tooltip: 'Güvenlik seçenekleri',
                                     onSelected: (value) {
                                       if (value == 'report') {
-                                        onReport(edge.uid);
+                                        onReport(
+                                          edge.uid,
+                                          profile?.displayName,
+                                        );
                                       } else if (value == 'block') {
-                                        onBlock(edge.uid);
+                                        onBlock(edge.uid, profile?.displayName);
                                       }
                                     },
                                     itemBuilder: (_) => const [
@@ -784,7 +891,7 @@ class _SearchFriendView extends StatelessWidget {
         TextField(
           controller: controller,
           enabled: !searching,
-          maxLength: NicknameService.maxLength,
+          maxLength: NicknameService.maxLength + 1,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             labelText: 'Takma ad',
@@ -865,27 +972,51 @@ class _SearchResultCard extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         child: Column(
           children: [
-            UserAvatarBadge(avatarId: profile.avatarId, radius: 38),
-            const SizedBox(height: 12),
-            Text(
-              profile.displayName,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-            ),
-            if (profile.normalizedName.isNotEmpty) ...[
-              const SizedBox(height: 2),
+            if (profile.vsCardId.isNotEmpty ||
+                profile.frameId.isNotEmpty ||
+                profile.kitId.isNotEmpty)
+              MatchIdentityCard(
+                compact: true,
+                eyebrow: 'OYUNCU KARTI',
+                displayName: profile.displayName,
+                subtitle: [
+                  if (profile.normalizedName.isNotEmpty)
+                    '@${profile.normalizedName}',
+                  '${profile.elo} Elo',
+                ].join(' · '),
+                avatarId: profile.avatarId,
+                frameId: profile.frameId,
+                vsCardId: profile.vsCardId,
+                kitId: profile.kitId,
+              )
+            else ...[
+              CosmeticAvatarFrame(
+                avatarId: profile.avatarId,
+                frameId: profile.frameId,
+                radius: 34,
+              ),
+              const SizedBox(height: 12),
               Text(
-                '@${profile.normalizedName}',
-                style: TextStyle(color: Theme.of(context).hintColor),
+                profile.displayName,
+                style:
+                    const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              ),
+              if (profile.normalizedName.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  '@${profile.normalizedName}',
+                  style: TextStyle(color: Theme.of(context).hintColor),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                '${profile.elo} Elo',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ],
-            const SizedBox(height: 8),
-            Text(
-              '${profile.elo} Elo',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
             const SizedBox(height: 16),
             if (busy)
               const CircularProgressIndicator()
@@ -1067,12 +1198,18 @@ class _BlockedList extends StatelessWidget {
 class _HydratedProfileCard extends StatelessWidget {
   final Future<PublicFriendProfile?> future;
   final String fallbackUid;
-  final Widget trailing;
+  final Widget? trailing;
+  final Widget Function(PublicFriendProfile? profile)? trailingBuilder;
+
+  /// Several actions sit on their own row so the name keeps its width.
+  final bool actionsBelow;
 
   const _HydratedProfileCard({
     required this.future,
     required this.fallbackUid,
-    required this.trailing,
+    this.trailing,
+    this.trailingBuilder,
+    this.actionsBelow = false,
   });
 
   @override
@@ -1081,16 +1218,21 @@ class _HydratedProfileCard extends StatelessWidget {
       future: future,
       builder: (context, snapshot) {
         final profile = snapshot.data;
+        final actions =
+            trailingBuilder?.call(profile) ?? trailing ?? const SizedBox.shrink();
 
+        // One row: avatar, name with handle and Elo, then the actions.
         return PitchPanel(
+          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  UserAvatarBadge(
+                  CosmeticAvatarFrame(
                     avatarId: profile?.avatarId ?? 'starter_ball',
-                    radius: 24,
+                    frameId: profile?.frameId ?? '',
+                    radius: 22,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1122,10 +1264,13 @@ class _HydratedProfileCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (!actionsBelow) ...[const SizedBox(width: 8), actions],
                 ],
               ),
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerRight, child: trailing),
+              if (actionsBelow) ...[
+                const SizedBox(height: 8),
+                Align(alignment: Alignment.centerRight, child: actions),
+              ],
             ],
           ),
         );

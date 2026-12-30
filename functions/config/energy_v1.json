@@ -50,7 +50,6 @@
     "bot_cinko",
     "bot_five",
     "club_manager",
-    "coach_xi",
     "squad_vault",
     "letter11",
     "career",
@@ -79,6 +78,8 @@
     "passa_weekly",
     "daily_anagram",
     "lingo",
-    "passaparola"
+    "passaparola",
+    "letter_duel",
+    "player_auction"
   ]
 }

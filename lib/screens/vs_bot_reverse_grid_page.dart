@@ -1,25 +1,32 @@
+import 'supported_grid_page.dart';
 import 'package:flutter/material.dart';
 
+import 'dart:async';
+
+import '../app/route_appearance.dart';
+import '../controllers/vs_bot_controller.dart';
 import '../controllers/vs_bot_reverse_grid_controller.dart';
 import '../theme/ortak_saha_theme.dart';
 import '../widgets/grid_player_identity.dart';
 
 /// Bot'a karşı tersten grid — tahmin sayfa içinde (bottom sheet yok).
-class VsBotReverseGridPage extends StatefulWidget {
-  const VsBotReverseGridPage({super.key, this.controllerFactory});
+class _LegacyVsBotReverseGridPage extends StatefulWidget {
+  const _LegacyVsBotReverseGridPage({this.controllerFactory});
   final VsBotReverseGridController Function()? controllerFactory;
 
   @override
-  State<VsBotReverseGridPage> createState() => _VsBotReverseGridPageState();
+  State<_LegacyVsBotReverseGridPage> createState() => __LegacyVsBotReverseGridPageState();
 }
 
-class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
+class __LegacyVsBotReverseGridPageState extends State<_LegacyVsBotReverseGridPage> {
   late final VsBotReverseGridController _c;
   final TextEditingController _answerController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
   /// 0-2 satır, 3-5 sütun
   int? _selectedAxis;
+  bool _allowExit = false;
+  bool _exitDialog = false;
 
   @override
   void initState() {
@@ -79,6 +86,40 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
     _c.submitUserGuess(axis, text);
   }
 
+  Future<void> _requestExit() async {
+    if (_exitDialog) return;
+    _exitDialog = true;
+    final wasInMatch = _c.isInMatch;
+    _c.pause();
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Oyundan çıkılsın mı?'),
+        content: const Text('Bu tahtadaki ilerlemen kaybolur.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Oyuna dön'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Çık'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    _exitDialog = false;
+    if (leave == true) {
+      setState(() => _allowExit = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop();
+      });
+    } else if (wasInMatch) {
+      _c.resume();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_c.grid.errorMessage != null) {
@@ -91,7 +132,6 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
     }
     if (_c.isLoading) {
       return Scaffold(
-        backgroundColor: PitchColors.of(context).background,
         body: Center(child: CircularProgressIndicator()),
       );
     }
@@ -103,7 +143,6 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
     final s = _c.puzzle;
     if (s.cellPlayers.length < 9) {
       return Scaffold(
-        backgroundColor: PitchColors.of(context).background,
         appBar: AppBar(title: Text('Bot · Tersten Grid')),
         body: Center(
           child: Padding(
@@ -121,8 +160,12 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
     final axis = _selectedAxis;
     final isRow = axis != null && axis < 3;
 
-    return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
+    return PopScope(
+      canPop: _allowExit || !_c.isInMatch,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_requestExit());
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text('Bot · Tersten Grid'),
         centerTitle: true,
@@ -133,6 +176,26 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
           child: Column(
             children: [
               _scoreBar(),
+              if (_c.canChangeDifficulty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final d in VsBotDifficulty.values)
+                      ChoiceChip(
+                        label: Text(switch (d) {
+                          VsBotDifficulty.easy => 'Kolay',
+                          VsBotDifficulty.medium => 'Orta',
+                          VsBotDifficulty.hard => 'Zor',
+                        }),
+                        selected: _c.difficulty == d,
+                        onSelected: (_) => _c.setDifficulty(d),
+                      ),
+                  ],
+                ),
+              ],
               if (_c.feedback != null)
                 Padding(
                   padding: EdgeInsets.only(top: 6),
@@ -152,7 +215,7 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
                   label: isRow
                       ? 'Satır ${axis + 1} ortak noktası'
                       : 'Sütun ${axis - 2} ortak noktası',
-                  hint: 'Kulüp / ülke / mevki / gol...',
+                  hint: 'Kulüp / ülke / mevki',
                   controller: _answerController,
                   focusNode: _focusNode,
                   onSubmit: _submit,
@@ -166,6 +229,7 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -320,7 +384,6 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
         : (_c.userScore > _c.botScore ? 'Kazandın! 🏆' : 'Bot Kazandı');
 
     return Scaffold(
-      backgroundColor: PitchColors.of(context).background,
       appBar: AppBar(title: Text('Tersten Grid Bitti')),
       body: Center(
         child: Padding(
@@ -344,8 +407,9 @@ class _VsBotReverseGridPageState extends State<VsBotReverseGridPage> {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(
-                        builder: (_) => VsBotReverseGridPage()),
+                    LinkballRoute(
+                        modern: false,
+                        builder: (_) => _LegacyVsBotReverseGridPage()),
                   ),
                   child: Text('YENİDEN OYNA',
                       style: TextStyle(fontWeight: FontWeight.bold)),
@@ -440,5 +504,16 @@ class _GuessBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class VsBotReverseGridPage extends StatelessWidget {
+  const VsBotReverseGridPage({super.key, this.controllerFactory});
+  final VsBotReverseGridController Function()? controllerFactory;
+
+  @override
+  Widget build(BuildContext context) {
+    final legacy = _LegacyVsBotReverseGridPage(controllerFactory: controllerFactory);
+    return controllerFactory != null ? legacy : SupportedGridPage(mode: 'bot_grid_reverse', legacy: legacy);
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -178,6 +179,70 @@ class ManagerCareerStore {
     : _seasons = seasons ?? ManagerSeasonService.instance;
   static final instance = ManagerCareerStore();
   static const maxRoster = 25;
+  static const sellBlockedMessage =
+      'Kadro en az 11 oyuncu ve 1 kaleciyle sahaya çıkabilmeli; önce yeni transfer yap.';
+
+  /// Minimum cheap (6 LINK) purchases needed for [remainingIds] to fit at
+  /// least one legal 11-player formation (which always includes 1 GK).
+  static int minBuysToFieldValidXi(
+    Iterable<int> remainingIds,
+    Map<int, ManagerPoolPlayer> rosterById,
+  ) {
+    final counts = <String, int>{'GK': 0, 'DEF': 0, 'MID': 0, 'ATT': 0};
+    for (final id in remainingIds) {
+      final g = rosterById[id]?.positionGroup;
+      if (g != null) counts[g] = (counts[g] ?? 0) + 1;
+    }
+    var best = 11;
+    for (final f in ManagerFormations.all) {
+      var need = 0;
+      for (final g in const ['GK', 'DEF', 'MID', 'ATT']) {
+        final deficit = f.countGroup(g) - (counts[g] ?? 0);
+        if (deficit > 0) need += deficit;
+      }
+      if (need < best) best = need;
+    }
+    return best;
+  }
+
+  static String? sellBlockReason(
+    ManagerCareerState s,
+    ManagerPoolPlayer player, {
+    Map<int, ManagerPoolPlayer>? rosterById,
+  }) {
+    if (!s.benchPlayerIds.contains(player.playerId) ||
+        s.squadPlayerIds.contains(player.playerId)) {
+      return 'Yalnızca yedek oyuncular satılabilir.';
+    }
+    final remainingIds = s.ownedIds
+        .where((id) => id != player.playerId)
+        .toList();
+    final sellValue = (player.costLink * .7).floor();
+    final cashAfter = s.budgetLink + sellValue;
+    final int requiredBuys;
+    if (rosterById != null) {
+      requiredBuys = minBuysToFieldValidXi(remainingIds, rosterById);
+    } else {
+      final missingSlots = max(0, 11 - remainingIds.length);
+      var needsGk = false;
+      if (player.positionGroup == 'GK') {
+        final hasOtherGk = s.squadSlots.entries.any(
+          (e) =>
+              ManagerFormation.groupOf(e.key) == 'GK' &&
+              e.value != player.playerId &&
+              s.squadPlayerIds.contains(e.value),
+        );
+        needsGk = !hasOtherGk;
+      }
+      requiredBuys = max(missingSlots, needsGk ? 1 : 0);
+    }
+    final minRequiredLink = requiredBuys * ManagerTier.value.costLink;
+    if (cashAfter < minRequiredLink) {
+      return sellBlockedMessage;
+    }
+    return null;
+  }
+
   // Preserve the existing key. Legacy seasons are archived, never discarded.
   static const _prefix = 'club_manager_career_v8_';
   final ManagerSeasonService _seasons;
@@ -261,6 +326,8 @@ class ManagerCareerStore {
       throw StateError('Yeni sezon için mevcut 38 maçı tamamla.');
     }
     return s.copyWith(
+      // Board target, final place and title pay once, when the season closes.
+      budgetLink: s.budgetLink + d.seasonRewardLink(s.season!.userRank()),
       archivedSeasons: [...s.archivedSeasons, s.season!],
       season: _seasons.createSeason(
         userName: s.season!.user.name,
@@ -354,12 +421,11 @@ class ManagerCareerStore {
 
   Future<ManagerCareerState> sellReserve(
     ManagerDifficulty d,
-    ManagerPoolPlayer player,
-  ) => _change(d, (s) {
-    if (!s.benchPlayerIds.contains(player.playerId) ||
-        s.squadPlayerIds.contains(player.playerId)) {
-      throw StateError('Yalnızca yedek oyuncular satılabilir.');
-    }
+    ManagerPoolPlayer player, {
+    Map<int, ManagerPoolPlayer>? rosterById,
+  }) => _change(d, (s) {
+    final blockReason = sellBlockReason(s, player, rosterById: rosterById);
+    if (blockReason != null) throw StateError(blockReason);
     return s.copyWith(
       budgetLink: s.budgetLink + (player.costLink * .7).floor(),
       benchPlayerIds: s.benchPlayerIds
@@ -399,7 +465,13 @@ class ManagerCareerStore {
     final draw = userGoals == oppGoals;
     return s.copyWith(
       season: season,
-      budgetLink: s.budgetLink + (win ? difficulty.winBonusLink : 0),
+      budgetLink:
+          s.budgetLink +
+          (win
+              ? difficulty.winBonusLink
+              : draw
+              ? difficulty.drawBonusLink
+              : 0),
       matchesPlayed: s.matchesPlayed + 1,
       wins: s.wins + (win ? 1 : 0),
       draws: s.draws + (draw ? 1 : 0),

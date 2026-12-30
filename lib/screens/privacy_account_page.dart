@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import '../config/privacy_config.dart';
 import '../services/experience/account_gateway.dart';
 import '../app/route_appearance.dart';
+import '../widgets/hub_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../theme/app_theme.dart';
 import 'sign_in_page.dart';
 
@@ -21,6 +23,7 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
   final TextEditingController _deleteController = TextEditingController();
 
   User? _currentUser;
+  String? _profileNickname;
   bool _confirmingDeletion = false;
   bool _deleting = false;
   bool _deleted = false;
@@ -30,6 +33,20 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
   void initState() {
     super.initState();
     _currentUser = widget.gateway.user;
+    _loadNickname();
+  }
+
+  Future<void> _loadNickname() async {
+    final expectedUid = _currentUser?.uid;
+    if (expectedUid == null) return;
+    try {
+      final name = await widget.gateway.loadProfileNickname();
+      if (!mounted || _currentUser?.uid != expectedUid) return;
+      final trimmed = name?.trim();
+      if (trimmed != null && trimmed.isNotEmpty) {
+        setState(() => _profileNickname = trimmed);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -107,6 +124,7 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
         _confirmingDeletion = false;
         _deleted = true;
         _currentUser = null;
+        _profileNickname = null;
         _deleteController.clear();
       });
 
@@ -133,18 +151,26 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
 
   Widget _section(String title, Widget child) {
     if (title != 'Linkball hesabı') {
-      return Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: ExpansionTile(
-          title: Text(title),
-          childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-          children: [child],
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: MatchdayVipPanel(
+          borderRadius: 16,
+          padding: EdgeInsets.zero,
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              title: Text(title),
+              childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+              children: [child],
+            ),
+          ),
         ),
       );
     }
-    return Card(
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: MatchdayVipPanel(
+        borderRadius: 18,
         padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,8 +214,10 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
     if (!mounted || signedIn != true) return;
     setState(() {
       _currentUser = widget.gateway.user;
+      _profileNickname = null;
       _deleteError = null;
     });
+    _loadNickname();
   }
 
   Widget _accountBody() {
@@ -238,11 +266,15 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
       );
     }
 
+    final authName = user.displayName?.trim();
+    final displayNickname = _profileNickname?.trim().isNotEmpty == true
+        ? _profileNickname!.trim()
+        : (authName?.isNotEmpty == true ? authName! : 'Oyuncu');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          user.displayName ?? 'Oyuncu',
+          displayNickname,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 5),
@@ -374,11 +406,21 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: !_deleting,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Gizlilik ve Hesap')),
-        body: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
+      child: StadiumBackdrop(
+        variant: StadiumBackdropVariant.hub,
+        showPitchLines: false,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            title: const Text('Gizlilik ve Hesap'),
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
             const SocialHero(
               icon: Icons.privacy_tip_outlined,
               eyebrow: 'HESABIN SENİN KONTROLÜNDE',
@@ -475,6 +517,8 @@ class _PrivacyAccountPageState extends State<PrivacyAccountPage> {
               ),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );

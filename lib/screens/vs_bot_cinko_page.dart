@@ -1,3 +1,4 @@
+import 'supported_bot_page.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -16,15 +17,15 @@ import '../widgets/pitch_ui.dart';
 import '../widgets/rewarded_coin_card.dart';
 import '../widgets/player_avatar.dart';
 
-class VsBotCinkoPage extends StatefulWidget {
-  const VsBotCinkoPage({super.key, this.controllerFactory});
+class _LegacyVsBotCinkoPage extends StatefulWidget {
+  const _LegacyVsBotCinkoPage({this.controllerFactory});
   final VsBotCinkoController Function()? controllerFactory;
 
   @override
-  State<VsBotCinkoPage> createState() => _VsBotCinkoPageState();
+  State<_LegacyVsBotCinkoPage> createState() => __LegacyVsBotCinkoPageState();
 }
 
-class _VsBotCinkoPageState extends State<VsBotCinkoPage>
+class __LegacyVsBotCinkoPageState extends State<_LegacyVsBotCinkoPage>
     with WidgetsBindingObserver {
   late final VsBotCinkoController _c;
   final _answer = TextEditingController();
@@ -348,14 +349,14 @@ class _VsBotCinkoPageState extends State<VsBotCinkoPage>
         ),
         const SizedBox(height: 8),
         Text(switch (_c.difficulty) {
-          VsBotDifficulty.easy => 'Bot her hamlede 1 kutu kazanır.',
+          VsBotDifficulty.easy => 'Bot en fazla 2 kutu alır ve bazen hata yapar.',
           VsBotDifficulty.medium =>
             'Bot bir hamlede en fazla 3 bağlı kutu kazanır.',
           VsBotDifficulty.hard => 'Bot mümkün olan en uzun bağlantıyı bulur.',
         }),
         const SizedBox(height: 4),
         Text(
-          'Senin bağlantı uzunluğun sınırsız. Süre baskısı yok.',
+          'İlk başlayan rastgele seçilir; ikinci başlayan +1 ile başlar. Üst üste 4 pas maçı bitirir.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
@@ -831,9 +832,12 @@ class _VsBotCinkoPageState extends State<VsBotCinkoPage>
         ),
         const SizedBox(height: 8),
         Text(
-          _c.endReason == CinkoEndReason.boardCompleted
-              ? 'Tüm kutular tamamlandı.'
-              : 'Açık kutular için kullanılmamış oyuncu kalmadı. Maç mevcut puanlarla bitti.',
+          switch (_c.endReason) {
+            CinkoEndReason.boardCompleted => 'Tüm kutular tamamlandı.',
+            CinkoEndReason.fourPasses => 'Üst üste 4 pas geldiği için maç bitti.',
+            _ =>
+              'Açık kutular için kullanılmamış oyuncu kalmadı. Maç mevcut puanlarla bitti.',
+          },
         ),
         const SizedBox(height: 20),
         _scoreStrip(),
@@ -865,5 +869,16 @@ class _VsBotCinkoPageState extends State<VsBotCinkoPage>
         _board(),
       ],
     );
+  }
+}
+
+class VsBotCinkoPage extends StatelessWidget {
+  const VsBotCinkoPage({super.key, this.controllerFactory});
+  final VsBotCinkoController Function()? controllerFactory;
+
+  @override
+  Widget build(BuildContext context) {
+    final legacy = _LegacyVsBotCinkoPage(controllerFactory: controllerFactory);
+    return controllerFactory != null ? legacy : SupportedBotPage(mode: 'bot_cinko', legacy: legacy);
   }
 }

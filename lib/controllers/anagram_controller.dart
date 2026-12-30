@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import '../models/anagram.dart';
 import '../models/energy_session.dart';
 import '../services/anagram_store.dart';
+import '../services/game_error.dart';
 import '../services/session_energy_access.dart';
 
 class AnagramController extends ChangeNotifier {
@@ -32,9 +32,7 @@ class AnagramController extends ChangeNotifier {
     }
     busy = true; message = null; _notify();
     try { await action(); }
-    catch (e) { message = e is FirebaseFunctionsException
-      ? e.message ?? 'Bağlantı kurulamadı. Aynı seriyi tekrar açmayı dene.'
-      : 'İşlem kaydedilemedi. İlerlemen korunuyor; tekrar dene.'; }
+    catch (e) { message = gameErrorMessage(e); }
     finally { busy = false; _notify(); }
   }
   Future<void> _save(AnagramSession next) async {

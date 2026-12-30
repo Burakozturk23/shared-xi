@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../app/route_appearance.dart';
 import '../models/safety_models.dart';
 import '../services/social/social_gateways.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/social_ui.dart';
+import '../widgets/stadium_backdrop.dart';
 import '../widgets/user_avatar_badge.dart';
 import 'friends_page.dart';
 
@@ -56,25 +58,33 @@ class _SocialSafetyCenterPageState extends State<SocialSafetyCenterPage> {
 
   void _openFriends(int tab) => Navigator.of(
     context,
-  ).push(MaterialPageRoute<void>(builder: (_) => FriendsPage(initialTab: tab)));
+  ).push(LinkballRoute<void>(builder: (_) => FriendsPage(initialTab: tab)));
   @override
   Widget build(BuildContext context) {
     final rows = _reports
         .where((r) => _filter == 0 || (_filter == 1 ? _active(r) : !_active(r)))
         .toList();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Güvenlik ve Raporlar'),
-        actions: [
-          IconButton(
-            tooltip: 'Raporları yenile',
-            onPressed: _loading || !widget.gateway.isGoogleAccount
-                ? null
-                : _load,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+    return StadiumBackdrop(
+      variant: StadiumBackdropVariant.hub,
+      showPitchLines: false,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: const Text('Güvenlik ve Raporlar'),
+          actions: [
+            IconButton(
+              tooltip: 'Raporları yenile',
+              onPressed: _loading || !widget.gateway.isGoogleAccount
+                  ? null
+                  : _load,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
       body: SafeArea(
         child: !widget.gateway.isGoogleAccount
             ? SocialAccountGate(
@@ -229,6 +239,7 @@ class _SocialSafetyCenterPageState extends State<SocialSafetyCenterPage> {
                   ],
                 ),
               ),
+      ),
       ),
     );
   }

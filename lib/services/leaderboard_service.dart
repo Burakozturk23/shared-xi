@@ -27,25 +27,56 @@ class LeaderboardService {
 
   static const int defaultLimit = 50;
   static const int maxLimit = 100;
+  static const Duration cacheTtl = Duration(minutes: 3);
+
+  static final Map<String, ({LeaderboardSnapshot snapshot, DateTime expiresAt})>
+  _cache = {};
+
+  static void clearCache() => _cache.clear();
+
+  static LeaderboardSnapshot? _cached(String key) {
+    final hit = _cache[key];
+    if (hit == null) return null;
+    if (DateTime.now().isAfter(hit.expiresAt)) {
+      _cache.remove(key);
+      return null;
+    }
+    return hit.snapshot;
+  }
+
+  static LeaderboardSnapshot _store(String key, LeaderboardSnapshot snap) {
+    _cache[key] = (snapshot: snap, expiresAt: DateTime.now().add(cacheTtl));
+    return snap;
+  }
 
   static int _safeLimit(int limit) => limit.clamp(1, maxLimit).toInt();
 
   static Future<LeaderboardSnapshot> fetchDaily({
     DateTime? date,
     int limit = defaultLimit,
+    bool forceRefresh = false,
   }) async {
-    final day = date ?? DateTime.now();
+    final safeLimit = _safeLimit(limit);
+    final day = date ?? LeaderboardPeriodKeys.istanbulNow();
+    final key = 'daily:${DailyChallengeService.dateKeyFor(day)}:$safeLimit';
+    if (!forceRefresh) {
+      final hit = _cached(key);
+      if (hit != null) return hit;
+    }
     final rows = await DailyLeaderboardService.fetch(
       date: day,
-      limit: _safeLimit(limit),
+      limit: safeLimit,
     );
 
-    return LeaderboardSnapshot(
-      scope: LeaderboardScope.daily,
-      periodKey: DailyChallengeService.dateKeyFor(day),
-      availability: LeaderboardAvailability.available,
-      entries: _fromDaily(rows),
-      serverValidated: true,
+    return _store(
+      key,
+      LeaderboardSnapshot(
+        scope: LeaderboardScope.daily,
+        periodKey: DailyChallengeService.dateKeyFor(day),
+        availability: LeaderboardAvailability.available,
+        entries: _fromDaily(rows),
+        serverValidated: true,
+      ),
     );
   }
 
@@ -53,7 +84,7 @@ class LeaderboardService {
     DateTime? date,
     int limit = defaultLimit,
   }) {
-    final day = date ?? DateTime.now();
+    final day = date ?? LeaderboardPeriodKeys.istanbulNow();
 
     return DailyLeaderboardService.watch(
       date: day,
@@ -75,45 +106,35 @@ class LeaderboardService {
   /// never used as a ranking source.
   static Future<LeaderboardSnapshot> fetchGlobal({
     int limit = defaultLimit,
+    bool forceRefresh = false,
   }) async {
     final safeLimit = _safeLimit(limit);
+    final key = 'global:$safeLimit';
+    if (!forceRefresh) {
+      final hit = _cached(key);
+      if (hit != null) return hit;
+    }
     final query = _db
         .ref('globalLeaderboard')
         .orderByChild('elo')
         .limitToLast(safeLimit);
     final snap = await query.get();
 
-    return LeaderboardSnapshot(
-      scope: LeaderboardScope.global,
-      periodKey: 'all-time',
-      availability: LeaderboardAvailability.available,
-      entries: _decodeGlobal(snap.value, limit: safeLimit),
-      serverValidated: true,
+    return _store(
+      key,
+      LeaderboardSnapshot(
+        scope: LeaderboardScope.global,
+        periodKey: 'all-time',
+        availability: LeaderboardAvailability.available,
+        entries: _decodeGlobal(snap.value, limit: safeLimit),
+        serverValidated: true,
+      ),
     );
   }
 
   static Stream<LeaderboardSnapshot> watchGlobal({
     int limit = defaultLimit,
-  }) {
-    final safeLimit = _safeLimit(limit);
-    final query = _db
-        .ref('globalLeaderboard')
-        .orderByChild('elo')
-        .limitToLast(safeLimit);
-
-    return query.onValue.map(
-      (event) => LeaderboardSnapshot(
-        scope: LeaderboardScope.global,
-        periodKey: 'all-time',
-        availability: LeaderboardAvailability.available,
-        entries: _decodeGlobal(
-          event.snapshot.value,
-          limit: safeLimit,
-        ),
-        serverValidated: true,
-      ),
-    );
-  }
+  }) => Stream.fromFuture(fetchGlobal(limit: limit));
 
   /// Trusted weekly aggregate of server-validated Daily scores.
   ///
@@ -122,48 +143,37 @@ class LeaderboardService {
   static Future<LeaderboardSnapshot> fetchWeekly({
     String? weekKey,
     int limit = defaultLimit,
+    bool forceRefresh = false,
   }) async {
     final safeLimit = _safeLimit(limit);
     final periodKey = LeaderboardPeriodKeys.normalizeWeekKey(weekKey);
+    final key = 'weekly:$periodKey:$safeLimit';
+    if (!forceRefresh) {
+      final hit = _cached(key);
+      if (hit != null) return hit;
+    }
     final query = _db
         .ref('weeklyLeaderboard/$periodKey')
         .orderByChild('score')
         .limitToLast(safeLimit);
     final snap = await query.get();
 
-    return LeaderboardSnapshot(
-      scope: LeaderboardScope.weekly,
-      periodKey: periodKey,
-      availability: LeaderboardAvailability.available,
-      entries: _decodeWeekly(snap.value, limit: safeLimit),
-      serverValidated: true,
+    return _store(
+      key,
+      LeaderboardSnapshot(
+        scope: LeaderboardScope.weekly,
+        periodKey: periodKey,
+        availability: LeaderboardAvailability.available,
+        entries: _decodeWeekly(snap.value, limit: safeLimit),
+        serverValidated: true,
+      ),
     );
   }
 
   static Stream<LeaderboardSnapshot> watchWeekly({
     String? weekKey,
     int limit = defaultLimit,
-  }) {
-    final safeLimit = _safeLimit(limit);
-    final periodKey = LeaderboardPeriodKeys.normalizeWeekKey(weekKey);
-    final query = _db
-        .ref('weeklyLeaderboard/$periodKey')
-        .orderByChild('score')
-        .limitToLast(safeLimit);
-
-    return query.onValue.map(
-      (event) => LeaderboardSnapshot(
-        scope: LeaderboardScope.weekly,
-        periodKey: periodKey,
-        availability: LeaderboardAvailability.available,
-        entries: _decodeWeekly(
-          event.snapshot.value,
-          limit: safeLimit,
-        ),
-        serverValidated: true,
-      ),
-    );
-  }
+  }) => Stream.fromFuture(fetchWeekly(weekKey: weekKey, limit: limit));
 
   static List<LeaderboardEntry> _decodeWeekly(
     Object? value, {
@@ -191,6 +201,8 @@ class LeaderboardService {
           displayName: data['displayName']?.toString() ?? 'Oyuncu',
           normalizedName: data['normalizedName']?.toString(),
           avatarId: data['avatarId']?.toString(),
+          frameId: data['frameId']?.toString(),
+          kitId: data['kitId']?.toString(),
           value: int.tryParse('${data['score'] ?? 0}') ?? 0,
           daysPlayed:
               int.tryParse('${data['daysPlayed'] ?? 0}') ?? 0,
@@ -228,6 +240,8 @@ class LeaderboardService {
           displayName: row.displayName,
           normalizedName: row.normalizedName,
           avatarId: row.avatarId,
+          frameId: row.frameId,
+          kitId: row.kitId,
           value: row.value,
           daysPlayed: row.daysPlayed,
           bestDailyScore: row.bestDailyScore,
@@ -264,6 +278,8 @@ class LeaderboardService {
           displayName: data['displayName']?.toString() ?? 'Oyuncu',
           normalizedName: data['normalizedName']?.toString(),
           avatarId: data['avatarId']?.toString(),
+          frameId: data['frameId']?.toString(),
+          kitId: data['kitId']?.toString(),
           value: int.tryParse('${data['elo'] ?? 1000}') ?? 1000,
         ),
       );
@@ -288,12 +304,54 @@ class LeaderboardService {
           displayName: row.displayName,
           normalizedName: row.normalizedName,
           avatarId: row.avatarId,
+          frameId: row.frameId,
+          kitId: row.kitId,
           value: row.value,
         ),
       );
     }
 
     return List<LeaderboardEntry>.unmodifiable(ranked);
+  }
+
+  /// Fetches the current user's server-validated row when outside the shown top 100.
+  static Future<LeaderboardEntry?> fetchOwnEntry(
+    LeaderboardScope scope,
+    String uid, {
+    DateTime? date,
+  }) async {
+    if (uid.isEmpty || Firebase.apps.isEmpty) return null;
+    final day = date ?? DateTime.now();
+    final path = switch (scope) {
+      LeaderboardScope.daily =>
+        'dailyLeaderboard/${DailyChallengeService.dateKeyFor(day)}/$uid',
+      LeaderboardScope.weekly =>
+        'weeklyLeaderboard/${LeaderboardPeriodKeys.isoWeek(day)}/$uid',
+      LeaderboardScope.global => 'globalLeaderboard/$uid',
+    };
+    final snap = await _db.ref(path).get();
+    final raw = snap.value;
+    if (raw is! Map) return null;
+    final data = Map<String, dynamic>.from(raw);
+    if (data['serverValidated'] != true ||
+        (int.tryParse('${data['validationVersion'] ?? 0}') ?? 0) < 1) {
+      return null;
+    }
+    final value = scope == LeaderboardScope.global
+        ? (int.tryParse('${data['elo'] ?? 1000}') ?? 1000)
+        : (int.tryParse('${data['score'] ?? 0}') ?? 0);
+    return LeaderboardEntry(
+      rank: 0,
+      uid: uid,
+      displayName: data['displayName']?.toString() ?? 'Oyuncu',
+      normalizedName: data['normalizedName']?.toString(),
+      avatarId: data['avatarId']?.toString(),
+      frameId: data['frameId']?.toString(),
+      kitId: data['kitId']?.toString(),
+      value: value,
+      daysPlayed: int.tryParse('${data['daysPlayed'] ?? ''}'),
+      bestDailyScore: int.tryParse('${data['bestDailyScore'] ?? ''}'),
+    );
   }
 
   static List<LeaderboardEntry> _fromDaily(
@@ -310,6 +368,8 @@ class LeaderboardService {
           displayName: row.displayName,
           normalizedName: row.normalizedName,
           avatarId: row.avatarId,
+          frameId: row.frameId,
+          kitId: row.kitId,
           value: row.score,
           successRate: row.successRate,
           secondsLeft: row.secondsLeft,

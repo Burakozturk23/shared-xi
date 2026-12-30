@@ -2,8 +2,8 @@
 const {probe} = require("./check-game-services");
 const callables = ["getPvp", "enterPvp", "actPvp", "searchPvp", "enterCareerTransferOnline",
   "actCareerTransferOnline", "getCareerTransfer", "getMysteryChain", "getFakeClub", "searchCareerTransfer"];
-const scheduled = ["reconcilePvp", "reconcileCareerTransferOnline"];
-const triggers = ["syncRankedMissions"];
+const scheduled = ["reconcileOnlineMatches"];
+const triggers = [];
 async function main() {
   if (process.argv.includes("--deploy-targets")) {
     console.log([...callables, ...scheduled, ...triggers].map((n) => `functions:${n}`).join(",")); return;

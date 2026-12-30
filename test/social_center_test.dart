@@ -16,6 +16,7 @@ import 'package:shared_xi/screens/leaderboard_page.dart';
 import 'package:shared_xi/screens/social_safety_center_page.dart';
 import 'package:shared_xi/services/social/social_gateways.dart';
 import 'package:shared_xi/theme/ortak_saha_theme.dart';
+import 'package:shared_xi/widgets/stadium_backdrop.dart';
 
 CommunityRequest request({
   String subject = 'Yeni bir önerim var',
@@ -257,11 +258,16 @@ void main() {
     'single-subscription feeds survive repeated tab changes and refresh',
     (tester) async {
       final fake = FriendsFake();
-      await open(tester, FriendsPage(gateway: fake));
+      await open(tester, FriendsPage(gateway: fake), width: 480);
       for (var cycle = 0; cycle < 3; cycle++) {
         for (final label in ['İstekler', 'Arkadaş Ara', 'Arkadaşlarım']) {
-          await tester.ensureVisible(find.widgetWithText(Tab, label));
-          await tester.tap(find.widgetWithText(Tab, label));
+          final tab = find.descendant(
+            of: find.byType(TabBar),
+            matching: find.text(label),
+          );
+          await tester.ensureVisible(tab);
+          await tester.pumpAndSettle();
+          await tester.tap(tab);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
@@ -269,7 +275,13 @@ void main() {
       expect(fake.friendStreams, 1);
       await tester.tap(find.byTooltip('Arkadaşları yenile'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('İstekler'));
+      final requestsTab = find.descendant(
+        of: find.byType(TabBar),
+        matching: find.text('İstekler'),
+      );
+      await tester.ensureVisible(requestsTab);
+      await tester.pumpAndSettle();
+      await tester.tap(requestsTab);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(fake.friendStreams, 2);
@@ -305,10 +317,11 @@ void main() {
       await tester.pump();
       expect(find.text('Gönderiliyor…'), findsOneWidget);
       expect(fake.submissions, 2);
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Gönderiliyor…'),
+      final button = tester.widget<MatchdayActionButton>(
+        find.widgetWithText(MatchdayActionButton, 'Gönderiliyor…'),
       );
       expect(button.onPressed, isNull);
+      expect(button.busy, isTrue);
       fake.pending!.complete(
         CommunitySubmitResult(
           submission: request(subject: 'Daha fazla görev', message: ''),

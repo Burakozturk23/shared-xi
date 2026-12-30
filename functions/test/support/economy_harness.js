@@ -20,6 +20,9 @@ function harness(initial = {}, {omitEmptyObjects = false} = {}) {
   const tree = stored(initial) || {};
   let time = Date.parse("2026-09-20T10:00:00Z");
   let remote = clone(configModule.defaults);
+  let prices = null; // linkball_prices_v1; null = the parameter's default value
+  let remoteFlags = {};
+  let remoteTemplateCalls = 0;
   let queue = Promise.resolve();
   let failPath = null;
   const linkedUsers = {};
@@ -41,7 +44,11 @@ function harness(initial = {}, {omitEmptyObjects = false} = {}) {
       throw new Error("Simulated interrupted write: " + key);
     }
   }
+  let pushed = 0;
   const db = {ref: (key = "") => ({
+    key: key.split("/").filter(Boolean).at(-1) || null,
+    // RTDB push(): a new child with a unique, time-ordered key.
+    push: () => db.ref(key + "/-push" + String(++pushed).padStart(8, "0")),
     get: async () => snap(get(key)),
     set: async (v) => {
       maybeFail(key);
@@ -64,6 +71,34 @@ function harness(initial = {}, {omitEmptyObjects = false} = {}) {
       queue = pending.catch(() => {});
       return pending;
     },
+    orderByKey: () => {
+      let after = null;
+      let before = null;
+      let limit = Infinity;
+      const query = {
+        startAfter: (k) => {
+          after = k;
+          return query;
+        },
+        endBefore: (k) => {
+          before = k;
+          return query;
+        },
+        limitToFirst: (n) => {
+          limit = n;
+          return query;
+        },
+        get: async () => {
+          const val = get(key);
+          if (!val || typeof val !== "object") return snap(null);
+          const rows = Object.entries(val).sort(([a], [b]) => a.localeCompare(b))
+              .filter(([k]) => (after == null || k > after) && (before == null || k < before))
+              .slice(0, limit);
+          return snap(rows.length ? Object.fromEntries(rows) : null);
+        },
+      };
+      return query;
+    },
   })};
   class Clock extends Date {
     static now() {
@@ -76,9 +111,11 @@ function harness(initial = {}, {omitEmptyObjects = false} = {}) {
       this.code = code;
     }
   }
-  const registration = (opts, fn) => fn;
+  // Keep the options on the handler so contract tests can check them (App Check, region…).
+  const registration = (opts, fn) => typeof fn === "function" ? Object.assign(fn, {options: opts}) : opts;
   const modules = {
     "firebase-functions": {setGlobalOptions: () => {}},
+    "firebase-functions/v2/options": {setGlobalOptions: () => {}},
     "firebase-functions/v2/scheduler": {onSchedule: registration},
     "firebase-functions/params": {defineSecret: () => ({value: () => "unused"})},
     "firebase-functions/logger": {warn: () => {}, info: () => {}, error: () => {}},
@@ -88,10 +125,20 @@ function harness(initial = {}, {omitEmptyObjects = false} = {}) {
     "firebase-admin/database": {getDatabase: () => db},
     "firebase-admin/auth": {getAuth: () => ({getUser: async (uid) => ({
       providerData: linkedUsers[uid] === false ? [] : [{providerId: "google.com"}],
-    })})},
-    "firebase-admin/remote-config": {getRemoteConfig: () => ({getServerTemplate: async () => ({
-      evaluate: () => ({getString: () => JSON.stringify(remote)}),
-    })})},
+    }), deleteUser: async (uid) => {
+      linkedUsers[uid] = false;
+    }})},
+    "firebase-admin/remote-config": {getRemoteConfig: () => ({getServerTemplate: async ({defaultConfig} = {}) => {
+      remoteTemplateCalls++;
+      return {
+        evaluate: () => ({getString: (key) => {
+          if (Object.prototype.hasOwnProperty.call(remoteFlags, key)) return String(remoteFlags[key]);
+          if (key === "linkball_prices_v1") return prices ? JSON.stringify(prices) : defaultConfig[key];
+          if (key === "linkball_economy_v1") return JSON.stringify(remote);
+          return defaultConfig?.[key] ?? "";
+        }}),
+      };
+    }})},
     "./economy_config": {...configModule,
       createProvider: (opts) => configModule.createProvider({...opts, now: () => time})},
     "google-auth-library": {GoogleAuth: class {}},
@@ -115,7 +162,14 @@ function harness(initial = {}, {omitEmptyObjects = false} = {}) {
     setConfig: (edit) => {
       remote = clone(configModule.defaults);
       edit(remote);
-      time += 300001;
+      time += 1200001;
+    },
+    setRemoteFlag: (k, v) => remoteFlags[k] = v,
+    remoteConfigCalls: () => remoteTemplateCalls,
+    setPrices: (edit) => {
+      prices = clone(require("../../config/linkball_prices.defaults.json"));
+      edit(prices);
+      time += 1200001;
     },
   };
 }

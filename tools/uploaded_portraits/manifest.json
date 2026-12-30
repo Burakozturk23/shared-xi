@@ -3,292 +3,292 @@
   "origin": "User-supplied labelled portrait sheets, 2026-10-05. Originals retained without pixel edits.",
   "sources": {
     "zip0_00": {
-      "asset": "assets/uploaded_portraits/zip0_00.png",
+      "asset": "assets/uploaded_portraits/zip0_00.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "d68c759d3b35986775a56587f33175ed6e2283a90a9249df267db94b7a2b0c0f"
+      "sha256": "f5aebf654c182c9399e2430ca4a28dfb3a5ba4d2b0d27e9176e0bfeef8489c1e"
     },
     "zip0_01": {
-      "asset": "assets/uploaded_portraits/zip0_01.png",
+      "asset": "assets/uploaded_portraits/zip0_01.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "5bfcae1d534869d1f7b7e7471fa860c32af963eb02a27a8bed01e2f1275b1e43"
+      "sha256": "1e3e1c23ea068d492c1c7534322eb33c2618738683248a9bbb448901c779ccbc"
     },
     "zip0_02": {
-      "asset": "assets/uploaded_portraits/zip0_02.png",
+      "asset": "assets/uploaded_portraits/zip0_02.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "d12e4acd48aac93983c56e258ffabe6ebd185b98163f52adb016e7033cb6ca07"
+      "sha256": "87228ba9183113390598f1232b1fc459a7b27d401cab9da11ff8899071c00810"
     },
     "zip0_03": {
-      "asset": "assets/uploaded_portraits/zip0_03.png",
+      "asset": "assets/uploaded_portraits/zip0_03.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "032cbc778ca65557c78de580df627cf5f528e6a39cd1108af9cc2e68a17eb8e2"
+      "sha256": "620179fcc78a112df00a2467792fd74f66ff4a0059fd56325f04ba5ff16f7a8e"
     },
     "zip0_04": {
-      "asset": "assets/uploaded_portraits/zip0_04.png",
+      "asset": "assets/uploaded_portraits/zip0_04.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "a64da0fdca9542156f61e5a193fab6db0b1964e8061d03626a27bd4f02cc0fbc"
+      "sha256": "ade444ee10032b53297a1970be78e1cadf29cf1f3325385ac4590b57fe4b26e8"
     },
     "zip1_00": {
-      "asset": "assets/uploaded_portraits/zip1_00.png",
+      "asset": "assets/uploaded_portraits/zip1_00.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "ed0d8cdfd750965abcc8222a63dd1169c125ade0200e473d549c2454bbffe3a1"
+      "sha256": "25f5ebee544e36d065bcb16fa86ccca4b1839cba273dedc8f16c4ac0e16a70dd"
     },
     "zip1_01": {
-      "asset": "assets/uploaded_portraits/zip1_01.png",
+      "asset": "assets/uploaded_portraits/zip1_01.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "bb7d4b38533db3c2001078427e489d0e03eafdb96fbe3b362758bc2a0bb78819"
+      "sha256": "358749c68b06eeb5946aa5d71f51548e125198f4b776439a43ef2178255373b7"
     },
     "zip1_02": {
-      "asset": "assets/uploaded_portraits/zip1_02.png",
+      "asset": "assets/uploaded_portraits/zip1_02.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "061170a0445b4d69a3e82bbbdec0d1e2b1d1be651156843d1ff76aa3e23582af"
+      "sha256": "7b6384e8eef5bad6d826b8d861353b0b12c170ae1d1c2c1c071e8a66bc770021"
     },
     "zip1_03": {
-      "asset": "assets/uploaded_portraits/zip1_03.png",
+      "asset": "assets/uploaded_portraits/zip1_03.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "9858d5a7f6c39f96183131e5175e7e2e5e225eb82022faa4d2727593a59a933d"
+      "sha256": "bae3714f36aba38c576f924fed6b30e1a2dd6d637adb24581e28024855529759"
     },
     "zip1_04": {
-      "asset": "assets/uploaded_portraits/zip1_04.png",
+      "asset": "assets/uploaded_portraits/zip1_04.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "3a9905585f885c60d20d2592f8681e1a4805262e3cedb13b90b45434b6ecfc3a"
+      "sha256": "1f439b573bd1b04716e91213c706aeee2d75e2582b315332b82d3336ea5da6b4"
     },
     "zip1_05": {
-      "asset": "assets/uploaded_portraits/zip1_05.png",
+      "asset": "assets/uploaded_portraits/zip1_05.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "a877c012d05f8d13968e83584e92e42f6b8d4f42ca5a18e0c76712ae6dcf0106"
+      "sha256": "b08cf797c5b42223d369788322098fdddcf6be4e09cc5700cfba77a32fb43022"
     },
     "zip1_06": {
-      "asset": "assets/uploaded_portraits/zip1_06.png",
+      "asset": "assets/uploaded_portraits/zip1_06.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "ff813d43d6eecf1ee26dab61cb04f726792408c2f83c6991ba47414aaec53ebe"
+      "sha256": "15404a74935c3051d2d73864593fc8d27eb87bdf9f564915e6398cbfedaf1d97"
     },
     "zip1_07": {
-      "asset": "assets/uploaded_portraits/zip1_07.png",
+      "asset": "assets/uploaded_portraits/zip1_07.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "603a638174183ce64ae21e9f640fe27aafce6e87453cfdfb64483fee33af370f"
+      "sha256": "1a62cac31aabf0a6cfc49325035f9da6c808894f59762641ac8743132f30f754"
     },
     "zip1_08": {
-      "asset": "assets/uploaded_portraits/zip1_08.png",
+      "asset": "assets/uploaded_portraits/zip1_08.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "543bf13843886d74f168157a6eafc74dca0f7b7538a52fd88e8a89249559f863"
+      "sha256": "d7bf858a0f0af22de97afbfd2b0a6438184e0a635330fd762864a116f528833b"
     },
     "zip1_09": {
-      "asset": "assets/uploaded_portraits/zip1_09.png",
+      "asset": "assets/uploaded_portraits/zip1_09.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "c6c346cb5fc4d2e9d52ecc84d1c76f90e5215f84ec6a47089baefe6e83b460bf"
+      "sha256": "13d725783c624889c5ffe20f8c9f9347ad81e30a818b32ea9d7f642c70a8c42f"
     },
     "zip1_10": {
-      "asset": "assets/uploaded_portraits/zip1_10.png",
+      "asset": "assets/uploaded_portraits/zip1_10.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "f180599cb8beb4601be84908c04a2459ccc5a062d4713e30fd9b01ac55f2fd52"
+      "sha256": "15253dd0981c504ad1c823279b24cf25f9cac15e4fbe10b702f849381ed54483"
     },
     "zip1_11": {
-      "asset": "assets/uploaded_portraits/zip1_11.png",
+      "asset": "assets/uploaded_portraits/zip1_11.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "dc9880c9905850d21eaf4dc6bd892e95de35f0137a3d5b062c333cca09783919"
+      "sha256": "7fb5a6975be57b1cef697d14320427a1e736e6ca422f59a72f9cbb2bee451cc8"
     },
     "zip1_12": {
-      "asset": "assets/uploaded_portraits/zip1_12.png",
+      "asset": "assets/uploaded_portraits/zip1_12.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "40e8a60822a0029f93fb58124b95a0bb9c23bc13b7af32ef8cff238c43a32757"
+      "sha256": "80398831e304cc31ee78781246e9beb2656b134b2ee8820f3cd4edd7c2eb6f5d"
     },
     "zip1_13": {
-      "asset": "assets/uploaded_portraits/zip1_13.png",
+      "asset": "assets/uploaded_portraits/zip1_13.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "7988bf44c465459114cbe5a000dc83582c63004f1c004ef4b1372d6b346022b7"
+      "sha256": "5eed9993142661c16873e176d5f55bb0b96ebe9677458ba4c39bc020f184d937"
     },
     "zip1_14": {
-      "asset": "assets/uploaded_portraits/zip1_14.png",
+      "asset": "assets/uploaded_portraits/zip1_14.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "af135729148f861a6e1df2876662b7c819bfd862671139c58cd40ccb05a14bee"
+      "sha256": "b110400d17a9ce61bc918120c6bac2e155327ccaf153dda5b3c5fb4101499fcc"
     },
     "zip1_15": {
-      "asset": "assets/uploaded_portraits/zip1_15.png",
+      "asset": "assets/uploaded_portraits/zip1_15.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "063a4604221d0b3a5cc71c9431775fc7004f6a40dae39b990f7aa670df743ee2"
+      "sha256": "fe0c9e2021eb01354f314ca52661575629e09fa249b6a4e5ecc52149273dce2c"
     },
     "zip1_19": {
-      "asset": "assets/uploaded_portraits/zip1_19.png",
+      "asset": "assets/uploaded_portraits/zip1_19.webp",
       "size": [
         1842,
         854
       ],
-      "sha256": "415b6fc2f2828ef4decdbaf694b730ef2e341fb448a5b28d74f4c1f10746a045"
+      "sha256": "e2b17ff31d0704c11b62bfb87f4fd38e9a1a50208918b23fce86f6cea011f584"
     },
     "creators": {
-      "asset": "assets/uploaded_portraits/creators.png",
+      "asset": "assets/uploaded_portraits/creators.webp",
       "size": [
         1448,
         1086
       ],
-      "sha256": "a6df5b8e0359b3d22a568c47dff0a71083e8b8436fd4da849c04bd5e0ea4b6b4"
+      "sha256": "1b6a0cfd5dbe21da7aefa3b71388ac82e1a04389382e194e003b01b4445ad58b"
     },
     "dual_role_00": {
-      "asset": "assets/uploaded_portraits/dual_role_00.png",
+      "asset": "assets/uploaded_portraits/dual_role_00.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "9d5cf893427626e6f61ecb2ef9378df3d00eca06fc3c735b99bc8456270cea53"
+      "sha256": "213d7eff4d166b677d7b33feb90dea1511ed59b25bebc9f5da7e1d2d9be49bd0"
     },
     "dual_role_01": {
-      "asset": "assets/uploaded_portraits/dual_role_01.png",
+      "asset": "assets/uploaded_portraits/dual_role_01.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "3de4de43c3d98ddbfbe0475ab46bbb0d8de0da47bbab989cac4ce871303ef184"
+      "sha256": "e056c6a7f9257e56fb0042f2d71c7039c71281c155e6567762fb35c5a40016d0"
     },
     "dual_role_02": {
-      "asset": "assets/uploaded_portraits/dual_role_02.png",
+      "asset": "assets/uploaded_portraits/dual_role_02.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "eeb163a0edfe8a7db4ad5b066725bee3fe11578a93c43b1a8e82719d415af24a"
+      "sha256": "9262a9d4f8c92beac973eadc5f43c5081479a4cf40e936136905106729bbded6"
     },
     "dual_role_03": {
-      "asset": "assets/uploaded_portraits/dual_role_03.png",
+      "asset": "assets/uploaded_portraits/dual_role_03.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "26d4ad102297e3198ce9f3def8282568089ac4a7224496b3e874428d76615308"
+      "sha256": "3d1e42ee4debd7e4789e558415774340bf2c3e4639501cb55e0768558de2c71c"
     },
     "dual_role_04": {
-      "asset": "assets/uploaded_portraits/dual_role_04.png",
+      "asset": "assets/uploaded_portraits/dual_role_04.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "4fdafadef44f144265a9daab5a07577f2cddf37d66ae5362e01b679a7b1d2ac0"
+      "sha256": "3ffaebf9d5d63d886a3710426fd4bc99bb9f0f594fa0cacae3686487b801caa2"
     },
     "dual_role_05": {
-      "asset": "assets/uploaded_portraits/dual_role_05.png",
+      "asset": "assets/uploaded_portraits/dual_role_05.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "ebf4228f3b920cc48e05aedcf7b4664b565c56722add625bf06b78c65170b08f"
+      "sha256": "ce553b96b1d93bcf15a10a4f0ff320905bfdb0b5a51da086ab90ac083ed78f08"
     },
     "custom_kaan": {
-      "asset": "assets/uploaded_portraits/custom_kaan.png",
+      "asset": "assets/uploaded_portraits/custom_kaan.webp",
       "size": [
         1254,
         1254
       ],
-      "sha256": "2422f41eb7fed5b184e5d4712c3316a26cf49b7f532e697a1e0b0fb6e8634498"
+      "sha256": "d501f6efdfc239edda1460721f8f8646bf1aa972d7a1303fc001e76ff8c51a03"
     },
     "custom_omer": {
-      "asset": "assets/uploaded_portraits/custom_omer.png",
+      "asset": "assets/uploaded_portraits/custom_omer.webp",
       "size": [
         1254,
         1254
       ],
-      "sha256": "b63fe653a0efab966700b1c7fd82b4729ad2d07c28ababafa401c9889cad060d"
+      "sha256": "1f4584e7a9c055303514cf171cb8a09ac19b52350a4b3ea1d1932aeea970c8c2"
     },
     "custom_berat": {
-      "asset": "assets/uploaded_portraits/custom_berat.png",
+      "asset": "assets/uploaded_portraits/custom_berat.webp",
       "size": [
         1254,
         1254
       ],
-      "sha256": "06408e9acd6a5feee111eb01cfce9efc211c971a456ecc72d31663a8487254de"
+      "sha256": "eebc7d4c1038fb390a1e826af7274a545a9897e73bd6c7d0b1a950122c1b6c6f"
     },
     "custom_burak": {
-      "asset": "assets/uploaded_portraits/custom_burak.png",
+      "asset": "assets/uploaded_portraits/custom_burak.webp",
       "size": [
         1254,
         1254
       ],
-      "sha256": "1cc8688864b65c891cc020f5ed3cb949155ff3c7423a3afb1b3793a06b33c4de"
+      "sha256": "e68a4708b72ee53978cb8a9cea92aa23538eb39c5a7abdda883664ce6ac73247"
     },
     "custom_ege": {
-      "asset": "assets/uploaded_portraits/custom_ege.png",
+      "asset": "assets/uploaded_portraits/custom_ege.webp",
       "size": [
         1254,
         1254
       ],
-      "sha256": "cf9a5b5858cb6aabc78d87133d4d7850b8bf36a7386be3eb182b75010b885a97"
+      "sha256": "c4c8f11b565a6c9150e2d634234f4d553d045c36966d43336ac82fe7f3453dbd"
     },
     "journey_sheet_19": {
-      "asset": "assets/uploaded_portraits/journey_sheet_19.png",
+      "asset": "assets/uploaded_portraits/journey_sheet_19.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "593b2c0cf06acaf47832a5906f4458424b15fefa8ee779c54ce44ab9f8cc24bd"
+      "sha256": "dfa32653481ccf46ab5bfe525718c7b12b49cc8e7ee96fe6fe7b4e2f6722a5b0"
     },
     "journey_sheet_20": {
-      "asset": "assets/uploaded_portraits/journey_sheet_20.png",
+      "asset": "assets/uploaded_portraits/journey_sheet_20.webp",
       "size": [
         1122,
         1402
       ],
-      "sha256": "ae6d8348a1cd51c6e10076b988f2c3ed40b6164c3de24632f73e4641fb9ccc82"
+      "sha256": "701ecfe1495c0fd01592926ca235c58bba9075d6917d7e2bcebfee289be53d9a"
     }
   },
   "portraits": [

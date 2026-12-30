@@ -179,3 +179,36 @@ test("account deletion clears nickname safety state", () => {
       ),
   );
 });
+
+test("setMyNickname immediately syncs existing globalLeaderboard entry", async () => {
+  const {harness} = require("./support/economy_harness");
+  const auth = (uid) => ({uid, token: {firebase: {identities: {"google.com": [uid]}}}});
+  const h = harness({
+    users: {
+      alice: {displayName: "EskiAd", normalizedName: "eskiad", nicknameNeedsSetup: true, createdAt: 1},
+      bob: {displayName: "BobAd", normalizedName: "bobad", nicknameNeedsSetup: true, createdAt: 1},
+    },
+    usernames: {eskiad: "alice", bobad: "bob"},
+    globalLeaderboard: {
+      alice: {displayName: "EskiAd", normalizedName: "eskiad", elo: 1200},
+    },
+  });
+
+  const res = await h.call("setMyNickname", {nickname: "YeniAd"}, auth("alice"));
+  assert.equal(res.ok, true);
+  assert.equal(res.displayName, "YeniAd");
+  assert.equal(h.read("globalLeaderboard/alice/displayName"), "YeniAd");
+  assert.equal(h.read("globalLeaderboard/alice/normalizedName"), "yeniad");
+
+  // Re-calling with same name also keeps existing globalLeaderboard synced.
+  h.seed("globalLeaderboard/alice/displayName", "EskiAd");
+  h.seed("globalLeaderboard/alice/normalizedName", "eskiad");
+  const res2 = await h.call("setMyNickname", {nickname: "YeniAd"}, auth("alice"));
+  assert.equal(res2.alreadyCurrent, true);
+  assert.equal(h.read("globalLeaderboard/alice/displayName"), "YeniAd");
+  assert.equal(h.read("globalLeaderboard/alice/normalizedName"), "yeniad");
+
+  // Users without a leaderboard entry are not created on rename.
+  await h.call("setMyNickname", {nickname: "YeniBob"}, auth("bob"));
+  assert.equal(h.read("globalLeaderboard/bob"), null);
+});

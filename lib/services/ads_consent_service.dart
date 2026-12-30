@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'meta_boost_service.dart';
 
 /// Consent refresh is silent on launch; forms appear only after an ad opt-in.
 class AdsConsentService {
@@ -9,6 +10,11 @@ class AdsConsentService {
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// Suppresses interstitial/banner ads during Pro or active Reklamsız Gün.
+  /// Optional rewarded ads remain available by user choice.
+  static bool shouldSuppressNonRewardedAds({bool isPro = false}) =>
+      MetaBoostService.instance.shouldSuppressNonRewardedAds(isPro: isPro);
   static final privacyOptionsRequired = ValueNotifier<bool>(false);
   static Future<void>? _refresh;
   static Future<void>? _form;

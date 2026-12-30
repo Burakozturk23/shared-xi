@@ -8,7 +8,7 @@ test("online deployment manifest covers the actual exported services without cha
   const root = path.join(__dirname, "../..");
   const source = fs.readFileSync(path.join(root, "functions/index.js"), "utf8");
   for (const name of [...callables, ...scheduled, ...triggers]) assert(source.includes(`exports.${name} =`), name);
-  assert.equal(new Set([...callables, ...scheduled, ...triggers]).size, 13);
+  assert.equal(new Set([...callables, ...scheduled, ...triggers]).size, 11);
   const script = fs.readFileSync(path.join(root, "scripts/deploy-online-games.ps1"), "utf8");
   assert(!/"(?:rewardsEnabled|eloEnabled|managerRankedVerified)"\s*:/.test(script));
   assert(script.includes("if ($LASTEXITCODE -ne 0)"));

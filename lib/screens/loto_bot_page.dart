@@ -1,3 +1,4 @@
+import 'supported_bot_page.dart';
 import 'package:flutter/material.dart';
 
 import '../app/app_feedback.dart';
@@ -10,14 +11,14 @@ import '../widgets/pitch_ui.dart';
 import '../widgets/rewarded_coin_card.dart';
 import '../widgets/player_avatar.dart';
 
-class LotoBotPage extends StatefulWidget {
-  const LotoBotPage({super.key, this.controllerFactory});
+class _LegacyLotoBotPage extends StatefulWidget {
+  const _LegacyLotoBotPage({this.controllerFactory});
   final LotoBotController Function()? controllerFactory;
   @override
-  State<LotoBotPage> createState() => _LotoBotPageState();
+  State<_LegacyLotoBotPage> createState() => __LegacyLotoBotPageState();
 }
 
-class _LotoBotPageState extends State<LotoBotPage> with WidgetsBindingObserver {
+class __LegacyLotoBotPageState extends State<_LegacyLotoBotPage> with WidgetsBindingObserver {
   late final LotoBotController _c;
   String? _league;
   LotoDifficulty _difficulty = LotoDifficulty.medium;
@@ -42,7 +43,7 @@ class _LotoBotPageState extends State<LotoBotPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground) _c.pause();
+    if (!_foreground && _c.canPause) _c.pause();
     // Resume controls must become enabled after returning to the foreground.
     if (mounted) setState(() {});
   }
@@ -79,7 +80,7 @@ class _LotoBotPageState extends State<LotoBotPage> with WidgetsBindingObserver {
     if (_exitDialog) return;
     _exitDialog = true;
     final wasPlaying = _c.phase == LotoBotPhase.playing;
-    _c.pause();
+    _c.pause(consumeAllowance: false);
     final leave = await showDialog<bool>(context: context,
       builder: (context) => AlertDialog(
         title: const Text('Maçtan çıkılsın mı?'),
@@ -113,8 +114,13 @@ class _LotoBotPageState extends State<LotoBotPage> with WidgetsBindingObserver {
       child: Scaffold(
         appBar: AppBar(title: const Text('Football Loto'), actions: [
           if (_c.phase == LotoBotPhase.playing)
-            IconButton(tooltip: 'Maçı duraklat', onPressed: _c.pause,
-              icon: const Icon(Icons.pause_rounded)),
+            IconButton(
+              tooltip: _c.canPause
+                  ? 'Duraklat · ${_c.pausesLeft} hak'
+                  : 'Duraklatma hakkı bitti',
+              onPressed: _c.canPause ? _c.pause : null,
+              icon: const Icon(Icons.pause_rounded),
+            ),
         ]),
         body: SafeArea(top: false, child: switch (_c.phase) {
           LotoBotPhase.setup => _setup(),
@@ -411,5 +417,16 @@ class _LeaguePickerState extends State<_LeaguePicker> {
               child: Text('Bu aramayla eşleşen lig bulunamadı.')),
           ]),
       ));
+  }
+}
+
+class LotoBotPage extends StatelessWidget {
+  const LotoBotPage({super.key, this.controllerFactory});
+  final LotoBotController Function()? controllerFactory;
+
+  @override
+  Widget build(BuildContext context) {
+    final legacy = _LegacyLotoBotPage(controllerFactory: controllerFactory);
+    return controllerFactory != null ? legacy : SupportedBotPage(mode: 'bot_loto', legacy: legacy);
   }
 }

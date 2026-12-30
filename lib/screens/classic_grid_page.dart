@@ -1,3 +1,4 @@
+import 'supported_grid_page.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,9 +14,8 @@ import '../widgets/player_avatar.dart';
 ///
 /// The route only starts a V4 session after it is opened from the rules page;
 /// no legacy Repository initialization is needed for this mode.
-class ClassicGridPage extends StatefulWidget {
-  const ClassicGridPage({
-    super.key,
+class _LegacyClassicGridPage extends StatefulWidget {
+  const _LegacyClassicGridPage({
     this.difficulty = VsBotDifficulty.medium,
     this.controllerFactory,
   });
@@ -24,10 +24,10 @@ class ClassicGridPage extends StatefulWidget {
   final ClassicGridBotController Function()? controllerFactory;
 
   @override
-  State<ClassicGridPage> createState() => _ClassicGridPageState();
+  State<_LegacyClassicGridPage> createState() => __LegacyClassicGridPageState();
 }
 
-class _ClassicGridPageState extends State<ClassicGridPage>
+class __LegacyClassicGridPageState extends State<_LegacyClassicGridPage>
     with WidgetsBindingObserver {
   late final ClassicGridBotController _c;
   final TextEditingController _answerController = TextEditingController();
@@ -260,6 +260,24 @@ class _ClassicGridPageState extends State<ClassicGridPage>
         ],
         if (ready) ...[
           const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final d in VsBotDifficulty.values)
+                ChoiceChip(
+                  label: Text(switch (d) {
+                    VsBotDifficulty.easy => 'Kolay',
+                    VsBotDifficulty.medium => 'Orta',
+                    VsBotDifficulty.hard => 'Zor',
+                  }),
+                  selected: _c.difficulty == d,
+                  onSelected: (_) => _c.setDifficulty(d),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           PitchAction(
             label: 'Tahtayı başlat',
             icon: Icons.play_arrow_rounded,
@@ -366,23 +384,21 @@ class _ClassicGridPageState extends State<ClassicGridPage>
               const SizedBox(height: 6),
               for (var row = 0; row < 3; row++)
                 SizedBox(
-                  height: 104 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
+                  height:
+                      104 *
+                      MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
                   child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: rowHeaderWidth,
-                      height: 88,
-                      child: _criterionHeader(rows[row], rowHeader: true),
-                    ),
-                    for (var col = 0; col < 3; col++)
-                      Expanded(
-                        child: SizedBox(
-                          height: 88,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: rowHeaderWidth,
+                        child: _criterionHeader(rows[row], rowHeader: true),
+                      ),
+                      for (var col = 0; col < 3; col++)
+                        Expanded(
                           child: _cell(row * 3 + col, p, enabled: enabled),
                         ),
-                      ),
-                  ],
+                    ],
                   ),
                 ),
             ],
@@ -683,5 +699,16 @@ class _ClassicGridPageState extends State<ClassicGridPage>
         ),
       ],
     );
+  }
+}
+
+class ClassicGridPage extends StatelessWidget {
+  const ClassicGridPage({super.key, this.controllerFactory, this.difficulty = VsBotDifficulty.medium});
+  final ClassicGridBotController Function()? controllerFactory;
+  final VsBotDifficulty difficulty;
+  @override
+  Widget build(BuildContext context) {
+    final legacy = _LegacyClassicGridPage(controllerFactory: controllerFactory, difficulty: difficulty);
+    return controllerFactory != null ? legacy : SupportedGridPage(mode: 'bot_grid_classic', legacy: legacy, difficulty: difficulty.name);
   }
 }

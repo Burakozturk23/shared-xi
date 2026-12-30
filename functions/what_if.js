@@ -1,5 +1,7 @@
 "use strict";
 const {RewardError} = require("./rewarded_ads");
+// Per scenario route and per complete chapter (8 scenarios); the ad double is optional.
+const REWARDS = Object.freeze({scenario: {coins: 10, xp: 25}, chapter: {coins: 60, xp: 100}});
 const catalog = require("./config/what_if_catalog.json");
 const scenarios = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
 const fail = (code, message) => {
@@ -19,8 +21,9 @@ function accepts(task, answers) {
   return task.type === "timeline" ? answers.every((a, i) => a === task.answerKeys[i]) :
     answers.every((a) => task.answerKeys.includes(a));
 }
-function createService({db, grantCoins, grantXp, chargeHint, projectBadges, now = Date.now}) {
-  const ref = (uid) => db.ref("whatIfState/" + uid);
+function createService({db, documentRef, grantCoins, grantXp, chargeHint, projectBadges, now = Date.now}) {
+  const attempts = require("./story_attempts").create({db, now});
+  const ref = documentRef || ((uid) => db.ref("whatIfState/" + uid));
   const get = async (uid) => stateOf((await ref(uid).get()).val());
   async function change(uid, fn) {
     let error;
@@ -55,27 +58,40 @@ function createService({db, grantCoins, grantXp, chargeHint, projectBadges, now 
     await projectBadges(uid, {what_if_total: counts(s).reduce((a, b) => a + b, 0),
       what_if_dual: catalog.scenarios.filter((j) => ends(s, j.id).length === 2).length});
   }
-  async function status(uid) {
-    await settle(uid);
+  async function status(uid, eligible = true) {
+    if (eligible) await settle(uid);
     const s = await get(uid);
-    return {ok: true, version: catalog.version, progress: s.progress, hints: s.hints,
-      rewards: s.rewards, favorites: s.favorites, chapterCounts: counts(s), hintPrice: 10};
+    // The app asset has no answers: explanations and endings of finished routes come from here.
+    const results = Object.fromEntries(catalog.scenarios.flatMap((j) => j.routes
+        .filter((r) => ends(s, j.id).includes(r.id))
+        .map((r) => [r.task.id, {story: r.task.explanation, ending: r.ending}])));
+    const hintTexts = Object.fromEntries(catalog.scenarios.flatMap((j) => j.routes
+        .filter((r) => (s.hints[r.task.id]?.coin || s.hints[r.task.id]?.ad) && r.task.strongHint)
+        .map((r) => [r.task.id, r.task.strongHint])));
+    return {ok: true, version: catalog.version, rewardEligible: eligible, progress: s.progress, hints: s.hints,
+      hintTexts, rewards: s.rewards, favorites: s.favorites, chapterCounts: counts(s), hintPrice: 10, results};
   }
-  async function submit(uid, input) {
+  async function submit(uid, input, eligible = true) {
     if (input.version !== catalog.version) fail("failed-precondition", "What If içeriğini güncelle.");
     const {scenario, route, task} = routeOf(input);
-    if (!accepts(task, input.answers)) fail("invalid-argument", "Cevap doğrulanamadı.");
+    await attempts.before(uid, "what_if", task.id);
+    if (!accepts(task, input.answers)) {
+      await attempts.wrong(uid, "what_if", task.id, input.answers);
+      fail("invalid-argument", "Cevap doğrulanamadı.");
+    }
+    await attempts.solved(uid, "what_if", task.id);
     await change(uid, (s) => {
       const p = s.progress[scenario.id] ||= {ends: {}};
       p.ends[route.id] ||= now();
-      earned(s, "scenario__" + scenario.id, 10, 25);
+      earned(s, "scenario__" + scenario.id, REWARDS.scenario.coins, REWARDS.scenario.xp);
       counts(s).forEach((n, i) => {
-        if (n === 8) earned(s, "chapter__" + (i + 1), 60, 100);
+        if (n === 8) earned(s, "chapter__" + (i + 1), REWARDS.chapter.coins, REWARDS.chapter.xp);
       });
     });
-    return status(uid);
+    return status(uid, eligible);
   }
-  async function favorites(uid, input) {
+  async function favorites(uid, input, eligible = true) {
+    if (!eligible) fail("permission-denied", "Vitrin için Google hesabına bağlan.");
     const ids = input.ids;
     if (!Array.isArray(ids) || ids.length > 3 || new Set(ids).size !== ids.length ||
         ids.some((id) => typeof id !== "string" || !Object.hasOwn(scenarios, id))) {
@@ -85,18 +101,20 @@ function createService({db, grantCoins, grantXp, chargeHint, projectBadges, now 
       if (ids.some((id) => !ends(s, id).length)) fail("permission-denied", "Önce hikâyeyi tamamla.");
       s.favorites = ids;
     });
-    return status(uid);
+    return status(uid, eligible);
   }
-  async function hint(uid, input) {
+  async function hint(uid, input, eligible = true) {
     const {task, scenario, route} = routeOf(input);
+    await documentRef?.guardHint?.(uid, task.id);
+    if (!eligible) fail("permission-denied", "Ek yardım için Google hesabına bağlan.");
     const s = await get(uid);
-    if (s.hints[task.id]?.coin || s.hints[task.id]?.ad) return status(uid);
+    if (s.hints[task.id]?.coin || s.hints[task.id]?.ad) return status(uid, eligible);
     if (ends(s, scenario.id).includes(route.id)) fail("failed-precondition", "Bu son zaten açık.");
     await chargeHint(uid, task.id, 10);
     await change(uid, (latest) => {
       (latest.hints[task.id] ||= {}).coin = true;
     });
-    return status(uid);
+    return status(uid, eligible);
   }
   async function prepareReward(uid, placement, input = {}) {
     const s = await get(uid);
@@ -110,6 +128,7 @@ function createService({db, grantCoins, grantXp, chargeHint, projectBadges, now 
     }
     if (placement !== "what_if_hint") fail("invalid-argument", "Geçersiz yardım.");
     const {scenario, route, task} = routeOf(input);
+    await documentRef?.guardHint?.(uid, task.id);
     if (ends(s, scenario.id).includes(route.id) || s.hints[task.id]?.coin || s.hints[task.id]?.ad) {
       fail("failed-precondition", "Yardım zaten açık veya bu son keşfedildi.");
     }
@@ -133,4 +152,4 @@ function createService({db, grantCoins, grantXp, chargeHint, projectBadges, now 
   }
   return {status, submit, favorites, hint, prepareReward, settleReward};
 }
-module.exports = {createService, catalog, scenarios, accepts};
+module.exports = {createService, catalog, scenarios, accepts, REWARDS};

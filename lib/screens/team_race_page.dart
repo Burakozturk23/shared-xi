@@ -1,3 +1,4 @@
+import 'supported_bot_page.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,9 +12,8 @@ import '../widgets/club_badge.dart';
 import '../widgets/pitch_ui.dart';
 import '../widgets/player_avatar.dart';
 
-class TeamRacePage extends StatefulWidget {
-  const TeamRacePage({
-    super.key,
+class _LegacyTeamRacePage extends StatefulWidget {
+  const _LegacyTeamRacePage({
     required this.userClub,
     this.difficulty = VsBotDifficulty.medium,
     this.controllerFactory,
@@ -24,10 +24,10 @@ class TeamRacePage extends StatefulWidget {
   final TeamRaceController Function()? controllerFactory;
 
   @override
-  State<TeamRacePage> createState() => _TeamRacePageState();
+  State<_LegacyTeamRacePage> createState() => __LegacyTeamRacePageState();
 }
 
-class _TeamRacePageState extends State<TeamRacePage>
+class __LegacyTeamRacePageState extends State<_LegacyTeamRacePage>
     with WidgetsBindingObserver {
   late final TeamRaceController _c;
   final TextEditingController _answerController = TextEditingController();
@@ -67,7 +67,7 @@ class _TeamRacePageState extends State<TeamRacePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     if (!_foreground) {
-      _c.pause();
+      if (_c.canPause) _c.pause();
     } else if (_c.phase == TeamRacePhase.paused && !_exitDialog) {
       _c.resume();
     }
@@ -88,7 +88,7 @@ class _TeamRacePageState extends State<TeamRacePage>
     if (_exitDialog) return;
     _exitDialog = true;
     final wasPlaying = _c.isInRound;
-    _c.pause();
+    _c.pause(consumeAllowance: false);
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -132,8 +132,10 @@ class _TeamRacePageState extends State<TeamRacePage>
           actions: [
             if (_c.phase == TeamRacePhase.racing)
               IconButton(
-                tooltip: 'Maçı duraklat',
-                onPressed: _c.pause,
+                tooltip: _c.canPause
+                    ? 'Duraklat · ${_c.pausesLeft} hak'
+                    : 'Duraklatma hakkı bitti',
+                onPressed: _c.canPause ? _c.pause : null,
                 icon: const Icon(Icons.pause_rounded),
               ),
           ],
@@ -274,9 +276,18 @@ class _TeamRacePageState extends State<TeamRacePage>
         ),
         const SizedBox(height: 12),
         Text(
-          '${_c.remainingCount} ortak oyuncu kaldı · Bu turda daha çok bulan kazanır.',
+          'Tur ${_c.roundNumber}/${TeamRaceController.maxRounds} · ${_c.roundSecondsLeft} sn · ${_c.remainingCount} ortak oyuncu kaldı',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.center,
+          child: OutlinedButton.icon(
+            onPressed: _c.endRound,
+            icon: const Icon(Icons.flag_outlined, size: 18),
+            label: const Text('Turu bitir'),
+          ),
         ),
         if (_c.feedback != null) ...[
           const SizedBox(height: 10),
@@ -446,15 +457,29 @@ class _TeamRacePageState extends State<TeamRacePage>
 
   Widget _result() {
     final finished = _c.phase == TeamRacePhase.finished;
-    final userWon = _c.userRoundWins > _c.botRoundWins ||
-        (!finished && _c.userScore > _c.botScore);
-    final draw = !finished && _c.userScore == _c.botScore;
+    final bool userWon;
+    final bool draw;
+    if (finished) {
+      if (_c.userRoundWins != _c.botRoundWins) {
+        userWon = _c.userRoundWins > _c.botRoundWins;
+        draw = false;
+      } else {
+        userWon = _c.totalUserFound > _c.totalBotFound;
+        draw = _c.totalUserFound == _c.totalBotFound;
+      }
+    } else {
+      userWon = _c.userScore > _c.botScore;
+      draw = _c.userScore == _c.botScore;
+    }
     final p = PitchColors.of(context);
     final title = draw
-        ? 'Tur berabere'
+        ? (finished ? 'Maç berabere' : 'Tur berabere')
         : userWon
         ? (finished ? 'Maçı kazandın!' : 'Turu kazandın!')
         : (finished ? 'Bot maçı kazandı' : 'Bot turu kazandı');
+    final tieBreakNote = finished && _c.userRoundWins == _c.botRoundWins
+        ? ' · Toplam bulunan ${_c.totalUserFound}–${_c.totalBotFound}'
+        : '';
     return ListView(
       key: const PageStorageKey('team-race-result'),
       padding: const EdgeInsets.all(16),
@@ -477,7 +502,7 @@ class _TeamRacePageState extends State<TeamRacePage>
               ),
               const SizedBox(height: 4),
               Text(
-                'Seri  ${_c.userRoundWins} – ${_c.botRoundWins}  ·  İlk 3 turu alan kazanır.',
+                'Seri  ${_c.userRoundWins} – ${_c.botRoundWins}  ·  İlk 3 turu alan kazanır (maks. ${TeamRaceController.maxRounds} tur)$tieBreakNote.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -530,4 +555,19 @@ class _TeamRacePageState extends State<TeamRacePage>
           ],
         ],
       );
+}
+
+class TeamRacePage extends StatelessWidget {
+  const TeamRacePage({super.key, required this.userClub, this.difficulty = VsBotDifficulty.medium,
+    this.controllerFactory});
+  final Club userClub;
+  final VsBotDifficulty difficulty;
+  final TeamRaceController Function()? controllerFactory;
+
+  @override
+  Widget build(BuildContext context) {
+    final legacy = _LegacyTeamRacePage(userClub: userClub, difficulty: difficulty, controllerFactory: controllerFactory);
+    return controllerFactory != null ? legacy : SupportedBotPage(mode: 'bot_team_race', legacy: legacy,
+      difficulty: difficulty.name, clubId: 'club:${userClub.id}', clubName: userClub.name);
+  }
 }

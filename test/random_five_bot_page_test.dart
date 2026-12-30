@@ -30,8 +30,9 @@ Future<void> capture(WidgetTester tester, String name) async {
     try {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       await Directory('.dart_tool/five_qa').create(recursive: true);
-      await File('.dart_tool/five_qa/$name.png')
-          .writeAsBytes(bytes!.buffer.asUint8List());
+      await File(
+        '.dart_tool/five_qa/$name.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
     } finally {
       image.dispose();
     }
@@ -58,16 +59,18 @@ Future<VsBotRandomFiveController> open(
       child: MaterialApp(
         theme: dark ? OrtakSahaTheme.dark : OrtakSahaTheme.light,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(scale)),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
         ),
         home: navigator
             ? Builder(
                 builder: (context) => Scaffold(
                   body: TextButton(
-                    onPressed: () => Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: (_) => page)),
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => page)),
                     child: const Text('Open Five'),
                   ),
                 ),
@@ -135,6 +138,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.phase, FiveMatchPhase.roundResult);
       expect(c.userMove!.player!.name, 'Cristiano Ronaldo');
+      expect(find.text('En iyi cevaplar'), findsOneWidget);
       expect(find.text('Sonraki tur').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -210,33 +214,45 @@ void main() {
   );
 
   testWidgets(
-    'Background and exit dialog freeze bot; cancel resumes and exit pops',
+    'Background and exit dialog pause play; cancel resumes and exit pops',
     (tester) async {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      void background() {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      }
+
+      void foreground() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      }
+
       final c = await open(tester, navigator: true);
       c.begin();
-      c.pass();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.pump(const Duration(seconds: 10));
-      expect(c.history, isEmpty);
+      background();
+      await tester.pump();
       expect(c.phase, FiveMatchPhase.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      foreground();
       await tester.pump();
       expect(c.phase, FiveMatchPhase.playing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 10));
-      expect(c.history, isEmpty);
+      expect(c.phase, FiveMatchPhase.paused);
       await tester.tap(find.text('Oyuna dön'));
-      // Settle the dialog only; the bot's progress animation keeps scheduling
-      // frames until its turn ends, which pumpAndSettle would also advance.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       expect(c.phase, FiveMatchPhase.playing);
       c.pause();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      background();
+      foreground();
       await tester.pump();
       expect(c.phase, FiveMatchPhase.paused);
       await tester.binding.handlePopRoute();

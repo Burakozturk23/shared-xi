@@ -34,10 +34,10 @@ function sliceBetween(startMarker, endMarker) {
   return source.slice(start, end);
 }
 
-test("API-Football key stays in Firebase Secret Manager", () => {
-  const secretDeclaration = /defineSecret\(["']API_FOOTBALL_KEY["']\)/;
+test("GOAL API key stays in Firebase Secret Manager", () => {
+  const secretDeclaration = /defineSecret\(["']GOAL_API_KEY["']\)/;
   const secretLiteral =
-      /API_FOOTBALL_KEY\s*=\s*["'][A-Za-z0-9_-]{12,}["']/;
+      /GOAL_API_KEY\s*=\s*["'][A-Za-z0-9_-]{12,}["']/;
 
   assert.match(source, secretDeclaration);
   assert.doesNotMatch(source, secretLiteral);
@@ -243,10 +243,11 @@ test("friend match invite validation binds sender to waiting room", () => {
   );
 
   assert.ok(block.includes("room.status !== \"waiting\""));
-  assert.ok(block.includes("room.hostUid === uid"));
-  assert.ok(block.includes("match.status !== \"waiting\""));
-  assert.ok(block.includes("match.player1Uid !== uid"));
-  assert.ok(block.includes("match.player2Uid != null"));
+  assert.ok(block.includes("room.host !== uid"));
+  assert.ok(block.includes("room.guest"));
+  assert.ok(block.includes("room.playKind !== \"friend\""));
+  assert.ok(block.includes("room.ranked"));
+  assert.ok(block.includes("roomExpiresAt <= Date.now()"));
 });
 
 test("friend invites support Loto and Club Manager room adapters", () => {
@@ -257,10 +258,9 @@ test("friend invites support Loto and Club Manager room adapters", () => {
 
   assert.ok(block.includes("\"loto\""));
   assert.ok(block.includes("\"club_manager\""));
-  assert.ok(block.includes("room.matchType !== mode"));
-  assert.ok(block.includes("room.mode !== \"clubManager\""));
-  assert.ok(block.includes("room.status === \"squad\""));
-  assert.ok(block.includes("Object.keys(players).length >= 2"));
+  assert.ok(block.includes("require(\"./pvp_engine\").MODES.includes(mode)"));
+  assert.ok(block.includes("room.playKind !== \"friend\""));
+  assert.ok(block.includes("room.host !== uid"));
 });
 
 test("achievement unlocks are server-owned and source-derived", () => {
@@ -269,10 +269,9 @@ test("achievement unlocks are server-owned and source-derived", () => {
       "// LINKBALL_16_5B_ACHIEVEMENTS_FOUNDATION_END",
   );
 
-  assert.ok(block.includes("exports.syncRankedAchievements"));
-  assert.ok(block.includes("exports.syncDailyAchievements"));
-  assert.ok(block.includes("exports.syncWeeklyAchievements"));
-  assert.ok(block.includes("exports.syncFriendAchievements"));
+  assert.ok(block.includes("lbApplyRankedSideEffects"));
+  assert.ok(block.includes("lbApplyDailyScoreSideEffects"));
+  assert.ok(block.includes("lbApplyFriendAchievement"));
   assert.ok(block.includes("exports.syncMyAchievements"));
   assert.ok(block.includes("\"achievementState/\" + uid"));
   assert.ok(block.includes("\"achievementProgress/\" + uid"));
@@ -282,8 +281,8 @@ test("achievement unlocks are server-owned and source-derived", () => {
 
 test("achievement ranked signals come from trusted ranked profiles", () => {
   const block = sliceBetween(
-      "function lbAchievementRankedSignals",
-      "exports.syncRankedAchievements",
+      "const LB_ACHIEVEMENT_MODE_FAMILIES",
+      "const LB_USER_SETTLEMENT_CAP",
   );
 
   assert.ok(block.includes("lbRankedProfile(profile)"));
@@ -291,10 +290,9 @@ test("achievement ranked signals come from trusted ranked profiles", () => {
   assert.ok(block.includes("ranked_wins"));
   assert.ok(block.includes("best_win_streak"));
   assert.ok(block.includes("peak_elo"));
-  assert.ok(block.includes("ranked_shared_xi_wins"));
-  assert.ok(block.includes("ranked_grid_wins"));
-  assert.ok(block.includes("ranked_cinko_wins"));
-  assert.ok(block.includes("ranked_five_wins"));
+  // Mode badge signals (ranked_<family>_wins) are built from the family table.
+  assert.ok(block.includes("\"ranked_\" + family + \"_wins\""));
+  for (const family of ["shared_xi", "grid", "cinko", "five"]) assert.ok(block.includes("  " + family + ": ["));
 });
 
 test("trusted ranked profile preserves streak and per-mode statistics", () => {
@@ -310,5 +308,74 @@ test("trusted ranked profile preserves streak and per-mode statistics", () => {
   assert.ok(block.includes("grid"));
   assert.ok(block.includes("cinko"));
   assert.ok(block.includes("five"));
+});
+
+test("letter_duel enforces server-authoritative secret pick projection and mode registration", () => {
+  const engineSrc = fs.readFileSync(path.join(__dirname, "..", "pvp_engine.js"), "utf8");
+  const pvpSrc = fs.readFileSync(path.join(__dirname, "..", "pvp.js"), "utf8");
+  const inviteBlock = sliceBetween(
+      "// LINKBALL_16_4D_FRIEND_MATCH_INVITES_START",
+      "// LINKBALL_16_4D_FRIEND_MATCH_INVITES_END",
+  );
+  const familiesBlock = sliceBetween(
+      "const LB_ACHIEVEMENT_MODE_FAMILIES",
+      "const LB_USER_SETTLEMENT_CAP",
+  );
+  assert.ok(inviteBlock.includes("\"letter_duel\""));
+  assert.ok(familiesBlock.includes("letter_duel: [\"letter_duel\"]"));
+  assert.ok(engineSrc.includes("const oppLetter = inPick || inCountdown ? null"));
+  assert.ok(engineSrc.includes("opponentLetter: oppLetter"));
+  assert.ok(engineSrc.includes("opponentPicked: oppPicked"));
+  assert.ok(engineSrc.includes("opponentReady: oppPicked"));
+  assert.ok(pvpSrc.includes("input.action === \"pick\" && room.mode === \"letter_duel\""));
+});
+
+test("player_auction enforces server-authoritative value/deck masking and bid/pass registration", () => {
+  const engineSrc = fs.readFileSync(path.join(__dirname, "..", "pvp_engine.js"), "utf8");
+  const pvpSrc = fs.readFileSync(path.join(__dirname, "..", "pvp.js"), "utf8");
+  const inviteBlock = sliceBetween(
+      "// LINKBALL_16_4D_FRIEND_MATCH_INVITES_START",
+      "// LINKBALL_16_4D_FRIEND_MATCH_INVITES_END",
+  );
+  const familiesBlock = sliceBetween(
+      "const LB_ACHIEVEMENT_MODE_FAMILIES",
+      "const LB_USER_SETTLEMENT_CAP",
+  );
+  assert.ok(inviteBlock.includes("\"player_auction\""));
+  assert.ok(familiesBlock.includes("player_auction: [\"player_auction\"]"));
+  assert.ok(engineSrc.includes("const revealValues = r.status === \"finished\""));
+  assert.ok(engineSrc.includes("return revealValues ? {...base, value: raw.value} : base"));
+  assert.ok(engineSrc.includes("currentPlayer: inCountdown || done ? null : cardOf(q.deck[a.index])"));
+  assert.ok(pvpSrc.includes("[\"bid\", \"pass\"].includes(input.action) && room.mode === \"player_auction\""));
+});
+
+test("meta_boosts callables require Google-linked auth, App Check guard and server-only wallet mutation", () => {
+  const mbSrc = fs.readFileSync(path.join(__dirname, "..", "meta_boosts.js"), "utf8");
+  const getBlock = sliceBetween("exports.getMetaBoosts", "exports.activateMetaBoost");
+  const actBlock = sliceBetween("exports.activateMetaBoost", "exports.getMatchCrates");
+  assert.ok(getBlock.includes("lbGuardedOnCall("));
+  assert.ok(getBlock.includes("lbRequireGoogleLinked(request)"));
+  assert.ok(actBlock.includes("lbGuardedOnCall("));
+  assert.ok(actBlock.includes("lbRequireGoogleLinked(request)"));
+  assert.ok(mbSrc.includes("boostId === \"meta_streak_shield\""));
+  assert.ok(mbSrc.includes("sourceType: \"meta_boost_overflow\""));
+});
+
+test("match_crates callables require Google-linked auth, App Check guard, SSV check and server pricing", () => {
+  const mcSrc = fs.readFileSync(path.join(__dirname, "..", "match_crates.js"), "utf8");
+  const blocks = [
+    sliceBetween("exports.getMatchCrates", "exports.startMatchCrateUnlock"),
+    sliceBetween("exports.startMatchCrateUnlock", "exports.openMatchCrate"),
+    sliceBetween("exports.openMatchCrate", "exports.instantOpenMatchCrate"),
+    sliceBetween("exports.instantOpenMatchCrate", "exports.speedupMatchCrateWithAd"),
+    sliceBetween("exports.speedupMatchCrateWithAd", "// END_OF_INDEX"),
+  ];
+  for (const b of blocks) {
+    assert.ok(b.includes("lbGuardedOnCall("));
+    assert.ok(b.includes("lbRequireGoogleLinked(request)"));
+  }
+  assert.ok(mcSrc.includes("ticket.placement !== \"match_crate_speedup\""));
+  assert.ok(mcSrc.includes("priceCoins > expectedPriceCoins"));
+  assert.ok(mcSrc.includes("Aynı anda yalnızca 1 kasa açılabilir."));
 });
 

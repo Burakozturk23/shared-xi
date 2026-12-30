@@ -83,9 +83,13 @@ class MatchmakingService {
   static DatabaseReference get _queueRef => _db.ref('matchmaking/queue');
 
   static const int queueTimeoutSeconds = 60;
-  static const int pollIntervalMs = 1200;
+  static const int pollIntervalMs = 3000;
+  static const int pollBackoffMs = 4000;
+  static const int queueScanLimit = 10;
+  static int _pollAttempt = 0;
 
   static StreamSubscription<DatabaseEvent>? _selfSub;
+  static StreamSubscription<DatabaseEvent>? _queueSub;
   static Timer? _pollTimer;
   static Timer? _timeoutTimer;
   static bool _claimInFlight = false;
@@ -133,10 +137,27 @@ class MatchmakingService {
       }
     });
 
-    _pollTimer = Timer.periodic(
-      const Duration(milliseconds: pollIntervalMs),
-      (_) => _tryClaimOpponent(uid: uid, displayName: name, onUpdate: onUpdate),
-    );
+    _queueSub = _queueRef
+        .orderByChild('status')
+        .equalTo('waiting')
+        .limitToFirst(queueScanLimit)
+        .onChildAdded
+        .listen((event) {
+          if (_matchedHandled || event.snapshot.key == uid) return;
+          _tryClaimOpponent(uid: uid, displayName: name, onUpdate: onUpdate);
+        }, onError: (_) {});
+
+    _pollAttempt = 0;
+    void scheduleNextPoll() {
+      if (_matchedHandled || _activeUid != uid) return;
+      final delayMs = _pollAttempt < 3 ? pollIntervalMs : pollBackoffMs;
+      _pollTimer = Timer(Duration(milliseconds: delayMs), () async {
+        _pollAttempt++;
+        await _tryClaimOpponent(uid: uid, displayName: name, onUpdate: onUpdate);
+        scheduleNextPoll();
+      });
+    }
+    scheduleNextPoll();
 
     await _tryClaimOpponent(uid: uid, displayName: name, onUpdate: onUpdate);
 
@@ -165,7 +186,11 @@ class MatchmakingService {
       final self = Map<String, dynamic>.from(selfSnap.value as Map);
       if (self['status'] != 'waiting') return;
 
-      final allSnap = await _queueRef.get();
+      final allSnap = await _queueRef
+          .orderByChild('status')
+          .equalTo('waiting')
+          .limitToFirst(queueScanLimit)
+          .get();
       if (!allSnap.exists || allSnap.value is! Map) return;
       final all = Map<String, dynamic>.from(allSnap.value as Map);
 
@@ -279,6 +304,8 @@ class MatchmakingService {
     _matchedHandled = true;
     _pollTimer?.cancel();
     _timeoutTimer?.cancel();
+    await _queueSub?.cancel();
+    _queueSub = null;
 
     Map<String, dynamic>? match;
     for (var i = 0; i < 15; i++) {
@@ -337,6 +364,8 @@ class MatchmakingService {
   static Future<void> cancelSearch({bool silent = false}) async {
     _pollTimer?.cancel();
     _timeoutTimer?.cancel();
+    await _queueSub?.cancel();
+    _queueSub = null;
     await _selfSub?.cancel();
     _selfSub = null;
     _claimInFlight = false;

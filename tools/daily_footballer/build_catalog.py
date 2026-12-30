@@ -26,6 +26,35 @@ TEAMS = [
 ]
 LEAGUES = {'esp.1': 'La Liga', 'eng.1': 'Premier League', 'tur.1': 'Süper Lig',
            'ger.1': 'Bundesliga', 'fra.1': 'Ligue 1', 'ita.1': 'Serie A', 'usa.1': 'MLS'}
+TURKISH_NAME_FIXES = {
+    'espn:170785': 'Hakan Çalhanoğlu',
+    'espn:193149': 'Abdülkerim Bardakcı',
+    'espn:211923': 'İrfan Can Kahveci',
+    'espn:217267': 'Günay Güvenç',
+    'espn:222922': 'Uğurcan Çakır',
+    'espn:261302': 'Mert Yandaş',
+    'espn:275128': 'Tarık Çetin',
+    'espn:278790': 'Doğan Alemdar',
+    'espn:280711': 'Emir Han Topçu',
+    'espn:283691': 'Rıdvan Yılmaz',
+    'espn:283930': 'Kartal Kayra Yılmaz',
+    'espn:287678': 'Eren Elmalı',
+    'espn:290511': 'Münir Mercan',
+    'espn:301345': 'Kazımcan Karataş',
+    'espn:305629': 'İsmail Yüksek',
+    'espn:306789': 'Kerem Aktürkoğlu',
+    'espn:311984': 'Bartuğ Elmaz',
+    'espn:322538': 'Barış Alper Yılmaz',
+    'espn:322813': 'Oğuz Aydın',
+    'espn:324895': 'Jankat Yılmaz',
+    'espn:345212': 'Semih Kılıçsoy',
+    'espn:346213': 'Yasin Özcan',
+    'espn:346757': 'Eyüp Aydın',
+    'espn:366509': 'Kenan Yıldız',
+    'espn:368542': 'Emir Yaşar',
+    'espn:368543': 'Mustafa Hekimoğlu',
+    'espn:415732': 'Arda Yılmaz',
+}
 
 
 def build(source_dir, date):
@@ -54,8 +83,10 @@ def build(source_dir, date):
             if pid in seen:
                 raise ValueError(f'Duplicate active roster identity: {pid}')
             seen.add(pid)
-            players.append(dict(id=pid, name=athlete['displayName'],
-                                aliases=list(dict.fromkeys([athlete['fullName'], athlete['shortName']])),
+            raw_name = athlete['displayName']
+            name = TURKISH_NAME_FIXES.get(pid, raw_name)
+            aliases = list(dict.fromkeys([raw_name, athlete['fullName'], athlete['shortName']]))
+            players.append(dict(id=pid, name=name, aliases=aliases,
                                 country=country, clubId=str(team), club=club, leagueId=league,
                                 league=LEAGUES[league], position=position,
                                 birthDate=dob, shirtNumber=int(number)))

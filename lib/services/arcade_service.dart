@@ -116,6 +116,45 @@ class ArcadeService {
     final mode = '${input['mode']}'; final key = _key(uid, mode);
     if (prefs.containsKey('$key.pending')) throw StateError('Önce Yenile ile bekleyen işlemi eşitle.');
     final cached = prefs.getString(key);
+    if (!prepare && mode == 'burst' && input['action'] == 'hint') {
+      final snapshot = cached == null ? <String, dynamic>{} : _readSnapshot(prefs, key);
+      if (snapshot['offline'] == true) {
+        throw StateError('İpucu kullanmak için internet bağlantısı gerekli.');
+      }
+      var latest = snapshot;
+      if (prefs.containsKey('$key.queue')) {
+        try {
+          latest = await _flush(prefs, uid);
+        } on FirebaseFunctionsException catch (e) {
+          if (_transient(e)) {
+            throw StateError('İpucu için bağlantı doğrulanamadı. İnternetini kontrol edip tekrar dene.');
+          }
+          rethrow;
+        }
+      }
+      final syncedRun = rewardMap(latest['session']);
+      final syncedQuestionId = rewardMap(syncedRun['question'])['id'];
+      if (syncedRun['finished'] == true || syncedRun['phase'] != 'active') {
+        throw StateError('Oyun sona erdiği için ipucu kullanılamadı.');
+      }
+      if (input['questionId'] != null &&
+          syncedQuestionId != null &&
+          syncedQuestionId != input['questionId']) {
+        throw StateError('Tur değişti; güncel soru için tekrar ipucu seç.');
+      }
+      final hintInput = {
+        ...input,
+        if (syncedRun['revision'] != null) 'revision': syncedRun['revision'],
+        if (syncedQuestionId != null) 'questionId': syncedQuestionId,
+        'requestId': EnergyService.requestId(),
+      };
+      final request = {'call': 'actArcade', 'input': hintInput};
+      if (!await prefs.setString('$key.pending', jsonEncode(request))) {
+        throw StateError('İşlem kaydedilemedi. Tekrar dene.');
+      }
+      _check(uid);
+      return _replay(prefs, uid, mode);
+    }
     if (!prepare && mode == 'burst' && cached != null && !['confirm','cancel'].contains(input['action'])) {
       final snapshot = _readSnapshot(prefs, key); final run = rewardMap(snapshot['session']);
       if (run['phase'] == 'active' && rewardMap(snapshot['burstKit'])['version'] == run['dataVersion']) {
@@ -195,9 +234,9 @@ class ArcadeService {
     final uid = await _identity(); final prefs = await SharedPreferences.getInstance(); _check(uid);
     return _mutateBurst(prefs, uid, _readSnapshot(prefs, _key(uid, 'burst')), input, checkpoint: true);
   }
-  Future<void> watch(String sessionId) async {
+  Future<void> watch(String sessionId, {String? boostId, String? itemId}) async {
     final uid = await _identity();
     final status = await transport.call('getRewardedAdStatus'); _check(uid);
-    await transport.watch('burst_survival_hint', pro: status['pro'] == true, context: {'sessionId': sessionId}); _check(uid);
+    await transport.watch('burst_survival_hint', pro: boostId == null && itemId == null && status['pro'] == true, context: {'sessionId': sessionId, if (boostId != null) 'boostId': boostId, if (itemId != null) 'itemId': itemId}); _check(uid);
   }
 }

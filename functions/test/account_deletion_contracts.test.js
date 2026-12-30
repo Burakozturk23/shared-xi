@@ -109,6 +109,11 @@ test("deleteMyAccount removes canonical economy and projections", () => {
   assert.ok(block.includes("\"economyLedger/\" + uid"));
   assert.ok(block.includes("\"rewardClaims/\" + uid"));
   assert.ok(block.includes("\"inventory/\" + uid"));
+  assert.ok(block.includes("\"metaBoosts/\" + uid"));
+  assert.ok(block.includes("\"matchCrateState/\" + uid"));
+  assert.ok(block.includes("\"dailyStreakState/\" + uid"));
+  assert.ok(block.includes("\"storyAttempts/\" + uid"));
+  assert.ok(block.includes("pvpSignals/"));
 });
 
 test("deleteMyAccount removes incoming and sent friend match invites", () => {
@@ -148,6 +153,9 @@ test("deleteMyAccount de-identifies shared match records", () => {
   assert.ok(block.includes("lbAccountScrubUid"));
   assert.ok(block.includes("\"Silinmiş oyuncu\""));
   assert.ok(block.includes("\"/opponentName\""));
+  assert.equal(block.includes("db.ref(\"users\").get()"), false);
+  assert.equal(block.includes("db.ref(\"dailyLeaderboard\").get()"), false);
+  assert.equal(block.includes("db.ref(collection).get()"), false);
 });
 
 test("deleteMyAccount deletes the Firebase Auth user", () => {

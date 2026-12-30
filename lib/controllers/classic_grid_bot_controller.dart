@@ -22,13 +22,23 @@ class ClassicGridBotController extends ChangeNotifier {
   ClassicGridBotController({
     ClassicGridSessionLoader? loadSession,
     Random? random,
-    this.difficulty = VsBotDifficulty.medium,
+    VsBotDifficulty difficulty = VsBotDifficulty.medium,
   }) : loadSession = loadSession ?? ClassicGridSession.load,
-       _random = random ?? Random();
+       _random = random ?? Random(),
+       _difficulty = difficulty;
 
   final ClassicGridSessionLoader loadSession;
   final Random _random;
-  final VsBotDifficulty difficulty;
+  VsBotDifficulty _difficulty;
+  VsBotDifficulty get difficulty => _difficulty;
+
+  void setDifficulty(VsBotDifficulty value) {
+    if (_disposed || phase != ClassicGridPhase.ready || _difficulty == value) {
+      return;
+    }
+    _difficulty = value;
+    notifyListeners();
+  }
 
   ClassicGridSession? session;
   ClassicGridPhase phase = ClassicGridPhase.loading;
@@ -302,7 +312,7 @@ class ClassicGridBotController extends ChangeNotifier {
         break;
       }
     }
-    if (chosenIndex == null) {
+    if (chosenIndex == null && _random.nextDouble() < _botBlockChance) {
       for (final index in _prioritizedCells(empty, owner: 1)) {
         final player = _anyValidPlayer(index);
         if (player != null) {
@@ -341,11 +351,25 @@ class ClassicGridBotController extends ChangeNotifier {
   }
 
   List<int> _prioritizedCells(List<int> empty, {required int owner}) {
-    final winning = empty.where((index) => _wouldCompleteLine(index, owner));
-    final rest =
-        empty.where((index) => !_wouldCompleteLine(index, owner)).toList()
-          ..shuffle(_random);
-    return [...winning, ...rest];
+    final winning = empty
+        .where((index) => _wouldCompleteLine(index, owner))
+        .toList()
+      ..shuffle(_random);
+    return winning;
+  }
+
+  bool _hasPlayableMove() {
+    for (var index = 0; index < 9; index++) {
+      if (owners[index] != 0) continue;
+      final valid = session?.validPlayerIdsByCell[index] ?? const <int>{};
+      if (availablePlayers.any(
+        (player) =>
+            valid.contains(player.id) && !usedPlayerIds.contains(player.id),
+      )) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Player? _anyValidPlayer(int index) {
@@ -365,7 +389,7 @@ class ClassicGridBotController extends ChangeNotifier {
     } else if (_hasLine(2)) {
       lineWinner = 2;
       _finish();
-    } else if (owners.every((owner) => owner != 0)) {
+    } else if (owners.every((owner) => owner != 0) || !_hasPlayableMove()) {
       _finish();
     }
   }
@@ -430,6 +454,12 @@ class ClassicGridBotController extends ChangeNotifier {
     VsBotDifficulty.easy => .60,
     VsBotDifficulty.medium => .78,
     VsBotDifficulty.hard => .92,
+  };
+
+  double get _botBlockChance => switch (difficulty) {
+    VsBotDifficulty.easy => .0,
+    VsBotDifficulty.medium => .50,
+    VsBotDifficulty.hard => 1.0,
   };
 
   static const List<List<int>> _lines = [

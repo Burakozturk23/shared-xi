@@ -7,7 +7,6 @@ import '../data/popular_clubs_pool.dart';
 import '../models/grid_club_pool.dart';
 import '../services/runtime_v4/game_data_v4_query_service.dart';
 import '../utils/country_names.dart';
-import '../data/grid_country_pool.dart';
 import '../models/club.dart';
 import '../models/grid_criterion.dart';
 import '../models/player.dart';
@@ -78,6 +77,10 @@ class ReverseGridController extends ChangeNotifier {
           'clubs=${_runtimeClubs.length}',
         );
       }
+    }
+
+    if (!_usingRuntimeV3 && !Repository.instance.isInitialized) {
+      await Repository.instance.initialize();
     }
 
     if (_disposed) return;
